@@ -9,3 +9,5 @@
 
 /.venv-test/
 /.ruff_cache/
+__pycache__/
+/src-tauri/gen/android/.kotlin/

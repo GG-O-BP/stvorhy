@@ -1,0 +1,7 @@
+# Stvorhy에서는 사용자가 고른 모델과 추론 수준을 유지한다.
+# 표준 속도는 계정의 크레딧 사용이나 자동 충전을 차단하지 않는다.
+service_tier = "default"
+
+[features]
+fast_mode = false
+ultrafast_mode = false
