@@ -22,3 +22,9 @@
 -keep class com.ggobp.stvorhy.VideoPlugin { *; }
 -keep class com.ggobp.stvorhy.VideoArgs { *; }
 -keep class com.yausername.youtubedl_android.** { *; }
+
+# When yt-dlp first unpacks Python, Commons Compress creates ZIP extra fields
+# with Class.newInstance(). R8 must retain their public no-argument constructors.
+-keep,allowobfuscation class org.apache.commons.compress.archivers.zip.* implements org.apache.commons.compress.archivers.zip.ZipExtraField {
+    public <init>();
+}

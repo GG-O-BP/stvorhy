@@ -44,6 +44,20 @@ python tests/youtube.py aqz-KE-bpKQ
 
 Linux x86-64 패키지는 격리한 PulseAudio 가상 입력과 WebKitWebDriver로 녹음, 저장, WAV AI 분석, 전문가 분석표 및 공개 링크의 다운로드·디코딩을 확인했습니다. Android API 35 x86-64 에뮬레이터에서 디버그 빌드로 440 Hz 입력, 분리, 대체 Praat 분석, 녹음과 YouTube 오디오 디코딩을 확인했습니다. 서명된 릴리스 APK를 별도로 설치하고 일반·전문가 모드에서 녹음이 두 개의 기록으로 저장되는 것을 확인했습니다. 에뮬레이터 입력은 무음입니다. Android ARM64는 빌드·서명과 패키지 내용까지 확인했습니다. 실물 휴대폰이나 iOS에서의 오디오 지연, 발열, 기기별 권한 동작과 음량 보정은 검증 범위에 포함되지 않습니다.
 
+### Android 릴리스의 YouTube 첫 불러오기
+
+처음 YouTube를 사용할 때 앱이 Python 실행 환경을 압축 해제합니다. 이때 Commons Compress가 리플렉션으로 호출하는 ZIP 클래스 생성자가 R8 최적화 후에도 남아 있는지 검사합니다. [Android 릴리스 빌드](../README.md#빌드와-검증)를 마치고 Android SDK의 `dexdump`가 있는 폴더를 PATH에 추가하세요. 아래 검사는 네트워크나 기기 없이 실행됩니다.
+
+```sh
+out=src-tauri/gen/android/app/build/outputs
+for abi in arm64 x86_64; do
+  python3 tests/android_youtube.py "$out/apk/$abi/release/app-$abi-release-unsigned.apk" \
+    "$out/mapping/${abi}Release/mapping.txt" || exit 1
+done
+```
+
+실제 동작을 확인하려면 서명한 릴리스 APK를 새 에뮬레이터에 설치하세요. 이전에 압축 해제를 마친 기기에서는 초기화 단계가 생략될 수 있습니다. **곡 불러오기 → YouTube**에서 이용 권한이 있는 공개 영상 주소를 붙여넣고 기본 분리 모드로 **불러오기**를 누릅니다. 분리와 분석을 마친 뒤 **YouTube 보컬**이 표시되고 재생 버튼을 누르면 재생 시간이 증가하는지 확인합니다.
+
 ## 로컬 웹 실행본 검증
 
 2026년 12월 14일, tools/server.mjs에서 Chrome의 GPU를 비활성화하고 공개 영상 aqz-KE-bpKQ를 입력했습니다. 634.58초 오디오를 내려받고 분리, 피치·음색 분석, 재생 위치의 전진과 전문가 모드의 분리 전 듣기 버튼까지 확인했습니다. 이 영상은 긴 파일의 처리 경로를 확인하는 용도입니다. 노래 피치의 평가에는 위의 MIR-1K를 사용했습니다. 접근이 되지 않는 다른 링크는 HTTP 422와 파일 사용 안내를 확인했습니다.

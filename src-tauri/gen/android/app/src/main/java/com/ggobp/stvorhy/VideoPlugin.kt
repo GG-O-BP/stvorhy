@@ -1,6 +1,7 @@
 package com.ggobp.stvorhy
 
 import android.app.Activity
+import android.util.Log
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.annotation.InvokeArg
@@ -42,6 +43,11 @@ class VideoPlugin(private val activity: Activity) : Plugin(activity) {
                 YoutubeDL.execute(req)
                 require(File(folder,"track").isFile)
                 invoke.resolve(JSObject().put("ready", true))
+            } catch (e: LinkageError) {
+                // Class initialization failures on this worker bypass catch (Exception).
+                Log.e("VideoPlugin", "Failed to initialize the YouTube downloader", e)
+                folder.deleteRecursively()
+                invoke.reject("YouTube 오디오 도구를 준비하지 못했습니다. 원본 파일로 시도해 주세요.")
             } catch (e: Exception) {
                 folder.deleteRecursively()
                 invoke.reject("공개된 YouTube 오디오를 읽을 수 없습니다. 원본 파일로 시도해 주세요.")
