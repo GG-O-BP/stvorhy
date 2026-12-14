@@ -1,8 +1,11 @@
 import { isTauri, invoke } from '@tauri-apps/api/core'
-import { SR, type Frame, youtubeId } from './core.ts'
-export async function fetchVideo(s: string, signal: AbortSignal) {
-  const id = youtubeId(s.trim())
-  if (!id) throw Error('올바른 YouTube 영상 주소를 넣어 주세요.')
+import { SR, type Frame } from './core.ts'
+
+export type AudioSource = File | { videoId: string }
+
+export async function readSource(source: AudioSource, signal: AbortSignal) {
+  if (source instanceof File) return source
+  const id = source.videoId
   if (isTauri()) return await invoke<ArrayBuffer>('youtube_audio', { id })
   const response = await fetch('/api/youtube', { method: 'POST', headers: { 'x-video-id': id }, signal })
   if (!response.ok) throw Error((await response.text()).slice(0, 150) || 'YouTube 연결을 확인하세요.')
@@ -36,8 +39,8 @@ export async function decode(data: ArrayBuffer | File, signal?: AbortSignal) {
   const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : undefined
   return { left, right }
 }
-export async function mono(file: File) {
-  const { left, right } = await decode(file)
+export async function mono(data: ArrayBuffer | File, signal: AbortSignal) {
+  const { left, right } = await decode(data, signal)
   if (right) for (let i = 0; i < left.length; i++) left[i] = 0.5 * (left[i] + right[i])
   return left
 }

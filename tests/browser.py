@@ -159,6 +159,52 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     for width in [320, 360, 390, 412, 620, 834, 1280]:
         p.set_viewport_size({"width": width, "height": 812})
         assert p.evaluate("document.body.scrollWidth<=innerWidth"), width
+
+    # Serve distinct tones for the two IDs so a swapped or ignored source is audible.
+    p.set_viewport_size({"width": 390, "height": 844})
+    videos = {"aqz-KE-bpKQ": "guide.wav", "ac7KhViaVqc": "piano.wav"}
+    requests = []
+
+    def youtube(route):
+        video_id = route.request.headers["x-video-id"]
+        requests.append(video_id)
+        route.fulfill(path=d / videos[video_id], content_type="application/octet-stream")
+
+    p.route("**/api/youtube", youtube)
+    song = p.get_by_role("group", name="곡", exact=True)
+    bed = p.get_by_role("group", name="별도 반주")
+    for mode in ("solo", "split"):
+        requests.clear()
+        button("곡 불러오기").click()
+        if mode == "solo":
+            song.locator("input[type=file]").set_input_files(d / "guide.wav")
+        else:
+            song.get_by_text("YouTube").click()
+            p.get_by_label("곡 YouTube 주소").fill("https://youtu.be/aqz-KE-bpKQ")
+        p.locator("dialog select").select_option(mode)
+        p.get_by_text("별도 반주 파일 사용").click()
+        bed.locator("input[type=file]").set_input_files(d / "voice.wav")
+        bed.get_by_text("YouTube").click()
+        expect(button("불러오기")).to_be_disabled()
+        url = p.get_by_label("반주 YouTube 주소")
+        url.fill("https://example.com/watch?v=ac7KhViaVqc")
+        expect(bed.get_by_role("alert")).to_be_visible()
+        expect(button("불러오기")).to_be_disabled()
+        url.fill("https://music.youtube.com/watch?v=ac7KhViaVqc")
+        button("불러오기").click()
+        expect(p.locator(".overlay")).to_have_count(0)
+        assert requests == (["ac7KhViaVqc"] if mode == "solo" else list(videos))
+        title("트랙 믹서").click()
+        expect(p.locator("dialog")).to_contain_text("YouTube 반주")
+        title("닫기").click()
+        title("내보내기").click()
+        with p.expect_download() as dl:
+            p.locator("dialog .list-row").filter(has_text="반주").last.click()
+        dl.value.save_as(d / "backing.wav")
+        stale, piano, guide = levels(d / "backing.wav")
+        assert piano > 0.09 and max(stale, guide) < 0.008
+        title("닫기").click()
+        print(mode, "YouTube backing", requests, piano)
     print("UI errors", errors)
     assert not errors
     b.close()

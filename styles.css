@@ -803,6 +803,14 @@ label.check,
   flex-direction: row;
   align-items: center;
 }
+.audio-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.audio-picker [role='alert'] {
+  color: #bd3744;
+}
 .tabs,
 .drills,
 .two {

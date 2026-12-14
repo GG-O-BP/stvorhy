@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { type Studio, type Modal } from './studio'
 import { drills, exercise } from './audio/exercises.ts'
-import { noteName, clamp, seconds, fullLabel, at } from './audio/core.ts'
+import { noteName, clamp, seconds, fullLabel, at, youtubeId } from './audio/core.ts'
 import { saveFile } from './audio/io.ts'
 import { score } from './history.ts'
 const titles: Record<NonNullable<Modal>, string> = {
@@ -67,71 +67,100 @@ function FilePick({ file, select, title }: { file?: File; select: (f?: File) => 
     </label>
   )
 }
-function Import({ s }: { s: Studio }) {
-  const [link, setLink] = useState(false),
-    [url, write] = useState(''),
-    [file, choose] = useState<File>(),
-    [bed, select] = useState<File>()
-  const [mode, change] = useState<'split' | 'solo' | 'student' | 'bed'>('split')
-  const [dual, set] = useState(false)
+function useAudioInput() {
+  const [youtube, setYoutube] = useState(false)
+  const [url, setUrl] = useState('')
+  const [file, setFile] = useState<File>()
+  const videoId = youtube && youtubeId(url.trim())
+  const source = youtube ? (videoId ? { videoId } : undefined) : file
+  return { youtube, setYoutube, url, setUrl, file, setFile, source }
+}
+
+function AudioPicker({
+  input,
+  backing = false,
+}: {
+  input: ReturnType<typeof useAudioInput>
+  backing?: boolean
+}) {
+  const { youtube, setYoutube, url, setUrl, file, setFile, source } = input
+  const invalid = youtube && !!url.trim() && !source
   return (
-    <>
+    <div className="audio-picker" role="group" aria-label={backing ? '별도 반주' : '곡'}>
       <div className="tabs">
-        <button aria-pressed={!link} onClick={() => setLink(false)}>
+        <button aria-pressed={!youtube} onClick={() => setYoutube(false)}>
           <FileMusic />
           음악·영상 파일
         </button>
-        <button
-          aria-pressed={link}
-          onClick={() => {
-            setLink(true)
-            if (mode === 'bed') change('split')
-          }}
-        >
+        <button aria-pressed={youtube} onClick={() => setYoutube(true)}>
           <Link />
           YouTube
         </button>
       </div>
-      {link ? (
+      {youtube ? (
         <>
           <input
             autoFocus
             type="url"
             value={url}
-            placeholder="YouTube 영상 주소 붙여넣기"
-            onChange={(e) => write(e.target.value)}
+            aria-label={backing ? '반주 YouTube 주소' : '곡 YouTube 주소'}
+            aria-invalid={invalid}
+            placeholder={backing ? '반주용 YouTube 영상 주소 붙여넣기' : 'YouTube 영상 주소 붙여넣기'}
+            onChange={(e) => setUrl(e.target.value)}
           />
-          <p>
-            이용 권한이 있는 공개 영상만 사용하세요. 주소는 YouTube에 전달되며 로그인·지역 제한에 따라 접근이
-            어려울 수 있습니다.
-          </p>
+          {invalid && <small role="alert">올바른 YouTube 영상 주소를 넣어 주세요.</small>}
         </>
       ) : (
-        <FilePick key={file?.name} title="파일 선택 또는 여기에 놓기" file={file} select={choose} />
+        <FilePick
+          key={file?.name}
+          title={backing ? '반주 파일 선택' : '파일 선택 또는 여기에 놓기'}
+          file={file}
+          select={setFile}
+        />
       )}
+    </div>
+  )
+}
+
+function Import({ s }: { s: Studio }) {
+  const song = useAudioInput()
+  const bed = useAudioInput()
+  const [mode, change] = useState<'split' | 'solo' | 'student' | 'bed'>('split')
+  const [dual, setDual] = useState(false)
+  const canAddBed = mode === 'solo' || mode === 'split'
+  const withBed = canAddBed && dual
+  return (
+    <>
+      <AudioPicker input={song} />
       <label>
         분석 방식
         <select value={mode} onChange={(e) => change(e.target.value as typeof mode)}>
           <option value="split">원곡에서 보컬과 반주 분리</option>
           <option value="solo">보컬 단독 파일로 분석</option>
           {s.song.guide && <option value="student">수강생 파일로 추가해 현재 가이드와 비교</option>}
-          {!link && <option value="bed">반주만 불러오기 · 현재 반주 교체</option>}
+          <option value="bed">반주만 불러오기 · 현재 반주 교체</option>
         </select>
       </label>
       {mode === 'split' && <p>기기 CPU에서 Spleeter로 처리합니다. 악기와 코러스가 남을 수 있습니다.</p>}
-      {['solo', 'split'].includes(mode) && (
+      {canAddBed && (
         <>
           <label className="check">
-            <input type="checkbox" checked={dual} onChange={() => set(!dual)} />
+            <input type="checkbox" checked={dual} onChange={(e) => setDual(e.target.checked)} />
             별도 반주 파일 사용
           </label>
-          {dual && <FilePick key={bed?.name} title="반주 파일 선택" file={bed} select={select} />}
+          {dual && <AudioPicker input={bed} backing />}
         </>
+      )}
+      {(song.youtube || (withBed && bed.youtube)) && (
+        <p>
+          이용 권한이 있는 공개 영상만 사용하세요. 주소는 YouTube에 전달되며 로그인·지역 제한에 따라 접근이
+          어려울 수 있습니다.
+        </p>
       )}
       <button
         className="primary full"
-        disabled={!(link ? url.trim() : file) || (dual && ['solo', 'split'].includes(mode) && !bed)}
-        onClick={() => s.load(link ? undefined : file, url, dual ? bed : undefined, mode)}
+        disabled={!song.source || (withBed && !bed.source)}
+        onClick={() => song.source && s.load(song.source, mode, withBed ? bed.source : undefined)}
       >
         불러오기
         <ArrowRight />

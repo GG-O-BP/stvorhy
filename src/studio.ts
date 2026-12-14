@@ -1,6 +1,6 @@
 import { at, clamp, SR, type Segment, type Song, type Track, type Example } from './audio/core.ts'
 import { exercise } from './audio/exercises.ts'
-import { analyze, decode, fetchVideo, mono, type Status } from './audio/io.ts'
+import { analyze, decode, mono, readSource, type AudioSource, type Status } from './audio/io.ts'
 import { mix, wave } from './audio/mix.ts'
 import { list, read, persist, annotate, score, remove, type Note, type Summary } from './history.ts'
 
@@ -20,6 +20,9 @@ export type Modal =
 type Audition = 'reference' | 'student' | 'original' | 'bed'
 type Mode = 'play' | 'listen' | 'record'
 type Mix = 'guide' | 'backing' | 'student'
+function backingName(source: AudioSource) {
+  return source instanceof File ? source.name : 'YouTube 반주'
+}
 function preference<T>(name: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(name) ?? 'null') ?? fallback
@@ -228,35 +231,43 @@ export class Studio {
     this.stage = status
     this.emit()
   }
-  async load(
-    file: File | undefined,
-    url: string,
-    bed: File | undefined,
-    mode: 'split' | 'solo' | 'student' | 'bed',
-  ) {
+  async load(source: AudioSource, mode: 'split' | 'solo' | 'student' | 'bed', bed?: AudioSource) {
+    const file = source instanceof File ? source : undefined
     await this.task(
       async (signal) => {
-        if (mode === 'bed' && file) {
-          const backing = await mono(file)
+        const data = await readSource(source, signal)
+        signal.throwIfAborted()
+        if (mode === 'bed') {
+          const backing = await mono(data, signal)
           if (signal.aborted) return
+          const name = backingName(source)
           if (this.song.guide) {
             this.song.backing = backing
-            this.song.bedName = file.name
+            this.song.bedName = name
             this.song.separated = false
             this.raw = undefined
             this.offset = 0
           } else
             this.reset({
-              name: file.name,
+              name,
               kind: '반주',
               duration: backing.length / SR,
               backing,
-              bedName: file.name,
+              bedName: name,
             })
           return
         }
-        const data = file ?? (await fetchVideo(url, signal))
-        signal.throwIfAborted()
+        // Check both downloads before starting the expensive vocal analysis.
+        let bedData: File | ArrayBuffer | undefined
+        if (bed) {
+          this.progress({
+            stage: bed instanceof File ? '반주 파일 읽기' : 'YouTube 반주 가져오기',
+            progress: 0,
+          })
+          bedData = await readSource(bed, signal)
+          signal.throwIfAborted()
+          this.progress({ stage: '오디오 디코딩', progress: 0 })
+        }
         const { left, right } = await decode(data, signal)
         const result = await analyze(
           left,
@@ -282,7 +293,8 @@ export class Studio {
           this.notify('수강생 음성을 비교 트랙에 추가했습니다.')
           return
         }
-        const backing = bed ? await mono(bed) : result.backing
+        if (bedData) this.progress({ stage: '반주 준비', progress: 0 })
+        const backing = bedData ? await mono(bedData, signal) : result.backing
         if (signal.aborted) return
         this.reset({
           name: file?.name.replace(/\.[^.]+$/, '') ?? 'YouTube 보컬',
@@ -291,14 +303,14 @@ export class Studio {
           guide: track,
           backing,
           separated: mode === 'split' && !bed,
-          bedName: bed?.name ?? (backing ? '분리한 반주' : undefined),
+          bedName: bed ? backingName(bed) : backing ? '분리한 반주' : undefined,
         })
         if (backing) {
           this.mix.guide = 0
           this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')
         }
       },
-      file ? '파일 읽기' : 'YouTube 오디오 가져오기',
+      file ? '파일 읽기' : mode === 'bed' ? 'YouTube 반주 가져오기' : 'YouTube 오디오 가져오기',
     )
   }
   async reanalyze() {
