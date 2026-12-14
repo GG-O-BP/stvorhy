@@ -57,7 +57,7 @@ with sync_playwright() as pw:
         else:
             expect(page.get_by_text("가이드에 한글 발음 표시")).to_have_count(0)
         button("불러오기").click()
-        expect(page.locator(".overlay")).to_have_count(0)
+        expect(page.locator(".overlay")).to_have_count(0, timeout=300000)
 
     load("solo")
     phrase = page.locator(".phrase")

@@ -314,7 +314,14 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
       <p>{describe(f, s.shown)}</p>
       {(
         [
-          [recent ? '최근 SwiftF0 신뢰도' : 'SwiftF0 유성 신뢰도', neural?.confidence],
+          [
+            name === '가이드' && s.song.guide?.pitch
+              ? '원곡 보컬 검출 점수'
+              : recent
+                ? '최근 SwiftF0 신뢰도'
+                : 'SwiftF0 유성 신뢰도',
+            neural?.confidence,
+          ],
           ['피치 주기성', f?.clarity],
           ['클린 AI', ai ? 1 - ai.rough : undefined],
           ['언클린 AI', ai?.rough],

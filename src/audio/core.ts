@@ -41,7 +41,9 @@ export type Frame = {
   ai?: AI
   vibrato?: number
 }
-export type Track = { samples: Float32Array; frames: Frame[]; start: number }
+// Original guide timeline, 10 ms per frame. Keep across tempo/key edits.
+export type GuidePitch = { hz: Float32Array; confidence: Float32Array; solo: boolean }
+export type Track = { samples: Float32Array; frames: Frame[]; start: number; pitch?: GuidePitch }
 export type LyricLanguage = 'ja' | 'ko' | 'multi'
 export type Cue = { t: number; text: string }
 export type Song = {

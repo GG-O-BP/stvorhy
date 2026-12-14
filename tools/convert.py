@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-import onnx
 import torch
 
 sys.path.insert(0, str(Path.cwd()))
@@ -36,13 +35,3 @@ torch.onnx.export(
     opset_version=17,
     dynamo=False,
 )
-# Both U-Nets are fully convolutional. Shorten time axis for bounded RAM on phones.
-for part in ["vocals", "accompaniment"]:
-    model = onnx.load(f"sherpa-onnx-spleeter-2stems-fp16/{part}.fp16.onnx")
-    for feature in [model.graph.input[0], model.graph.output[0]]:
-        feature.type.tensor_type.shape.dim[1].dim_value = 1
-        feature.type.tensor_type.shape.dim[2].dim_value = 128
-    del model.graph.value_info[:]
-    model.graph.node.insert(0, model.graph.node.pop(-2))
-    onnx.checker.check_model(model)
-    onnx.save(model, out / f"{part}.onnx")

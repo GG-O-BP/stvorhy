@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.locator("input[type=file]").first.set_input_files(folder / f"{freq}.wav")
         page.locator("dialog select").select_option(mode)
         button("불러오기").click()
-        expect(page.locator(".overlay")).to_have_count(0)
+        expect(page.locator(".overlay")).to_have_count(0, timeout=120000)
     button("전문가").click()
     page.locator(".sonogram canvas").first.tap(position={"x": 125, "y": 64})
     row = page.locator(".values tbody tr").first

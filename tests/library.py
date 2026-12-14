@@ -54,7 +54,7 @@ def load(mode, filename, bed=None):
         page.get_by_text("별도 반주 파일 사용").click()
         inputs.last.set_input_files(folder / bed)
     button("불러오기").click()
-    expect(page.locator(".overlay")).to_have_count(0)
+    expect(page.locator(".overlay")).to_have_count(0, timeout=120000)
 
 
 def waves():

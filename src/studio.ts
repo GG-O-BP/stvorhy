@@ -328,16 +328,8 @@ export class Studio {
           return
         }
         const { left, right } = await decode(data, signal)
-        const result = await analyze(
-          left,
-          right,
-          mode === 'split',
-          this.prefs.gate,
-          signal,
-          this.progress,
-          this.notify,
-        )
-        const track = { samples: result.guide, frames: result.frames, start: 0 }
+        const result = await analyze(left, right, mode, this.prefs.gate, signal, this.progress, this.notify)
+        const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
         if (mode === 'student') {
           this.song.student = track
           this.current = undefined
@@ -407,7 +399,7 @@ export class Studio {
       const result = await analyze(
         track.samples.slice(),
         undefined,
-        false,
+        'student',
         this.prefs.gate,
         signal,
         this.progress,
@@ -425,13 +417,11 @@ export class Studio {
       const result = await analyze(
         raw.guide.slice(),
         undefined,
-        false,
+        { tempo, key, bed: raw.backing, pitch: this.song.guide!.pitch },
         this.prefs.gate,
         signal,
         this.progress,
         this.notify,
-        false,
-        { tempo, key, bed: raw.backing },
       )
       const factor = this.tempo / tempo
       this.notes = this.notes.map((note) => ({ ...note, t: note.t * factor }))
@@ -444,7 +434,7 @@ export class Studio {
           ...this.song.lyrics,
           cues: this.song.lyrics.cues.map((cue) => ({ ...cue, t: cue.t * factor })),
         },
-        guide: { samples: result.guide, frames: result.frames, start: 0 },
+        guide: { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 },
         backing: result.backing,
         duration: result.guide.length / SR,
       }

@@ -1,5 +1,5 @@
 import { Channel, isTauri, invoke } from '@tauri-apps/api/core'
-import { SR, type Frame, type Cue, type LyricLanguage } from './core.ts'
+import { SR, type Frame, type GuidePitch, type Cue, type LyricLanguage } from './core.ts'
 
 export type AudioSource = File | { videoId: string }
 
@@ -68,21 +68,20 @@ export type Status = {
 export function analyze(
   left: Float32Array,
   right: Float32Array | undefined,
-  split: boolean,
+  mode: 'split' | 'solo' | 'student' | { tempo: number; key: number; bed?: Float32Array; pitch?: GuidePitch },
   gate: number,
   signal: AbortSignal,
   progress: (s: Status) => void,
   warn: (msg: string) => void,
   quick = false,
-  adjust?: { tempo: number; key: number; bed?: Float32Array },
 ) {
-  return runWorker<{ guide: Float32Array; backing?: Float32Array; frames: Frame[] }>(
+  return runWorker<{ guide: Float32Array; backing?: Float32Array; frames: Frame[]; pitch?: GuidePitch }>(
     new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
     signal,
     progress,
     (worker) =>
       worker.postMessage(
-        { split, left, right, gate, quick, ...adjust },
+        { left, right, gate, quick, ...(typeof mode === 'string' ? { mode } : mode) },
         right ? [left.buffer, right.buffer] : [left.buffer],
       ),
     warn,

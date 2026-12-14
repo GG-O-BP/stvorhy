@@ -6,10 +6,14 @@ SwiftF0 0.3.0 by Lars Nieradzik (MIT), unmodified model.onnx
 https://github.com/lars76/swift-f0
 Pitchy 4.1.0 (MIT) https://github.com/ianprime0509/pitchy
 fft.js (MIT) https://github.com/indutny/fft.js
-Spleeter 2-stem by Deezer SA (MIT). FP16 conversion by k2-fsa/sherpa-onnx (Apache-2.0).
-We changed graph shapes and node order, and use an overlap-discard mask in Stvorhy.
-https://github.com/deezer/spleeter
-https://github.com/k2-fsa/sherpa-onnx/releases/tag/source-separation-models
+OhMyMelody by Fan2me (MIT). Unmodified Mamba B and MF-TFA B ONNX models.
+Stvorhy implements the CFP feature extraction in TypeScript.
+https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models
+https://github.com/Fan2me/OhMyMelody/blob/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/cfp.py
+SC-Former Small by Roman Solovyev (ZFTurbo, MIT), MUSDB18HQ + MoisesDB.
+Vocal-only FP16 ONNX export by diarizeapp, 128 frames, renamed sc-former.onnx.
+https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24
+https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx
 ZIPA small CR-CTC 500k by AnySpeech (CC BY 4.0), unmodified int8 model and tokens.
 Jian Zhu, Farhan Samir, Eleanor Chodroff, David R. Mortensen
 https://aclanthology.org/2025.acl-long.961/

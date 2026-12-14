@@ -2,7 +2,7 @@ import * as ort from 'onnxruntime-web/wasm'
 import type { AI } from './core.ts'
 ort.env.wasm.numThreads = 1
 ort.env.wasm.proxy = false
-ort.env.wasm.wasmPaths = new URL('/runtime/', self.location.href).href
+if (globalThis.location) ort.env.wasm.wasmPaths = new URL('/runtime/', globalThis.location.href).href
 ort.env.logLevel = 'error'
 export async function loadModel(name: string) {
   const resp = await fetch('/models/' + name + '.onnx')
@@ -35,9 +35,23 @@ export async function classifier() {
     }
   }
 }
-export async function infer(session: ort.InferenceSession, block: Float32Array) {
-  const { y } = await session.run({ x: new ort.Tensor('float32', block, [2, 1, 128, 1024]) })
-  return y.data as Float32Array
+// Single-input audio graphs have different tensor names. Reject mismatched
+// assets before interpreting their channel or frame axes.
+export async function predict(
+  session: ort.InferenceSession,
+  data: Float32Array,
+  shape: number[],
+  output: number[],
+) {
+  const inputs = { [session.inputNames[0]]: new ort.Tensor('float32', data, shape) }
+  const value = (await session.run(inputs))[session.outputNames[0]]
+  if (
+    value.type !== 'float32' ||
+    value.dims.length !== output.length ||
+    output.some((d, i) => value.dims[i] !== d)
+  )
+    throw Error('분석 모델 출력 크기가 올바르지 않습니다.')
+  return value.data as Float32Array
 }
 export async function swift() {
   const model = await loadModel('swift-f0')

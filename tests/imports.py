@@ -59,7 +59,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         p.locator("input[type=file]").first.set_input_files(file)
         p.locator("dialog select").select_option(mode)
         button("불러오기").click()
-        expect(p.locator(".overlay")).to_have_count(0)
+        stage = p.locator(".loading h2")
+        expect(stage).to_contain_text("Mamba B + MF-TFA B")
+        if mode == "split":
+            expect(stage).to_contain_text("SC-Former", timeout=180000)
+        expect(p.locator(".overlay")).to_have_count(0, timeout=240000)
         expect(p.locator(".now strong")).to_have_text(file.stem)
 
     load(video, "solo")
@@ -75,6 +79,39 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     expect(saved).to_contain_text("가이드 · 반주")
     saved.get_by_role("button", name="열기").click()
     expect(p.locator(".now strong")).to_have_text(song.stem)
+    # The guide must still follow the pre-separation timeline after reopening
+    # offline and transposing. No pitch should be filled from the vocal stem.
+    def verify_pitch(tempo, key):
+        assert p.evaluate("""async ([tempo, key]) => {
+            const db = await new Promise((resolve, reject) => {
+                const request = indexedDB.open('stvorhy-library')
+                request.onsuccess = () => resolve(request.result)
+                request.onerror = () => reject(request.error)
+            })
+            const rows = db.transaction('tracks').objectStore('tracks').getAll()
+            db.close()
+            await new Promise((resolve, reject) => {
+                rows.onsuccess = resolve
+                rows.onerror = reject
+            })
+            const guide = rows.result.find(r => r.backing && r.guide?.pitch?.solo === false)?.guide
+            return guide?.pitch.hz.some(hz => hz > 0) && guide.frames.length > 0 &&
+                guide.frames.every(frame => {
+                    const i = Math.round(frame.t * tempo * 100)
+                    return Math.abs(frame.hz - (guide.pitch.hz[i] ?? 0) * 2 ** (key/12)) < 0.001 &&
+                           frame.confidence === (guide.pitch.confidence[i] ?? 0)
+                })
+        }""", [tempo, key])
+
+    verify_pitch(1, 0)
+    for tempo, key in [(0.75, 2), (1, 0)]:
+        title("속도와 키").click()
+        p.locator("dialog input").first.fill(str(tempo))
+        p.locator("dialog input").last.fill(str(key))
+        button("적용하기").click()
+        expect(p.locator(".overlay")).to_have_count(0)
+        verify_pitch(tempo, key)
+    print("Saved source pitch, key/tempo and reset OK")
     title("녹음 시작").click()
     expect(p.locator(".note")).to_have_text("A4")
     p.wait_for_timeout(1800)

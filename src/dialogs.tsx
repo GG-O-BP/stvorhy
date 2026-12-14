@@ -148,7 +148,13 @@ function Import({ s }: { s: Studio }) {
           <option value="bed">반주만 불러오기 · 현재 반주 교체</option>
         </select>
       </label>
-      {mode === 'split' && <p>기기 CPU에서 Spleeter로 처리합니다. 악기와 코러스가 남을 수 있습니다.</p>}
+      {mode === 'split' && (
+        <p>
+          원곡에서 Mamba B와 MF-TFA B로 음정을 먼저 찾고 SC-Former로 보컬과 반주를 분리합니다. 기기에 따라 곡
+          길이보다 오래 걸릴 수 있으며 악기와 코러스가 남을 수 있습니다.
+        </p>
+      )}
+      {mode === 'solo' && <p>분리된 보컬에서 Mamba B와 MF-TFA B로 음정을 분석합니다.</p>}
       {canAddBed && (
         <>
           <label className="check">
@@ -604,7 +610,9 @@ function Tempo({ s }: { s: Studio }) {
         <input type="range" min={-12} max={12} value={k} onChange={(e) => shift(+e.target.value)} />
       </label>
       <p>
-        가이드와 반주를 함께 변환하고 음정을 다시 분석합니다. 이전 녹음은 레슨 기록에서 다시 열 수 있습니다.
+        가이드와 반주를 함께 변환합니다.{' '}
+        {s.song.guide?.pitch && '원곡에서 검출한 음정도 속도와 키에 맞춰 표시합니다. '}이전 녹음은 레슨
+        기록에서 다시 열 수 있습니다.
       </p>
       <div className="row">
         <button

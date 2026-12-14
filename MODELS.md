@@ -41,9 +41,22 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 - **트왱**. [CVT 음원 예시](https://cvtresearch.com/description-of-twang/)를 참고한 관찰용 규칙입니다. 2–4 kHz 에너지 비중 16% 초과, 4–8 kHz 비중 16% 미만, 주기성 74% 초과, 파워 중심 1,050 Hz 초과를 함께 요구합니다. 에너지 비중의 분모는 약 47 Hz–8 kHz의 합입니다. 이 규칙은 모음, 벨팅, 마이크 응답의 영향을 받습니다. 별도 학습된 트왱 확률은 없습니다.
 - **맞춤 추정**. 프로필에 두 종류 이상 예시를 넣으면 주기성, 두 대역 비중의 제곱근, 중심 주파수, 왜곡·기식·밝기 점수를 사용해 최근접 예시를 찾습니다. 거리가 0.28 미만이고 다른 범주와 거리가 0.05보다 더 벌어지면 그 예시를 우선 표시합니다. 원음과 트레이너의 주석은 구분하여 보관됩니다.
 
+## 불러온 가이드의 피치
+
+파일과 YouTube의 **원곡 분리** 및 **보컬 단독** 모드에서 [OhMyMelody의 Mamba B와 MF-TFA B](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)를 모두 실행합니다. 수강생 트랙, 마이크와 녹음 정밀 재분석에는 기존 SwiftF0 경로를 사용합니다.
+
+1. 좌우 평균을 44.1 kHz에서 8 kHz로 저역 통과 필터링해 변환합니다. [CFP 전처리](https://github.com/Fan2me/OhMyMelody/blob/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/cfp.py)와 같은 768샘플 Blackman–Harris 창, 4,000점 DFT, 80샘플 홉을 사용합니다. 스펙트럼, 주파수 및 주기 특성을 최대 20.48초씩 채널별로 정규화합니다.
+2. 두 모델이 같은 `[1, 3, 360, 128]` 입력에서 내놓은 361개 클래스의 확률을 시점별로 산술평균합니다. 0번이 가장 높으면 비워 둡니다. 그 외에는 최고점 좌우 두 칸까지 로그 주파수 축에서 가중평균합니다. 1번은 C1, 226번은 440 Hz이며 한 칸은 20센트입니다. 전문가 화면의 원곡 보컬 검출 점수는 1에서 0번 확률을 뺀 값입니다.
+3. 10 ms 간격의 원곡 음정과 검출 점수를 저장하고 16 ms 그래프 시점에 가장 가까운 값을 표시합니다. 분리 모드에서는 분리된 신호의 레벨이나 피치로 덮어쓰지 않습니다. 보컬 단독에서는 주기성이 0.99를 초과하는 깨끗한 단일음에 한해 모델이 비웠거나 35센트 이내로 일치하면 파형 추정치를 유지합니다.
+4. 키와 속도를 바꾸면 원곡의 `재생 시각 × 배속` 지점을 읽어 주파수에 `2^(반음 수/12)`를 곱합니다. 이전에 저장된 원곡 피치가 없으면 변환된 신호에서 다시 분석합니다.
+
 ## 분리·재생
 
-[Deezer Spleeter](https://github.com/deezer/spleeter)의 [sherpa-onnx 2-stem FP16 변환본](https://k2-fsa.github.io/sherpa/onnx/source-separation/models.html)을 사용했습니다. 입력·출력 시간축을 128프레임으로 조정하고 노드 순서를 정리했습니다. 4,096 포인트, 1,024 샘플 홉, 양끝 16프레임을 문맥으로 남기는 방식입니다. 양 채널에서 보컬과 반주의 제곱 마스크로 보컬을 복원한 뒤 모노 원곡에서 뺀 잔차를 반주로 사용합니다. 원곡의 스테레오 이미지가 보존되지 않으며 코러스나 악기가 섞여 남을 수 있습니다. [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS)의 Stretch 모듈로 템포를 바꾸고 피치 변경 시 리샘플링합니다. [Mediabunny 1.66.7](https://mediabunny.dev/guide/media-sinks)을 영상 오디오 트랙 읽기에 사용합니다.
+원곡 전체의 피치 추론을 마치고 세션을 해제한 후 [SC-Former Small, MUSDB18HQ + MoisesDB](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24)의 [보컬 전용 FP16 ONNX](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx)를 실행합니다. 스테레오 복소 스펙트럼을 좌 실수·좌 허수·우 실수·우 허수 순서로 넣습니다. 4,096점 FFT, 1,024샘플 홉, 2,048개 주파수 빈과 학습 시의 Hann 창을 사용합니다. 128프레임 중 125홉에 해당하는 출력을 복원하고 이웃 블록은 16홉 동안 교차 페이드합니다. 마지막 블록의 패딩은 제거합니다.
+
+가이드는 복원한 좌우 보컬의 평균이며 반주는 모노 원곡에서 가이드를 뺀 잔차입니다. 코러스나 악기가 남을 수 있습니다. 모델은 기기에서 순서대로 실행하며 추가 다운로드가 필요 없습니다. 곡 길이가 짧아도 추론용 메모리가 필요합니다. 데스크톱 Node.js 단일 스레드 WASM에서 4초 혼합 음원을 검출·분리한 프로세스의 최대 상주 메모리는 약 1.24 GiB였습니다. 휴대폰의 메모리 사용량과 처리 시간은 다를 수 있습니다.
+
+[SoundTouchJS](https://github.com/cutterbl/SoundTouchJS)의 Stretch 모듈로 템포를 바꾸고 피치 변경 시 리샘플링합니다. [Mediabunny 1.66.7](https://mediabunny.dev/guide/media-sinks)을 영상 오디오 트랙 읽기에 사용합니다.
 
 ## 가이드 한글 발음
 
@@ -54,6 +67,12 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 - 두 모델은 노래에서 틀리거나 음절 경계를 놓칠 수 있습니다. 가이드에 남은 악기음, 화음, 발음 변화와 고음에서는 직접 수정이 필요할 수 있습니다. 분석을 켜면 해당 언어의 모델만 메모리에 불러옵니다.
 
 ## 측정 결과와 한계
+
+새 가이드 경로는 4초짜리 혼합 음원에서 Python CFP 및 ONNX Runtime과 TypeScript 및 WASM의 결과를 비교했습니다. 양쪽 모두 400개 시점 중 206개에서 보컬을 검출했습니다. 함께 검출한 시점의 피치 차이는 최대 0.011센트 미만이었습니다. 이 비교는 구현의 일치 여부를 확인한 것으로 정답 음정에 대한 정확도를 나타내지 않습니다.
+
+### 이전 버전의 가이드 평가
+
+다음 MIR-1K 표는 교체 전 Spleeter와 SwiftF0를 사용한 기록입니다. 현재 모델에는 적용되지 않습니다.
 
 [평가용 MIR-1K 자료](https://huggingface.co/datasets/AnhP/Mir-1k-use-DJCM-training)의 파일 목록에서 처음부터 95개 간격으로 11개를 골랐습니다. 왼쪽은 반주, 오른쪽은 보컬입니다. 두 채널의 산술평균을 분리 입력으로 사용했습니다. 주석은 20 ms 간격, 첫 점 20 ms이며 해당 시각에 가장 가까운 추정치와 대조했습니다.
 
@@ -66,6 +85,8 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 피치를 놓친 유성 시점도 분모에 포함합니다. 평균 SI-SDR은 원곡 대비 보컬 −0.01 dB에서 분리 후 9.47 dB였고, 분리된 반주와 실제 반주의 평균은 9.63 dB였습니다. 약 95초 분량의 작은 표본이며 사전 학습 자료와의 독립성도 보장되지 않습니다. 사용자나 기기 전체의 정답률로 해석할 수 없습니다.
 
 배음 추정 추가 전 보컬 단독 초기값은 2,834개가 ±50 ct 이내였고 무성 구간 검출은 126개였습니다. 초기값에서 유성·무성 검출이 함께 늘었습니다. 보컬 단독 보정 후 두 수치는 변경 전과 같고, 자동 분리 후 무성 구간 검출은 68개에서 70개로 늘었습니다.
+
+### 수강생 발성 분석
 
 EMVD 첫 번째 파일에서 가수 4와 5의 Technique 중 모음 a인 녹음을 골라 44.1 kHz 모노로 변환하고 브라우저 분석 워커로 16 ms마다 비교했습니다. 아래는 −55 dBFS 이상인 시점 중 **피치가 표시된 횟수**입니다. 이 녹음에는 정답 F0 주석이 없어 음정 정확도나 옥타브 오류는 평가할 수 없습니다. 일부 자료는 규칙 개발과 음색 모델 학습에도 사용했습니다.
 
@@ -84,10 +105,12 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 프로젝트와 별개의 작업 폴더에서 다음 원본을 준비합니다. 실행에는 동봉 파일만 있으면 됩니다.
 
 1. [SwiftF0 0.3.0 패키지](https://pypi.org/project/swift-f0/0.3.0/)의 swift_f0/model.onnx를 public/models/swift-f0.onnx로 복사합니다.
-2. [Vibrato 체크포인트와 model.py](https://huggingface.co/Vibrato-ai/vibrato-v2/tree/7ff6155159c75215f1bd6d2bccf09f940c9b5445) 및 [Spleeter 압축 파일](https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/sherpa-onnx-spleeter-2stems-fp16.tar.bz2)을 가져옵니다. 압축을 푼 폴더와 vibrato-v2_2.pt, model.py가 함께 있는 경로에서 프로젝트의 tools/convert.py를 실행합니다.
+2. [Vibrato 체크포인트와 model.py](https://huggingface.co/Vibrato-ai/vibrato-v2/tree/7ff6155159c75215f1bd6d2bccf09f940c9b5445)를 가져옵니다. vibrato-v2_2.pt, model.py가 함께 있는 경로에서 프로젝트의 tools/convert.py를 실행합니다.
 3. EMVD 변환본의 3개 훈련 파일을 순서대로 0.parquet, 1.parquet, 2.parquet로 두고 그 폴더에서 프로젝트의 tools/train.py를 실행합니다. 사용한 환경은 Python 3.13, CPU PyTorch 2.15.0, ONNX 1.23.2, NumPy 2.5.5, SciPy 1.18.1, PyArrow 26.0.1, SoundFile 0.14.0입니다. 라이브러리와 하드웨어에 따라 다시 만든 가중치와 수치가 달라질 수 있습니다.
 4. YouTube는 [yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12)의 Unix zipapp을 vendor/yt-dlp로 포함합니다. Android는 [youtubedl-android](https://github.com/yausername/youtubedl-android)의 런타임을 사용합니다. 교체할 때 원본 해시를 확인하고 데스크톱 캐시의 버전 이름도 함께 수정합니다.
 5. [ZIPA 배포본](https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/dfe87c97662606fa6db90ad06f627d4363314744)의 model.int8.onnx와 tokens.txt를 public/models/zipa.onnx와 zipa.txt로 복사합니다.
 6. [한국어 Zipformer 배포본](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4)의 encoder, decoder, joiner로 시작하는 *-epoch-99-avg-1.int8.onnx 세 파일과 tokens.txt를 public/models의 ko-encoder.onnx, ko-decoder.onnx, ko-joiner.onnx와 ko.txt로 복사합니다.
+7. [OhMyMelody](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)의 mamba_b.onnx와 mftfa_b.onnx를 public/models에 같은 이름으로 복사합니다.
+8. [SC-Former 보컬 출력 모델](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx)을 public/models/sc-former.onnx로 복사합니다. 프로젝트 루트에서 `sha256sum -c MODELS.sha256`으로 모든 파일을 확인합니다.
 
 소스와 라이선스 파일을 보존하세요. 외부 재배포 전에는 GPL 등 각 구성요소의 소스 제공 조건과 음원 이용 조건을 검토하세요.

@@ -4,7 +4,16 @@
   const { left, right } = await decode(await (await fetch('/fixtures/' + name + '.wav')).arrayBuffer())
   const truth = (await (await fetch('/fixtures/' + name + '.pv')).text()).trim().split(/\s+/).map(Number)
   const run = (x, split = false, quick = false) =>
-    analyze(x, undefined, split, -55, new AbortController().signal, () => {}, console.warn, quick)
+    analyze(
+      x,
+      undefined,
+      split ? 'split' : quick ? 'student' : 'solo',
+      -55,
+      new AbortController().signal,
+      () => {},
+      console.warn,
+      quick,
+    )
   const mix = left.map((s, i) => (s + right[i]) * 0.5)
   const test = (frames) => {
     let voiced = 0,

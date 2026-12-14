@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.get_by_text("별도 반주 파일 사용").click()
     p.locator("input[type=file]").last.set_input_files(d / "piano.wav")
     button("불러오기").click()
-    expect(p.locator(".now strong")).to_have_text("guide")
+    expect(p.locator(".now strong")).to_have_text("guide", timeout=120000)
     expect(p.locator(".overlay")).to_have_count(0)
     p.locator(".plot canvas").click(position={"x": 204, "y": 93})
     expect(p.locator(".note")).to_have_text("E4")
@@ -233,7 +233,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         expect(button("불러오기")).to_be_disabled()
         url.fill("https://music.youtube.com/watch?v=ac7KhViaVqc")
         button("불러오기").click()
-        expect(p.locator(".overlay")).to_have_count(0)
+        expect(p.locator(".overlay")).to_have_count(0, timeout=180000)
         assert sorted(requests) == (["ac7KhViaVqc"] if mode == "solo" else sorted(videos))
         # Reopen the most recent import without fetching either video again.
         p.reload()
