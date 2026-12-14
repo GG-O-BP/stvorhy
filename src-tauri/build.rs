@@ -1,3 +1,35 @@
-fn main() {
-    tauri_build::build()
+use std::{env, fs, io, path::PathBuf};
+
+// Tauri writes compressed assets straight to their final cache paths. If a
+// build was interrupted, the next build can silently embed a partial stream.
+fn check_asset_cache() -> io::Result<()> {
+    let cache = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("tauri-codegen-assets");
+    println!("cargo:rerun-if-changed={}", cache.display());
+    if !cache.try_exists()? {
+        return Ok(());
+    }
+    for entry in fs::read_dir(cache)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let bytes = fs::read(&path)?;
+        if brotli_decompressor::BrotliDecompress(&mut bytes.as_slice(), &mut io::sink()).is_err() {
+            println!(
+                "cargo:warning=Regenerating corrupt asset {}",
+                path.display()
+            );
+            fs::remove_file(path)?;
+        }
+    }
+    Ok(())
+}
+
+fn main() -> io::Result<()> {
+    if env::var("PROFILE").as_deref() == Ok("release") {
+        check_asset_cache()?;
+    }
+    tauri_build::build();
+    Ok(())
 }

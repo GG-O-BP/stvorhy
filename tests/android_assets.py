@@ -1,0 +1,82 @@
+"""Verify the built UI, microphone permissions and embedded audio assets in each APK."""
+
+import os
+import re
+import subprocess
+import sys
+from hashlib import sha256
+from pathlib import Path
+from zipfile import ZipFile
+
+import brotli
+
+
+def expected_assets():
+    hashes = {}
+    # Gradle can pick up a library from a previous build of another ABI.
+    # Check the hashed entries referenced by the current frontend as well.
+    dist = Path("dist")
+    html = (dist / "index.html").read_text()
+    entries = re.findall(r'(?:src|href)="/(assets/[^"]+\.(?:js|css))"', html)
+    if not any(name.endswith(".js") for name in entries):
+        raise SystemExit("Missing frontend entry in dist/index.html")
+    for name in entries:
+        hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
+    for line in Path("MODELS.sha256").read_text().splitlines():
+        digest, name = line.split()
+        if name.startswith("public/models/"):
+            hashes[digest] = name.removeprefix("public/")
+    for file in Path("public/runtime").rglob("*"):
+        if file.suffix in {".wasm", ".mjs"}:
+            hashes[sha256(file.read_bytes()).hexdigest()] = file.relative_to(
+                "public"
+            ).as_posix()
+    if "runtime/ort-wasm-simd-threaded.wasm" not in hashes.values():
+        raise SystemExit("Run npm run prepare:audio first")
+    return hashes
+
+
+def check(apk):
+    permissions = subprocess.check_output(
+        ["aapt", "dump", "permissions", apk], text=True
+    )
+    if "android.permission.RECORD_AUDIO" not in permissions:
+        raise SystemExit(f"{apk}: missing microphone permission")
+    if "android.permission.MODIFY_AUDIO_SETTINGS" in permissions:
+        raise SystemExit(f"{apk}: the app can change the system communication route")
+    target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
+    with ZipFile(apk) as archive:
+        libs = [p for p in archive.namelist() if p.endswith("/libstvorhy_lib.so")]
+        if not libs:
+            raise SystemExit(f"{apk}: missing native library")
+        for lib in libs:
+            abi = lib.split("/")[1]
+            arch = {"arm64-v8a": "aarch64", "x86_64": "x86_64"}[abi]
+            build = target / f"{arch}-linux-android/release/build"
+            binary = archive.read(lib)
+            missing = expected_assets()
+            # The cache can contain several builds. Only accept complete Brotli
+            # streams present in this APK, not a filename or a partial prefix.
+            for file in build.glob("stvorhy*/**/out/tauri-codegen-assets/*"):
+                if file.suffix not in {".js", ".css", ".wasm", ".mjs", ".onnx", ".txt"}:
+                    continue
+                data = file.read_bytes()
+                try:
+                    digest = sha256(brotli.decompress(data)).hexdigest()
+                except brotli.error:
+                    continue
+                path = missing.get(digest)
+                if path and ("/" + path).encode() in binary and data in binary:
+                    del missing[digest]
+            if missing:
+                raise SystemExit(
+                    f"{apk} ({abi}) missing or corrupt: {', '.join(missing.values())}"
+                )
+            print(f"{apk} ({abi}) verified the UI, audio runtimes and models")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        raise SystemExit("Usage: python3 tests/android_assets.py RELEASE.apk [...]")
+    for apk in sys.argv[1:]:
+        check(apk)

@@ -10,6 +10,15 @@ Spleeter 2-stem by Deezer SA (MIT). FP16 conversion by k2-fsa/sherpa-onnx (Apach
 We changed graph shapes and node order, and use an overlap-discard mask in Stvorhy.
 https://github.com/deezer/spleeter
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/source-separation-models
+ZIPA small CR-CTC 500k by AnySpeech (CC BY 4.0), unmodified int8 model and tokens.
+Jian Zhu, Farhan Samir, Eleanor Chodroff, David R. Mortensen
+https://aclanthology.org/2025.acl-long.961/
+https://huggingface.co/anyspeech/zipa-small-crctc-500k
+https://creativecommons.org/licenses/by/4.0/
+Korean Zipformer by johnBamma and k2-fsa (Apache-2.0), unmodified int8
+encoder, decoder, joiner and tokens from sherpa-onnx.
+https://huggingface.co/johnBamma/icefall-asr-ksponspeech-zipformer-2024-06-24
+https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24
 Vibrato v2.2 by Anycompany LLC (Apache-2.0), converted to ONNX, three heads used.
 https://huggingface.co/Vibrato-ai/vibrato-v2
 VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (CC BY 4.0)

@@ -57,6 +57,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.add_init_script("""
             window.points = []
             window.checked = []
+            window.pitchStrokes = []
+            const stroke = CanvasRenderingContext2D.prototype.stroke
+            CanvasRenderingContext2D.prototype.stroke = function (...args) {
+                // The thinner green line below the pitch graph is volume.
+                if (this.canvas.matches('.plot canvas') && this.strokeStyle === '#099e88'
+                        && this.lineWidth >= 2)
+                    pitchStrokes.push([this.lineWidth, this.getLineDash()])
+                return stroke.apply(this, args)
+            }
             window.Worker = class extends Worker {
                 constructor(...args) {
                     super(...args)
@@ -73,13 +82,28 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.get_by_role("button", name="자유 연습").click()
         expect(page.locator(".note")).to_have_text("A3")
         expect(page.locator(".hz")).to_contain_text("≈")
-        page.wait_for_function("points.length >= 40")
+        page.wait_for_function("points.length >= 40 && pitchStrokes.length")
         assert len(held) == 1
         assert page.evaluate("checked.length") == 0
+        preview = page.evaluate("pitchStrokes.at(-1)")
+        assert preview == [2, []], preview
+        page.evaluate("pitchStrokes.length = 0")
         held[0].continue_()
         page.wait_for_function("checked.length >= 120")
+        # A delayed model must catch up to live input and fill the backlog,
+        # even when it returns the most recent window first.
+        page.wait_for_function(
+            """() => {
+                const latest = Math.max(...checked)
+                return points.at(-1) - latest < .35 && latest === points[checked.length - 1]
+            }"""
+        )
         times, expected = page.evaluate("[checked, points.slice(0, checked.length)]")
+        times.sort()
         assert times == expected
+        strokes = page.evaluate("pitchStrokes")
+        assert [3, []] in strokes and preview in strokes
+        assert all(not dash for _, dash in strokes)
         expect(page.locator(".note")).to_have_text("A3")
         page.get_by_role("button", name="모니터 중지").click()
         page.get_by_title("내보내기").click()

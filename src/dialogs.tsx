@@ -18,12 +18,17 @@ import {
 } from 'lucide-react'
 import { type Studio, type Modal } from './studio'
 import { drills, exercise } from './audio/exercises.ts'
-import { noteName, clamp, seconds, fullLabel, at, youtubeId } from './audio/core.ts'
+import { noteName, clamp, seconds, fullLabel, at, youtubeId, type LyricLanguage } from './audio/core.ts'
+import { SongLibrary } from './song-library.tsx'
+import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
+import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { score } from './history.ts'
 const titles: Record<NonNullable<Modal>, string> = {
   import: '곡 불러오기',
+  lyrics: '가이드 한글 발음',
   records: '레슨 기록',
+  library: '곡 보관함',
   training: '트레이닝',
   mixer: '트랙 믹서',
   settings: '환경 설정',
@@ -127,6 +132,8 @@ function Import({ s }: { s: Studio }) {
   const bed = useAudioInput()
   const [mode, change] = useState<'split' | 'solo' | 'student' | 'bed'>('split')
   const [dual, setDual] = useState(false)
+  const [lyrics, showLyrics] = useState(false)
+  const [language, select] = useState<LyricLanguage>('ja')
   const canAddBed = mode === 'solo' || mode === 'split'
   const withBed = canAddBed && dual
   return (
@@ -149,8 +156,14 @@ function Import({ s }: { s: Studio }) {
             별도 반주 파일 사용
           </label>
           {dual && <AudioPicker input={bed} backing />}
+          <label className="check">
+            <input type="checkbox" checked={lyrics} onChange={(e) => showLyrics(e.target.checked)} />
+            가이드에 한글 발음 표시
+          </label>
+          {lyrics && <LyricLanguagePicker language={language} select={select} />}
         </>
       )}
+      {mode !== 'student' && <small>가이드·반주·한글 발음은 이 기기의 곡 보관함에 자동 저장됩니다.</small>}
       {(song.youtube || (withBed && bed.youtube)) && (
         <p>
           이용 권한이 있는 공개 영상만 사용하세요. 주소는 YouTube에 전달되며 로그인·지역 제한에 따라 접근이
@@ -160,7 +173,15 @@ function Import({ s }: { s: Studio }) {
       <button
         className="primary full"
         disabled={!song.source || (withBed && !bed.source)}
-        onClick={() => song.source && s.load(song.source, mode, withBed ? bed.source : undefined)}
+        onClick={() =>
+          song.source &&
+          s.load(
+            song.source,
+            mode,
+            withBed ? bed.source : undefined,
+            canAddBed && lyrics ? language : undefined,
+          )
+        }
       >
         불러오기
         <ArrowRight />
@@ -222,7 +243,7 @@ function Profiles({ s }: { s: Studio }) {
   }
   return (
     <>
-      <p>녹음, 목표, 레슨 노트와 맞춤 음색을 수강생별로 이 기기에 저장합니다.</p>
+      <p>보관한 곡, 녹음, 목표, 레슨 노트와 맞춤 음색을 수강생별로 이 기기에 저장합니다.</p>
       {s.prefs.profiles.map((x) => (
         <button className="list-row" key={x} onClick={() => select(x)}>
           <Users />
@@ -465,12 +486,9 @@ function Mixer({ s }: { s: Studio }) {
   )
 }
 function Settings({ s }: { s: Studio }) {
-  const [devices, set] = useState<MediaDeviceInfo[]>([])
+  const [devices, set] = useState<InputDevice[]>([])
   useEffect(() => {
-    navigator.mediaDevices
-      ?.enumerateDevices()
-      .then((ds) => set(ds.filter((d) => d.kind === 'audioinput' && d.deviceId)))
-      .catch(s.error)
+    inputDevices().then(set).catch(s.error)
   }, [])
   const p = s.prefs
   return (
@@ -478,14 +496,21 @@ function Settings({ s }: { s: Studio }) {
       <label>
         마이크
         <select value={p.device} onChange={(e) => s.set({ device: e.target.value })}>
-          <option value="">시스템 기본 입력</option>
+          <option value="">{androidApp ? '자동 · 유선/USB 우선, 없으면 내장' : '시스템 기본 입력'}</option>
+          {androidApp && p.device.startsWith('android:') && !devices.some((d) => d.deviceId === p.device) && (
+            <option value={p.device}>연결되지 않은 마이크</option>
+          )}
           {devices.map((d, i) => (
             <option value={d.deviceId} key={d.deviceId}>
               {d.label || '장치 ' + (i + 1)}
             </option>
           ))}
         </select>
-        <small>마이크 권한을 허용한 후 목록이 표시됩니다.</small>
+        <small>
+          {androidApp
+            ? '블루투스 이어폰은 음악 재생에만 사용합니다. 녹음할 때는 선택한 마이크에 대고 노래하세요.'
+            : '마이크 권한을 허용한 후 목록이 표시됩니다.'}
+        </small>
       </label>
       <label>
         기준음 A4　{p.a4} Hz
@@ -556,7 +581,7 @@ function Settings({ s }: { s: Studio }) {
           }}
         >
           <Download />
-          오프라인 사용 준비<small>약 85 MB</small>
+          오프라인 사용 준비<small>약 235 MB</small>
         </button>
       )}
       <button className="primary full" onClick={() => s.open(null)}>
@@ -678,8 +703,8 @@ function Help({ s }: { s: Studio }) {
         음정계의 0 ct가 해당 음의 중심입니다. 볼륨은 기기 입력의 RMS dBFS로, 실제 공간의 음압과는 다릅니다.
       </p>
       <p>
-        마이크를 켜면 초록 점선으로 먼저 표시하고, 약 0.2초 뒤 같은 위치에 보정 결과를 실선으로 그립니다. ≈는
-        배음 간격으로 추정한 음높이입니다. 입력은 있지만 음높이가 뚜렷하지 않으면 선을 비워 둡니다.
+        마이크를 켜면 음높이를 가는 초록 실선으로 바로 표시합니다. 보정이 끝난 부분은 같은 자리에서 선이
+        굵어집니다. ≈는 배음 간격으로 추정한 음높이입니다. 음높이가 뚜렷하지 않으면 선을 비워 둡니다.
       </p>
       <h3>발성 테크닉은 추정입니다</h3>
       <p>
@@ -706,8 +731,10 @@ function Help({ s }: { s: Studio }) {
 }
 const views = {
   import: Import,
+  lyrics: Lyrics,
   training: Training,
   records: Records,
+  library: SongLibrary,
   mixer: Mixer,
   settings: Settings,
   loop: Loop,
@@ -719,11 +746,12 @@ const views = {
 }
 export function Dialog({ s }: { s: Studio }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const visible = !!s.modal && !s.stage
   useEffect(() => {
     const el = dialog.current
-    if (s.modal) el?.showModal()
+    if (visible) el?.showModal()
     else el?.close()
-  }, [s.modal])
+  }, [visible])
   const View = s.modal && views[s.modal]
   return (
     <dialog

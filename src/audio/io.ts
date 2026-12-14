@@ -1,12 +1,28 @@
-import { isTauri, invoke } from '@tauri-apps/api/core'
-import { SR, type Frame } from './core.ts'
+import { Channel, isTauri, invoke } from '@tauri-apps/api/core'
+import { SR, type Frame, type Cue, type LyricLanguage } from './core.ts'
 
 export type AudioSource = File | { videoId: string }
 
-export async function readSource(source: AudioSource, signal: AbortSignal) {
-  if (source instanceof File) return source
-  const id = source.videoId
-  if (isTauri()) return await invoke<ArrayBuffer>('youtube_audio', { id })
+export type Download = { stage: string; percent: number }
+
+export async function readYoutube(id: string, signal: AbortSignal, update: (state: Download) => void) {
+  if (isTauri()) {
+    const progress = new Channel<Download>(update)
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const cancel = () => {
+        void invoke('cancel_youtube', { token: progress.id }).catch(console.warn)
+        reject(signal.reason)
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+      invoke<ArrayBuffer>('youtube_audio', { id, progress })
+        .then(resolve, reject)
+        .finally(() => {
+          // Late native progress must not put the UI back in the download stage.
+          progress.onmessage = () => {}
+          signal.removeEventListener('abort', cancel)
+        })
+    })
+  }
   const response = await fetch('/api/youtube', { method: 'POST', headers: { 'x-video-id': id }, signal })
   if (!response.ok) throw Error((await response.text()).slice(0, 150) || 'YouTube 연결을 확인하세요.')
   if (response.headers.get('content-type')?.includes('text/html'))
@@ -44,7 +60,11 @@ export async function mono(data: ArrayBuffer | File, signal: AbortSignal) {
   if (right) for (let i = 0; i < left.length; i++) left[i] = 0.5 * (left[i] + right[i])
   return left
 }
-export type Status = { stage: string; progress: number }
+export type Status = {
+  stage: string
+  progress: number
+  downloads?: (Download & { name: string })[]
+}
 export function analyze(
   left: Float32Array,
   right: Float32Array | undefined,
@@ -56,8 +76,64 @@ export function analyze(
   quick = false,
   adjust?: { tempo: number; key: number; bed?: Float32Array },
 ) {
-  return new Promise<{ guide: Float32Array; backing?: Float32Array; frames: Frame[] }>((ok, fail) => {
-    const worker = new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' })
+  return runWorker<{ guide: Float32Array; backing?: Float32Array; frames: Frame[] }>(
+    new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
+    signal,
+    progress,
+    (worker) =>
+      worker.postMessage(
+        { split, left, right, gate, quick, ...adjust },
+        right ? [left.buffer, right.buffer] : [left.buffer],
+      ),
+    warn,
+  )
+}
+export function adjustBacking(
+  samples: Float32Array,
+  tempo: number,
+  key: number,
+  signal: AbortSignal,
+  progress: (state: Status) => void,
+) {
+  return runWorker<{ backing: Float32Array }>(
+    new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
+    signal,
+    progress,
+    (worker) => worker.postMessage({ backingOnly: samples, tempo, key }),
+  )
+}
+export async function recognizeLyrics(
+  guide: Float32Array,
+  language: LyricLanguage,
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+) {
+  const duration = guide.length / SR
+  const { cues } = await runWorker<{ cues: Cue[] }>(
+    new Worker(new URL('./lyrics.worker.ts', import.meta.url), { type: 'module' }),
+    signal,
+    progress,
+    (worker, start) => {
+      progress({ stage: '가이드 한글 발음 분석', progress: start / duration })
+      const end = Math.min(start + 12, duration)
+      const first = (start - 1) * SR,
+        last = Math.round((end + 1) * SR)
+      const samples = new Float32Array(last - first)
+      samples.set(guide.subarray(Math.max(0, first), last), Math.max(0, -first))
+      worker.postMessage({ samples, start, end, duration, language }, [samples.buffer])
+    },
+  )
+  if (!cues.length) throw Error('가이드에서 발음을 찾지 못했습니다. 발음 설정에서 직접 입력할 수 있어요.')
+  return { language, cues }
+}
+function runWorker<T>(
+  worker: Worker,
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+  send: (worker: Worker, start: number) => void,
+  warn?: (msg: string) => void,
+) {
+  return new Promise<T>((ok, fail) => {
     const cancel = () => {
       worker.terminate()
       fail(new DOMException('취소', 'AbortError'))
@@ -73,7 +149,8 @@ export function analyze(
     }
     worker.onmessage = ({ data }) => {
       if (data.stage) progress(data)
-      if (data.warning) warn(data.warning)
+      if (data.warning) warn?.(data.warning)
+      if (data.next != null) send(worker, data.next)
       if (data.error) {
         close()
         fail(Error(data.error))
@@ -87,10 +164,7 @@ export function analyze(
       close()
       fail(Error('분석 작업을 시작할 수 없습니다.'))
     }
-    worker.postMessage(
-      { split, left, right, gate, quick, ...adjust },
-      right ? [left.buffer, right.buffer] : [left.buffer],
-    )
+    send(worker, 0)
   })
 }
 export async function saveFile(name: string, data: Uint8Array, mime: string) {

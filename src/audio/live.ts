@@ -1,0 +1,126 @@
+import { at, SR, step, type AI, type Frame, type Track } from './core.ts'
+
+const lookahead = 11 * step
+const windowSpan = 0.32
+const inference = () => new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' })
+
+// Take the newest eligible window first. If the model came back quickly,
+// spend the interval between updates on older frames, even during a long note.
+export function takePitchBatch(pending: Frame[], end: number, pitchAt: number) {
+  const cutoff = end - lookahead
+  let stop = pending.length
+  while (stop && pending[stop - 1].t > cutoff) stop--
+  if (!stop) return
+  const elapsed = end - pitchAt
+  if (elapsed < 0.1 && pending[0].t < cutoff - windowSpan) {
+    let count = 1
+    while (count < stop && pending[count].t - pending[0].t <= windowSpan) count++
+    return pending.splice(0, count)
+  }
+  if (elapsed < 2 * step) return
+  let first = stop - 1
+  while (first && pending[stop - 1].t - pending[first - 1].t <= windowSpan) first--
+  return pending.splice(first, stop - first)
+}
+
+// Keep at most one request in flight per model. The recorded track already
+// holds the PCM, so a slow model only needs a bounded list of timestamps.
+export class LiveAnalysis {
+  private preview = new Worker(new URL('./preview.worker.ts', import.meta.url), { type: 'module' })
+  private pitch = inference()
+  private style = inference()
+  private pitchReady = false
+  private styleReady = false
+  private run = -1
+  private track!: Track
+  private pending: Frame[] = []
+  private lastStyle?: AI
+  private pitchAt = -Infinity
+  private styleAt = -Infinity
+  private end = 0
+
+  constructor(warn: (message: string) => void) {
+    this.preview.onerror = () => warn('실시간 분석 작업을 확인해 주세요.')
+    this.preview.onmessage = ({ data }) => {
+      if (data.run !== this.run) return
+      const { frames, start } = this.track
+      const point: Frame = data.frame
+      if (point.t < start || point.t <= (frames.at(-1)?.t ?? -1)) return
+      frames.push(point)
+      if (point.level >= data.gate) {
+        point.ai = this.lastStyle
+        this.pending.push(point)
+        if (this.pending.length > 256) this.pending.shift()
+        if (this.styleReady && this.end - this.styleAt >= 0.16) {
+          this.styleReady = false
+          this.styleAt = this.end
+          this.request(this.style, this.end, 0.25)
+        }
+      } else {
+        this.lastStyle = undefined
+        this.styleAt = -Infinity
+      }
+      this.correct()
+    }
+    this.pitch.onerror = () => warn('SwiftF0 보정 오류 · 파형과 배음으로 분석을 계속합니다.')
+    this.pitch.onmessage = ({ data }) => {
+      if (data.error) return warn('SwiftF0 로드 또는 보정 실패 · 파형과 배음으로 분석합니다.')
+      this.pitchReady = true
+      if (data.run === this.run) {
+        for (const point of data.refined) {
+          const match = at(this.track.frames, point.t)
+          if (match && match.t === point.t) Object.assign(match, point)
+        }
+      }
+      this.correct()
+    }
+    this.style.onerror = () => warn('음색 AI 오류 · 피치 분석은 계속됩니다.')
+    this.style.onmessage = ({ data }) => {
+      if (data.error) return warn('음색 AI를 사용할 수 없어 음향 지표만 표시합니다.')
+      this.styleReady = true
+      if (data.run === this.run && data.end === this.styleAt) this.lastStyle = data.ai
+    }
+    this.pitch.postMessage({ init: 'pitch' })
+    this.style.postMessage({ init: 'style' })
+  }
+
+  start(track: Track, run: number) {
+    // Invalidate results from the previous loop before the first new packet.
+    this.run = run
+    this.track = track
+    this.end = track.start
+    this.pending.length = 0
+    this.pitchAt = -Infinity
+    this.lastStyle = undefined
+    this.styleAt = -Infinity
+  }
+
+  capture(head: number, t: number, gate: number) {
+    this.end = t
+    const pcm = this.track.samples.slice(Math.max(0, head - Math.ceil(0.065 * SR)), head)
+    this.preview.postMessage({ pcm, run: this.run, t, gate }, [pcm.buffer])
+  }
+
+  private request(worker: Worker, end: number, duration: number, frames?: Frame[]) {
+    const head = Math.ceil((end - this.track.start) * SR)
+    const pcm = this.track.samples.slice(Math.max(0, head - Math.ceil(duration * SR)), head)
+    worker.postMessage({ pcm, end, frames, run: this.run }, [pcm.buffer])
+  }
+
+  private correct() {
+    if (!this.pitchReady) return
+    const frames = takePitchBatch(this.pending, this.end, this.pitchAt)
+    if (!frames) return
+    const last = frames[frames.length - 1].t
+    this.pitchReady = false
+    if (last + lookahead >= this.end - 0.1) this.pitchAt = this.end
+    this.request(this.pitch, last + lookahead, last - frames[0].t + 2 * lookahead + step, frames)
+  }
+
+  terminate() {
+    this.run = -1
+    this.preview.terminate()
+    this.pitch.terminate()
+    this.style.terminate()
+  }
+}

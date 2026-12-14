@@ -21,6 +21,8 @@
 #-renamesourcefileattribute SourceFile
 -keep class com.ggobp.stvorhy.VideoPlugin { *; }
 -keep class com.ggobp.stvorhy.VideoArgs { *; }
+-keep class com.ggobp.stvorhy.MicrophonePlugin { *; }
+-keep class com.ggobp.stvorhy.MicrophoneArgs { *; }
 -keep class com.yausername.youtubedl_android.** { *; }
 
 # When yt-dlp first unpacks Python, Commons Compress creates ZIP extra fields

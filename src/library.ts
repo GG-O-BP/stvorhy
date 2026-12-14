@@ -1,0 +1,126 @@
+import { SR, type Song, type Track } from './audio/core.ts'
+
+// Library entries are reusable accompaniment and guides. A take, its notes
+// and the student's audio remain private to the independent lesson history.
+export type Original = { guide: Float32Array; backing?: Float32Array }
+export type SongInfo = Pick<Song, 'name' | 'kind' | 'bedName' | 'separated' | 'lyrics'> & {
+  id: string
+  profile: string
+  updated: number
+  duration: number
+  hasGuide: boolean
+  hasBacking: boolean
+  mix: { guide: number; backing: number }
+  offset: number
+  tempo: number
+  key: number
+}
+
+type Audio = {
+  guide?: Omit<Track, 'samples'> & { samples: Blob }
+  backing?: Blob
+  original?: { guide: Blob; backing?: Blob }
+}
+
+// An independent database keeps the existing lesson schema usable across
+// upgrades. Commit the list entry and its audio in the same transaction.
+function transact<T>(
+  mode: IDBTransactionMode,
+  run: (songs: IDBObjectStore, tracks: IDBObjectStore) => () => T,
+) {
+  return new Promise<T>((resolve, reject) => {
+    const open = indexedDB.open('stvorhy-library', 1)
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore('songs', { keyPath: 'id' }).createIndex('profile', 'profile')
+      open.result.createObjectStore('tracks')
+    }
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      let tx: IDBTransaction | undefined
+      try {
+        tx = db.transaction(['songs', 'tracks'], mode)
+        const result = run(tx.objectStore('songs'), tx.objectStore('tracks'))
+        tx.oncomplete = () => resolve(result())
+        tx.onabort = () => reject(tx?.error)
+      } catch (error) {
+        tx?.abort()
+        reject(error)
+      } finally {
+        db.close()
+      }
+    }
+  })
+}
+export async function songList(profile: string) {
+  const items = await transact('readonly', (songs) => {
+    const request = songs.index('profile').getAll(profile)
+    return () => request.result as SongInfo[]
+  })
+  return items.sort((a, b) => b.updated - a.updated)
+}
+
+const blob = (samples: Float32Array) => new Blob([samples as Float32Array<ArrayBuffer>])
+const pcm = async (data: Blob) => new Float32Array(await data.arrayBuffer())
+
+export function saveSong(info: SongInfo, audio?: Pick<Song, 'guide' | 'backing'>, original?: Original) {
+  return transact('readwrite', (songs, tracks) => {
+    // Keep large PCM buffers out of the list. Editing cues, names or the
+    // mixer only updates the small record, without copying minutes of audio.
+    if (audio) {
+      const data: Audio = {
+        guide: audio.guide && { ...audio.guide, samples: blob(audio.guide.samples) },
+        backing: audio.backing && blob(audio.backing),
+        original: original && {
+          guide: blob(original.guide),
+          backing: original.backing && blob(original.backing),
+        },
+      }
+      tracks.put(data, info.id)
+      songs.put(info)
+    } else {
+      const existing = songs.getKey(info.id)
+      existing.onsuccess = () => {
+        if (existing.result != null) songs.put(info)
+        else songs.transaction.abort()
+      }
+    }
+    return () => {}
+  })
+}
+export async function readSong(id: string) {
+  const [info, audio] = await transact('readonly', (songs, tracks) => {
+    const entry = songs.get(id),
+      data = tracks.get(id)
+    return () => [entry.result as SongInfo, data.result as Audio] as const
+  })
+  if (!info || !audio || info.hasGuide !== !!audio.guide || info.hasBacking !== !!audio.backing)
+    throw Error('저장한 곡의 오디오를 찾을 수 없습니다.')
+  const song: Song = {
+    name: info.name,
+    kind: info.kind,
+    duration: info.duration,
+    bedName: info.bedName,
+    separated: info.separated,
+    lyrics: info.lyrics,
+    guide: audio.guide && { ...audio.guide, samples: await pcm(audio.guide.samples) },
+    backing: audio.backing && (await pcm(audio.backing)),
+  }
+  const original = audio.original && {
+    guide: await pcm(audio.original.guide),
+    backing: audio.original.backing && (await pcm(audio.original.backing)),
+  }
+  return { info, song, original }
+}
+export function removeSong(id: string) {
+  return transact('readwrite', (songs, tracks) => {
+    tracks.delete(id)
+    songs.delete(id)
+    return () => {}
+  })
+}
+
+export function songDuration(song: Song) {
+  // An imported student recording may be longer than the guide.
+  return (song.guide?.samples.length ?? song.backing?.length ?? 0) / SR
+}

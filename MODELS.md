@@ -4,11 +4,17 @@
 
 ## 실시간 분석
 
-1. Web Audio가 마이크의 자동 이득 조절, 잡음 억제, 반향 제거를 해제하도록 요청합니다. 기기에 따라 무시될 수 있습니다. AudioWorklet에서 1,024샘플씩 받고 미지원 환경에서 ScriptProcessor를 사용합니다. 원본 구간을 44.1 kHz 모노로 기록합니다. 입력이 끝나면 마이크 트랙을 해제합니다.
+1. 웹과 Linux에서는 Web Audio가 마이크의 자동 이득 조절, 잡음 억제, 반향 제거를 해제하도록 요청합니다. 기기에 따라 무시될 수 있습니다. AudioWorklet에서 1,024샘플씩 받고 미지원 환경에서 ScriptProcessor를 사용합니다. Android 앱은 아래의 네이티브 입력을 씁니다. 모든 환경에서 원본 구간을 44.1 kHz 모노로 기록합니다. 입력이 끝나면 마이크 트랙을 해제합니다.
 2. [Pitchy 4.1.0](https://github.com/ianprime0509/pitchy)의 McLeod 추정기로 우선 피치와 주기성을 얻습니다. RMS와 피크는 피치용 16 kHz 변환 전 50 ms 창에서 측정합니다. 64 ms 창에서 주기성이 0.8 미만이거나 피치가 범위를 벗어나면 아래의 배음 추정을 시도합니다.
-3. [SwiftF0 0.3.0](https://pypi.org/project/swift-f0/0.3.0/)의 ONNX 신경망이 16 kHz PCM을 16 ms 간격으로 처리합니다. 범위는 46.875–2,093.75 Hz입니다. 유성 점수가 0.5 이상이면 신경망 값을 사용하되, Pitchy 주기성이 0.91 이상이고 차이가 35 ct 이내면 정밀한 초기 값을 유지합니다. 실시간 그래프의 점선은 초기 추정이며 이후 176 ms의 음성과 처리 시간이 확보되면 같은 시점에 보정 결과를 실선으로 그립니다. 모델 준비 중에도 최대 64묶음의 입력과 시각을 보관합니다. 입력 감지 기준을 넘겼다면 초기 피치가 없어도 보정합니다.
+3. [SwiftF0 0.3.0](https://pypi.org/project/swift-f0/0.3.0/)의 ONNX 신경망이 16 kHz PCM을 16 ms 간격으로 처리합니다. 범위는 46.875–2,093.75 Hz입니다. 유성 점수가 0.5 이상이면 신경망 값을 사용하되, Pitchy 주기성이 0.91 이상이고 차이가 35 ct 이내면 정밀한 초기 값을 유지합니다. 초기 피치는 가는 초록 실선으로 표시합니다. 이후 176 ms의 음성과 처리 시간이 확보되면 같은 시점의 음높이를 보정하고 굵은 실선으로 표시합니다. 실시간 초기 피치, SwiftF0 보정, 음색 분석은 별도 워커에서 실행합니다. 보정을 기다리는 최대 256개 프레임 중 최근 구간부터 최대 320 ms씩 묶어 녹음 원본을 분석합니다. 모델별로 한 번에 하나의 요청만 보내고 여유가 생길 때 이전 구간도 처리합니다. 입력 감지 기준을 넘겼다면 초기 피치가 없어도 보정합니다.
 4. [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/deploy.html) 1.31.1을 별도 워커의 WASM 실행 제공자로만 호출합니다. 세션은 단일 스레드이며 WebGPU, WebGL, CUDA, 클라우드 추론을 사용하지 않습니다. 운영체제의 화면 합성은 별개입니다.
 5. 주파수 분석은 [fft.js](https://github.com/indutny/fft.js)와 Hann 창을 사용합니다. [Ngan 0.3.0](https://github.com/wrinh/ngan) 또는 지원되지 않는 WebView에서 [praat-wasm 6.4.6200](https://github.com/reynoldsnlp/praat.github.io)을 로드합니다. 양쪽 엔진 수치에는 차이가 있을 수 있으므로 재평가는 같은 엔진에서 권장합니다.
+
+### Android 마이크와 출력 경로
+
+WebView의 녹음이 끝난 뒤에도 통화용 출력 장치 지정이 남는 현상을 줄이기 위해 Android 앱의 녹음·모니터링에는 별도의 AudioRecord를 사용합니다. 녹음기에서만 [입력 장치를 선택](https://developer.android.com/reference/android/media/AudioRecord#setPreferredDevice(android.media.AudioDeviceInfo))합니다. 블루투스 마이크는 선택 대상에서 제외하고 실제 녹음 경로가 Bluetooth SCO 또는 BLE 헤드셋으로 바뀌면 입력을 종료합니다. 앱은 시스템 통화 모드나 블루투스 SCO를 설정하지 않으며 MODIFY_AUDIO_SETTINGS 권한을 요청하지 않습니다.
+
+지원 기기에서는 UNPROCESSED, 나머지는 VOICE_RECOGNITION 소스로 48 kHz 모노 PCM16을 받습니다. 20 ms 단위로 전달하고 첫 패킷 이후에는 누적 샘플 수로 시간을 정합니다. 입력 루프는 정지와 앱 전환 시, 오류 발생 시에도 녹음기를 해제합니다. 기기별 처리나 블루투스 전송 지연은 다를 수 있습니다.
 
 ### 언클린 보컬과 배음 추정
 
@@ -38,6 +44,14 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 ## 분리·재생
 
 [Deezer Spleeter](https://github.com/deezer/spleeter)의 [sherpa-onnx 2-stem FP16 변환본](https://k2-fsa.github.io/sherpa/onnx/source-separation/models.html)을 사용했습니다. 입력·출력 시간축을 128프레임으로 조정하고 노드 순서를 정리했습니다. 4,096 포인트, 1,024 샘플 홉, 양끝 16프레임을 문맥으로 남기는 방식입니다. 양 채널에서 보컬과 반주의 제곱 마스크로 보컬을 복원한 뒤 모노 원곡에서 뺀 잔차를 반주로 사용합니다. 원곡의 스테레오 이미지가 보존되지 않으며 코러스나 악기가 섞여 남을 수 있습니다. [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS)의 Stretch 모듈로 템포를 바꾸고 피치 변경 시 리샘플링합니다. [Mediabunny 1.66.7](https://mediabunny.dev/guide/media-sinks)을 영상 오디오 트랙 읽기에 사용합니다.
+
+## 가이드 한글 발음
+
+보컬 단독 또는 분리된 가이드만 16 kHz로 변환해 25 ms 창, 10 ms 간격의 80차원 로그 멜 특성을 계산합니다. 별도 워커가 12초씩 양끝 1초의 문맥을 포함해 처리하고 중앙 구간의 시각을 원래 곡 기준으로 모읍니다. 재생 속도를 바꾸면 기존 발음 시각에도 같은 배율을 적용합니다.
+
+- 일본어와 다국어는 [ZIPA small CR-CTC](https://huggingface.co/anyspeech/zipa-small-crctc-500k)의 20 ms 간격 소릿값을 CTC로 해석하고, 인접한 자음·모음과 반모음을 한글 음절로 조립합니다. 일본어 설정은 촉음·장음·무성화된 모음과 비음에 별도 규칙을 적용합니다. 언어를 자동 판별하거나 뜻을 번역하는 기능은 없습니다.
+- 한국어는 [한국어 Zipformer](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24)의 40 ms 간격 인코더 결과를 순차적으로 디코딩합니다. 한 조각에 들어 있는 한글은 다음 조각까지의 시간에 나눠 배치하며 음절 간격의 상한은 220 ms입니다.
+- 두 모델은 노래에서 틀리거나 음절 경계를 놓칠 수 있습니다. 가이드에 남은 악기음, 화음, 발음 변화와 고음에서는 직접 수정이 필요할 수 있습니다. 분석을 켜면 해당 언어의 모델만 메모리에 불러옵니다.
 
 ## 측정 결과와 한계
 
@@ -73,5 +87,7 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 2. [Vibrato 체크포인트와 model.py](https://huggingface.co/Vibrato-ai/vibrato-v2/tree/7ff6155159c75215f1bd6d2bccf09f940c9b5445) 및 [Spleeter 압축 파일](https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/sherpa-onnx-spleeter-2stems-fp16.tar.bz2)을 가져옵니다. 압축을 푼 폴더와 vibrato-v2_2.pt, model.py가 함께 있는 경로에서 프로젝트의 tools/convert.py를 실행합니다.
 3. EMVD 변환본의 3개 훈련 파일을 순서대로 0.parquet, 1.parquet, 2.parquet로 두고 그 폴더에서 프로젝트의 tools/train.py를 실행합니다. 사용한 환경은 Python 3.13, CPU PyTorch 2.15.0, ONNX 1.23.2, NumPy 2.5.5, SciPy 1.18.1, PyArrow 26.0.1, SoundFile 0.14.0입니다. 라이브러리와 하드웨어에 따라 다시 만든 가중치와 수치가 달라질 수 있습니다.
 4. YouTube는 [yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12)의 Unix zipapp을 vendor/yt-dlp로 포함합니다. Android는 [youtubedl-android](https://github.com/yausername/youtubedl-android)의 런타임을 사용합니다. 교체할 때 원본 해시를 확인하고 데스크톱 캐시의 버전 이름도 함께 수정합니다.
+5. [ZIPA 배포본](https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/dfe87c97662606fa6db90ad06f627d4363314744)의 model.int8.onnx와 tokens.txt를 public/models/zipa.onnx와 zipa.txt로 복사합니다.
+6. [한국어 Zipformer 배포본](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4)의 encoder, decoder, joiner로 시작하는 *-epoch-99-avg-1.int8.onnx 세 파일과 tokens.txt를 public/models의 ko-encoder.onnx, ko-decoder.onnx, ko-joiner.onnx와 ko.txt로 복사합니다.
 
 소스와 라이선스 파일을 보존하세요. 외부 재배포 전에는 GPL 등 각 구성요소의 소스 제공 조건과 음원 이용 조건을 검토하세요.

@@ -7,19 +7,12 @@ const send = (msg: object, transfer: ArrayBufferLike[] = []) =>
   self.postMessage(msg, { transfer: transfer as ArrayBuffer[] })
 let last: AI | undefined, ai: Awaited<ReturnType<typeof classifier>> | undefined
 let neural: Awaited<ReturnType<typeof swift>> | undefined
-let init = false,
-  pitchFailed = false
 const state = new PitchState()
 async function initAI() {
-  if (init) return
-  init = true
   try {
     neural = await swift()
-    void runPitch()
   } catch (e) {
     console.warn(e)
-    pitchFailed = true
-    batches.length = pending.length = 0
     send({ warning: 'SwiftF0 로드 실패 · 파형과 배음으로 분석합니다.' })
   }
   try {
@@ -30,101 +23,15 @@ async function initAI() {
   }
 }
 
-const liveHistory: Frame[] = []
-const pending: Frame[] = []
-const batches: { input: Float32Array; end: number; frames: Frame[]; run: number }[] = []
-let run = -1,
-  pitchAt = -Infinity,
-  styleAt = -Infinity
-let pitching = false,
-  styling = false
-
-// Save the audio together with its timestamps while the model is loading or
-// busy. Waiting until inference is idle loses frames from the rolling window.
-function queuePitch(pcm: Float32Array, rate: number, end: number) {
-  if (pitchFailed || end - pitchAt < 4 * step) return
-  // A discontinuous audio clock can leave stale points outside the PCM.
-  while (pending.length && pending[0].t < end - 21 * step) pending.shift()
-  let count = 0
-  while (count < pending.length && pending[count].t <= end - 11 * step) count++
-  if (!count) return
-  pitchAt = end
-  const frames = pending.splice(0, count)
-  const input = sample16(pcm, rate, pcm.length - 16 * step * rate, new Float32Array(32 * 256))
-  // Bound the backlog to 2 MiB even on a stalled device.
-  if (batches.length === 64) batches.shift()
-  batches.push({ input, end, frames, run })
-  void runPitch()
-}
-
-async function runPitch() {
-  if (!neural || pitching) return
-  pitching = true
-  try {
-    while (batches.length) {
-      const batch = batches.shift()!
-      const { pitch, confidence } = await neural(batch.input)
-      if (batch.run !== run) continue
-      for (const f of batch.frames) {
-        const i = Math.round(32 + (f.t - batch.end) / step)
-        refine(f, pitch[i], confidence[i])
-      }
-      send({ refined: batch.frames, run })
-    }
-  } catch (e) {
-    console.warn(e)
-    pitchFailed = true
-    batches.length = pending.length = 0
-    send({ warning: 'SwiftF0 보정 오류 · 파형과 배음으로 분석을 계속합니다.' })
-  } finally {
-    pitching = false
-  }
-}
-
-async function liveStyle(pcm: Float32Array, rate: number, end: number) {
-  if (!ai || styling || end - styleAt < 0.16) return
-  styleAt = end
-  styling = true
-  try {
-    const result = await ai(sample16(pcm, rate, pcm.length - 0.125 * rate, new Float32Array(4000)))
-    if (styleAt === end) last = result
-  } catch (e) {
-    console.warn(e)
-    ai = undefined
-    send({ warning: '음색 AI 오류 · 피치 분석은 계속됩니다.' })
-  } finally {
-    styling = false
-  }
-}
-
 self.onmessage = async ({ data }) => {
   try {
-    if (data.live) {
-      void initAI()
-      const { pcm, rate, t, gate } = data
-      if (data.run !== run) {
-        run = data.run
-        liveHistory.length = pending.length = batches.length = 0
-        pitchAt = styleAt = state.time = -Infinity
-        last = undefined
-      }
-      const x = frame(pcm, rate, pcm.length - 0.032 * rate, t - 0.032, gate, state)
-      if (x.level < gate) {
-        last = undefined
-        styleAt = -Infinity
-      } else {
-        x.ai = last
-        if (!pitchFailed) pending.push(x)
-      }
-      liveHistory.push(x)
-      if (liveHistory.length > 48) liveHistory.shift()
-      x.vibrato = vibrato(liveHistory)
-      send({ frame: x, run })
-      queuePitch(pcm, rate, t)
-      if (x.level >= gate) void liveStyle(pcm, rate, t)
+    const { split, right, gate, quick, tempo, key } = data
+    if (data.backingOnly) {
+      send({ stage: '반주 속도와 키 조정', progress: 0 })
+      const backing = stretch(data.backingOnly, tempo, key)
+      send({ done: true, backing }, [backing.buffer])
       return
     }
-    const { split, right, gate, quick, tempo, key } = data
     let guide: Float32Array = data.left,
       backing: Float32Array | undefined
     if (tempo) {

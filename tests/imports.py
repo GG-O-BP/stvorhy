@@ -68,6 +68,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     print("MP4", p.locator(".hz").inner_text())
     assert abs(float(p.locator(".hz").inner_text().split()[0]) - 440) < 1
     load(song, "split")
+    # Use the stored separated tracks for the rest of this offline test.
+    p.reload()
+    button("곡 보관함").click()
+    saved = p.locator(".saved-song").filter(has_text=song.stem)
+    expect(saved).to_contain_text("가이드 · 반주")
+    saved.get_by_role("button", name="열기").click()
+    expect(p.locator(".now strong")).to_have_text(song.stem)
     title("녹음 시작").click()
     expect(p.locator(".note")).to_have_text("A4")
     p.wait_for_timeout(1800)

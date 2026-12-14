@@ -116,9 +116,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     title("닫기").click()
     button("전문가").click()
     p.locator(".sonogram canvas").last.click(position={"x": 190, "y": 65})
-    expect(p.locator("table tbody tr").first.locator("td").last).to_have_text(
-        re.compile(r"^(439[.]\d|440[.]\d)$")
-    )
+    student_pitch = p.locator("table tbody tr").first.locator("td").last
+    a4 = re.compile(r"^(439[.]\d|440[.]\d)$")
+    expect(student_pitch).to_have_text(a4)
     expect(p.locator("table tbody tr").nth(2).locator("td").last).not_to_have_text("—")
     print("acoustics", p.locator("table").inner_text().replace("\n", " "))
     assert "—" not in p.locator("table tbody tr").nth(2).inner_text()
@@ -139,6 +139,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.wait_for_timeout(1580)
     assert 0.25 <= float(p.locator(".timeline input").input_value()) <= 1.35
     title("일시 정지").click()
+    title("마이크 모니터링").click()
+    position = "Number(document.querySelector('.timeline input').value)"
+    for _ in range(2):
+        p.wait_for_function(position + " < 0.65")
+        p.wait_for_function(position + " > 0.9")
+        expect(student_pitch).to_have_text(a4)
+    button("모니터 중지").click()
     button("구간 확대").click()
     expect(p.locator(".loopbar")).to_be_visible()
     title("반복 해제").click()
@@ -164,15 +171,49 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.set_viewport_size({"width": 390, "height": 844})
     videos = {"aqz-KE-bpKQ": "guide.wav", "ac7KhViaVqc": "piano.wav"}
     requests = []
+    pending = []
 
     def youtube(route):
         video_id = route.request.headers["x-video-id"]
+        if video_id.startswith("_"):
+            pending.append(route)
+            return
         requests.append(video_id)
         route.fulfill(path=d / videos[video_id], content_type="application/octet-stream")
 
     p.route("**/api/youtube", youtube)
     song = p.get_by_role("group", name="곡", exact=True)
     bed = p.get_by_role("group", name="별도 반주")
+    # Hold both requests to verify that neither track blocks the other.
+    button("곡 불러오기").click()
+    song.get_by_text("YouTube").click()
+    first = "https://youtu.be/_1234567890?si=abc"
+    second = "https://youtu.be/_9876543210?si=def"
+    p.get_by_label("곡 YouTube 주소").fill(first)
+    p.get_by_text("별도 반주 파일 사용").click()
+    bed.get_by_text("YouTube").click()
+    p.get_by_label("반주 YouTube 주소").fill(second)
+    button("불러오기").click()
+    expect(p.locator(".transfer")).to_have_count(2)
+    expect(p.locator(".loading small")).to_contain_text(re.compile(r"00:0[1-9] 경과"))
+    assert len(pending) == 2
+    button("취소").click()
+    expect(p.get_by_label("곡 YouTube 주소")).to_have_value(first)
+    expect(p.get_by_label("반주 YouTube 주소")).to_have_value(second)
+    for route in pending:
+        route.abort()
+    pending.clear()
+    button("불러오기").click()
+    expect(p.locator(".loading small")).to_contain_text(re.compile(r"00:0[1-9] 경과"))
+    for route in pending:
+        if route.request.headers["x-video-id"] == "_9876543210":
+            route.fulfill(status=422, body="영상 확인 실패")
+        else:
+            route.fulfill(path=d / "guide.wav", content_type="application/octet-stream")
+    expect(p.locator(".inline-message")).to_contain_text("반주 · 영상 확인 실패")
+    expect(p.get_by_label("곡 YouTube 주소")).to_have_value(first)
+    expect(p.get_by_label("반주 YouTube 주소")).to_have_value(second)
+    title("닫기").click()
     for mode in ("solo", "split"):
         requests.clear()
         button("곡 불러오기").click()
@@ -193,7 +234,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         url.fill("https://music.youtube.com/watch?v=ac7KhViaVqc")
         button("불러오기").click()
         expect(p.locator(".overlay")).to_have_count(0)
-        assert requests == (["ac7KhViaVqc"] if mode == "solo" else list(videos))
+        assert sorted(requests) == (["ac7KhViaVqc"] if mode == "solo" else sorted(videos))
+        # Reopen the most recent import without fetching either video again.
+        p.reload()
+        button("곡 보관함").click()
+        p.locator(".saved-song").first.get_by_role("button", name="열기").click()
+        expect(p.locator(".now small")).to_contain_text("보관됨")
+        assert sorted(requests) == (["ac7KhViaVqc"] if mode == "solo" else sorted(videos))
         title("트랙 믹서").click()
         expect(p.locator("dialog")).to_contain_text("YouTube 반주")
         title("닫기").click()

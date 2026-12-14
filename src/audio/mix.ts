@@ -12,6 +12,7 @@ export function resample(x: Float32Array, from: number, to: number) {
   return out
 }
 export function stretch(x: Float32Array, tempo: number, semitones: number) {
+  if (tempo === 1 && semitones === 0) return x
   const pitch = 2 ** (semitones / 12)
   const effect = new Stretch({ sampleRate: SR, createBuffers: true })
   effect.tempo = tempo / pitch

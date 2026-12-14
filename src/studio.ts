@@ -1,11 +1,35 @@
-import { at, clamp, SR, type Segment, type Song, type Track, type Example } from './audio/core.ts'
+import {
+  at,
+  clamp,
+  SR,
+  type Segment,
+  type Song,
+  type Track,
+  type Example,
+  type LyricLanguage,
+} from './audio/core.ts'
 import { exercise } from './audio/exercises.ts'
-import { analyze, decode, mono, readSource, type AudioSource, type Status } from './audio/io.ts'
+import {
+  adjustBacking,
+  analyze,
+  decode,
+  mono,
+  readYoutube,
+  recognizeLyrics,
+  type AudioSource,
+  type Download,
+  type Status,
+} from './audio/io.ts'
+import { LiveAnalysis } from './audio/live.ts'
+import { androidApp, AndroidInput } from './audio/android.ts'
 import { mix, wave } from './audio/mix.ts'
+import { readSong, removeSong, saveSong, songDuration, type Original, type SongInfo } from './library.ts'
 import { list, read, persist, annotate, score, remove, type Note, type Summary } from './history.ts'
 
 export type Modal =
   | 'import'
+  | 'lyrics'
+  | 'library'
   | 'training'
   | 'records'
   | 'settings'
@@ -57,12 +81,14 @@ export class Studio {
   }
   modal: Modal = null
   song: Song = exercise(0, 60, 84, 1, true)
-  raw?: Song
+  raw?: Original
+  library?: { id: string; state: 'saving' | 'saved' | 'failed' }
   mode?: Mode
   audition?: Audition
   time = 7.25
   zoom = window.innerWidth < 600 ? 7 : 14
   focus = false
+  showLyrics = true
   expert = false
   prefs = preference('studio-v1', defaults)
   mix: Record<Mix, number> = { guide: 0.55, backing: 0.85, student: 1 }
@@ -86,10 +112,11 @@ export class Studio {
   countIn = 0
   ctx?: AudioContext
   stream?: MediaStream
+  private androidInput?: AndroidInput
   source?: MediaStreamAudioSourceNode
   input?: AudioWorkletNode | ScriptProcessorNode
   workletLoaded = false
-  live?: Worker
+  live?: LiveAnalysis
   anchor = 0
   start = 0
   end = 0
@@ -109,6 +136,8 @@ export class Studio {
       void this.ctx?.suspend()
     })
     document.addEventListener('visibilitychange', () => {
+      // Android also hides the WebView while asking for microphone permission.
+      if (document.hidden && this.liveOn && this.androidInput) this.stop()
       if (this.mode && document.visibilityState === 'visible') void this.lock()
     })
   }
@@ -130,6 +159,7 @@ export class Studio {
     }
   }
   open = (m: Modal) => {
+    if (this.modal === 'mixer' && this.library && m !== 'mixer') void this.keepSong()
     this.modal = m
     this.emit()
   }
@@ -205,8 +235,10 @@ export class Studio {
     this.offset = 0
     this.viewStart = undefined
     this.song = song
+    this.library = undefined
+    this.showLyrics = true
     this.time = 0
-    this.zoom = window.innerWidth < 600 ? 7 : 14
+    this.zoom = song.lyrics ? (window.innerWidth < 600 ? 4 : 8) : window.innerWidth < 600 ? 7 : 14
     this.raw = undefined
     this.mix = { guide: song.guide ? (song.student ? 0 : 0.65) : 0, backing: 0.85, student: 1 }
     this.open(null)
@@ -216,11 +248,17 @@ export class Studio {
     this.stop()
     const controller = (this.abort = new AbortController())
     this.stage = { stage, progress: 0 }
-    this.open(null)
+    // Keep the import form mounted while busy so a retry retains both inputs.
+    if (this.modal === 'import') this.emit()
+    else this.open(null)
     try {
       await job(controller.signal)
+      if (this.modal === 'import' && !controller.signal.aborted) this.open(null)
     } catch (e) {
-      if (!controller.signal.aborted) this.error(e)
+      if (!controller.signal.aborted) {
+        controller.abort()
+        this.error(e)
+      }
     } finally {
       this.stage = undefined
       this.abort = undefined
@@ -231,21 +269,52 @@ export class Studio {
     this.stage = status
     this.emit()
   }
-  async load(source: AudioSource, mode: 'split' | 'solo' | 'student' | 'bed', bed?: AudioSource) {
+  async load(
+    source: AudioSource,
+    mode: 'split' | 'solo' | 'student' | 'bed',
+    bed?: AudioSource,
+    language?: LyricLanguage,
+  ) {
     const file = source instanceof File ? source : undefined
     await this.task(
       async (signal) => {
-        const data = await readSource(source, signal)
+        const downloads: (Download & { name: string })[] = []
+        const fetchTrack = async (input: AudioSource, name: string) => {
+          if (input instanceof File) return input
+          const item = { name, stage: '연결 중', percent: 0 }
+          downloads.push(item)
+          const update = (state: Download) => {
+            if (signal.aborted) return
+            Object.assign(item, state)
+            this.progress({ stage: 'YouTube 오디오 가져오기', progress: 0, downloads })
+          }
+          update(item)
+          try {
+            const bytes = await readYoutube(input.videoId, signal, update)
+            update({ stage: '완료', percent: 100 })
+            return bytes
+          } catch (e) {
+            throw Error(name + ' · ' + (e instanceof Error ? e.message : String(e)))
+          }
+        }
+        const [data, bedData] = await Promise.all([
+          fetchTrack(source, mode === 'bed' ? '반주' : mode === 'student' ? '수강생' : '원곡'),
+          bed && fetchTrack(bed, '반주'),
+        ])
         signal.throwIfAborted()
+        this.progress({ stage: '오디오 디코딩', progress: 0 })
         if (mode === 'bed') {
           const backing = await mono(data, signal)
           if (signal.aborted) return
           const name = backingName(source)
-          if (this.song.guide) {
-            this.song.backing = backing
+          if (this.song.guide && !this.demo) {
+            const adjusted =
+              this.raw && (await adjustBacking(backing, this.tempo, this.key, signal, this.progress))
+            signal.throwIfAborted()
+            this.song.backing = adjusted?.backing ?? backing
             this.song.bedName = name
             this.song.separated = false
-            this.raw = undefined
+            if (this.raw) this.raw.backing = backing
             this.offset = 0
           } else
             this.reset({
@@ -255,18 +324,8 @@ export class Studio {
               backing,
               bedName: name,
             })
+          await this.keepSong(true)
           return
-        }
-        // Check both downloads before starting the expensive vocal analysis.
-        let bedData: File | ArrayBuffer | undefined
-        if (bed) {
-          this.progress({
-            stage: bed instanceof File ? '반주 파일 읽기' : 'YouTube 반주 가져오기',
-            progress: 0,
-          })
-          bedData = await readSource(bed, signal)
-          signal.throwIfAborted()
-          this.progress({ stage: '오디오 디코딩', progress: 0 })
         }
         const { left, right } = await decode(data, signal)
         const result = await analyze(
@@ -295,23 +354,51 @@ export class Studio {
         }
         if (bedData) this.progress({ stage: '반주 준비', progress: 0 })
         const backing = bedData ? await mono(bedData, signal) : result.backing
+        let lyrics: Song['lyrics']
+        let warning = ''
+        if (language) {
+          try {
+            lyrics = await recognizeLyrics(track.samples, language, signal, this.progress)
+          } catch (e) {
+            warning = e instanceof Error ? e.message : String(e)
+          }
+        }
         if (signal.aborted) return
         this.reset({
           name: file?.name.replace(/\.[^.]+$/, '') ?? 'YouTube 보컬',
           kind: file ? '내 파일' : 'YouTube',
           duration: result.guide.length / SR,
           guide: track,
+          lyrics,
           backing,
           separated: mode === 'split' && !bed,
           bedName: bed ? backingName(bed) : backing ? '분리한 반주' : undefined,
         })
         if (backing) {
           this.mix.guide = 0
-          this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')
+          if (!warning) this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')
         }
+        if (warning) this.notify(warning)
+        await this.keepSong(true)
       },
       file ? '파일 읽기' : mode === 'bed' ? 'YouTube 반주 가져오기' : 'YouTube 오디오 가져오기',
     )
+  }
+  async updateLyrics(lyrics: Song['lyrics']) {
+    if (!this.song.lyrics && lyrics) this.zoom = Math.min(this.zoom, window.innerWidth < 600 ? 4 : 8)
+    this.song.lyrics = lyrics
+    this.showLyrics = true
+    this.open(null)
+    if (this.library) await this.keepSong()
+    if (this.current) await this.save(true)
+  }
+  async transcribe(language: LyricLanguage) {
+    const guide = this.song.guide
+    if (!guide || this.liveOn) return
+    await this.task(async (signal) => {
+      const lyrics = await recognizeLyrics(guide.samples, language, signal, this.progress)
+      if (!signal.aborted) await this.updateLyrics(lyrics)
+    }, '한글 발음 준비')
   }
   async reanalyze() {
     const track = this.song.student
@@ -334,11 +421,9 @@ export class Studio {
   async change(tempo: number, key: number) {
     if (!this.song.guide) return
     await this.task(async (signal) => {
-      this.raw ??= { ...this.song, student: undefined }
-      const raw = this.raw,
-        guide = raw.guide!
+      const raw = this.raw ?? { guide: this.song.guide!.samples, backing: this.song.backing }
       const result = await analyze(
-        guide.samples.slice(),
+        raw.guide.slice(),
         undefined,
         false,
         this.prefs.gate,
@@ -351,8 +436,14 @@ export class Studio {
       const factor = this.tempo / tempo
       this.notes = this.notes.map((note) => ({ ...note, t: note.t * factor }))
       this.offset *= factor
+      this.raw = tempo === 1 && key === 0 ? undefined : raw
       this.song = {
-        ...raw,
+        ...this.song,
+        student: undefined,
+        lyrics: this.song.lyrics && {
+          ...this.song.lyrics,
+          cues: this.song.lyrics.cues.map((cue) => ({ ...cue, t: cue.t * factor })),
+        },
         guide: { samples: result.guide, frames: result.frames, start: 0 },
         backing: result.backing,
         duration: result.guide.length / SR,
@@ -365,6 +456,7 @@ export class Studio {
       this.activeLoop = false
       this.loop = undefined
       this.viewStart = undefined
+      if (this.library) await this.keepSong(true)
     }, '재생 준비')
   }
   setLoop(pair?: Segment, zoom = false) {
@@ -424,6 +516,15 @@ export class Studio {
   }
   async microphone() {
     const ctx = this.ctx!
+    if (androidApp) {
+      const input = (this.androidInput = new AndroidInput())
+      await input.open(ctx, this.prefs.device, this.capture.bind(this), (message) => {
+        this.stop()
+        if (message) this.notify(message)
+      })
+      this.live = new LiveAnalysis(this.notify)
+      return
+    }
     if (!navigator.mediaDevices?.getUserMedia)
       throw Error('마이크를 사용하려면 앱, HTTPS 또는 localhost에서 접속하세요.')
     const deviceId = this.prefs.device ? { exact: this.prefs.device } : undefined
@@ -441,22 +542,7 @@ export class Studio {
       this.stop()
       this.notify('마이크 연결이 종료됐습니다.')
     }
-    const worker = (this.live = new Worker(new URL('./audio/analyze.worker.ts', import.meta.url), {
-      type: 'module',
-    }))
-    worker.onerror = () => this.notify('실시간 분석 작업을 확인해 주세요.')
-    worker.onmessage = ({ data }) => {
-      if (!this.liveOn || worker !== this.live) return
-      if (data.run != null && data.run !== this.anchor) return
-      const frames = this.song.student!.frames
-      if (data.warning) this.notify(data.warning)
-      if (data.frame && data.frame.t >= this.start && data.frame.t > (frames.at(-1)?.t ?? -1))
-        frames.push(data.frame)
-      for (const point of data.refined ?? []) {
-        const match = at(frames, point.t)
-        if (match && match.t === point.t) Object.assign(match, point)
-      }
-    }
+    this.live = new LiveAnalysis(this.notify)
     try {
       if (!this.workletLoaded) {
         await ctx.audioWorklet.addModule('/input.js')
@@ -471,9 +557,8 @@ export class Studio {
     source.connect(this.input)
     this.input.connect(ctx.destination)
   }
-  capture(pcm: Float32Array, end: number) {
+  capture(pcm: Float32Array, end: number, rate = this.ctx!.sampleRate) {
     if (!this.liveOn || !this.song.student) return
-    const rate = this.ctx!.sampleRate
     const delay = this.inputDelay
     const t = end - this.anchor - delay
     if (t <= 0 || t - pcm.length / rate >= this.end - this.start) return
@@ -495,11 +580,7 @@ export class Studio {
     }
     this.lastSample = pcm[pcm.length - 1]
     this.head = finish
-    const chunk = track.samples.slice(Math.max(0, finish - Math.ceil(0.52 * SR)), finish)
-    this.live!.postMessage(
-      { live: true, run: this.anchor, pcm: chunk, rate: SR, t: t + this.start, gate: this.prefs.gate },
-      [chunk.buffer],
-    )
+    this.live!.capture(finish, t + this.start, this.prefs.gate)
   }
   async begin(mode: Mode) {
     this.waiting = true
@@ -556,6 +637,7 @@ export class Studio {
       this.free && this.liveOn ? Infinity : this.activeLoop && this.loop ? this.loop[1] : this.duration
     this.nextClick = ctx.currentTime + 0.035
     this.anchor = this.nextClick + (count * 60) / this.prefs.bpm
+    if (this.liveOn) this.live!.start(this.song.student!, this.anchor)
     const add = (data: Float32Array | undefined, name: Mix, start = 0, volume = this.mix[name]) => {
       if (!data) return
       const pos = this.start - start
@@ -654,6 +736,9 @@ export class Studio {
     this.source = undefined
     this.stream?.getTracks().forEach((t) => t.stop())
     this.stream = undefined
+    this.androidInput?.close()
+    this.androidInput = undefined
+    if (androidApp && this.ctx?.state === 'running') void this.ctx.suspend()
     this.live?.terminate()
     this.live = undefined
     if (this.wake) {
@@ -673,6 +758,73 @@ export class Studio {
         void this.save()
       }
     }
+    this.emit()
+  }
+  get canSaveSong() {
+    return !this.demo && !!(this.song.guide || this.song.backing)
+  }
+  async keepSong(audio = false) {
+    if (!this.canSaveSong) return
+    const previous = this.library
+    const entry = { id: previous?.id ?? crypto.randomUUID(), state: 'saving' } as const
+    this.library = entry
+    if (this.stage) this.progress({ stage: '곡 보관함에 저장 중', progress: 0 })
+    else this.emit()
+    try {
+      const song = this.song
+      await saveSong(
+        {
+          id: entry.id,
+          profile: this.prefs.profile,
+          updated: Date.now(),
+          name: song.name,
+          kind: song.kind,
+          duration: songDuration(song),
+          hasGuide: !!song.guide,
+          hasBacking: !!song.backing,
+          bedName: song.bedName,
+          separated: song.separated,
+          lyrics: song.lyrics,
+          mix: { guide: this.mix.guide, backing: this.mix.backing },
+          offset: this.offset,
+          tempo: this.tempo,
+          key: this.key,
+        },
+        audio || previous?.state !== 'saved' ? song : undefined,
+        this.raw,
+      )
+      if (this.library === entry) {
+        this.library = { id: entry.id, state: 'saved' }
+        this.emit()
+      }
+    } catch {
+      if (this.library === entry) {
+        this.library = { id: entry.id, state: 'failed' }
+        this.notify('곡을 저장하지 못했습니다. 저장 공간과 권한을 확인한 뒤 곡 보관함에서 다시 저장하세요.')
+      }
+    }
+  }
+  async loadSong(id: string) {
+    await this.task(async (signal) => {
+      const { info, song, original } = await readSong(id)
+      if (signal.aborted || info.profile !== this.prefs.profile) return
+      this.reset(song)
+      this.library = { id, state: 'saved' }
+      this.raw = original
+      Object.assign(this.mix, info.mix)
+      this.offset = info.offset
+      this.tempo = info.tempo
+      this.key = info.key
+    }, '저장한 곡 열기')
+  }
+  async renameSong(info: SongInfo, name: string) {
+    await saveSong({ ...info, name, updated: Date.now() })
+    if (this.library?.id === info.id) this.song.name = name
+    this.emit()
+  }
+  async deleteSong(id: string) {
+    await removeSong(id)
+    if (this.library?.id === id) this.library = undefined
     this.emit()
   }
   async save(update = false) {

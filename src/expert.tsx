@@ -17,6 +17,7 @@ import {
 import { spectrum } from './audio/fft.ts'
 import type { Acoustics } from './audio/acoustics.ts'
 import { mint, purple, pointer, useCanvas, canvas2d, Zoom } from './graphs'
+import { drawLyrics, LyricBar } from './lyrics'
 const palettes = {
   선셋: ['080e24', '241a51', '6e267c', 'c34268', 'f77f4a', 'ffd578', 'ffffec'],
   오션: ['08121e', '0c2e49', '115981', '039aa2', '30dfb1', 'c8ffbb', 'fffbdb'],
@@ -217,6 +218,7 @@ function Spectro({
       c.fillStyle = '#fff'
       c.fillRect(x(s.time), 0, 1.5, gh)
     }
+    if (track && track === s.song.guide) drawLyrics(c, s, x, y, 0, gh, true)
   })
   const f = at(track?.frames, s.time)
   return (
@@ -595,7 +597,7 @@ export function Expert({ s }: { s: Studio }) {
         )}
         <small>
           {s.liveOn
-            ? '실시간 피치는 즉시 표시하고 SwiftF0가 약 0.2초 뒤 보정합니다.'
+            ? '실시간 피치는 먼저 표시하고 SwiftF0 분석이 끝난 구간부터 보정합니다.'
             : s.activeLoop
               ? '같은 구간을 처음부터 비교합니다.'
               : '그래프를 드래그하면 같은 구간을 반복해 들을 수 있어요.'}
@@ -603,6 +605,7 @@ export function Expert({ s }: { s: Studio }) {
       </div>
       <div className="lab-grid">
         <div className="field">
+          {!s.comparison && <LyricBar s={s} />}
           <Spectro s={s} track={a} name={s.comparison ? '이전 녹음' : '가이드'} cfg={cfg} />
           <Spectro s={s} track={b} name="수강생" cfg={cfg} live={s.liveOn} />
           <div className="strip-key row">

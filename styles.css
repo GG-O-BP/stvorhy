@@ -1001,6 +1001,15 @@ label.check,
   width: 34px;
   height: 34px;
 }
+.loading .transfer {
+  width: 100%;
+  font-size: 14px;
+}
+.loading .transfer span,
+.loading small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 progress {
   width: 100%;
   height: 8px;
@@ -1442,8 +1451,8 @@ progress {
     grid-row: 2;
     grid-column: 1/-1;
     margin: 0;
-    justify-content: flex-start;
-    gap: 30px;
+    justify-content: space-between;
+    gap: 6px;
   }
   nav svg {
     width: 17px;
@@ -1873,5 +1882,99 @@ progress {
   }
   .strip-key {
     gap: 5px 9px;
+  }
+}
+
+.lyric-picker .tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 8px;
+}
+.lyric-bar {
+  color: #644bb6;
+  min-width: 0;
+  padding: 0 16px;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  background: #faf9ff;
+}
+.lyric-bar button {
+  height: 38px;
+  gap: 4px;
+  font-size: 13px;
+}
+.lyric-bar svg {
+  width: 16px;
+}
+.lyric-bar [aria-pressed='false'] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.lyric-bar .edit-lyrics {
+  margin-left: auto;
+}
+.phrase {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 580;
+  font-size: clamp(13px, 3.2vw, 16px);
+}
+.phrase .pause {
+  margin-left: 0.5em;
+}
+.phrase [aria-current='true'] {
+  color: white;
+  background: #6246c4;
+  border-radius: 4px;
+  padding: 2px;
+}
+.cue-list {
+  display: grid;
+  gap: 6px;
+}
+.cue-list input:first-child {
+  flex: 0 0 105px;
+}
+@media (max-width: 480px) {
+  .lyric-bar {
+    padding: 0 9px;
+  }
+  .lyric-bar .edit-lyrics svg {
+    display: none;
+  }
+}
+
+.saved-song > small {
+  display: block;
+  margin: 0 0 12px;
+}
+.saved-song strong {
+  font-size: 17px;
+}
+.saved-song p {
+  margin: 6px 0;
+}
+.current-song {
+  background: var(--soft);
+  color: var(--teal);
+  font-weight: 650;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.saved-song .delete {
+  min-width: 36px;
+  height: 36px;
+}
+@media (min-width: 741px) and (max-width: 830px), (max-width: 370px) {
+  nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  nav button {
+    font-size: 13px;
+    gap: 4px;
   }
 }

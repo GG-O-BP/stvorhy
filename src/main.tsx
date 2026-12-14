@@ -1,9 +1,10 @@
-import { useSyncExternalStore, useEffect, useMemo } from 'react'
+import { useSyncExternalStore, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AudioLines,
   Dumbbell,
   Library,
+  FolderOpen,
   Settings,
   ChevronDown,
   Upload,
@@ -56,6 +57,9 @@ function Header() {
           <button disabled={s.liveOn} onClick={() => s.open('training')}>
             <Dumbbell />
             트레이닝
+          </button>
+          <button disabled={s.liveOn || s.waiting} onClick={() => s.open('library')}>
+            <FolderOpen />곡 보관함
           </button>
           <button disabled={s.liveOn} onClick={() => s.open('records')}>
             <Library />
@@ -134,8 +138,10 @@ function Transport() {
         <div>
           <strong>{song.name}</strong>
           <small>
+            {s.library &&
+              { saving: '저장 중', saved: '보관됨', failed: '저장 실패' }[s.library.state] + ' · '}
             {song.kind}
-            {s.demo ? ' · 샘플 트랙' : song.bedName ? ' · 반주 포함' : ''}{' '}
+            {s.demo ? ' · 샘플 트랙' : song.bedName ? ' · 반주 포함' : ''}
             {s.key ? ' · ' + (s.key > 0 ? '+' : '') + s.key + '키' : ''}
           </small>
         </div>
@@ -263,6 +269,48 @@ function Footer() {
     </section>
   )
 }
+function Loading() {
+  const [start] = useState(Date.now)
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setElapsed((Date.now() - start) / 1000), 1000)
+    return () => clearInterval(timer)
+  }, [start])
+  const { stage, progress, downloads } = s.stage!
+  return (
+    <div className="overlay">
+      <div className="loading panel">
+        <AudioLines />
+        <h2 role="status">{stage}</h2>
+        {downloads ? (
+          downloads.map(({ name, stage, percent }) => (
+            <div className="transfer" key={name}>
+              <div className="row spread">
+                <b>{name}</b>
+                <span>
+                  {stage}
+                  {percent > 0 && percent < 100 ? ' ' + percent + '%' : ''}
+                </span>
+              </div>
+              <progress aria-label={name} max={100} value={percent || undefined} />
+            </div>
+          ))
+        ) : (
+          <progress aria-label={stage} max={1} value={progress || undefined} />
+        )}
+        <small>
+          {progress > 0 && `분석 ${Math.floor(progress * 100)}% · `}
+          {seconds(elapsed)} 경과
+        </small>
+        {s.library?.state !== 'saving' && (
+          <button className="mini" onClick={() => s.abort?.abort()}>
+            취소
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 function App() {
   useSyncExternalStore(s.subscribe, () => s.revision)
   useEffect(() => {
@@ -345,18 +393,7 @@ function App() {
         <Footer />
       </main>
       <Dialog s={s} />
-      {s.stage && (
-        <div className="overlay">
-          <div className="loading panel">
-            <AudioLines />
-            <h2>{s.stage.stage}</h2>
-            <progress max={1} value={s.stage.progress || undefined} />
-            <button className="mini" onClick={() => s.abort?.abort()}>
-              취소
-            </button>
-          </div>
-        </div>
-      )}
+      {s.stage && <Loading />}
       {s.countIn > 0 && <div className="count">{s.countIn}</div>}
       {!s.modal && (s.toast || s.waiting) && (
         <div role="status" className="toast">

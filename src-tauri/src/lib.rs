@@ -1,9 +1,16 @@
-use tauri::Manager;
 #[cfg(desktop)]
 use tauri::webview::{PermissionKind, PermissionResponse};
+use tauri::{
+    Manager,
+    ipc::{Channel, JavaScriptChannelId},
+};
 
 #[tauri::command]
-async fn youtube_audio(app: tauri::AppHandle, id: String) -> Result<tauri::ipc::Response, String> {
+async fn youtube_audio(
+    webview: tauri::Webview,
+    id: String,
+    progress: Option<JavaScriptChannelId>,
+) -> Result<tauri::ipc::Response, String> {
     if id.len() != 11
         || !id
             .bytes()
@@ -11,16 +18,25 @@ async fn youtube_audio(app: tauri::AppHandle, id: String) -> Result<tauri::ipc::
     {
         return Err("YouTube 주소를 확인하세요.".into());
     }
-    tauri::async_runtime::spawn_blocking(move || download(app, id))
+    let app = webview.app_handle().clone();
+    let progress = progress.map(|channel| channel.channel_on(webview));
+    tauri::async_runtime::spawn_blocking(move || download(app, id, progress))
         .await
         .map_err(|e| e.to_string())?
         .map(tauri::ipc::Response::new)
 }
 #[cfg(desktop)]
-fn download(_app: tauri::AppHandle, id: String) -> Result<Vec<u8>, String> {
+fn download(
+    _app: tauri::AppHandle,
+    id: String,
+    _progress: Option<Channel>,
+) -> Result<Vec<u8>, String> {
     let mut command = if let Some(exe) = std::env::var_os("YT_DLP") {
         std::process::Command::new(exe)
     } else {
+        // The guide and backing may both be the first download after an update.
+        static INSTALL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = INSTALL.lock().unwrap_or_else(|e| e.into_inner());
         let cache = _app.path().app_cache_dir().map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
         let path = cache.join("yt-dlp-2026.12.12.pyz");
@@ -59,23 +75,78 @@ fn download(_app: tauri::AppHandle, id: String) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 #[cfg(target_os = "android")]
-fn download(app: tauri::AppHandle, id: String) -> Result<Vec<u8>, String> {
+fn download(
+    app: tauri::AppHandle,
+    id: String,
+    progress: Option<Channel>,
+) -> Result<Vec<u8>, String> {
+    let token = progress
+        .as_ref()
+        .map_or_else(|| id.clone(), |channel| channel.id().to_string());
     let plugin = app.state::<tauri::plugin::PluginHandle<tauri::Wry>>();
     plugin
-        .run_mobile_plugin::<serde_json::Value>("audio", serde_json::json!({"id":id}))
+        .run_mobile_plugin::<serde_json::Value>(
+            "audio",
+            serde_json::json!({"id": id, "token": token, "progress": progress}),
+        )
         .map_err(|e| e.to_string())?;
     let path = app
         .path()
         .app_cache_dir()
         .map_err(|e| e.to_string())?
-        .join(format!("yt-{id}"));
+        .join(format!("yt-{token}"));
     let data = std::fs::read(path.join("track"));
     let _ = std::fs::remove_dir_all(path);
     data.map_err(|e| e.to_string())
 }
 #[cfg(target_os = "ios")]
-fn download(_: tauri::AppHandle, _: String) -> Result<Vec<u8>, String> {
+fn download(_: tauri::AppHandle, _: String, _: Option<Channel>) -> Result<Vec<u8>, String> {
     Err("YouTube는 웹 버전에서 열어 주세요.".into())
+}
+
+#[tauri::command]
+async fn cancel_youtube(app: tauri::AppHandle, token: u32) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    app.state::<tauri::plugin::PluginHandle<tauri::Wry>>()
+        .run_mobile_plugin_async::<serde_json::Value>(
+            "cancel",
+            serde_json::json!({ "token": token.to_string() }),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "android"))]
+    let _ = (app, token);
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+struct Microphone(tauri::plugin::PluginHandle<tauri::Wry>);
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+async fn android_microphone(
+    webview: tauri::Webview,
+    mic: tauri::State<'_, Microphone>,
+    action: String,
+    device: Option<String>,
+    packets: Option<JavaScriptChannelId>,
+    token: Option<u32>,
+) -> Result<serde_json::Value, String> {
+    let args = match action.as_str() {
+        "devices" => serde_json::json!({}),
+        "start" => {
+            let packets: Channel = packets
+                .ok_or("마이크 입력 채널이 없습니다.")?
+                .channel_on(webview);
+            serde_json::json!({ "device": device, "packets": packets })
+        }
+        "stop" => serde_json::json!({ "token": token }),
+        _ => return Err("지원하지 않는 마이크 명령입니다.".into()),
+    };
+    mic.0
+        .run_mobile_plugin_async(&action, args)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -110,6 +181,18 @@ pub fn run() {
             })
             .build(),
     );
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("microphone")
+            .setup(|app, api| {
+                app.manage(Microphone(api.register_android_plugin(
+                    "com.ggobp.stvorhy",
+                    "MicrophonePlugin",
+                )?));
+                Ok(())
+            })
+            .build(),
+    );
     builder
         .setup(|_app| {
             #[cfg(target_os = "linux")]
@@ -123,7 +206,12 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![youtube_audio])
+        .invoke_handler(tauri::generate_handler![
+            youtube_audio,
+            cancel_youtube,
+            #[cfg(target_os = "android")]
+            android_microphone
+        ])
         .run(tauri::generate_context!())
         .expect("Stvorhy startup");
 }

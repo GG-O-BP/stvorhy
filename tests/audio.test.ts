@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { at, SR, vibrato, youtubeId, rms, freq } from '../src/audio/core.ts'
 import { frame, refine, PitchState } from '../src/audio/dsp.ts'
+import { takePitchBatch } from '../src/audio/live.ts'
 import { spectrum, transform } from '../src/audio/fft.ts'
 import { acoustic } from '../src/audio/acoustics.ts'
 import { wave, stretch, mix } from '../src/audio/mix.ts'
@@ -30,6 +31,27 @@ test('real-time Pitchy and RMS at different rates, unvoiced silence', () => {
     assert.equal(frame(new Float32Array(sr), sr, sr / 2, 0.5, -55).hz, 0)
   }
 })
+test('live correction prioritizes new input and drains older windows without crossing lookahead', () => {
+  const base = frame(tone(220), SR, SR / 2, 0, -55)
+  const pending = Array.from({ length: 51 }, (_, i) => ({ ...base, t: i / 50 }))
+  const latest = takePitchBatch(pending, 1, -Infinity)!
+  assert.equal(latest.at(-1)!.t, 0.82)
+  assert.ok(latest[0].t >= 0.5)
+  // A new frame is eligible by the time inference returns. Earlier input
+  // still gets a turn while the live trace is up to date.
+  const earlier = takePitchBatch(pending, 1.02, 1)!
+  assert.equal(earlier[0].t, 0)
+  const resumed = takePitchBatch(pending, 1.2, 1)!
+  assert.equal(resumed.at(-1)!.t, 1)
+  const rest = takePitchBatch(pending, 1.21, 1.2)!
+  const all = [...earlier, ...latest, ...resumed, ...rest].map((f) => f.t).sort((a, b) => a - b)
+  assert.deepEqual(
+    all,
+    Array.from({ length: 51 }, (_, i) => i / 50),
+  )
+  assert.equal(takePitchBatch([base], 0.175, -Infinity), undefined)
+})
+
 test('SwiftF0 confidence and octave correction preserve high precision previews', () => {
   const f = frame(tone(440), SR, 22050, 0.5, -60)
   const initial = f.hz

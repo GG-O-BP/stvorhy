@@ -23,6 +23,7 @@ import {
   freq,
 } from './audio/core.ts'
 import type { Studio } from './studio'
+import { drawLyrics, LyricBar } from './lyrics'
 export const mint = '#099e88',
   purple = '#9081e9',
   orange = '#e59745'
@@ -325,13 +326,16 @@ export function PitchGraph({ s }: { s: Studio }) {
     }
     trace(guide, purple, 2.1)
     trace(past, orange, 2.3)
-    if (s.liveOn) {
-      let split = voice.length
-      while (split && voice[split - 1].confidence == null) split--
-      trace(voice.slice(0, split), mint, 3)
-      c.setLineDash([3, 4])
-      trace(voice.slice(Math.max(0, split - 1)), mint, 2)
-    } else trace(voice, mint, 3)
+    // Join both ends of each provisional run to the neighboring confirmed points.
+    // Corrections can arrive out of order while a slow model catches up.
+    for (let first = 0; first < voice.length;) {
+      const confirmed = s.demo || voice[first].confidence != null
+      let next = first + 1
+      while (next < voice.length && (s.demo || voice[next].confidence != null) === confirmed) next++
+      if (confirmed) trace(voice.slice(first, next), mint, 3)
+      else trace(voice.slice(Math.max(0, first - 1), next + 1), mint, 2)
+      first = next
+    }
     c.restore()
     if (px >= left && px <= w - right) {
       line(c, px, top, px, bottom, '#168c80', 1.5)
@@ -352,6 +356,7 @@ export function PitchGraph({ s }: { s: Studio }) {
         c.stroke()
       }
     }
+    if (showGuide) drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut)
     c.restore()
   })
   const tone = async (e: PointerEvent<HTMLCanvasElement>) => {
@@ -390,7 +395,7 @@ export function PitchGraph({ s }: { s: Studio }) {
           <button
             aria-pressed={showVoice}
             onClick={() => v(!showVoice)}
-            title={s.liveOn ? '점선은 실시간 추정, 실선은 보정 후 결과입니다.' : undefined}
+            title={s.demo ? undefined : '가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.'}
           >
             <i style={{ background: mint }} />
             {s.demo ? '예시 보컬' : '내 보컬'}
@@ -410,6 +415,7 @@ export function PitchGraph({ s }: { s: Studio }) {
         </div>
         <Zoom s={s} />
       </div>
+      {showGuide && <LyricBar s={s} />}
       <div className="plot">
         <canvas aria-label="음정과 볼륨 시간 그래프" ref={ref} {...events} onPointerDown={tone} />
       </div>

@@ -42,11 +42,14 @@ export type Frame = {
   vibrato?: number
 }
 export type Track = { samples: Float32Array; frames: Frame[]; start: number }
+export type LyricLanguage = 'ja' | 'ko' | 'multi'
+export type Cue = { t: number; text: string }
 export type Song = {
   name: string
   kind: string
   duration: number
   guide?: Track
+  lyrics?: { language: LyricLanguage; cues: Cue[] }
   backing?: Float32Array
   bedName?: string
   separated?: boolean
