@@ -153,8 +153,8 @@ test('unity mask preserves time and amplitude under overlap-add', () => {
   }
   assert.ok(rms(out.map((v, i) => v - x[i])).peak < -115)
 })
-test('independent tempo and key, guide pitch, vibrato and score', () => {
-  const faster = stretch(tone(440), 1.2, -3)
+test('independent tempo and key, guide pitch, vibrato and score', async () => {
+  const faster = await stretch(tone(440), 1.2, -3, 'guide')
   near(faster.length, SR / 1.2, 1)
   near(frame(faster, SR, 12000, 0.3, -60).hz, freq(66), 1)
   const song = exercise(5)

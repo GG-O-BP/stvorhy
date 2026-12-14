@@ -1,6 +1,7 @@
 import {
   at,
   clamp,
+  pitchFromFrames,
   SR,
   type Segment,
   type Song,
@@ -411,18 +412,27 @@ export class Studio {
     }, '녹음 정밀 분석')
   }
   async change(tempo: number, key: number) {
-    if (!this.song.guide) return
+    const guide = this.song.guide
+    if (!guide && !this.song.backing) return
     await this.task(async (signal) => {
-      const raw = this.raw ?? { guide: this.song.guide!.samples, backing: this.song.backing }
-      const result = await analyze(
-        raw.guide.slice(),
-        undefined,
-        { tempo, key, bed: raw.backing, pitch: this.song.guide!.pitch },
-        this.prefs.gate,
-        signal,
-        this.progress,
-        this.notify,
-      )
+      const raw = this.raw ?? { guide: guide?.samples, backing: this.song.backing }
+      let track: Track | undefined, backing: Float32Array | undefined
+      if (guide && raw.guide) {
+        const pitch = guide.pitch ?? pitchFromFrames(guide.frames, this.tempo, this.key)
+        const result = await analyze(
+          raw.guide.slice(),
+          undefined,
+          { tempo, key, bed: raw.backing, pitch },
+          this.prefs.gate,
+          signal,
+          this.progress,
+          this.notify,
+        )
+        track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
+        backing = result.backing
+      } else if (!guide && raw.backing) {
+        backing = (await adjustBacking(raw.backing, tempo, key, signal, this.progress)).backing
+      } else throw Error('곡의 원본 오디오를 찾을 수 없습니다.')
       const factor = this.tempo / tempo
       this.notes = this.notes.map((note) => ({ ...note, t: note.t * factor }))
       this.offset *= factor
@@ -434,9 +444,9 @@ export class Studio {
           ...this.song.lyrics,
           cues: this.song.lyrics.cues.map((cue) => ({ ...cue, t: cue.t * factor })),
         },
-        guide: { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 },
-        backing: result.backing,
-        duration: result.guide.length / SR,
+        guide: track,
+        backing,
+        duration: (track?.samples.length ?? backing!.length) / SR,
       }
       this.time = clamp(this.time * factor, 0, this.duration)
       this.tempo = tempo
@@ -867,6 +877,9 @@ export class Studio {
         this.open(null)
         return
       }
+      // Lesson history holds the audio as heard while recording, without
+      // the library's original PCM. Use its matching contour for later edits.
+      if (song.guide?.pitch) song.guide.pitch = pitchFromFrames(song.guide.frames)
       this.reset(song)
       this.current = summary
       this.notes = summary.notes

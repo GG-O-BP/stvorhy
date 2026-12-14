@@ -41,8 +41,20 @@ export type Frame = {
   ai?: AI
   vibrato?: number
 }
-// Original guide timeline, 10 ms per frame. Keep across tempo/key edits.
-export type GuidePitch = { hz: Float32Array; confidence: Float32Array; solo: boolean }
+// Original guide timeline. Model predictions use 100 Hz. Exercises and
+// older saved guides can instead supply a reference from their own frames.
+export type GuidePitch = { hz: Float32Array; confidence: Float32Array; solo: boolean; frameRate?: number }
+export function pitchFromFrames(frames: Frame[], tempo = 1, key = 0): GuidePitch {
+  const ratio = 2 ** (-key / 12)
+  return {
+    hz: Float32Array.from(frames, (f) => f.hz * ratio),
+    confidence: frames.some((f) => f.confidence != null)
+      ? Float32Array.from(frames, (f) => f.confidence ?? 0)
+      : new Float32Array(),
+    solo: false,
+    frameRate: 1 / (step * tempo),
+  }
+}
 export type Track = { samples: Float32Array; frames: Frame[]; start: number; pitch?: GuidePitch }
 export type LyricLanguage = 'ja' | 'ko' | 'multi'
 export type Cue = { t: number; text: string }

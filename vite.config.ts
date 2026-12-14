@@ -9,7 +9,9 @@ const server = {
 }
 export default defineConfig({
   optimizeDeps: {
-    include: ['onnxruntime-web/wasm', 'pitchy', '@wrinh/ngan', 'fft.js', '@soundtouchjs/core', 'mediabunny'],
+    // Keep the standalone WASM next to its ES module in development.
+    exclude: ['signalsmith-stretch-js'],
+    include: ['onnxruntime-web/wasm', 'pitchy', '@wrinh/ngan', 'fft.js', 'mediabunny'],
   },
   resolve: { conditions: ['onnxruntime-web-use-extern-wasm', 'module', 'browser', 'development|production'] },
   plugins: [

@@ -1,37 +1,21 @@
-import { Stretch } from '@soundtouchjs/core'
 import { SR, clamp } from './core.ts'
-export function resample(x: Float32Array, from: number, to: number) {
-  if (from === to) return x
-  const out = new Float32Array(Math.round((x.length * to) / from))
-  for (let i = 0; i < out.length; i++) {
-    const p = (i * from) / to,
-      j = Math.floor(p),
-      f = p - j
-    out[i] = x[j] * (1 - f) + (x[j + 1] ?? 0) * f
+export async function stretch(
+  x: Float32Array,
+  tempo: number,
+  semitones: number,
+  track: 'guide' | 'backing' = 'guide',
+  progress?: (fraction: number) => void,
+) {
+  if (!(tempo >= 0.5 && tempo <= 1.5 && Math.abs(semitones) <= 12))
+    throw Error('재생 속도와 키를 확인하세요.')
+  if (tempo === 1 && semitones === 0) {
+    progress?.(1)
+    return x
   }
-  return out
+  const { renderTrack } = await import('./stretch.ts')
+  return renderTrack(x, tempo, semitones, track === 'guide', progress)
 }
-export function stretch(x: Float32Array, tempo: number, semitones: number) {
-  if (tempo === 1 && semitones === 0) return x
-  const pitch = 2 ** (semitones / 12)
-  const effect = new Stretch({ sampleRate: SR, createBuffers: true })
-  effect.tempo = tempo / pitch
-  const out = new Float32Array(Math.round((x.length * pitch) / tempo))
-  const input = new Float32Array(16384)
-  let start = 0
-  for (let i = 0; i < x.length + SR / 2 && start < out.length; i += 8192) {
-    for (let j = 0; j < 8192; j++) input[j * 2] = input[j * 2 + 1] = x[i + j] ?? 0
-    effect.inputBuffer!.putSamples(input)
-    effect.process()
-    const buffer = effect.outputBuffer!,
-      count = buffer.frameCount
-    const stereo = new Float32Array(count * 2)
-    buffer.extract(stereo, 0, count)
-    buffer.receive(count)
-    for (let j = 0; j < count && start < out.length; j++) out[start++] = stereo[j * 2]
-  }
-  return resample(out, SR * pitch, SR)
-}
+
 export function mix(
   input: Float32Array,
   bed: Float32Array | undefined,

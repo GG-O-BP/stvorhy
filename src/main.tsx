@@ -221,10 +221,12 @@ function Transport() {
         <button
           className="speed"
           title="속도와 키"
-          disabled={!song.guide || s.liveOn}
+          aria-label={`속도와 키 ${s.tempo}배 ${s.key ? s.key + '반음' : '원키'}`}
+          disabled={(!song.guide && !song.backing) || s.liveOn}
           onClick={() => s.open('tempo')}
         >
           {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
+          <small>{s.key ? (s.key > 0 ? '+' : '') + s.key + '키' : '원키'}</small>
         </button>
         <button title="트랙 믹서" onClick={() => s.open('mixer')}>
           <SlidersVertical />

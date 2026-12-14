@@ -11,8 +11,11 @@ self.onmessage = async ({ data }) => {
   try {
     const { mode, right, gate, quick, tempo, key } = data
     if (data.backingOnly) {
-      send({ stage: '반주 속도와 키 조정', progress: 0 })
-      const backing = stretch(data.backingOnly, tempo, key)
+      const stage = '반주 속도와 키 조정'
+      send({ stage, progress: 0 })
+      const backing = await stretch(data.backingOnly, tempo, key, 'backing', (progress) =>
+        send({ stage, progress }),
+      )
       send({ done: true, backing }, [backing.buffer])
       return
     }
@@ -29,9 +32,16 @@ self.onmessage = async ({ data }) => {
       pitch = await detectMelody(guide, right, !split, (n) => send({ stage, progress: n * completed }))
     }
     if (tempo) {
-      send({ progress: 0, stage: '템포와 키 조정' })
-      guide = stretch(guide, tempo, key)
-      if (data.bed) backing = stretch(data.bed, tempo, key)
+      const stage = '가이드 속도와 키 조정'
+      send({ progress: 0, stage })
+      const share = data.bed ? 0.3 : 0.5
+      guide = await stretch(guide, tempo, key, 'guide', (n) => send({ stage, progress: share * n }))
+      if (data.bed) {
+        backing = await stretch(data.bed, tempo, key, 'backing', (n) =>
+          send({ stage: '반주 속도와 키 조정', progress: share + 0.2 * n }),
+        )
+      }
+      completed = 0.5
     } else if (split) {
       const stage = '보컬과 반주 분리 · SC-Former'
       send({ stage, progress: completed })

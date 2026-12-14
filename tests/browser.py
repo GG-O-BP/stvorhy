@@ -158,11 +158,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     button("롱톤").click()
     button("연습 시작").click()
     title("일시 정지").click()
+    p.locator(".timeline input").fill("1")
+    expect(p.locator(".note")).to_have_text("C4")
     title("속도와 키").click()
-    p.locator("dialog input").last.fill("2")
+    button("반음 올리기").click()
+    button("반음 올리기").click()
     button("적용하기").click()
     expect(p.locator(".overlay")).to_have_count(0, timeout=60000)
     expect(p.locator(".now small")).to_contain_text("+2키")
+    expect(p.locator(".note")).to_have_text("D4")
+    expect(p.locator(".speed small")).to_have_text("+2키")
     for width in [320, 360, 390, 412, 620, 834, 1280]:
         p.set_viewport_size({"width": width, "height": 812})
         assert p.evaluate("document.body.scrollWidth<=innerWidth"), width

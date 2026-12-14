@@ -95,21 +95,27 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 rows.onerror = reject
             })
             const guide = rows.result.find(r => r.backing && r.guide?.pitch?.solo === false)?.guide
-            return guide?.pitch.hz.some(hz => hz > 0) && guide.frames.length > 0 &&
+            window.sourcePitch ??= guide.pitch
+            const original = window.sourcePitch
+            const unchanged = ['hz', 'confidence'].every(field =>
+                original[field].length === guide.pitch[field].length &&
+                original[field].every((value, i) => value === guide.pitch[field][i]))
+            return unchanged && original.hz.some(hz => hz > 0) && guide.frames.length > 0 &&
                 guide.frames.every(frame => {
                     const i = Math.round(frame.t * tempo * 100)
-                    return Math.abs(frame.hz - (guide.pitch.hz[i] ?? 0) * 2 ** (key/12)) < 0.001 &&
-                           frame.confidence === (guide.pitch.confidence[i] ?? 0)
+                    return Math.abs(frame.hz - (original.hz[i] ?? 0) * 2 ** (key/12)) < 0.001 &&
+                           frame.confidence === (original.confidence[i] ?? 0)
                 })
         }""", [tempo, key])
 
     verify_pitch(1, 0)
-    for tempo, key in [(0.75, 2), (1, 0)]:
+    for tempo, key in [(0.75, 2), (1.5, -3), (1, 5), (1, 0)]:
         title("속도와 키").click()
         p.locator("dialog input").first.fill(str(tempo))
         p.locator("dialog input").last.fill(str(key))
         button("적용하기").click()
         expect(p.locator(".overlay")).to_have_count(0)
+        expect(p.locator(".speed small")).to_have_text(f"{key:+}키" if key else "원키")
         verify_pitch(tempo, key)
     print("Saved source pitch, key/tempo and reset OK")
     title("녹음 시작").click()

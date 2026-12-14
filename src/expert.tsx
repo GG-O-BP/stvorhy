@@ -316,7 +316,9 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
         [
           [
             name === '가이드' && s.song.guide?.pitch
-              ? '원곡 보컬 검출 점수'
+              ? s.song.guide.pitch.frameRate
+                ? '가이드 음정 신뢰도'
+                : '원곡 보컬 검출 점수'
               : recent
                 ? '최근 SwiftF0 신뢰도'
                 : 'SwiftF0 유성 신뢰도',

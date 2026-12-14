@@ -4,7 +4,7 @@ import { bands, framesPerBlock, features, melodySamples } from '../src/audio/cfp
 import { decodeMelody, applyMelody } from '../src/audio/melody.ts'
 import { separateBlocks } from '../src/audio/separate.ts'
 import { frame } from '../src/audio/dsp.ts'
-import { SR } from '../src/audio/core.ts'
+import { SR, step, pitchFromFrames } from '../src/audio/core.ts'
 
 test('stereo resampling and CFP match the 8 kHz reference, including the partial final block', () => {
   const left = Float32Array.from(
@@ -118,4 +118,28 @@ test('a very short mono clip is padded on the model input only', async () => {
   )
   assert.deepEqual(guide, new Float32Array(3))
   assert.deepEqual(backing, a)
+})
+
+test('exercise and legacy guides retain the source contour and gaps across key and speed edits', () => {
+  const f = frame(new Float32Array(SR), SR, 0, 0, -55)
+  const frames = [0, 220, 330, 0, 440].map((hz, i) => ({ ...f, t: i * step, hz }))
+  const ref = pitchFromFrames(frames)
+  for (const [speed, key] of [
+    [0.5, 7],
+    [1.5, -12],
+    [1, 0],
+  ]) {
+    for (const point of frames) {
+      f.t = point.t / speed
+      applyMelody(f, ref, speed, key)
+      assert.ok(Math.abs(f.hz - point.hz * 2 ** (key / 12)) < 1e-4)
+    }
+  }
+  // A previously saved guide was rendered at half speed, one octave up.
+  const legacy = pitchFromFrames(frames, 0.5, 12)
+  f.t = step
+  applyMelody(f, legacy)
+  assert.equal(f.hz, 165)
+  assert.equal(f.confidence, undefined)
+  assert.equal(frames[2].hz, 330)
 })

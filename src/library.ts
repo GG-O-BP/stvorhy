@@ -2,7 +2,7 @@ import { SR, type Song, type Track } from './audio/core.ts'
 
 // Library entries are reusable accompaniment and guides. A take, its notes
 // and the student's audio remain private to the independent lesson history.
-export type Original = { guide: Float32Array; backing?: Float32Array }
+export type Original = { guide?: Float32Array; backing?: Float32Array }
 export type SongInfo = Pick<Song, 'name' | 'kind' | 'bedName' | 'separated' | 'lyrics'> & {
   id: string
   profile: string
@@ -19,7 +19,7 @@ export type SongInfo = Pick<Song, 'name' | 'kind' | 'bedName' | 'separated' | 'l
 type Audio = {
   guide?: Omit<Track, 'samples'> & { samples: Blob }
   backing?: Blob
-  original?: { guide: Blob; backing?: Blob }
+  original?: { guide?: Blob; backing?: Blob }
 }
 
 // An independent database keeps the existing lesson schema usable across
@@ -72,7 +72,7 @@ export function saveSong(info: SongInfo, audio?: Pick<Song, 'guide' | 'backing'>
         guide: audio.guide && { ...audio.guide, samples: blob(audio.guide.samples) },
         backing: audio.backing && blob(audio.backing),
         original: original && {
-          guide: blob(original.guide),
+          guide: original.guide && blob(original.guide),
           backing: original.backing && blob(original.backing),
         },
       }
@@ -107,7 +107,7 @@ export async function readSong(id: string) {
     backing: audio.backing && (await pcm(audio.backing)),
   }
   const original = audio.original && {
-    guide: await pcm(audio.original.guide),
+    guide: audio.original.guide && (await pcm(audio.original.guide)),
     backing: audio.original.backing && (await pcm(audio.original.backing)),
   }
   return { info, song, original }

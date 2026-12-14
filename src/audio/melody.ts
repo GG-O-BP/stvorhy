@@ -69,9 +69,9 @@ export async function detectMelody(
 }
 
 export function applyMelody(f: Frame, pitch: GuidePitch, tempo = 1, key = 0) {
-  const i = Math.round(f.t * tempo * 100)
+  const i = Math.round(f.t * tempo * (pitch.frameRate ?? 100))
   const hz = (pitch.hz[i] ?? 0) * 2 ** (key / 12)
-  f.confidence = pitch.confidence[i] ?? 0
+  f.confidence = pitch.confidence.length ? (pitch.confidence[i] ?? 0) : undefined
   // A clean, isolated calibration tone can be classified as an instrument.
   // Only solo imports have direct access to that original waveform here.
   if (

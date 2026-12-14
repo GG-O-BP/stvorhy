@@ -1,5 +1,6 @@
 """Verify the built UI, microphone permissions and embedded audio assets in each APK."""
 
+import json
 import os
 import re
 import subprocess
@@ -22,6 +23,12 @@ def expected_assets():
         raise SystemExit("Missing frontend entry in dist/index.html")
     for name in entries:
         hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
+    for pattern in ("analyze.worker-*.js", "stretch-*.js", "signalsmith-stretch-wasm-*.wasm"):
+        files = list((dist / "assets").glob(pattern))
+        if len(files) != 1:
+            raise SystemExit(f"Expected one audio asset matching {pattern}")
+        file = files[0]
+        hashes[sha256(file.read_bytes()).hexdigest()] = file.relative_to(dist).as_posix()
     for line in Path("MODELS.sha256").read_text().splitlines():
         digest, name = line.split()
         if name.startswith("public/models/"):
@@ -37,6 +44,10 @@ def expected_assets():
 
 
 def check(apk):
+    version = json.loads(Path("src-tauri/tauri.conf.json").read_text())["version"]
+    package = subprocess.check_output(["aapt", "dump", "badging", apk], text=True)
+    if f"versionName='{version}'" not in package.splitlines()[0]:
+        raise SystemExit(f"{apk}: Android version differs from {version}")
     permissions = subprocess.check_output(
         ["aapt", "dump", "permissions", apk], text=True
     )

@@ -642,7 +642,21 @@ input[type='range'] {
 }
 .transport button.speed {
   width: 56px;
-  font: 740 14px var(--numbers);
+  flex-direction: column;
+  gap: 1px;
+  font: 740 14px/1.1 var(--numbers);
+}
+.transport button.speed small {
+  font-size: 11px;
+  color: var(--teal);
+}
+.key-steps {
+  gap: 6px;
+}
+.key-steps .mini {
+  flex: 1 1 auto;
+  padding: 0 6px;
+  font-size: 13px;
 }
 .summary {
   padding: 22px 9px;

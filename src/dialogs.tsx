@@ -607,12 +607,24 @@ function Tempo({ s }: { s: Studio }) {
       </label>
       <label>
         키 변경　{span(k)} 반음
-        <input type="range" min={-12} max={12} value={k} onChange={(e) => shift(+e.target.value)} />
+        <input type="range" min={-12} max={12} step={1} value={k} onChange={(e) => shift(+e.target.value)} />
       </label>
+      <div className="row key-steps">
+        <button className="mini" disabled={k <= -12} onClick={() => shift(k - 1)}>
+          반음 내리기
+        </button>
+        <button className="mini" disabled={!k} onClick={() => shift(0)}>
+          원키
+        </button>
+        <button className="mini" disabled={k >= 12} onClick={() => shift(k + 1)}>
+          반음 올리기
+        </button>
+      </div>
       <p>
-        가이드와 반주를 함께 변환합니다.{' '}
-        {s.song.guide?.pitch && '원곡에서 검출한 음정도 속도와 키에 맞춰 표시합니다. '}이전 녹음은 레슨
-        기록에서 다시 열 수 있습니다.
+        {s.song.guide
+          ? '가이드 보컬과 피치 그래프에 같은 속도와 키를 적용합니다. 반주도 함께 바뀝니다.'
+          : '반주의 속도와 키를 조절합니다.'}{' '}
+        이전 녹음은 레슨 기록에서 다시 열 수 있습니다.
       </p>
       <div className="row">
         <button

@@ -1,5 +1,6 @@
 """Reopen guide, backing and timed Hangul after a full browser restart."""
 
+import io
 import math
 import os
 import shutil
@@ -57,15 +58,25 @@ def load(mode, filename, bed=None):
     expect(page.locator(".overlay")).to_have_count(0, timeout=120000)
 
 
-def waves():
+def waves(tracks=("가이드 보컬", "반주")):
     page.get_by_title("내보내기").click()
     files = []
-    for track in ["가이드 보컬", "반주"]:
+    for track in tracks:
         with page.expect_download() as download:
             page.locator("dialog button.list-row").filter(has_text=track).last.click()
         files.append(download.value.path().read_bytes())
     close()
     return files
+
+
+def verify_tone(data, hz, tempo, key):
+    with wave.open(io.BytesIO(data)) as f:
+        assert f.getframerate() == 44100
+        assert f.getnframes() == round(44100 * 4 / tempo)
+        f.setpos(22050)
+        x = struct.unpack("<44100h", f.readframes(44100))
+    crossings = sum(a <= 0 < b for a, b in zip(x, x[1:]))
+    assert abs(crossings - hz * 2 ** (key / 12)) < 1.1, (hz, key, crossings)
 
 
 expect.set_options(timeout=30000)
@@ -111,6 +122,8 @@ with sync_playwright() as pw:
             expect(page.locator(".overlay")).to_have_count(0)
             adjusted = waves()
             assert adjusted[0] != guide and adjusted[1] != backing
+            for data, hz in zip(adjusted, (330, 160)):
+                verify_tone(data, hz, 0.75, 2)
             button("레슨 기록").click()
             expect(page.locator("article.record")).to_have_count(0)
             browser.close()
@@ -131,6 +144,7 @@ with sync_playwright() as pw:
             expect(page.locator(".phrase")).to_have_text("아리가토")
             assert not workers, workers
             assert waves() == adjusted
+            expect(page.locator(".speed small")).to_have_text("+2키")
             page.get_by_title("트랙 믹서").click()
             expect(page.locator("dialog input[type=number]")).to_have_value("0.24")
             expect(page.locator("dialog input[type=range]").first).to_have_value("0.45")
@@ -138,6 +152,20 @@ with sync_playwright() as pw:
             close()
             button("발음 편집").click()
             expect(page.get_by_label("1번 시작 시간(초)")).to_have_value("0.80")
+            close()
+            page.get_by_title("속도와 키").click()
+            button("원키").click()
+            expect(page.locator("dialog input").first).to_have_value("0.75")
+            page.locator("dialog input").first.fill("1.5")
+            button("반음 내리기").click()
+            button("적용하기").click()
+            expect(page.locator(".overlay")).to_have_count(0)
+            for data, hz in zip(waves(), (330, 160)):
+                verify_tone(data, hz, 1.5, -1)
+            page.locator(".timeline input").fill("1")
+            expect(page.locator(".note")).to_have_text("D♯4")
+            button("발음 편집").click()
+            expect(page.get_by_label("1번 시작 시간(초)")).to_have_value("0.40")
             close()
             page.get_by_title("속도와 키").click()
             button("초기화").click()
@@ -200,3 +228,30 @@ with sync_playwright() as pw:
                 "px restart, exact WAVs, lyrics, mix, tempo, profiles, deletion and quota retry OK",
                 flush=True,
             )
+
+    # A karaoke track can be practiced without a separate vocal guide.
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        errors = []
+        tone(folder / "instrumental.wav", 220)
+        browser, page = launch(pw, folder, 390)
+        load("bed", "instrumental.wav")
+        original = waves(["반주"])[0]
+        page.get_by_title("속도와 키").click()
+        page.locator("dialog input").first.fill("1.25")
+        page.locator("dialog input").last.fill("-4")
+        button("적용하기").click()
+        expect(page.locator(".overlay")).to_have_count(0)
+        verify_tone(waves(["반주"])[0], 220, 1.25, -4)
+        page.reload()
+        button("곡 보관함").click()
+        button("열기").click()
+        expect(page.locator(".speed small")).to_have_text("-4키")
+        page.get_by_title("속도와 키").click()
+        button("초기화").click()
+        button("적용하기").click()
+        expect(page.locator(".overlay")).to_have_count(0)
+        assert waves(["반주"])[0] == original
+        assert not errors, errors
+        browser.close()
+        print("Backing only, transpose, tempo, reload and reset OK")
