@@ -1,0 +1,371 @@
+/* Coupled spectrograms share their column and horizontal scale. */
+.lab {
+  box-shadow: none;
+  padding-bottom: 12px;
+}
+.lab .chart-head {
+  border-top: 1px solid #ffffff2b;
+  gap: 10px;
+  min-height: 58px;
+}
+.lab .chart-head h2,
+.lab h3,
+.auditions,
+.strip-key,
+.spectral-caption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lab .chart-head h2 {
+  font-size: 17px;
+}
+.lab .chart-head .mini {
+  background: #ffffff12;
+  border: 1px solid #ffffff40;
+}
+.lab .chart-head .mini.active {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+.lab .config {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: #f1f4f7;
+  color: var(--ink);
+  padding: 18px;
+  border-radius: 14px;
+}
+.config .wide {
+  grid-column: span 2;
+}
+.stack {
+  display: grid;
+  gap: 5px;
+}
+.lab .auditions {
+  flex-wrap: wrap;
+  padding-block: 14px;
+}
+.lab .auditions small {
+  color: #c7d0e2;
+  font-size: 13px;
+  margin-left: auto;
+}
+.auditions .mini {
+  color: white;
+  background: #ffffff0d;
+  border-color: #ffffff36;
+}
+.auditions .mini.active,
+.auditions .mini:hover {
+  color: var(--ink);
+  background: var(--green);
+}
+.lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(295px, 27%);
+  gap: 18px;
+}
+.field,
+.readout {
+  min-width: 0;
+}
+.sonogram {
+  border-radius: 13px;
+  background: #101929;
+  overflow: hidden;
+  border: 1px solid #3c485c;
+}
+.sonogram + .sonogram {
+  margin-top: 12px;
+}
+.sonogram > .row {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 9px 13px;
+  color: var(--iris);
+}
+.sonogram + .sonogram > .row {
+  color: var(--green);
+}
+.sonogram span {
+  font-size: 13px;
+  color: #e2e7ee;
+}
+.sonogram canvas {
+  height: clamp(166px, 22vh, 345px);
+  cursor: crosshair;
+}
+.focused .sonogram canvas {
+  height: clamp(180px, 29vh, 390px);
+}
+.strip-key,
+.spectral-caption {
+  font-size: 13px;
+  flex-wrap: wrap;
+  color: #d6dfed;
+}
+.strip-key {
+  margin-top: 14px;
+  gap: 6px 15px;
+}
+.strip-key i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 5px;
+}
+.spectral-caption {
+  padding: 6px 0 12px;
+  color: #becadd;
+  justify-content: space-between;
+}
+.readout {
+  padding: 14px 16px;
+  background: #ffffff0b;
+  border-radius: 15px;
+  align-self: start;
+}
+.readout > .row {
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.readout small {
+  color: #c8d1e0;
+}
+.values {
+  border-collapse: collapse;
+  width: 100%;
+  font-weight: 650;
+  line-height: 1.3;
+  font-size: 14px;
+}
+.values th {
+  font-weight: 650;
+  text-align: left;
+  color: #cbd5e2;
+}
+.values th,
+.values td {
+  padding: 8px 0;
+  border-top: 1px solid #ffffff1a;
+}
+.values :is(td, th):nth-child(n + 2) {
+  text-align: right;
+}
+.values :is(td, th):nth-child(2) {
+  color: #d5c0ff;
+}
+.values :is(td, th):nth-child(3) {
+  color: var(--green);
+}
+.more {
+  background: white;
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 0 20px;
+  margin-bottom: 10px;
+}
+.more summary {
+  padding: 16px 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.more summary::marker {
+  color: var(--violet);
+}
+.more[open] {
+  padding-bottom: 20px;
+}
+.more[open] > :not(summary) {
+  animation: reveal 0.2s var(--curve);
+}
+.more p {
+  margin-top: 10px;
+}
+.spectrum {
+  height: 200px;
+  margin-block: 12px;
+}
+.partials {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+.partials > div {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  padding: 6px 2px;
+  background: #f3f5f7;
+  border-radius: 8px;
+}
+.violet {
+  color: #6742a4;
+}
+.teal {
+  color: #006950;
+}
+.evidence {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.evidence h3 {
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.evidence h3 b {
+  color: var(--violet);
+}
+.evidence + .evidence h3 b {
+  color: #006950;
+}
+.evidence p {
+  margin: 6px 0 12px;
+}
+.metric {
+  display: grid;
+  grid-template-columns: minmax(117px, 35%) minmax(32px, 1fr) 43px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.metric i,
+.metric b {
+  display: block;
+  height: 6px;
+  border-radius: 5px;
+  background: #ebedf2;
+}
+.metric b {
+  background: #8b68d1;
+}
+.evidence + .evidence .metric b {
+  background: #00705a;
+}
+.metric strong {
+  text-align: right;
+}
+.calibrate,
+.rerun,
+.tags {
+  flex-wrap: wrap;
+}
+.calibrate,
+.rerun {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  margin-top: 15px;
+}
+.calibrate select {
+  width: auto;
+  min-width: 102px;
+  font-size: 14px;
+  padding: 8px;
+}
+.tags:not(:empty) {
+  margin-top: 12px;
+}
+@media (max-width: 980px) {
+  .lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .readout {
+    margin-bottom: 16px;
+  }
+  .lab .config {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .config .wide {
+    grid-column: span 3;
+  }
+  .lab .auditions small {
+    width: 100%;
+    margin: 0;
+  }
+  .partials {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .lab .chart-head {
+    gap: 6px;
+    min-height: 50px;
+  }
+  .lab .chart-head h2 {
+    font-size: 15px;
+  }
+  .lab .chart-head h2 svg {
+    display: none;
+  }
+  .lab .chart-head .mini,
+  .auditions .mini {
+    min-height: 34px;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .lab .auditions {
+    gap: 6px;
+    padding-block: 8px;
+  }
+  .lab .config {
+    padding: 12px;
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .config .wide {
+    grid-column: span 2;
+  }
+  .sonogram canvas {
+    height: clamp(142px, 19dvh, 200px);
+  }
+  .sonogram > .row {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  .sonogram span {
+    font-size: 12px;
+  }
+  .strip-key,
+  .spectral-caption {
+    font-size: 12px;
+  }
+  .lab-grid {
+    gap: 6px;
+  }
+  .more {
+    padding-inline: 13px;
+  }
+  .more summary {
+    font-size: 15px;
+  }
+  .more .two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .partials {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .calibrate .mini {
+    flex: 1;
+  }
+}
+@media (max-width: 389px) {
+  .lab .chart-head .mini svg,
+  .auditions > svg {
+    display: none;
+  }
+  .readout {
+    padding-inline: 10px;
+  }
+  .values {
+    font-size: 13px;
+  }
+}

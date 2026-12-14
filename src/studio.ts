@@ -81,6 +81,7 @@ export class Studio {
     for (const fn of this.listeners) fn()
   }
   modal: Modal = null
+  parentMenu: Modal = null
   song: Song = exercise(0, 60, 84, 1, true)
   raw?: Original
   library?: { id: string; state: 'saving' | 'saved' | 'failed' }
@@ -161,6 +162,11 @@ export class Studio {
   }
   open = (m: Modal) => {
     if (this.modal === 'mixer' && this.library && m !== 'mixer') void this.keepSong()
+    this.parentMenu =
+      (this.modal === 'library' && (m === 'profiles' || m === 'import')) ||
+      (this.modal === 'records' && m === 'profiles')
+        ? this.modal
+        : null
     this.modal = m
     this.emit()
   }
@@ -583,6 +589,7 @@ export class Studio {
     this.live!.capture(finish, t + this.start, this.prefs.gate)
   }
   async begin(mode: Mode) {
+    if (mode !== 'play') this.toast = ''
     this.waiting = true
     this.emit()
     try {
@@ -849,25 +856,30 @@ export class Studio {
     try {
       await persist({ song: this.song, summary })
       await this.sync()
-      this.notify('레슨 기록에 저장했습니다.')
+      if (this.current === summary) this.notify('레슨 기록에 저장했습니다.')
     } catch {
-      this.current = undefined
+      if (this.current === summary) this.current = undefined
       this.notify('기기 저장 공간이 부족합니다. WAV로 내보내세요.')
     }
   }
   async note(notes: Note[], goal = this.goal) {
+    if (this.current) {
+      const before = this.current
+      const updated = { ...before, notes, goal }
+      try {
+        await annotate(updated)
+      } catch {
+        this.notify('노트를 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도하세요.')
+        return false
+      }
+      if (this.current !== before) return false
+      this.current = updated
+      void this.sync()
+    }
     this.notes = notes
     this.goal = goal
-    if (this.current) {
-      this.current = { ...this.current, notes, goal }
-      try {
-        await annotate(this.current)
-        await this.sync()
-      } catch (e) {
-        this.error(e)
-      }
-    }
     this.emit()
+    return true
   }
   async recall(summary: Summary, compare = false) {
     try {

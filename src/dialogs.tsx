@@ -1,5 +1,5 @@
 import { canInstall, offline } from './offline'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import {
   FileAudio,
   Link,
@@ -15,6 +15,18 @@ import {
   FileMusic,
   Layers2,
   ArrowRight,
+  Captions,
+  Library,
+  FolderOpen,
+  Dumbbell,
+  SlidersVertical,
+  Settings as Cog,
+  Repeat2,
+  CircleHelp,
+  NotebookPen,
+  Gauge,
+  Square,
+  ChevronLeft,
 } from 'lucide-react'
 import { type Studio, type Modal } from './studio'
 import { drills, exercise } from './audio/exercises.ts'
@@ -39,6 +51,21 @@ const titles: Record<NonNullable<Modal>, string> = {
   notes: '레슨 노트',
   tempo: '속도와 키',
 }
+const symbols = {
+  import: FileMusic,
+  lyrics: Captions,
+  records: Library,
+  library: FolderOpen,
+  training: Dumbbell,
+  mixer: SlidersVertical,
+  settings: Cog,
+  loop: Repeat2,
+  profiles: Users,
+  export: Download,
+  help: CircleHelp,
+  notes: NotebookPen,
+  tempo: Gauge,
+}
 const span = (n: number) => (n > 0 ? '+' + n : String(n))
 function FilePick({ file, select, title }: { file?: File; select: (f?: File) => void; title: string }) {
   return (
@@ -54,6 +81,7 @@ function FilePick({ file, select, title }: { file?: File; select: (f?: File) => 
       <strong>{file?.name ?? title}</strong>
       {file ? (
         <button
+          title="파일 선택 해제"
           onClick={(e) => {
             e.preventDefault()
             select()
@@ -66,6 +94,7 @@ function FilePick({ file, select, title }: { file?: File; select: (f?: File) => 
       )}
       <input
         type="file"
+        aria-label={title}
         accept="audio/*,video/*,.m4a,.mov,.flac,.mp4,.mp3,.wav"
         onChange={(e) => select(e.target.files?.[0])}
       />
@@ -202,25 +231,40 @@ function Training({ s }: { s: Studio }) {
     [rounds, t] = useState(1)
   return (
     <>
-      <div className="drills">
+      <div className="drills" role="group" aria-label="트레이닝 선택">
         {drills.map((item, i) => (
           <button key={i} aria-pressed={drill === i} onClick={() => d(i)}>
-            <AudioLines />
+            <svg viewBox="0 0 76 28" aria-hidden="true">
+              {item.seq.map((note, j) => {
+                const unit = 74 / item.seq.length
+                return (
+                  <rect
+                    key={j}
+                    x={1 + unit * j}
+                    y={22 - note * 1.7}
+                    rx={1.5}
+                    width={unit * 0.8}
+                    height={3.5}
+                  />
+                )
+              })}
+            </svg>
             {item.name}
+            {i === drill && <Check />}
           </button>
         ))}
       </div>
-      <p>{drills[drill].guide}</p>
+      <p className="instruction">{drills[drill].guide}</p>
       <label>
-        시작 음　{noteName(root)}
+        시작 음 <b>{noteName(root)}</b>
         <input type="range" min="36" max="76" value={root} onChange={(e) => r(+e.target.value)} />
       </label>
       <label>
-        속도　{bpm} BPM
+        속도 <b>{bpm} BPM</b>
         <input type="range" min="45" max="160" value={bpm} onChange={(e) => b(+e.target.value)} />
       </label>
       <label>
-        반음씩 높여 반복　{rounds}회
+        반음씩 높여 반복 <b>{rounds}회</b>
         <input type="range" min="1" max="8" value={rounds} onChange={(e) => t(+e.target.value)} />
       </label>
       <button
@@ -251,7 +295,7 @@ function Profiles({ s }: { s: Studio }) {
     <>
       <p>보관한 곡, 녹음, 목표, 레슨 노트와 맞춤 음색을 수강생별로 이 기기에 저장합니다.</p>
       {s.prefs.profiles.map((x) => (
-        <button className="list-row" key={x} onClick={() => select(x)}>
+        <button className="list-row" aria-current={x === s.prefs.profile} key={x} onClick={() => select(x)}>
           <Users />
           {x}
           <small>{s.records.filter((r) => r.profile === x).length}개 녹음</small>
@@ -265,7 +309,13 @@ function Profiles({ s }: { s: Studio }) {
           if (name.trim()) select(name.trim())
         }}
       >
-        <input value={name} maxLength={30} placeholder="수강생 이름" onChange={(e) => set(e.target.value)} />
+        <input
+          value={name}
+          maxLength={30}
+          aria-label="수강생 이름"
+          placeholder="수강생 이름"
+          onChange={(e) => set(e.target.value)}
+        />
         <button disabled={!name.trim()} className="primary">
           <Plus />
           추가
@@ -291,8 +341,12 @@ function Records({ s }: { s: Studio }) {
           <p>녹음 버튼으로 연습하면 음정 일치율과 음역을 함께 저장합니다.</p>
         </div>
       ) : (
-        records.map((r) => (
-          <article className="record" key={r.id}>
+        records.map((r, i) => (
+          <article className="record" key={r.id} aria-current={r.id === s.current?.id}>
+            <small className="take">
+              녹음 {records.length - i}
+              {r.id === s.current?.id ? ' · 현재 녹음' : ''}
+            </small>
             <div className="row spread">
               <strong>{r.title}</strong>
               <small>
@@ -300,8 +354,8 @@ function Records({ s }: { s: Studio }) {
               </small>
             </div>
             <p>
-              {seconds(r.seconds)} · {noteName(r.low)} – {noteName(r.high)}　
-              {r.match == null ? '' : '일치율 ' + r.match + '%'}
+              {seconds(r.seconds)} · {noteName(r.low)} – {noteName(r.high)}
+              {r.match == null ? '' : ' · 일치율 ' + r.match + '%'}
             </p>
             {r.goal && <p>목표　{r.goal}</p>}
             <div className="row">
@@ -317,7 +371,14 @@ function Records({ s }: { s: Studio }) {
               <button
                 title="녹음 삭제"
                 className="delete"
-                onClick={() => (confirm === r.id ? s.delete(r.id) : set(r.id))}
+                onClick={() =>
+                  confirm === r.id
+                    ? s
+                        .delete(r.id)
+                        .then(() => s.notify('녹음을 삭제했습니다.'))
+                        .catch(s.error)
+                    : set(r.id)
+                }
               >
                 {confirm === r.id ? '삭제 확인' : <Trash2 />}
               </button>
@@ -335,7 +396,7 @@ function Notes({ s }: { s: Studio }) {
     const notes = draft.trim()
       ? [...s.notes, { t: s.time, text: draft.trim() }].sort((a, b) => a.t - b.t)
       : s.notes
-    await s.note(notes, goal)
+    if (!(await s.note(notes, goal))) return
     set('')
     if (!s.current && s.song.student && !s.demo && !s.liveOn) await s.save()
     else s.notify(s.current ? '레슨 노트를 저장했습니다.' : '현재 연습에 표시하고 다음 녹음에 저장합니다.')
@@ -390,7 +451,15 @@ function Loop({ s }: { s: Studio }) {
   const ok = a >= 0 && b - a >= 0.06 && b <= s.duration + 0.001
   return (
     <>
-      <p>그래프에서 구간을 드래그하거나 시작과 끝을 초 단위로 지정하세요. 녹음은 한 번 재생 후 저장됩니다.</p>
+      <p>
+        그래프를 드래그하거나 시작과 끝을 초 단위로 지정하세요. 재생은 반복되고 녹음은 구간을 한 번 부르면
+        저장됩니다.
+      </p>
+      <div className="selection" aria-hidden="true">
+        {ok && (
+          <i style={{ left: (100 * a) / s.duration + '%', width: (100 * (b - a)) / s.duration + '%' }} />
+        )}
+      </div>
       <div className="two">
         {(
           [
@@ -404,6 +473,7 @@ function Loop({ s }: { s: Studio }) {
               type="number"
               min="0"
               step=".01"
+              aria-label={name + ' · 초'}
               value={+value.toFixed(3)}
               onChange={(e) => update(+e.target.value)}
             />
@@ -413,7 +483,10 @@ function Loop({ s }: { s: Studio }) {
           </label>
         ))}
       </div>
-      <small>전체 {s.duration.toFixed(2)}초</small>
+      <small>
+        {ok ? '선택 ' + (b - a).toFixed(2) + '초 · ' : '시작과 끝을 0.06초 이상 벌려 주세요. '}전체{' '}
+        {s.duration.toFixed(2)}초
+      </small>
       <div className="row">
         <button className="mini" onClick={() => s.setLoop()}>
           해제
@@ -442,7 +515,7 @@ function Mixer({ s }: { s: Studio }) {
       {(
         [
           ['guide', '가이드 보컬', s.song.guide],
-          ['student', '내 보컬', s.song.student],
+          ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
           ['backing', '반주', s.song.backing],
         ] as const
       ).map(([id, name, data]) => (
@@ -457,6 +530,7 @@ function Mixer({ s }: { s: Studio }) {
           </div>
           <input
             disabled={!data}
+            aria-label={name + ' 음량'}
             value={s.mix[id]}
             onChange={(e) => s.gain(id, +e.target.value)}
             min={0}
@@ -479,11 +553,12 @@ function Mixer({ s }: { s: Studio }) {
               s.emit()
             }}
           />
-          <small>{s.song.bedName} · 양수는 늦게, 음수는 일찍 시작합니다.</small>
+          <small>{s.song.bedName ?? '트레이닝 반주'} · 양수는 늦게, 음수는 일찍 시작합니다.</small>
         </label>
       )}
       <p>
-        믹스 WAV에는 내 보컬과 반주만 들어갑니다. 스피커 소리가 마이크에 섞이지 않도록 이어폰을 권장합니다.
+        믹스 WAV에는 {s.demo ? '예시 보컬' : '내 보컬'}과 반주만 들어갑니다. 스피커 소리가 마이크에 섞이지
+        않도록 이어폰을 권장합니다.
       </p>
       <button className="primary full" onClick={() => s.open(null)}>
         완료
@@ -499,6 +574,7 @@ function Settings({ s }: { s: Studio }) {
   const p = s.prefs
   return (
     <>
+      <h3>마이크와 음정</h3>
       <label>
         마이크
         <select value={p.device} onChange={(e) => s.set({ device: e.target.value })}>
@@ -550,6 +626,7 @@ function Settings({ s }: { s: Studio }) {
         />
         <small>기기 출력 지연을 자동 보정합니다. 녹음이 늦으면 값을 높이세요.</small>
       </label>
+      <h3>연습과 녹음</h3>
       <label className="check">
         <input type="checkbox" checked={p.metronome} onChange={() => s.set({ metronome: !p.metronome })} />
         메트로놈
@@ -602,11 +679,11 @@ function Tempo({ s }: { s: Studio }) {
   return (
     <>
       <label>
-        재생 속도　{t}×
+        재생 속도 <b>{t.toFixed(2)}×</b>
         <input type="range" step=".05" min=".5" max="1.5" value={t} onChange={(e) => set(+e.target.value)} />
       </label>
       <label>
-        키 변경　{span(k)} 반음
+        키 변경 <b>{span(k)} 반음</b>
         <input type="range" min={-12} max={12} step={1} value={k} onChange={(e) => shift(+e.target.value)} />
       </label>
       <div className="row key-steps">
@@ -688,11 +765,12 @@ function Export({ s }: { s: Studio }) {
   }
   return (
     <>
-      <p>오디오는 44.1 kHz · 16비트 모노 WAV로 저장합니다.</p>
+      <h3>오디오</h3>
+      <p>44.1 kHz · 16비트 모노 WAV로 저장합니다.{s.demo && ' 현재 보컬은 합성 예시입니다.'}</p>
       {(
         [
-          ['mix', '내 보컬 + 반주', s.song.student && s.song.backing],
-          ['student', '내 보컬', s.song.student],
+          ['mix', s.demo ? '예시 보컬 + 반주' : '내 보컬 + 반주', s.song.student && s.song.backing],
+          ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
           ['guide', '가이드 보컬', s.song.guide],
           ['backing', '반주', s.song.backing],
         ] as const
@@ -703,6 +781,7 @@ function Export({ s }: { s: Studio }) {
           <small>WAV</small>
         </button>
       ))}
+      <h3>레슨 자료</h3>
       <button className="list-row" onClick={() => report(true)}>
         <Download />
         음정·볼륨·음색 데이터<small>CSV</small>
@@ -719,13 +798,26 @@ function Help({ s }: { s: Studio }) {
     <>
       <h3>음정과 볼륨 읽기</h3>
       <p>
-        보라색은 가이드, 초록색은 내 목소리입니다. 그래프 왼쪽 음이름을 누르면 기준음을 들을 수 있어요.
-        음정계의 0 ct가 해당 음의 중심입니다. 볼륨은 기기 입력의 RMS dBFS로, 실제 공간의 음압과는 다릅니다.
+        보라색 띠는 가이드, 연두색 실선은 보컬, 살구색 점선은 이전 녹음입니다. 왼쪽 음이름을 누르면 기준음이
+        납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한
+        반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을
+        기준으로 합니다.
       </p>
       <p>
-        마이크를 켜면 음높이를 가는 초록 실선으로 바로 표시합니다. 보정이 끝난 부분은 같은 자리에서 선이
+        음정 일치율은 두 음이 모두 검출된 시점 중 차이가 ±50 ct 이내인 비율입니다. 평균 편차는 차이의 절댓값을
+        평균합니다. 아래 면적은 기기 신호의 음량(RMS dBFS)입니다.
+      </p>
+      <p>
+        마이크를 켜면 음높이를 가는 연두색 실선으로 바로 표시합니다. 보정이 끝난 부분은 같은 자리에서 선이
         굵어집니다. ≈는 배음 간격으로 추정한 음높이입니다. 음높이가 뚜렷하지 않으면 선을 비워 둡니다.
       </p>
+      <h3>같은 대목 다시 부르기</h3>
+      <p>
+        한글 발음이나 음명을 눌러 그 시작점으로 이동하세요. 반복할 음절을 고르면 재생은 계속 반복하고 녹음은
+        한 번만 합니다. 구간 반복 메뉴에서 초 단위로 조절할 수 있어요. 모니터링은 레슨 기록에 자동 저장되지
+        않습니다.
+      </p>
+      <p>스페이스바는 재생과 정지, 좌우 방향키는 2초 이동, Esc는 창 닫기와 집중 화면 해제입니다.</p>
       <h3>발성 테크닉은 추정입니다</h3>
       <p>
         클린과 언클린은 EMVD의 가수 녹음으로 학습했습니다. 벨팅과 브레시는 Vibrato v2.2, 트왱은 스펙트럼과
@@ -766,33 +858,71 @@ const views = {
 }
 export function Dialog({ s }: { s: Studio }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const visible = !!s.modal && !s.stage
-  useEffect(() => {
-    const el = dialog.current
-    if (visible) el?.showModal()
-    else el?.close()
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    if (visible) el.showModal()
+    else el.close()
   }, [visible])
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0
+    if (s.modal) dialog.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [s.modal])
   const View = s.modal && views[s.modal]
+  const Icon = s.modal && symbols[s.modal]
+  const back = () => s.open(s.parentMenu)
   return (
     <dialog
       ref={dialog}
-      onCancel={() => s.open(null)}
-      onClick={(e) => {
-        if (e.target === dialog.current) s.open(null)
+      aria-labelledby="dialog-title"
+      data-menu={s.modal}
+      onCancel={(event) => {
+        event.preventDefault()
+        back()
+      }}
+      onClick={(event) => {
+        if (event.target === dialog.current) s.open(null)
       }}
     >
-      <div className="dialog-head row spread">
-        <h2>{s.modal && titles[s.modal]}</h2>
-        <button title="닫기" onClick={() => s.open(null)}>
-          <X />
-        </button>
-      </div>
-      <div className="dialog-body">{View && <View s={s} />}</div>
-      {s.modal && s.toast && (
-        <div className="inline-message" role="status">
-          {s.toast}
+      <div className="sheet">
+        <div className="dialog-head row">
+          {s.parentMenu ? (
+            <button title="뒤로" onClick={back}>
+              <ChevronLeft />
+            </button>
+          ) : (
+            Icon && (
+              <span className="menu-icon">
+                <Icon />
+              </span>
+            )
+          )}
+          <div>
+            <small>
+              {s.prefs.profile}　/　{s.song.name}
+            </small>
+            <h2 id="dialog-title">{s.modal && titles[s.modal]}</h2>
+          </div>
+          {s.liveOn && (
+            <button className="live-stop" onClick={() => s.stop()}>
+              <Square />
+              중지
+            </button>
+          )}
+          <button title="닫기" onClick={() => s.open(null)}>
+            <X />
+          </button>
         </div>
-      )}
+        {s.modal && s.toast && (
+          <div className="inline-message" role="status">
+            {s.toast}
+          </div>
+        )}
+        <div className="dialog-body" ref={body}>
+          {View && <View s={s} />}
+        </div>
+      </div>
     </dialog>
   )
 }

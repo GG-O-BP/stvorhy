@@ -16,7 +16,7 @@ import {
 } from './audio/core.ts'
 import { spectrum } from './audio/fft.ts'
 import type { Acoustics } from './audio/acoustics.ts'
-import { mint, purple, pointer, useCanvas, canvas2d, Zoom } from './graphs'
+import { Monitor, pointer, useCanvas, canvas2d, Zoom } from './graphs'
 import { drawLyrics, LyricBar } from './lyrics'
 const palettes = {
   선셋: ['080e24', '241a51', '6e267c', 'c34268', 'f77f4a', 'ffd578', 'ffffec'],
@@ -130,7 +130,7 @@ function Spectro({
     if (gw <= 0 || gh <= 0) return
     const x = (sec: number) => l + (gw * (sec - a)) / (b - a)
     const y = (f: number) => gh * (1 - position(f, cfg))
-    c.fillStyle = '#10182c'
+    c.fillStyle = '#131d2b'
     c.fillRect(0, 0, w, h)
     if (track) {
       const width = Math.min(Math.ceil(gw), Math.ceil((b - a) * 96)),
@@ -156,7 +156,7 @@ function Spectro({
         let connected = false
         c.setLineDash(k < 1 ? [4, 4] : [])
         c.lineWidth = k === 1 ? 1.6 : 1
-        c.strokeStyle = k < 1 ? '#fda3d5' : k === 1 ? '#52ffe3' : '#76f8e493'
+        c.strokeStyle = k < 1 ? '#fda3d5' : k === 1 ? '#c3ff72' : '#76f8e493'
         for (let i = 0; i <= gw; i += 3) {
           const hz = cfg.f0 || at(track.frames, a + (i / gw) * (b - a))?.hz
           if (!hz) {
@@ -174,7 +174,11 @@ function Spectro({
       c.fillStyle = '#9ba8c3'
       c.font = '13px "Pretendard Variable"'
       c.textAlign = 'center'
-      c.fillText('녹음하거나 비교 파일을 불러오세요.', w / 2, gh / 2)
+      c.fillText(
+        name === '가이드' ? '이 연습에는 가이드가 없습니다.' : '녹음하거나 비교 파일을 불러오세요.',
+        w / 2,
+        gh / 2,
+      )
     }
     c.fillStyle = '#c4cce1'
     c.font = '11px "Manrope Variable"'
@@ -222,7 +226,7 @@ function Spectro({
   })
   const f = at(track?.frames, s.time)
   return (
-    <div className="sonogram">
+    <div className="sonogram" data-live={live}>
       <div className="row spread">
         <strong>{name}</strong>
         <span>
@@ -264,7 +268,7 @@ function Spectrum({ cfg, a, b }: { cfg: Config; a?: Acoustics; b?: Acoustics }) 
       const y = ((h - 22) * i) / 4
       c.fillStyle = '#e8ecf2'
       c.fillRect(29, y, w - 30, 1)
-      c.fillStyle = '#748094'
+      c.fillStyle = '#556375'
       c.fillText(String(-i * 25), 0, y + 9)
     }
     const x = (hz: number) => 30 + position(hz, cfg) * (w - 40)
@@ -273,12 +277,13 @@ function Spectrum({ cfg, a, b }: { cfg: Config; a?: Acoustics; b?: Acoustics }) 
       c.fillText(String(Math.round(f)), x(f), h - 3)
     }
     for (const [item, color] of [
-      [a, purple],
-      [b, mint],
+      [a, '#7052bd'],
+      [b, '#00705a'],
     ] as const) {
       if (!item) continue
       c.beginPath()
-      c.lineWidth = 1.5
+      c.lineWidth = 1.6
+      c.setLineDash(item === a ? [5, 3] : [])
       c.strokeStyle = color
       for (
         let j = Math.max(1, Math.ceil((cfg.min * cfg.n) / SR));
@@ -348,7 +353,17 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
     </div>
   )
 }
-function Values({ a, b, previous }: { a?: Acoustics; b?: Acoustics; previous: boolean }) {
+function Values({
+  a,
+  b,
+  previous,
+  demo,
+}: {
+  a?: Acoustics
+  b?: Acoustics
+  previous: boolean
+  demo: boolean
+}) {
   const v = (n?: number | null) => (n != null && Number.isFinite(n) ? n.toFixed(1) : '—')
   const list = (key: string, fn: (a: Acoustics) => string) => (
     <tr key={key}>
@@ -363,7 +378,7 @@ function Values({ a, b, previous }: { a?: Acoustics; b?: Acoustics; previous: bo
         <tr>
           <th>분석 지표</th>
           <th>{previous ? '이전 녹음' : '가이드'}</th>
-          <th>수강생</th>
+          <th>{demo ? '예시' : '수강생'}</th>
         </tr>
       </thead>
       <tbody>
@@ -380,7 +395,7 @@ function Values({ a, b, previous }: { a?: Acoustics; b?: Acoustics; previous: bo
 }
 function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>) => void }) {
   return (
-    <div className="config">
+    <div className="config" role="group" aria-label="스펙트로그램 표시 설정">
       <label>
         FFT 크기
         <select value={cfg.n} onChange={(e) => update({ n: +e.target.value })}>
@@ -555,26 +570,36 @@ export function Expert({ s }: { s: Studio }) {
     s.notify('현재 수강생의 음색 예시에 추가했습니다.')
   }
   return (
-    <section className="panel lab">
+    <section className="lab" aria-label="음향 분석실">
+      {s.liveOn ? (
+        <Monitor s={s} />
+      ) : (
+        !s.comparison &&
+        (s.song.lyrics || s.song.kind === '내 파일' || s.song.kind === 'YouTube') && <LyricBar s={s} />
+      )}
       <div className="chart-head row">
         <h2>
           <ScanLine />
           스펙트로그램
         </h2>
-        <button className={'mini ' + (config ? 'active' : '')} onClick={() => show(!config)}>
+        <button
+          className={'mini ' + (config ? 'active' : '')}
+          aria-expanded={config}
+          onClick={() => show(!config)}
+        >
           <SlidersHorizontal />
           FFT 설정
         </button>
         <Zoom s={s} />
       </div>
       {config && <ConfigPanel cfg={cfg} update={update} />}
-      <div className="auditions row">
+      <div className="auditions row" role="group" aria-label="트랙별 듣기">
         <Headphones />
         {(
           [
             ['original', '분리 전', s.song.separated],
             ['reference', s.comparison ? '이전 녹음' : '가이드', a],
-            ['student', '수강생', b],
+            ['student', s.demo ? '예시 보컬' : '수강생', b],
             ['bed', '반주', s.song.backing],
           ] as const
         ).map(([id, name, enabled]) =>
@@ -604,7 +629,7 @@ export function Expert({ s }: { s: Studio }) {
             <X />
           </button>
         )}
-        <small>
+        <small className="listen-hint">
           {s.liveOn
             ? '실시간 피치는 먼저 표시하고 SwiftF0 분석이 끝난 구간부터 보정합니다.'
             : s.activeLoop
@@ -614,9 +639,8 @@ export function Expert({ s }: { s: Studio }) {
       </div>
       <div className="lab-grid">
         <div className="field">
-          {!s.comparison && <LyricBar s={s} />}
           <Spectro s={s} track={a} name={s.comparison ? '이전 녹음' : '가이드'} cfg={cfg} />
-          <Spectro s={s} track={b} name="수강생" cfg={cfg} live={s.liveOn} />
+          <Spectro s={s} track={b} name={s.demo ? '예시 보컬' : '수강생'} cfg={cfg} live={s.liveOn} />
           <div className="strip-key row">
             {techniques.map((label, i) => (
               <span key={label}>
@@ -644,16 +668,16 @@ export function Expert({ s }: { s: Studio }) {
           {error ? (
             <p role="alert">분석 엔진 오류 · {error}</p>
           ) : (
-            <Values a={values[0]} b={values[1]} previous={!!s.comparison} />
+            <Values a={values[0]} b={values[1]} previous={!!s.comparison} demo={s.demo} />
           )}
         </div>
       </div>
       <details open className="more">
         <summary>주파수 스펙트럼과 배음 레벨</summary>
         <div className="row spread">
-          <span className="violet">{s.comparison ? '이전 녹음' : '가이드'}</span>
+          <span className="violet">┄　{s.comparison ? '이전 녹음' : '가이드'}</span>
           <small>dBFS · Hz</small>
-          <span className="teal">수강생</span>
+          <span className="teal">━　{s.demo ? '예시 보컬' : '수강생'}</span>
         </div>
         <Spectrum cfg={cfg} a={values[0]} b={values[1]} />
         <div className="partials">
@@ -673,7 +697,7 @@ export function Expert({ s }: { s: Studio }) {
         <summary>AI 판정 근거와 신뢰도</summary>
         <div className="two">
           <Evidence s={s} f={fa} name={s.comparison ? '이전 녹음' : '가이드'} />
-          <Evidence s={s} f={fb} name="수강생" />
+          <Evidence s={s} f={fb} name={s.demo ? '예시 보컬' : '수강생'} />
         </div>
         {b && !s.demo && !s.liveOn && (
           <div className="row rerun">
@@ -700,7 +724,7 @@ export function Expert({ s }: { s: Studio }) {
         <div className="row calibrate">
           <BookMarked />
           <strong>맞춤 음색 예시</strong>
-          <select value={name} onChange={(e) => rename(e.target.value)}>
+          <select aria-label="추가할 음색" value={name} onChange={(e) => rename(e.target.value)}>
             {techniques.map((t) => (
               <option key={t}>{t}</option>
             ))}

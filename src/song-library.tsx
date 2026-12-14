@@ -155,7 +155,12 @@ export function SongLibrary({ s }: { s: Studio }) {
                     <button
                       className="mini delete"
                       disabled={busy}
-                      onClick={() => update(() => s.deleteSong(item.id))}
+                      onClick={() =>
+                        update(async () => {
+                          await s.deleteSong(item.id)
+                          s.notify('곡을 삭제했습니다.')
+                        })
+                      }
                     >
                       삭제 확인
                     </button>

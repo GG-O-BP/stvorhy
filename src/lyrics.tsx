@@ -1,7 +1,9 @@
-import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Captions, Pencil } from 'lucide-react'
-import { seconds, SR, at, clamp, type Cue, type LyricLanguage } from './audio/core.ts'
+import { useMemo, useState, type CSSProperties } from 'react'
+import { ChevronLeft, ChevronRight, Plus, Captions, Pencil, Repeat2 } from 'lucide-react'
+import { seconds, SR, at, clamp, step, type LyricLanguage } from './audio/core.ts'
 import type { Studio } from './studio.ts'
+
+import { currentCue, guideNotes } from './phrase'
 
 const languages = { ja: '일본어', ko: '한국어', multi: '다국어' } as const
 export function LyricLanguagePicker({
@@ -155,68 +157,107 @@ export function Lyrics({ s }: { s: Studio }) {
 }
 
 export function LyricBar({ s }: { s: Studio }) {
+  const frames = s.song.guide?.frames
   const cues = s.song.lyrics?.cues
-  if (!s.song.guide || (!cues && !['내 파일', 'YouTube'].includes(s.song.kind))) return null
-  const index = cues ? currentCue(cues, s.time) : -1
-  const edit = () => {
-    s.stop()
-    s.open('lyrics')
+  const words = cues && s.showLyrics
+  const notes = useMemo(() => guideNotes(frames, s.prefs.a4), [frames, s.prefs.a4])
+  if (!s.song.guide) return null
+  const items = words ? cues : notes
+  const index = currentCue(items, s.time)
+  const cue = items[index]
+  const end = cue
+    ? Math.min(
+        s.duration,
+        words ? Math.min(items[index + 1]?.t ?? s.duration, cue.t + 0.85) : notes[index].end + step / 2,
+      )
+    : 0
+  const active = cue && s.time < end
+  const center = active ? index : Math.min(index + 1, items.length - 1)
+  const long = words && items.slice(center, center + 2).some((item) => item.text.length > 2)
+  const editable = cues || ['내 파일', 'YouTube'].includes(s.song.kind)
+  const busy = s.liveOn || s.waiting
+  const repeat = () => {
+    if (!cue) return
+    const stop = words ? Math.min(items[index + 1]?.t ?? s.duration, cue.t + 2) : end
+    s.setLoop([cue.t, Math.min(s.duration, Math.max(stop, cue.t + 0.25))])
   }
   return (
-    <div className="lyric-bar row">
-      {cues && (
-        <>
+    <div className="cue-strip">
+      {items.length > 0 && (
+        <div
+          className={words ? 'phrase' : 'note-sequence'}
+          data-long={long}
+          role="group"
+          aria-label={words ? '가이드 발음' : '가이드 음 진행'}
+        >
+          {items.slice(Math.max(0, center - 3), center + 4).map((item, i) => {
+            const pos = Math.max(0, center - 3) + i
+            return (
+              <button
+                type="button"
+                key={item.t}
+                data-offset={pos - center}
+                disabled={busy}
+                aria-current={active && pos === index ? 'true' : undefined}
+                title={item.text + ' · ' + seconds(item.t, true) + ' 이동'}
+                style={
+                  {
+                    gridColumn: pos - center + 4,
+                    '--progress': active && pos === index ? (s.time - cue.t) / (end - cue.t) : 0,
+                  } as CSSProperties
+                }
+                onClick={() => s.seek(item.t)}
+              >
+                {item.text}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <div className="lyric-bar row">
+        {cues && (
           <button
+            aria-pressed={s.showLyrics}
             onClick={() => {
               s.showLyrics = !s.showLyrics
               s.emit()
             }}
-            aria-pressed={s.showLyrics}
           >
             <Captions />
             발음
           </button>
-          {s.showLyrics && (
-            <div aria-label="가이드 발음" className="phrase">
-              {cues.slice(Math.max(0, index - 4), index + 7).map((cue, i, visible) => (
-                <span
-                  key={cue.t}
-                  aria-current={cues[index] === cue && s.time - cue.t < 0.85}
-                  className={i && cue.t - visible[i - 1].t > 0.5 ? 'pause' : ''}
-                >
-                  {cue.text}
-                </span>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-      <button className="edit-lyrics" disabled={s.liveOn || s.waiting} onClick={edit}>
-        {cues ? (
-          <>
-            <Pencil />
-            발음 편집
-          </>
-        ) : (
-          <>
-            <Captions />
-            한글 발음 추가
-          </>
         )}
-      </button>
+        {!!items.length && (
+          <button onClick={repeat} disabled={busy || !active || s.duration - cue.t < 0.21}>
+            <Repeat2 />
+            {words ? '이 음절 반복' : '이 음 반복'}
+          </button>
+        )}
+        {editable && (
+          <button
+            className="edit-lyrics"
+            disabled={busy}
+            onClick={() => {
+              s.stop()
+              s.open('lyrics')
+            }}
+          >
+            {cues ? (
+              <>
+                <Pencil />
+                발음 편집
+              </>
+            ) : (
+              <>
+                <Captions />
+                한글 발음 추가
+              </>
+            )}
+          </button>
+        )}
+      </div>
     </div>
   )
-}
-
-function currentCue(cues: Cue[], time: number) {
-  let lo = 0,
-    hi = cues.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    if (cues[mid].t <= time) lo = mid + 1
-    else hi = mid
-  }
-  return lo - 1
 }
 
 export function drawLyrics(
@@ -263,14 +304,14 @@ export function drawLyrics(
     if (current) {
       c.beginPath()
       c.roundRect(xx - half, yy - 10, half * 2, 20, 5)
-      c.fillStyle = '#6246c4'
+      c.fillStyle = '#643eb3'
       c.fill()
     } else {
       c.strokeStyle = dark ? '#10182c' : 'white'
       c.lineWidth = 4
       c.strokeText(text, xx, yy, half * 2 - 5)
     }
-    c.fillStyle = current ? 'white' : dark ? '#efeaff' : '#634abd'
+    c.fillStyle = current ? 'white' : dark ? '#e5deff' : '#634abd'
     c.fillText(text, xx, yy, half * 2 - 5)
   }
   const highlight = active >= 0 && s.time - cues[active].t < 0.85 && cues[active].t < end

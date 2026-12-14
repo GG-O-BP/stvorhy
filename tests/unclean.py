@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             const stroke = CanvasRenderingContext2D.prototype.stroke
             CanvasRenderingContext2D.prototype.stroke = function (...args) {
                 // The thinner green line below the pitch graph is volume.
-                if (this.canvas.matches('.plot canvas') && this.strokeStyle === '#099e88'
+                if (this.canvas.matches('.plot canvas') && this.strokeStyle === '#c3ff72'
                         && this.lineWidth >= 2)
                     pitchStrokes.push([this.lineWidth, this.getLineDash()])
                 return stroke.apply(this, args)
