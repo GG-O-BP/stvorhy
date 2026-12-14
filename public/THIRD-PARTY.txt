@@ -1,0 +1,33 @@
+Stvorhy — open source and model acknowledgments (2026-12-14)
+See MODELS.md, Cargo.lock, package-lock.json and the Android Gradle project in the accompanying source tree.
+License texts are in licenses/. The app runs the audio models locally. No contributor endorses this app.
+
+SwiftF0 0.3.0 by Lars Nieradzik (MIT), unmodified model.onnx
+https://github.com/lars76/swift-f0
+Pitchy 4.1.0 (MIT) https://github.com/ianprime0509/pitchy
+fft.js (MIT) https://github.com/indutny/fft.js
+Spleeter 2-stem by Deezer SA (MIT). FP16 conversion by k2-fsa/sherpa-onnx (Apache-2.0).
+We changed graph shapes and node order, and use an overlap-discard mask in Stvorhy.
+https://github.com/deezer/spleeter
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/source-separation-models
+Vibrato v2.2 by Anycompany LLC (Apache-2.0), converted to ONNX, three heads used.
+https://huggingface.co/Vibrato-ai/vibrato-v2
+VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (CC BY 4.0)
+https://zenodo.org/records/1203819
+EMVD by Modan Tailleur, Julien Pinquier, Laurent Millot, Corsin Vogel and Mathieu Lagrange (CC BY 4.0).
+Technique subset re-sampled and relabelled as two training classes for distortion.onnx.
+https://zenodo.org/records/17813678
+https://huggingface.co/datasets/davanstrien/EMVD
+Ngan (GPL-3.0-or-later) https://github.com/wrinh/ngan
+Praat (GPL-3.0-or-later) by Paul Boersma, David Weenink and contributors https://github.com/praat/praat
+praat-wasm (GPL-3.0-or-later) https://github.com/reynoldsnlp/praat.github.io
+ONNX Runtime Web (MIT) https://github.com/microsoft/onnxruntime
+SoundTouchJS (MPL-2.0) https://github.com/cutterbl/SoundTouchJS
+Mediabunny (MPL-2.0) https://github.com/Vanilagy/mediabunny
+React and React DOM (MIT) https://github.com/facebook/react
+Tauri and plugins (MIT OR Apache-2.0) https://github.com/tauri-apps
+Lucide (ISC and MIT) https://lucide.dev/
+Pretendard and Manrope via Fontsource (OFL-1.1) https://fontsource.org
+yt-dlp (Unlicense, with bundled ISC and MIT code) https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+youtubedl-android (GPL-3.0) https://github.com/yausername/youtubedl-android
+Python https://docs.python.org/3/license.html

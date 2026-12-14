@@ -1,0 +1,721 @@
+import { canInstall, offline } from './offline'
+import { useEffect, useState, useRef } from 'react'
+import {
+  FileAudio,
+  Link,
+  Check,
+  Download,
+  Clock,
+  Play,
+  Plus,
+  Trash2,
+  X,
+  AudioLines,
+  Users,
+  FileMusic,
+  Layers2,
+  ArrowRight,
+} from 'lucide-react'
+import { type Studio, type Modal } from './studio'
+import { drills, exercise } from './audio/exercises.ts'
+import { noteName, clamp, seconds, fullLabel, at } from './audio/core.ts'
+import { saveFile } from './audio/io.ts'
+import { score } from './history.ts'
+const titles: Record<NonNullable<Modal>, string> = {
+  import: '곡 불러오기',
+  records: '레슨 기록',
+  training: '트레이닝',
+  mixer: '트랙 믹서',
+  settings: '환경 설정',
+  loop: '구간 반복',
+  profiles: '수강생 관리',
+  export: '내보내기',
+  help: '보컬 분석 가이드',
+  notes: '레슨 노트',
+  tempo: '속도와 키',
+}
+const span = (n: number) => (n > 0 ? '+' + n : String(n))
+function FilePick({ file, select, title }: { file?: File; select: (f?: File) => void; title: string }) {
+  return (
+    <label
+      className="file"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        select(e.dataTransfer.files[0])
+      }}
+    >
+      <FileAudio />
+      <strong>{file?.name ?? title}</strong>
+      {file ? (
+        <button
+          onClick={(e) => {
+            e.preventDefault()
+            select()
+          }}
+        >
+          <X />
+        </button>
+      ) : (
+        <span>MP3, WAV, M4A, FLAC, MP4, MOV, WebM 등</span>
+      )}
+      <input
+        type="file"
+        accept="audio/*,video/*,.m4a,.mov,.flac,.mp4,.mp3,.wav"
+        onChange={(e) => select(e.target.files?.[0])}
+      />
+    </label>
+  )
+}
+function Import({ s }: { s: Studio }) {
+  const [link, setLink] = useState(false),
+    [url, write] = useState(''),
+    [file, choose] = useState<File>(),
+    [bed, select] = useState<File>()
+  const [mode, change] = useState<'split' | 'solo' | 'student' | 'bed'>('split')
+  const [dual, set] = useState(false)
+  return (
+    <>
+      <div className="tabs">
+        <button aria-pressed={!link} onClick={() => setLink(false)}>
+          <FileMusic />
+          음악·영상 파일
+        </button>
+        <button
+          aria-pressed={link}
+          onClick={() => {
+            setLink(true)
+            if (mode === 'bed') change('split')
+          }}
+        >
+          <Link />
+          YouTube
+        </button>
+      </div>
+      {link ? (
+        <>
+          <input
+            autoFocus
+            type="url"
+            value={url}
+            placeholder="YouTube 영상 주소 붙여넣기"
+            onChange={(e) => write(e.target.value)}
+          />
+          <p>
+            이용 권한이 있는 공개 영상만 사용하세요. 주소는 YouTube에 전달되며 로그인·지역 제한에 따라 접근이
+            어려울 수 있습니다.
+          </p>
+        </>
+      ) : (
+        <FilePick key={file?.name} title="파일 선택 또는 여기에 놓기" file={file} select={choose} />
+      )}
+      <label>
+        분석 방식
+        <select value={mode} onChange={(e) => change(e.target.value as typeof mode)}>
+          <option value="split">원곡에서 보컬과 반주 분리</option>
+          <option value="solo">보컬 단독 파일로 분석</option>
+          {s.song.guide && <option value="student">수강생 파일로 추가해 현재 가이드와 비교</option>}
+          {!link && <option value="bed">반주만 불러오기 · 현재 반주 교체</option>}
+        </select>
+      </label>
+      {mode === 'split' && <p>기기 CPU에서 Spleeter로 처리합니다. 악기와 코러스가 남을 수 있습니다.</p>}
+      {['solo', 'split'].includes(mode) && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={dual} onChange={() => set(!dual)} />
+            별도 반주 파일 사용
+          </label>
+          {dual && <FilePick key={bed?.name} title="반주 파일 선택" file={bed} select={select} />}
+        </>
+      )}
+      <button
+        className="primary full"
+        disabled={!(link ? url.trim() : file) || (dual && ['solo', 'split'].includes(mode) && !bed)}
+        onClick={() => s.load(link ? undefined : file, url, dual ? bed : undefined, mode)}
+      >
+        불러오기
+        <ArrowRight />
+      </button>
+    </>
+  )
+}
+function Training({ s }: { s: Studio }) {
+  const [drill, d] = useState(0),
+    [root, r] = useState(60),
+    [bpm, b] = useState(s.prefs.bpm),
+    [rounds, t] = useState(1)
+  return (
+    <>
+      <div className="drills">
+        {drills.map((item, i) => (
+          <button key={i} aria-pressed={drill === i} onClick={() => d(i)}>
+            <AudioLines />
+            {item.name}
+          </button>
+        ))}
+      </div>
+      <p>{drills[drill].guide}</p>
+      <label>
+        시작 음　{noteName(root)}
+        <input type="range" min="36" max="76" value={root} onChange={(e) => r(+e.target.value)} />
+      </label>
+      <label>
+        속도　{bpm} BPM
+        <input type="range" min="45" max="160" value={bpm} onChange={(e) => b(+e.target.value)} />
+      </label>
+      <label>
+        반음씩 높여 반복　{rounds}회
+        <input type="range" min="1" max="8" value={rounds} onChange={(e) => t(+e.target.value)} />
+      </label>
+      <button
+        className="primary full"
+        onClick={() => {
+          s.set({ bpm })
+          s.reset(exercise(drill, root, bpm, rounds, false, s.prefs.a4))
+          s.play()
+        }}
+      >
+        <Play />
+        연습 시작
+      </button>
+    </>
+  )
+}
+function Profiles({ s }: { s: Studio }) {
+  const [name, set] = useState('')
+  const select = (profile: string) => {
+    if (profile !== s.prefs.profile) {
+      s.set({ profile, profiles: [...new Set([...s.prefs.profiles, profile])] })
+      s.reset(exercise(0, 60, 84, 1, true))
+      s.time = 7.25
+    }
+    s.open(null)
+  }
+  return (
+    <>
+      <p>녹음, 목표, 레슨 노트와 맞춤 음색을 수강생별로 이 기기에 저장합니다.</p>
+      {s.prefs.profiles.map((x) => (
+        <button className="list-row" key={x} onClick={() => select(x)}>
+          <Users />
+          {x}
+          <small>{s.records.filter((r) => r.profile === x).length}개 녹음</small>
+          {s.prefs.profile === x && <Check />}
+        </button>
+      ))}
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim()) select(name.trim())
+        }}
+      >
+        <input value={name} maxLength={30} placeholder="수강생 이름" onChange={(e) => set(e.target.value)} />
+        <button disabled={!name.trim()} className="primary">
+          <Plus />
+          추가
+        </button>
+      </form>
+    </>
+  )
+}
+function Records({ s }: { s: Studio }) {
+  const [confirm, set] = useState('')
+  const records = s.records.filter((r) => r.profile === s.prefs.profile)
+  return (
+    <>
+      <button className="list-row" onClick={() => s.open('profiles')}>
+        <Users />
+        {s.prefs.profile}
+        <small>수강생 변경</small>
+      </button>
+      {!records.length ? (
+        <div className="empty">
+          <AudioLines />
+          <h3>아직 저장한 녹음이 없어요</h3>
+          <p>녹음 버튼으로 연습하면 음정 일치율과 음역을 함께 저장합니다.</p>
+        </div>
+      ) : (
+        records.map((r) => (
+          <article className="record" key={r.id}>
+            <div className="row spread">
+              <strong>{r.title}</strong>
+              <small>
+                {new Date(r.created).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}
+              </small>
+            </div>
+            <p>
+              {seconds(r.seconds)} · {noteName(r.low)} – {noteName(r.high)}　
+              {r.match == null ? '' : '일치율 ' + r.match + '%'}
+            </p>
+            {r.goal && <p>목표　{r.goal}</p>}
+            <div className="row">
+              <button className="mini active" onClick={() => s.recall(r)}>
+                <Play />
+                열기
+              </button>
+              <button className="mini" onClick={() => s.recall(r, true)}>
+                <Layers2 />
+                비교
+              </button>
+              <small>노트 {r.notes.length}</small>
+              <button
+                title="녹음 삭제"
+                className="delete"
+                onClick={() => (confirm === r.id ? s.delete(r.id) : set(r.id))}
+              >
+                {confirm === r.id ? '삭제 확인' : <Trash2 />}
+              </button>
+            </div>
+          </article>
+        ))
+      )}
+    </>
+  )
+}
+function Notes({ s }: { s: Studio }) {
+  const [draft, set] = useState(''),
+    [goal, g] = useState(s.goal)
+  const save = async () => {
+    const notes = draft.trim()
+      ? [...s.notes, { t: s.time, text: draft.trim() }].sort((a, b) => a.t - b.t)
+      : s.notes
+    await s.note(notes, goal)
+    set('')
+    if (!s.current && s.song.student && !s.demo && !s.liveOn) await s.save()
+    else s.notify(s.current ? '레슨 노트를 저장했습니다.' : '현재 연습에 표시하고 다음 녹음에 저장합니다.')
+  }
+  return (
+    <>
+      <label>
+        연습 목표
+        <input
+          value={goal}
+          maxLength={200}
+          placeholder="예) 후렴의 고음에서 볼륨 유지"
+          onChange={(e) => g(e.target.value)}
+        />
+      </label>
+      <label>
+        {seconds(s.time, true)}에 메모
+        <textarea
+          rows={3}
+          maxLength={2000}
+          value={draft}
+          onChange={(e) => set(e.target.value)}
+          placeholder="이 구간에서 관찰한 변화와 다음 연습 과제"
+        />
+      </label>
+      <button className="primary full" onClick={save}>
+        저장
+      </button>
+      {s.notes.map((n, i) => (
+        <div key={i} className="row">
+          <button
+            className="list-row"
+            onClick={() => {
+              s.seek(n.t)
+              s.open(null)
+            }}
+          >
+            <Clock />
+            {seconds(n.t, true)}　{n.text}
+          </button>
+          <button title="메모 삭제" onClick={() => s.note(s.notes.filter((_, j) => j !== i))}>
+            <X />
+          </button>
+        </div>
+      ))}
+    </>
+  )
+}
+function Loop({ s }: { s: Studio }) {
+  const [a, setA] = useState(s.loop?.[0] ?? s.time)
+  const [b, setB] = useState(s.loop?.[1] ?? Math.min(s.duration, s.time + 5))
+  const ok = a >= 0 && b - a >= 0.06 && b <= s.duration + 0.001
+  return (
+    <>
+      <p>그래프에서 구간을 드래그하거나 시작과 끝을 초 단위로 지정하세요. 녹음은 한 번 재생 후 저장됩니다.</p>
+      <div className="two">
+        {(
+          [
+            ['시작', a, setA],
+            ['끝', b, setB],
+          ] as const
+        ).map(([name, value, update]) => (
+          <label key={name}>
+            {name} · 초
+            <input
+              type="number"
+              min="0"
+              step=".01"
+              value={+value.toFixed(3)}
+              onChange={(e) => update(+e.target.value)}
+            />
+            <button className="mini" onClick={() => update(s.time)}>
+              현재 위치
+            </button>
+          </label>
+        ))}
+      </div>
+      <small>전체 {s.duration.toFixed(2)}초</small>
+      <div className="row">
+        <button className="mini" onClick={() => s.setLoop()}>
+          해제
+        </button>
+        <button disabled={!ok} className="mini" onClick={() => s.setLoop([a, b], true)}>
+          구간 확대
+        </button>
+        <button
+          disabled={!ok}
+          className="primary"
+          onClick={() => {
+            s.stop()
+            s.setLoop([a, b])
+            s.play()
+          }}
+        >
+          반복 재생
+        </button>
+      </div>
+    </>
+  )
+}
+function Mixer({ s }: { s: Studio }) {
+  return (
+    <>
+      {(
+        [
+          ['guide', '가이드 보컬', s.song.guide],
+          ['student', '내 보컬', s.song.student],
+          ['backing', '반주', s.song.backing],
+        ] as const
+      ).map(([id, name, data]) => (
+        <label key={id}>
+          <div className="row spread">
+            <span>
+              {name}　{data ? Math.round(s.mix[id] * 100) + '%' : '없음'}
+            </span>
+            <button className="mini" disabled={!data} onClick={() => s.gain(id, s.mix[id] ? 0 : 1)}>
+              {s.mix[id] ? '음소거' : '켜기'}
+            </button>
+          </div>
+          <input
+            disabled={!data}
+            value={s.mix[id]}
+            onChange={(e) => s.gain(id, +e.target.value)}
+            min={0}
+            max={1.5}
+            step={0.01}
+            type="range"
+          />
+        </label>
+      ))}
+      {s.song.backing && (
+        <label>
+          반주 시작 보정 · 초
+          <input
+            type="number"
+            step=".01"
+            value={s.offset}
+            disabled={!!s.mode}
+            onChange={(e) => {
+              s.offset = clamp(+e.target.value, -60, 60)
+              s.emit()
+            }}
+          />
+          <small>{s.song.bedName} · 양수는 늦게, 음수는 일찍 시작합니다.</small>
+        </label>
+      )}
+      <p>
+        믹스 WAV에는 내 보컬과 반주만 들어갑니다. 스피커 소리가 마이크에 섞이지 않도록 이어폰을 권장합니다.
+      </p>
+      <button className="primary full" onClick={() => s.open(null)}>
+        완료
+      </button>
+    </>
+  )
+}
+function Settings({ s }: { s: Studio }) {
+  const [devices, set] = useState<MediaDeviceInfo[]>([])
+  useEffect(() => {
+    navigator.mediaDevices
+      ?.enumerateDevices()
+      .then((ds) => set(ds.filter((d) => d.kind === 'audioinput' && d.deviceId)))
+      .catch(s.error)
+  }, [])
+  const p = s.prefs
+  return (
+    <>
+      <label>
+        마이크
+        <select value={p.device} onChange={(e) => s.set({ device: e.target.value })}>
+          <option value="">시스템 기본 입력</option>
+          {devices.map((d, i) => (
+            <option value={d.deviceId} key={d.deviceId}>
+              {d.label || '장치 ' + (i + 1)}
+            </option>
+          ))}
+        </select>
+        <small>마이크 권한을 허용한 후 목록이 표시됩니다.</small>
+      </label>
+      <label>
+        기준음 A4　{p.a4} Hz
+        <input
+          type="range"
+          min={420}
+          max={460}
+          value={p.a4}
+          onChange={(e) => s.set({ a4: +e.target.value })}
+        />
+      </label>
+      <label>
+        입력 감지 기준　{p.gate} dBFS
+        <input
+          type="range"
+          min={-80}
+          max={-20}
+          value={p.gate}
+          onChange={(e) => s.set({ gate: +e.target.value })}
+        />
+      </label>
+      <label>
+        녹음 지연 보정　{span(p.latency)} ms
+        <input
+          type="range"
+          min={-200}
+          max={600}
+          step={5}
+          value={p.latency}
+          onChange={(e) => s.set({ latency: +e.target.value })}
+        />
+        <small>기기 출력 지연을 자동 보정합니다. 녹음이 늦으면 값을 높이세요.</small>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={p.metronome} onChange={() => s.set({ metronome: !p.metronome })} />
+        메트로놈
+      </label>
+      <label>
+        박자　{p.bpm} BPM
+        <input
+          type="range"
+          min="40"
+          max="220"
+          value={p.bpm}
+          onChange={(e) => s.set({ bpm: +e.target.value })}
+        />
+      </label>
+      <label>
+        녹음 준비 박자
+        <select value={p.count} onChange={(e) => s.set({ count: +e.target.value })}>
+          <option value="0">없음</option>
+          <option value="4">4박</option>
+          <option value="8">8박</option>
+        </select>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={p.stayAwake} onChange={() => s.set({ stayAwake: !p.stayAwake })} />
+        연습 중 화면 켜짐 유지
+      </label>
+      {canInstall && (
+        <button
+          className="list-row"
+          onClick={() => {
+            s.notify('오프라인용 파일을 준비합니다.')
+            void offline()
+              .then(() => s.notify('오프라인 사용 준비를 마쳤습니다.'))
+              .catch(s.error)
+          }}
+        >
+          <Download />
+          오프라인 사용 준비<small>약 85 MB</small>
+        </button>
+      )}
+      <button className="primary full" onClick={() => s.open(null)}>
+        완료
+      </button>
+    </>
+  )
+}
+function Tempo({ s }: { s: Studio }) {
+  const [t, set] = useState(s.tempo),
+    [k, shift] = useState(s.key)
+  return (
+    <>
+      <label>
+        재생 속도　{t}×
+        <input type="range" step=".05" min=".5" max="1.5" value={t} onChange={(e) => set(+e.target.value)} />
+      </label>
+      <label>
+        키 변경　{span(k)} 반음
+        <input type="range" min={-12} max={12} value={k} onChange={(e) => shift(+e.target.value)} />
+      </label>
+      <p>
+        가이드와 반주를 함께 변환하고 음정을 다시 분석합니다. 이전 녹음은 레슨 기록에서 다시 열 수 있습니다.
+      </p>
+      <div className="row">
+        <button
+          className="mini"
+          onClick={() => {
+            set(1)
+            shift(0)
+          }}
+        >
+          초기화
+        </button>
+        <button className="primary" onClick={() => s.change(t, k)}>
+          적용하기
+        </button>
+      </div>
+    </>
+  )
+}
+function Export({ s }: { s: Studio }) {
+  const audio = (id: 'mix' | 'guide' | 'student' | 'backing') =>
+    saveFile(s.song.name + '-' + id + '.wav', s.audioFile(id), 'audio/wav').catch(s.error)
+  const report = (csv: boolean) => {
+    const f = s.song.student?.frames ?? s.song.guide?.frames ?? []
+    const guide = s.song.guide?.frames
+    const rows = f.map((x) =>
+      [
+        x.t.toFixed(4),
+        x.hz || '',
+        x.level,
+        x.peak,
+        at(guide, x.t)?.hz || '',
+        at(guide, x.t)?.level ?? '',
+        fullLabel(x, s.shown),
+        x.confidence ?? '',
+        x.ai?.rough ?? '',
+        x.ring,
+        x.center,
+        x.vibrato ?? '',
+      ].join(','),
+    )
+    const stats = score(f, s.song.student ? guide : undefined, s.prefs.a4)
+    const out = csv
+      ? [
+          'time_s,f0_Hz,rms_dBFS,peak_dBFS,guide_Hz,guide_dBFS,technique,pitch_confidence,distortion_score,ring_ratio,centroid_Hz,vibrato_Hz',
+          ...rows,
+        ]
+      : [
+          s.prefs.profile + ' · ' + s.song.name,
+          '목표　' + s.goal,
+          '음역　' + noteName(stats.low) + ' – ' + noteName(stats.high),
+          '일치율 (±50ct)　' + (stats.match == null ? '—' : stats.match + '%'),
+          '평균 절대 오차　' + (stats.error ?? '—') + ' ct',
+          '',
+          ...s.notes.map((n) => seconds(n.t, true) + '　' + n.text),
+        ]
+    void saveFile(
+      s.song.name + (csv ? '.csv' : '.txt'),
+      new TextEncoder().encode('\uFEFF' + out.join('\r\n')),
+      csv ? 'text/csv' : 'text/plain',
+    ).catch(s.error)
+  }
+  return (
+    <>
+      <p>오디오는 44.1 kHz · 16비트 모노 WAV로 저장합니다.</p>
+      {(
+        [
+          ['mix', '내 보컬 + 반주', s.song.student && s.song.backing],
+          ['student', '내 보컬', s.song.student],
+          ['guide', '가이드 보컬', s.song.guide],
+          ['backing', '반주', s.song.backing],
+        ] as const
+      ).map(([id, title, enabled]) => (
+        <button className="list-row" key={id} disabled={!enabled} onClick={() => audio(id)}>
+          <Download />
+          {title}
+          <small>WAV</small>
+        </button>
+      ))}
+      <button className="list-row" onClick={() => report(true)}>
+        <Download />
+        음정·볼륨·음색 데이터<small>CSV</small>
+      </button>
+      <button className="list-row" onClick={() => report(false)}>
+        <Download />
+        레슨 요약과 노트<small>TXT</small>
+      </button>
+    </>
+  )
+}
+function Help({ s }: { s: Studio }) {
+  return (
+    <>
+      <h3>음정과 볼륨 읽기</h3>
+      <p>
+        보라색은 가이드, 초록색은 내 목소리입니다. 그래프 왼쪽 음이름을 누르면 기준음을 들을 수 있어요.
+        음정계의 0 ct가 해당 음의 중심입니다. 볼륨은 기기 입력의 RMS dBFS로, 실제 공간의 음압과는 다릅니다.
+      </p>
+      <p>
+        마이크를 켜면 초록 점선으로 먼저 표시하고, 약 0.2초 뒤 같은 위치에 보정 결과를 실선으로 그립니다. ≈는
+        배음 간격으로 추정한 음높이입니다. 입력은 있지만 음높이가 뚜렷하지 않으면 선을 비워 둡니다.
+      </p>
+      <h3>발성 테크닉은 추정입니다</h3>
+      <p>
+        클린과 언클린은 EMVD의 가수 녹음으로 학습했습니다. 벨팅과 브레시는 Vibrato v2.2, 트왱은 스펙트럼과
+        주기성을 활용합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.
+      </p>
+      <h3>레슨에 활용하기</h3>
+      <p>
+        프로필을 만들고 녹음하세요. 그래프 위에서 드래그하면 반복 구간이 됩니다. 전문가 화면에서 배음과 음색을
+        비교하고 레슨 노트에 현재 위치를 표시하세요.
+      </p>
+      <p>처리는 기기에서 이루어집니다. 기기 데이터를 지우기 전에 중요한 녹음과 기록은 내보내세요.</p>
+      <button
+        className="primary full"
+        onClick={() => {
+          s.expert = true
+          s.open(null)
+        }}
+      >
+        전문가 모드 열기
+      </button>
+    </>
+  )
+}
+const views = {
+  import: Import,
+  training: Training,
+  records: Records,
+  mixer: Mixer,
+  settings: Settings,
+  loop: Loop,
+  profiles: Profiles,
+  export: Export,
+  help: Help,
+  notes: Notes,
+  tempo: Tempo,
+}
+export function Dialog({ s }: { s: Studio }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = dialog.current
+    if (s.modal) el?.showModal()
+    else el?.close()
+  }, [s.modal])
+  const View = s.modal && views[s.modal]
+  return (
+    <dialog
+      ref={dialog}
+      onCancel={() => s.open(null)}
+      onClick={(e) => {
+        if (e.target === dialog.current) s.open(null)
+      }}
+    >
+      <div className="dialog-head row spread">
+        <h2>{s.modal && titles[s.modal]}</h2>
+        <button title="닫기" onClick={() => s.open(null)}>
+          <X />
+        </button>
+      </div>
+      <div className="dialog-body">{View && <View s={s} />}</div>
+      {s.modal && s.toast && (
+        <div className="inline-message" role="status">
+          {s.toast}
+        </div>
+      )}
+    </dialog>
+  )
+}

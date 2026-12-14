@@ -1,0 +1,98 @@
+import { SR } from './core.ts'
+import { spectrum } from './fft.ts'
+import type { NganEngine } from '@wrinh/ngan'
+import type { PraatWasmInstance } from 'praat-wasm'
+import { wave } from './mix.ts'
+export type Engine = NganEngine | PraatWasmInstance
+function regression(x: number[], y: number[]) {
+  const count = x.length
+  let sx = 0,
+    sy = 0,
+    sxx = 0,
+    sxy = 0
+  for (let i = 0; i < count; i++) {
+    sx += x[i]
+    sy += y[i]
+    sxx += x[i] ** 2
+    sxy += x[i] * y[i]
+  }
+  const slope = (count * sxy - sx * sy) / (count * sxx - sx * sx || 1)
+  return { slope, intercept: (sy - slope * sx) / (count || 1) }
+}
+export function acoustic(samples: Float32Array, mid: number, f0: number, n: number, ngan: Engine) {
+  const bins = spectrum(samples, mid, n)
+  const peak = (hz: number) => {
+    const center = Math.round((hz * n) / SR),
+      radius = Math.max(1, Math.round((hz * 0.012 * n) / SR))
+    let level = -140
+    for (let i = Math.max(1, center - radius); i < Math.min(bins.length, center + radius + 1); i++)
+      level = Math.max(level, bins[i])
+    return level
+  }
+  const harmonics = f0
+    ? Array.from({ length: Math.min(16, Math.floor(SR / (2 * f0))) }, (_, i) => peak((i + 1) * f0))
+    : []
+  const subs = f0 ? [2, 3, 4].map((i) => peak(f0 / i)) : []
+  const x = [],
+    y = []
+  // Equal weight per third-octave, 125 Hz – 5 kHz. Use mean power density.
+  for (let j = 0; j < 16; j++) {
+    const low = 125 * 2 ** (j / 3),
+      high = low * 2 ** (1 / 3)
+    let sum = 0,
+      count = 0
+    for (let k = Math.ceil((low * n) / SR); k < (high * n) / SR; k++) {
+      sum += 10 ** (bins[k] / 10)
+      count++
+    }
+    if (count) {
+      x.push(Math.log2(low))
+      y.push(10 * Math.log10(sum / count))
+    }
+  }
+  const part = new Float32Array(8820)
+  const start = Math.round(mid) - 4410
+  if (start + 8820 > 0 && start < samples.length)
+    part.set(samples.subarray(Math.max(start, 0), start + 8820), Math.max(0, -start))
+  const { cpp, hnr, formants, engine } = voiceMetrics(part, ngan)
+  return { engine, bins, harmonics, subs, tilt: regression(x, y).slope, cpp, hnr, formants, f0 }
+}
+export type Acoustics = ReturnType<typeof acoustic>
+
+function voiceMetrics(part: Float32Array, ngan: Engine) {
+  if ('analyzeFormants' in ngan) {
+    const { frames } = ngan.analyzeFormants(part, SR, {
+      timeStep: 0.02,
+      maxNumFormants: 5,
+      maxFormantFreq: 5500,
+    })
+    const formants = frames[Math.floor(frames.length / 2)]?.formants.map((v) => Math.round(v.frequency)) ?? []
+    const { values } = ngan.analyzeHarmonicity(part, SR, { method: 'cc', minPitch: 60, timeStep: 0.01 })
+    const hnr = values[Math.floor(values.length / 2)]
+    const { cppsDb: cpp } = ngan.analyzeCpps(part, SR, {
+      timeStep: 0.01,
+      pitchFloor: 60,
+      peakSearchPitchCeiling: 1000,
+      peakSearchPitchFloor: 60,
+      timeAveragingWindow: 0,
+      quefrencyAveragingWindow: 0,
+      subtractTiltBeforeSmoothing: false,
+    })
+    return { cpp, hnr, formants, engine: 'Ngan' }
+  }
+  // Native Praat port for WebViews without WasmGC or JS-string builtins.
+  try {
+    const snd = ngan.readAudio(wave(part).buffer as ArrayBuffer)
+    if (!snd) throw Error('Praat could not open the analysis frame')
+    const f = snd.toFormantBurg(0.02, 5, 5500, 0.025, 50)
+    const formants = [1, 2, 3, 4, 5].map((i) => Math.round(f.getValueAtTime(i, 0.1))).filter((n) => n > 0)
+    const hnr = snd.toHarmonicityCc(0.01, 60, 0.1, 4.5).getValue(0.1, 'Linear')
+    const ce = ngan.call(snd, 'To PowerCepstrogram...', 60, 0.01, 5000, 50)
+    const cpp = Number(
+      ngan.call(ce, 'Get CPPS...', false, 0, 0, 60, 1000, 0.05, 'Parabolic', 0.001, 0, 'Straight', 'Robust'),
+    )
+    return { cpp, hnr: hnr === -200 ? null : hnr, formants, engine: 'Praat' }
+  } finally {
+    ngan.removeAll()
+  }
+}

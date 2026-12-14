@@ -1,0 +1,11 @@
+/dist/
+/target/
+
+/.dev/
+/node_modules/
+/release/
+/public/runtime/
+/.venv/
+
+/.venv-test/
+/.ruff_cache/

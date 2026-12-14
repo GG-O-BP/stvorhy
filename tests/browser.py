@@ -1,0 +1,164 @@
+"""Local Chrome integration test. Run after npm run dev (Playwright Python)."""
+
+import re, math, os, shutil, struct, tempfile, wave
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+
+def tone(filename, hz, volume=0.25):
+    with wave.open(str(filename), "wb") as f:
+        f.setparams((1, 2, 44100, 0, "NONE", "PCM"))
+        f.writeframes(
+            b"".join(
+                struct.pack(
+                    "<h", int(volume * 32767 * math.sin(2 * math.pi * i * hz / 44100))
+                )
+                for i in range(44100 * 5)
+            )
+        )
+
+
+def levels(file):
+    with wave.open(str(file)) as f:
+        assert f.getframerate() == 44100
+        samples = struct.unpack("<44100h", f.readframes(44100))
+
+    def magnitude(hz):
+        z = 2 * math.pi * hz / 44100
+        return (
+            2
+            * math.hypot(
+                sum(s * math.cos(i * z) for i, s in enumerate(samples)),
+                sum(s * math.sin(i * z) for i, s in enumerate(samples)),
+            )
+            / 44100
+            / 32768
+        )
+
+    return [magnitude(hz) for hz in (440, 107, 330)]
+
+
+expect.set_options(timeout=30000)
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+    d = Path(tmp)
+    tone(d / "voice.wav", 440)
+    tone(d / "guide.wav", 330)
+    tone(d / "piano.wav", 107, 0.1)
+    b = pw.chromium.launch(
+        executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
+        headless=True,
+        args=[
+            "--disable-gpu",
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+            "--use-file-for-fake-audio-capture=" + str(d / "voice.wav"),
+        ],
+    )
+    p = b.new_page(viewport={"width": 1280, "height": 800})
+    p.set_default_timeout(15000)
+    errors = []
+    p.on("pageerror", lambda msg: errors.append(str(msg)))
+    p.on(
+        "console",
+        lambda msg: (
+            print(msg.type, msg.text[:260], flush=True)
+            if msg.type in ["error", "warning"]
+            else None
+        ),
+    )
+    p.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1420"))
+    button = lambda n: p.get_by_role("button", name=n, exact=True)
+    title = lambda n: p.get_by_title(n, exact=True)
+    button("곡 불러오기").click()
+    p.locator("input[type=file]").first.set_input_files(d / "guide.wav")
+    p.locator("dialog select").select_option("solo")
+    p.get_by_text("별도 반주 파일 사용").click()
+    p.locator("input[type=file]").last.set_input_files(d / "piano.wav")
+    button("불러오기").click()
+    expect(p.locator(".now strong")).to_have_text("guide")
+    expect(p.locator(".overlay")).to_have_count(0)
+    p.locator(".plot canvas").click(position={"x": 204, "y": 93})
+    expect(p.locator(".note")).to_have_text("E4")
+    print("guide loaded", p.locator(".hz").inner_text())
+    title("5초 뒤로").click()
+    title("녹음 시작").click()
+    expect(p.locator(".note")).to_have_text("A4")
+    p.wait_for_timeout(1450)
+    print("microphone", p.locator(".monitor").inner_text().replace("\n", " "))
+    expect(p.locator(".note")).to_have_text("A4")
+    title("녹음 중지").click()
+    expect(p.get_by_text("레슨 기록에 저장했습니다.")).to_be_visible()
+    title("내보내기").click()
+    for track, includes in [("내 보컬 + 반주", True), ("내 보컬", False)]:
+        with p.expect_download() as dl:
+            p.locator("dialog button.list-row").filter(
+                has_text=track
+            ).last.click() if not includes else p.locator(
+                "dialog button.list-row"
+            ).filter(has_text=track).first.click()
+        f = d / ("mix.wav" if includes else "dry.wav")
+        dl.value.save_as(f)
+        a, r, g = levels(f)
+        print(track, a, r, g)
+        assert a > 0.08 and g < 0.008 and (r > 0.045 if includes else r < 0.008)
+    title("닫기").click()
+    button("레슨 노트").click()
+    p.locator("dialog textarea").fill("모음 비교")
+    button("저장").click()
+    title("닫기").click()
+    p.reload()
+    button("레슨 기록").click()
+    expect(p.locator("article.record")).to_have_count(1)
+    button("열기").click()
+    expect(p.locator(".now strong")).to_have_text("guide")
+    p.locator(".summary button").click()
+    expect(p.get_by_text("모음 비교", exact=False)).to_be_visible()
+    title("닫기").click()
+    button("전문가").click()
+    p.locator(".sonogram canvas").last.click(position={"x": 190, "y": 65})
+    expect(p.locator("table tbody tr").first.locator("td").last).to_have_text(
+        re.compile(r"^(439[.]\d|440[.]\d)$")
+    )
+    expect(p.locator("table tbody tr").nth(2).locator("td").last).not_to_have_text("—")
+    print("acoustics", p.locator("table").inner_text().replace("\n", " "))
+    assert "—" not in p.locator("table tbody tr").nth(2).inner_text()
+    button("녹음 정밀 재분석").click()
+    expect(p.locator(".overlay")).to_have_count(0)
+    expect(
+        p.locator(".evidence").last.locator(".metric").first.locator("strong")
+    ).not_to_have_text("—")
+    button("FFT 설정").click()
+    p.get_by_label("FFT 크기").select_option("2048")
+    p.get_by_label("주파수 축").select_option("0")
+    p.get_by_label("색상").select_option("오션")
+    expect(p.locator(".spectral-caption")).to_contain_text("2048 FFT")
+    title("구간 반복").click()
+    p.locator("dialog input").first.fill("0.25")
+    p.locator("dialog input").last.fill("1.35")
+    button("반복 재생").click()
+    p.wait_for_timeout(1580)
+    assert 0.25 <= float(p.locator(".timeline input").input_value()) <= 1.35
+    title("일시 정지").click()
+    button("구간 확대").click()
+    expect(p.locator(".loopbar")).to_be_visible()
+    title("반복 해제").click()
+    for width in [320, 360, 390, 412, 620, 834, 1280]:
+        p.set_viewport_size({"width": width, "height": 812})
+        p.wait_for_timeout(90)
+        assert p.evaluate("document.body.scrollWidth<=innerWidth"), width
+    button("일반").click()
+    button("트레이닝").click()
+    button("롱톤").click()
+    button("연습 시작").click()
+    title("일시 정지").click()
+    title("속도와 키").click()
+    p.locator("dialog input").last.fill("2")
+    button("적용하기").click()
+    expect(p.locator(".overlay")).to_have_count(0, timeout=60000)
+    expect(p.locator(".now small")).to_contain_text("+2키")
+    for width in [320, 360, 390, 412, 620, 834, 1280]:
+        p.set_viewport_size({"width": width, "height": 812})
+        assert p.evaluate("document.body.scrollWidth<=innerWidth"), width
+    print("UI errors", errors)
+    assert not errors
+    b.close()

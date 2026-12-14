@@ -1,0 +1,40 @@
+{
+  "name": "stvorhy",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "prepare:audio": "node tools/prepare.mjs",
+    "dev": "npm run prepare:audio && vite",
+    "build": "npm run prepare:audio && tsc --noEmit && vite build && node tools/offline.mjs",
+    "preview": "vite preview",
+    "test": "npm run prepare:audio && node --experimental-strip-types --test tests/*.test.ts && cargo test -p stvorhy",
+    "start": "node tools/server.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/pretendard": "5.2.2",
+    "@soundtouchjs/core": "2.1.1",
+    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/plugin-dialog": "2.8.4",
+    "@tauri-apps/plugin-fs": "2.7.1",
+    "@wrinh/ngan": "0.3.0",
+    "fft.js": "4.0.4",
+    "lucide-react": "1.91.0",
+    "mediabunny": "1.66.7",
+    "onnxruntime-web": "1.31.1",
+    "pitchy": "4.1.0",
+    "praat-wasm": "6.4.6200",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}
