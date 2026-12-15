@@ -1,0 +1,58 @@
+[
+  {
+    "id": "de_de",
+    "source": "10391130436992033127.wav",
+    "flores": "1577",
+    "original": "Das erschien mir nicht sinnvoll; es war ganz gewiss nicht fair.",
+    "duration": 5.4
+  },
+  {
+    "id": "en_us",
+    "source": "10846227846460802233.wav",
+    "flores": "1607",
+    "original": "It's worth half an hour to stroll about the intriguing village.",
+    "duration": 3.84
+  },
+  {
+    "id": "fr_fr",
+    "source": "10587796381228744557.wav",
+    "flores": "1581",
+    "original": "L'Amazone est également le fleuve le plus large de la planète, atteignant parfois 10 km de large.",
+    "duration": 7.38
+  },
+  {
+    "id": "it_it",
+    "source": "10020283897811844164.wav",
+    "flores": "1560",
+    "original": "Non appena usciti dalla corrente, tornare a nuoto non risulterà più difficile del normale.",
+    "duration": 7.5
+  },
+  {
+    "id": "es_419",
+    "source": "10027710469591428283.wav",
+    "flores": "1615",
+    "original": "Milenios atrás, un hombre llamado Aristarco comentó que el Sistema Solar giraba en torno al Sol.",
+    "duration": 8.4
+  },
+  {
+    "id": "pt_br",
+    "source": "10281411371095075004.wav",
+    "flores": "1581",
+    "original": "O Amazonas também é o rio mais largo da Terra, às vezes com quase 10 km de largura.",
+    "duration": 8.52
+  },
+  {
+    "id": "ko_kr",
+    "source": "10171268745771502507.wav",
+    "flores": "1648",
+    "original": "가나안에는 큰 숲이 없었기 때문에 나무가 무척 비쌌다.",
+    "duration": 4.68
+  },
+  {
+    "id": "ja_jp",
+    "source": "10339149383603832153.wav",
+    "flores": "1607",
+    "original": "興味をそそられる村を30分ほど散策するのは価値があります。",
+    "duration": 7.98
+  }
+]

@@ -1,8 +1,15 @@
 """Phone-scale media acceptance. Pass a WAV song and a 440 Hz MP4. No real mic."""
 
+import math
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import wave
 from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
-import os, sys, shutil, tempfile, wave, math, struct
+
+from playwright.sync_api import expect, sync_playwright
 
 song = Path(sys.argv[1])
 video = Path(sys.argv[2])
@@ -51,6 +58,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             p.context.set_offline(True)
             p.reload()
             print("Offline reload OK")
+            button("음형·청음").click()
+            button("B　메사 디 보체").click()
+            p.wait_for_function("document.querySelector('dialog audio')?.currentTime>0.04")
+            button("일시정지").click()
+            title("닫기").click()
+            print("Offline VocalSet playback OK")
         else:
             title("닫기").click()
 
@@ -60,7 +73,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         p.locator("dialog select").select_option(mode)
         button("불러오기").click()
         stage = p.locator(".loading h2")
-        expect(stage).to_contain_text("Mamba B + MF-TFA B")
+        expect(stage).to_contain_text("MF-TFA B" if mode=="split" else "SwiftF0")
         if mode == "split":
             expect(stage).to_contain_text("SC-Former", timeout=180000)
         expect(p.locator(".overlay")).to_have_count(0, timeout=240000)

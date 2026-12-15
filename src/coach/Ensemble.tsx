@@ -1,0 +1,216 @@
+import { useEffect, useState } from 'react'
+import { read } from '../history.ts'
+import { saveFile } from '../audio/io.ts'
+import { wave } from '../audio/mix.ts'
+import { midi, seconds, noteName, SR } from '../audio/core.ts'
+import { Box, Check, Field, Num, type Props } from './fields.tsx'
+import { chorus, individual, interval, type Part, type Stem } from './ensemble.ts'
+import { isModel } from './book.ts'
+import { Double } from './Double.tsx'
+import { Plot } from './Plot.tsx'
+
+export function Ensemble({ s }: Props) {
+  const c = s.coach,
+    b = c.book,
+    all = b.voices ?? [],
+    records = c.related.filter((t) => !t.conditions?.mixed)
+  const parts = all.filter((p) => records.some((t) => t.id === p.take))
+  const key = JSON.stringify([c.profile, parts.map((v) => [v.id, v.take, v.model])])
+  const [source, pick] = useState(''),
+    [focus, select] = useState('')
+  const [loaded, store] = useState<{ key: string; stems: Stem[] }>()
+  useEffect(() => {
+    let active = true
+    void Promise.all(
+      parts.map(async (part) => {
+        const track = (await read(part.take))?.student
+        const model =
+          part.model && records.some((t) => t.id === part.model)
+            ? (await read(part.model))?.student
+            : undefined
+        if (!track) throw Error('삭제된 성부의 녹음을 다시 선택하세요.')
+        return { part, track, model }
+      }),
+    )
+      .then((stems) => {
+        if (active) store({ key, stems })
+      })
+      .catch(s.error)
+    return () => {
+      active = false
+    }
+  }, [key])
+  const stems = key === loaded?.key ? loaded.stems.map((v, i) => ({ ...v, part: parts[i] })) : []
+  const target = stems.find((t) => t.part.id === focus) ?? stems[0]
+  const selected = records.find((t) => t.id === source) ?? records[0]
+  const range = c.range
+  const update = (part: Part, d: Partial<Part>) =>
+    c.update({ voices: all.map((v) => (v === part ? { ...v, ...d } : v)) })
+  const practice = (mode: '강조' | '균형' | '제외' | '믹스') => {
+    try {
+      const song = chorus(s.song, stems, target, mode, s.offset, s.mix.backing)
+      if (mode === '믹스') {
+        void saveFile(
+          song.name + '.wav',
+          wave(song.backing!.subarray(Math.round(range[0] * SR), Math.round(range[1] * SR))),
+          'audio/wav',
+        ).catch(s.error)
+        return
+      }
+      c.practice(song, s.prefs.bpm, true)
+      s.mix.guide = mode === '제외' ? 0 : mode === '강조' ? 0.95 : target.part.gain
+      s.mix.backing = 0.8
+      s.setLoop(range, true)
+    } catch (e) {
+      s.error(e)
+    }
+  }
+  const analyses = stems.map((stem) => individual(stem, range, s.prefs.a4))
+  return (
+    <Box
+      title="성부별 리허설"
+      detail="같은 곡·키·속도의 분리 녹음을 사용합니다. 내 성부를 고르면 그 성부의 시범만 목표음이 됩니다."
+    >
+      <Check
+        title="여러 목소리를 마이크 하나로 녹음 · 개별 평가 보류"
+        value={!!b.mixed}
+        set={(mixed) => c.update({ mixed })}
+      />
+      {!selected ? (
+        <p>성부마다 한 번씩 따로 녹음한 뒤 여기에 추가하세요.</p>
+      ) : (
+        <>
+          <label>
+            성부 녹음
+            <select aria-label="성부 녹음" value={selected.id} onChange={(e) => pick(e.target.value)}>
+              {records.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.role}　{new Date(t.created).toLocaleString()} · {t.seconds.toFixed(1)}초
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={parts.length >= 12 || parts.some((v) => v.take === selected.id)}
+            onClick={() =>
+              c.update({
+                voices: [
+                  ...all,
+                  {
+                    id: crypto.randomUUID(),
+                    take: selected.id,
+                    gain: 0.6,
+                    shift: 0,
+                    name: '성부 ' + (parts.length + 1),
+                    mute: false,
+                    solo: false,
+                  },
+                ],
+              })
+            }
+          >
+            분리 성부 추가
+          </button>
+        </>
+      )}
+      {target && (
+        <>
+          {stems.length >= 2 && <Double s={s} target={target} stems={stems} />}
+          <Plot data={analyses.map((x, i) => [parts[i].name, x.frames])} range={range} />
+          {stems.map((v, i) => {
+            const p = v.part,
+              info = analyses[i],
+              lead = p.entry ?? (info.frames[0] ? Math.round(midi(info.frames[0].hz, s.prefs.a4)) : 60)
+            const dist = v !== target ? interval(target, v, range) : undefined
+            const timing = records.find((r) => r.id === p.take)?.conditions
+            return (
+              <div className="voice-stem" key={p.id}>
+                <div className="tools">
+                  <button aria-pressed={v === target} onClick={() => select(p.id)}>
+                    {v === target ? '내 성부' : '선택'}　{p.name}
+                  </button>
+                  <button aria-pressed={p.solo} onClick={() => update(p, { solo: !p.solo, mute: false })}>
+                    독주
+                  </button>
+                  <button aria-pressed={p.mute} onClick={() => update(p, { mute: !p.mute, solo: false })}>
+                    음소거
+                  </button>
+                  <button onClick={() => void c.tones([lead]).catch(s.error)}>진입음 {noteName(lead)}</button>
+                </div>
+                <p>
+                  첫 유성음 {info.entry} · {info.first == null ? '검출 대기' : seconds(info.first, true)}{' '}
+                  {dist &&
+                    ' · 내 성부와 중앙 음정차 ' + dist.center + ' ct · 가운데 80% 폭 ' + dist.spread + ' ct'}
+                </p>
+                {v.model && (
+                  <p>
+                    시범과 비교 {info.stats.coverage ?? '—'}% · ±50 ct 안 {info.stats.match ?? '—'}%{' '}
+                    {info.gap != null &&
+                      timing?.checked &&
+                      !timing.freeTime &&
+                      ' · 진입 차이 ' + info.gap + ' ms'}
+                  </p>
+                )}
+                <div className="fields">
+                  <Num
+                    title={p.name + ' 음량 (%)'}
+                    value={Math.round(p.gain * 100)}
+                    min={0}
+                    max={100}
+                    set={(x) => update(p, { gain: x / 100 })}
+                  />
+                  <Num
+                    title="진입 보정 (ms)"
+                    min={-5000}
+                    max={5000}
+                    value={p.shift}
+                    set={(shift) => update(p, { shift })}
+                  />
+                </div>
+                <details>
+                  <summary>성부 이름과 시범 지정</summary>
+                  <Field title="성부" value={p.name} set={(name) => update(p, { name })} />
+                  <Num
+                    title="진입음 (MIDI)"
+                    min={24}
+                    max={100}
+                    value={lead}
+                    set={(entry) => update(p, { entry })}
+                  />
+                  <label>
+                    시범 녹음
+                    <select
+                      value={p.model ?? ''}
+                      onChange={(e) => update(p, { model: e.target.value || undefined })}
+                    >
+                      <option value="">이 성부 자체를 목표로</option>
+                      {records
+                        .filter((t) => t.id !== p.take && isModel(t))
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.role} · {new Date(t.created).toLocaleString()}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button onClick={() => c.update({ voices: all.filter((v) => v !== p) })}>
+                    합창에서 빼기
+                  </button>
+                </details>
+              </div>
+            )
+          })}
+          <p>독주·음소거는 반주와 WAV에 적용합니다. 별도 연습 곡의 반주에는 이 수강생의 녹음이 포함됩니다.</p>
+          <div className="tools">
+            {(['강조', '균형', '제외'] as const).map((v) => (
+              <button key={v} onClick={() => practice(v)}>
+                {v === '균형' ? '전체 균형' : '내 성부 ' + v}
+              </button>
+            ))}
+            <button onClick={() => practice('믹스')}>합창 WAV 저장</button>
+          </div>
+        </>
+      )}
+    </Box>
+  )
+}

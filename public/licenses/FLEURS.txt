@@ -1,0 +1,19 @@
+FLEURS — Few-shot Learning Evaluation of Universal Representations of Speech.
+Conneau, Ma, Khanuja, Zhang, Axelrod, Dalmia, Riesa, Rivera and Bapna (2022).
+https://arxiv.org/abs/2205.12446
+Google FLEURS dataset, dev split, audio and transcriptions, under CC BY 4.0.
+https://huggingface.co/datasets/google/fleurs
+https://creativecommons.org/licenses/by/4.0/
+Source revision: https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/
+Parallel texts are from FLoRes-101. See https://github.com/facebookresearch/flores
+Audio was converted from IEEE float to 16-bit mono PCM at the original sample rate.
+Korean translations, broad IPA and pronunciation hints added by this project.
+These speakers do not endorse this application. No voice cloning or training.
+de_de.wav   de_de/audio/dev.tar.gz   dev/10391130436992033127.wav   dev.tsv id 1577
+en_us.wav   en_us/audio/dev.tar.gz   dev/10846227846460802233.wav   dev.tsv id 1607
+fr_fr.wav   fr_fr/audio/dev.tar.gz   dev/10587796381228744557.wav   dev.tsv id 1581
+it_it.wav   it_it/audio/dev.tar.gz   dev/10020283897811844164.wav   dev.tsv id 1560
+es_419.wav   es_419/audio/dev.tar.gz   dev/10027710469591428283.wav   dev.tsv id 1615
+pt_br.wav   pt_br/audio/dev.tar.gz   dev/10281411371095075004.wav   dev.tsv id 1581
+ko_kr.wav   ko_kr/audio/dev.tar.gz   dev/10171268745771502507.wav   dev.tsv id 1648
+ja_jp.wav   ja_jp/audio/dev.tar.gz   dev/10339149383603832153.wav   dev.tsv id 1607

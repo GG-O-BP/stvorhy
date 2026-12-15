@@ -1,0 +1,155 @@
+.coach.active-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.coach.active-room :is(small, p) {
+  line-height: 1.5;
+  font-size: 14px;
+  color: #465856;
+}
+.coach.active-room [role='alert'] {
+  color: #942e1a;
+}
+.coach.active-room .room-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f5f6f2;
+  box-shadow: 0 -18px #f5f6f2;
+  border-bottom: 2px solid #1c382e;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 10px;
+}
+.room-head small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.room-head h3 {
+  margin-top: 5px;
+}
+.room-head h3 span {
+  margin-inline-start: 12px;
+  padding-inline-start: 12px;
+  border-left: 1px solid #90a69e;
+  font-size: 14px;
+  font-weight: 580;
+}
+.coach.active-room .room-head .tools {
+  justify-content: flex-end;
+  max-width: 54%;
+}
+.coach.active-room .room-head .tools button {
+  min-height: 38px;
+  padding: 6px;
+}
+.coach.active-room .tools {
+  justify-content: stretch;
+  gap: 1px;
+}
+.coach.active-room .tools button {
+  flex: 1 0 auto;
+}
+.coach.active-room .attendance .tools button {
+  font-size: 13px;
+  padding-inline: 6px;
+}
+.coach.active-room .seats [role='listitem'] {
+  display: grid;
+  grid-template-columns: 28px minmax(42px, 0.55fr) minmax(75px, 1fr) max-content;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border-bottom: 1px solid #c4cdc8;
+  font-size: 14px;
+}
+.seats b {
+  color: #45665b;
+  font-variant-numeric: tabular-nums;
+}
+.seats strong {
+  color: #0b5642;
+}
+.coach.active-room :is(.film-library, .class-pulse, .admission) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.coach.active-room .film-library,
+.coach.active-room .class-pulse {
+  border-top: 1px solid #9ea9a2;
+  padding-top: 16px;
+}
+dialog .sheet .coach.active-room :is(.tools, .film-library) button.stop-cast {
+  color: white;
+  background: #9e2828;
+  border: none;
+}
+dialog .sheet .coach.active-room :is(.tools, .film-library) button.stop-cast:is(:hover, :focus-visible) {
+  color: white;
+  background: #791717;
+}
+.coach.active-room h4 {
+  margin: 0;
+}
+.coach.active-room .broadcast-stage {
+  position: relative;
+  background: #0e1818;
+  min-height: 68px;
+  color: #fff;
+}
+.broadcast-stage .cast-picture {
+  display: block;
+  max-height: min(37dvh, 350px);
+  object-fit: contain;
+}
+.broadcast-stage .cast-audio {
+  position: absolute;
+  height: 0;
+  width: 0;
+}
+.broadcast-stage > svg {
+  width: 42px;
+  height: 42px;
+  margin: 12px 18px 12px auto;
+  color: #bafb7c;
+}
+.broadcast-stage .cast-label {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: white;
+  background: #111c1ee6;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 7px 12px;
+}
+.coach.active-room .cue-stage {
+  margin: 0;
+}
+.coach.active-room p[role='status'] {
+  margin: 0;
+  border-left: 3px solid #19704b;
+  padding-left: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-width: 420px) {
+  .coach.active-room .room-head {
+    flex-wrap: wrap;
+  }
+  .coach.active-room .room-head:has(.stop-cast) .tools {
+    max-width: 100%;
+    flex: 1 1 100%;
+  }
+}
+@media (max-height: 490px) {
+  .coach.active-room .room-head {
+    position: static;
+  }
+}

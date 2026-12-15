@@ -5,6 +5,7 @@ import { filterBanks } from './fbank.ts'
 import { loadModel } from './models.ts'
 import { koreanCues, phoneticCues } from './hangul.ts'
 
+import { alignCues, type Diction } from './articulation.ts'
 async function vocabulary(name: string, size: number) {
   const response = await fetch('/models/' + name + '.txt')
   const tokens = (await response.text())
@@ -76,11 +77,20 @@ async function koreanRecognizer() {
 
 let recognize: Awaited<ReturnType<typeof phoneRecognizer>>
 const tokens: Cue[] = []
-type Block = { samples: Float32Array; language: LyricLanguage; start: number; end: number; duration: number }
+let zipa: Awaited<ReturnType<typeof loadModel>> | undefined, phones: string[] | undefined
+const aligned: (Diction | null)[] = []
+type Block = {
+  align?: { cues: Cue[]; offset: number }
+  samples: Float32Array
+  language: LyricLanguage
+  start: number
+  end: number
+  duration: number
+}
 self.onmessage = async ({ data }: MessageEvent<Block>) => {
   try {
     const { samples, language, start, end, duration } = data
-    recognize ??= await (language === 'ko' ? koreanRecognizer() : phoneRecognizer())
+
     // Each block has one second of context at both ends. Keep absolute
     // timestamps only for the central interval, including on the final block.
     const pcm = sample16(
@@ -89,6 +99,17 @@ self.onmessage = async ({ data }: MessageEvent<Block>) => {
       samples.length / 2,
       new Float32Array(Math.round((samples.length * 16000) / SR)),
     )
+    if (data.align) {
+      const { cues, offset } = data.align
+      phones ??= await vocabulary('zipa', 127)
+      zipa ??= await loadModel('zipa')
+      const { log_probs } = await zipa.run(features(pcm))
+      const marks = alignCues(cues, phones, log_probs.data as Float32Array, samples, start, end, offset)
+      for (const [i, d] of marks) aligned[i] = d
+      self.postMessage(end < duration ? { next: end } : { done: true, aligned })
+      return
+    }
+    recognize ??= await (language === 'ko' ? koreanRecognizer() : phoneRecognizer())
     for (const token of await recognize(pcm)) {
       const t = start + (token.t - 1)
       if (t < start || t >= end) continue

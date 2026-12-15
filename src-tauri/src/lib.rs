@@ -1,3 +1,7 @@
+#[cfg(target_os = "linux")]
+mod keyboard;
+#[cfg(target_os = "linux")]
+mod peer;
 #[cfg(desktop)]
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{
@@ -134,7 +138,7 @@ async fn android_microphone(
 ) -> Result<serde_json::Value, String> {
     let args = match action.as_str() {
         "devices" => serde_json::json!({}),
-        "start" => {
+        "start" | "watch" => {
             let packets: Channel = packets
                 .ok_or("마이크 입력 채널이 없습니다.")?
                 .channel_on(webview);
@@ -149,21 +153,60 @@ async fn android_microphone(
         .map_err(|e| e.to_string())
 }
 
+#[cfg(target_os = "android")]
+struct AndroidKeyboard(tauri::plugin::PluginHandle<tauri::Wry>);
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+async fn android_keyboard(
+    webview: tauri::Webview,
+    keyboard: tauri::State<'_, AndroidKeyboard>,
+    events: Option<JavaScriptChannelId>,
+    token: Option<u32>,
+) -> Result<serde_json::Value, String> {
+    let (command, args) = match (events, token) {
+        (Some(id), None) => {
+            let channel: Channel = id.channel_on(webview);
+            ("start", serde_json::json!({ "events": channel }))
+        }
+        (None, Some(id)) => ("stop", serde_json::json!({ "token": id })),
+        _ => return Err("MIDI 연결 상태를 확인하세요.".into()),
+    };
+    keyboard
+        .0
+        .run_mobile_plugin_async(command, args)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init());
+    #[cfg(target_os = "linux")]
+    let builder = builder
+        .manage(keyboard::Keyboard::default())
+        .manage(peer::Connections::default())
+        .on_page_load(|view, event| {
+            if matches!(event.event(), tauri::webview::PageLoadEvent::Started) {
+                view.state::<keyboard::Keyboard>().stop(None);
+                view.state::<peer::Connections>().clear();
+            }
+        });
     // Wry Android handles OS permissions itself. Reading WebView.url()
     // synchronously inside its Java permission callback deadlocks the UI thread.
     #[cfg(desktop)]
     let builder = builder.on_permission_request(|view, kind| {
-        if matches!(kind, PermissionKind::Microphone) {
+        if matches!(kind, PermissionKind::Microphone | PermissionKind::Camera) {
             let local = view.url().is_ok_and(|url| {
                 matches!(
-                    url.host_str(),
-                    Some("localhost" | "tauri.localhost" | "127.0.0.1")
-                )
+                    (url.scheme(), url.host_str()),
+                    ("tauri", Some("localhost")) | ("https", Some("tauri.localhost"))
+                ) || (cfg!(debug_assertions)
+                    && url.scheme() == "http"
+                    && url.host_str() == Some("127.0.0.1")
+                    && url.port() == Some(1420))
             });
             if local {
                 return PermissionResponse::Allow;
@@ -193,6 +236,17 @@ pub fn run() {
             })
             .build(),
     );
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("keyboard")
+            .setup(|app, api| {
+                app.manage(AndroidKeyboard(
+                    api.register_android_plugin("com.ggobp.stvorhy", "KeyboardPlugin")?,
+                ));
+                Ok(())
+            })
+            .build(),
+    );
     builder
         .setup(|_app| {
             #[cfg(target_os = "linux")]
@@ -207,10 +261,24 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "linux")]
+            keyboard::keyboard_start,
+            #[cfg(target_os = "linux")]
+            keyboard::keyboard_stop,
+            #[cfg(target_os = "linux")]
+            peer::peer_open,
+            #[cfg(target_os = "linux")]
+            peer::peer_answer,
+            #[cfg(target_os = "linux")]
+            peer::peer_send,
+            #[cfg(target_os = "linux")]
+            peer::peer_close,
             youtube_audio,
             cancel_youtube,
             #[cfg(target_os = "android")]
-            android_microphone
+            android_microphone,
+            #[cfg(target_os = "android")]
+            android_keyboard
         ])
         .run(tauri::generate_context!())
         .expect("Stvorhy startup");

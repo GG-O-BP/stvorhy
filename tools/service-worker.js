@@ -26,6 +26,19 @@ self.addEventListener('fetch', (event) => {
   const file = url.pathname === '/' ? '/index.html' : url.pathname
   if (event.request.method !== 'GET' || url.origin !== location.origin || !assets.includes(file)) return
   event.respondWith(
-    (async () => (await caches.match(file, { cacheName: version })) ?? fetch(event.request))(),
+    (async () => {
+      const cached = await caches.match(file, { cacheName: version })
+      if (!cached) return fetch(event.request)
+      const request = event.request.headers.get('Range')
+      if (!request || !/\.(?:wav|webm)$/.test(file)) return cached
+      const data = await cached.blob()
+      const range = byteRange(request, data.size)
+      const headers = { 'Accept-Ranges': 'bytes', 'Content-Type': data.type }
+      if (!range) return new Response(data, { headers })
+      return new Response(range.status === 416 ? null : data.slice(range.start, range.end + 1), {
+        status: range.status,
+        headers: { ...headers, ...range.headers },
+      })
+    })(),
   )
 })

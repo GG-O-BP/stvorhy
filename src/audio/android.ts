@@ -8,6 +8,12 @@ export async function inputDevices(): Promise<InputDevice[]> {
   return devices?.filter((d) => d.kind === 'audioinput' && d.deviceId) ?? []
 }
 
+export function watchNativeAudio(changed: () => void) {
+  const packets = new Channel<{ changed: true }>()
+  packets.onmessage = changed
+  return invoke('android_microphone', { action: 'watch', device: '', packets })
+}
+
 type Packet = { pcm: string } | { error: string } | { ended: true }
 const rate = 48000
 

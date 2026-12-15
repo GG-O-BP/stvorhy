@@ -1,19 +1,53 @@
-import { type Song, type Frame, at, midi } from './audio/core.ts'
+import { type Song, type Segment } from './audio/core.ts'
 export interface Note {
   t: number
   text: string
 }
 export interface Summary {
+  alias?: string
+  folder?: string
+  link?: import('./coach/chain.ts').Link
   id: string
   profile: string
   created: number
   title: string
+  voicedSeconds?: number
   seconds: number
   match: number | null
   low: number
   high: number
   notes: Note[]
   goal: string
+  coverage?: number | null
+  observation?: import('./coach/performance.ts').Observation
+  source?: string
+  role?: '강사 시범' | '낭독' | '실전' | '수강생' | '화음' | '더블링'
+  conditions?: {
+    key: number
+    tempo: number
+    gate: number
+    latency: number
+    device: string
+    a4: number
+    bpm: number
+    checked: boolean
+    mixed?: boolean
+    plan?: 'A' | 'B'
+    support?: '가이드' | '시범 뒤' | '반주만' | '무반주'
+    instruction?: string
+    speech?: import('./coach/acoustics.ts').Speech
+    aid?: string
+    part?: string
+    layer?: string
+    mixLevel?: number
+    range: Segment
+    guide: number
+    backing: number
+    freeTime: boolean
+    intent: string
+  }
+  taskId?: string
+  edits?: import('./coach/analysis.ts').Edit[]
   offset?: number
   mix?: Record<'guide' | 'backing' | 'student', number>
 }
@@ -21,31 +55,7 @@ export interface Entry {
   song: Song
   summary: Summary
 }
-export function score(frames: Frame[], guide?: Frame[], a = 440) {
-  let total = 0,
-    good = 0,
-    low = Infinity,
-    high = -Infinity,
-    delta = 0
-  for (const frame of frames) {
-    if (!frame.hz) continue
-    const n = midi(frame.hz, a)
-    low = Math.min(low, n)
-    high = Math.max(high, n)
-    const f = at(guide, frame.t)?.hz
-    if (!f) continue
-    const err = 1200 * Math.log2(frame.hz / f)
-    total++
-    if (Math.abs(err) <= 50) good++
-    delta += Math.abs(err)
-  }
-  return {
-    low,
-    high,
-    match: total ? Math.round((good / total) * 100) : null,
-    error: total ? Math.round(delta / total) : null,
-  }
-}
+export { score } from './coach/analysis.ts'
 const open = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open('stvorhy', 1)
@@ -101,3 +111,42 @@ async function query<T>(store: string, id?: string) {
 }
 export const list = async () => (await query<Summary[]>('index')).sort((a, b) => b.created - a.created)
 export const read = (id: string) => query<Song>('audio', id)
+
+// Media and assignment snapshots have their own namespace, outside the list of takes.
+export const assetKey = (profile: string, id: string) => 'coach/' + encodeURIComponent(profile) + '/' + id
+export const readAsset = <T>(profile: string, id: string) => query<T>('audio', assetKey(profile, id))
+export const putAsset = (profile: string, id: string, data: unknown) =>
+  change((tx) => {
+    const store = tx.objectStore('audio'),
+      key = assetKey(profile, id)
+    if (data == null) store.delete(key)
+    else store.put(data, key)
+  })
+// Only keys are listed so opening a class does not decode past film data.
+export async function lessonFilms(profile: string) {
+  const db = await open(),
+    prefix = assetKey(profile, 'class-film/')
+  return new Promise<string[]>((ok, fail) => {
+    const r = db
+      .transaction('audio')
+      .objectStore('audio')
+      .getAllKeys(IDBKeyRange.bound(prefix, prefix + '\uffff'))
+    r.onsuccess = () => {
+      db.close()
+      ok(r.result.map((k) => String(k).slice(assetKey(profile, '').length)).reverse())
+    }
+    r.onerror = () => {
+      db.close()
+      fail(r.error)
+    }
+  })
+}
+export function restoreEntries(profile: string, entries: Entry[], assets: [string, unknown][]) {
+  return change((tx) => {
+    for (const { summary, song } of entries) {
+      tx.objectStore('index').add({ ...summary, profile }, summary.id)
+      tx.objectStore('audio').add(song, summary.id)
+    }
+    for (const [id, data] of assets) tx.objectStore('audio').add(data, assetKey(profile, id))
+  })
+}

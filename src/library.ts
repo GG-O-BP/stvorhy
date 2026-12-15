@@ -3,7 +3,20 @@ import { SR, type Song, type Track } from './audio/core.ts'
 // Library entries are reusable accompaniment and guides. A take, its notes
 // and the student's audio remain private to the independent lesson history.
 export type Original = { guide?: Float32Array; backing?: Float32Array }
-export type SongInfo = Pick<Song, 'name' | 'kind' | 'bedName' | 'separated' | 'lyrics'> & {
+export type SongInfo = Pick<
+  Song,
+  | 'catalog'
+  | 'uid'
+  | 'name'
+  | 'kind'
+  | 'bedName'
+  | 'separated'
+  | 'lyrics'
+  | 'sheet'
+  | 'pulse'
+  | 'follow'
+  | 'groove'
+> & {
   id: string
   profile: string
   updated: number
@@ -88,6 +101,29 @@ export function saveSong(info: SongInfo, audio?: Pick<Song, 'guide' | 'backing'>
     return () => {}
   })
 }
+export function songGuide(item: SongInfo) {
+  return transact('readonly', (songs, tracks) => {
+    const entry = songs.get(item.id),
+      data = tracks.get(item.id)
+    return () =>
+      entry.result?.profile === item.profile && entry.result?.updated === item.updated
+        ? (data.result as Audio | undefined)?.guide?.frames
+        : undefined
+  })
+}
+export async function previewSong(item: SongInfo) {
+  const audio = await transact('readonly', (songs, tracks) => {
+    const entry = songs.get(item.id),
+      data = tracks.get(item.id)
+    return () =>
+      entry.result?.profile === item.profile && entry.result?.updated === item.updated
+        ? (data.result as Audio)
+        : undefined
+  })
+  const samples = audio?.backing ?? audio?.guide?.samples
+  if (!samples) throw Error('미리 들을 곡을 다시 선택하세요.')
+  return pcm(samples)
+}
 export async function readSong(id: string) {
   const [info, audio] = await transact('readonly', (songs, tracks) => {
     const entry = songs.get(id),
@@ -97,12 +133,18 @@ export async function readSong(id: string) {
   if (!info || !audio || info.hasGuide !== !!audio.guide || info.hasBacking !== !!audio.backing)
     throw Error('저장한 곡의 오디오를 찾을 수 없습니다.')
   const song: Song = {
+    catalog: info.catalog,
+    uid: info.uid ?? info.id,
     name: info.name,
     kind: info.kind,
     duration: info.duration,
     bedName: info.bedName,
     separated: info.separated,
     lyrics: info.lyrics,
+    sheet: info.sheet,
+    pulse: info.pulse,
+    groove: info.groove,
+    follow: info.follow,
     guide: audio.guide && { ...audio.guide, samples: await pcm(audio.guide.samples) },
     backing: audio.backing && (await pcm(audio.backing)),
   }

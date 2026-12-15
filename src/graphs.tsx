@@ -1,5 +1,10 @@
+import { contour, inside } from './coach/acoustics.ts'
+import { PulseBar } from './coach/Pulse.tsx'
+import { Reading, KeyMonitor } from './coach/Sight.tsx'
+import { keyLabel } from './coach/keys.ts'
 import { useState, useRef, useLayoutEffect, type PointerEvent } from 'react'
 import {
+  LocateFixed,
   ZoomIn,
   ZoomOut,
   Maximize,
@@ -11,23 +16,12 @@ import {
   AudioLines,
   X,
 } from 'lucide-react'
-import {
-  at,
-  clamp,
-  midi,
-  noteName,
-  seconds,
-  describe,
-  fullLabel,
-  type Frame,
-  type Track,
-  freq,
-} from './audio/core.ts'
+import { at, clamp, midi, seconds, describe, fullLabel, type Frame, type Track, freq } from './audio/core.ts'
 import type { Studio } from './studio'
 import { drawLyrics, LyricBar } from './lyrics'
 import { pitchReading } from './phrase'
 export const voiceColor = '#c3ff72',
-  guideColor = '#c6afff',
+  guideColor = '#b1bfff',
   priorColor = '#ffad78'
 export function canvas2d(el: HTMLCanvasElement) {
   const w = el.clientWidth,
@@ -197,6 +191,12 @@ async function playReference(s: Studio, n: number) {
 export function PitchGraph({ s }: { s: Studio }) {
   const [showGuide, g] = useState(true),
     [showVoice, v] = useState(true)
+  const view =
+    s.coach.book.liveView === '건반'
+      ? '건반'
+      : s.song.sheet && s.coach.book.liveView !== '그래프'
+        ? '악보'
+        : '그래프'
   const pitchRange = useRef<[number, number]>([57, 72])
   const left = 43,
     right = 20
@@ -224,8 +224,12 @@ export function PitchGraph({ s }: { s: Studio }) {
       max = Math.max(pitches[Math.floor(0.98 * pitches.length)] ?? 70, focus)
     const middle = Math.round((min + max) / 2)
     const size = Math.max(9, Math.ceil(max - min) + 3)
-    const low = Math.floor(middle - size / 2),
-      high = low + size
+    const speech = s.conditions?.speech
+    const fixed = speech
+      ? [Math.floor(midi(speech.hz[0], tune)) - 4, Math.ceil(midi(speech.hz[1], tune)) + 4]
+      : s.coach.book.pitchWindow
+    const low = fixed?.[0] ?? Math.floor(middle - size / 2),
+      high = fixed?.[1] ?? low + size
     pitchRange.current = [low, high]
     const { top, bottom, cut } = plotSize(h)
     const unit = (cut - top) / (high - low + 1)
@@ -238,20 +242,23 @@ export function PitchGraph({ s }: { s: Studio }) {
     const labelStep = Math.max(1, Math.ceil(15 / unit))
     for (let i = low; i <= high; i++) {
       const y0 = y(i),
-        name = noteName(i)
+        name = keyLabel(i, s.coach.naming)
       if (i === focus) {
-        c.fillStyle = ink + '0e'
+        c.fillStyle = ink + '09'
         c.fillRect(left, y0 - unit / 2, gw, unit)
         c.fillStyle = ink
         c.beginPath()
-        c.roundRect(1, y0 - 9, 35, 18, 5)
+        c.rect(1, y0 - 9, 35, 18)
         c.fill()
       }
       if (i === focus || (Math.abs(i - focus) * unit >= 15 && i % labelStep === 0)) {
         c.fillStyle = i === focus ? '#111925' : name.includes('♯') ? '#9eabbd' : '#d5ddea'
         c.fillText(name, 18, y0)
       }
-      line(c, left, y0, w - right, y0, i === focus ? ink + '40' : '#ffffff15')
+      if (name.startsWith('C') && !name.includes('♯')) line(c, left, y0, w - right, y0, '#c5dae43a')
+      else line(c, left, y0, w - right, y0, i === focus ? ink + '40' : '#ffffff11')
+      c.fillStyle = name.includes('♯') ? '#637279' : '#a8b1b3'
+      c.fillRect(left - (name.includes('♯') ? 5 : 9), y0 - 0.5, name.includes('♯') ? 5 : 9, 1)
     }
     for (const level of bottom - cut >= 60 ? [0, -20, -40, -60] : [0, -60]) {
       const p = levelY(level)
@@ -281,6 +288,40 @@ export function PitchGraph({ s }: { s: Studio }) {
     c.beginPath()
     c.rect(left, top, gw, bottom - top)
     c.clip()
+    if (speech) {
+      c.fillStyle = '#81e5ce24'
+      for (const [y1, y2] of [
+        [y(midi(speech.hz[1], tune)), y(midi(speech.hz[0], tune))],
+        [levelY(speech.level[1]), levelY(speech.level[0])],
+      ]) {
+        c.fillRect(left, y1, gw, y2 - y1)
+        for (const h of [y1, y2]) line(c, left, h, left + gw, h, '#81e5ce8f')
+      }
+    }
+    // Saved boundaries are in source time, so they follow the guide through tempo changes.
+    for (const mark of s.coach.book.holds)
+      if (mark.source === s.song.uid) {
+        const xx = x(mark.t / s.coach.tempo)
+        line(c, xx, top, xx, bottom, '#ffd48790')
+        c.fillStyle = '#ffd487'
+        c.fillRect(xx - 4, top, 3, 10)
+        c.fillRect(xx + 1, top, 3, 10)
+      }
+    let occupied = left
+    for (const section of s.coach.book.sections
+      .filter((u) => u.source === s.song.uid)
+      .sort((a, b) => a.range[0] * a.tempo - b.range[0] * b.tempo)) {
+      const xx = x((section.range[0] * section.tempo) / s.coach.tempo)
+      if (xx < left || xx > w - right) continue
+      line(c, xx, top, xx, bottom, '#edb27777')
+      if (xx >= occupied) {
+        c.fillStyle = '#f7c18c'
+        c.textAlign = 'left'
+        c.fillText(section.label, xx + 5, top + 9, 110)
+        c.textAlign = 'center'
+        occupied = xx + Math.min(c.measureText(section.label).width, 110) + 14
+      }
+    }
     if (s.loop) {
       const a = x(s.loop[0]),
         b = x(s.loop[1])
@@ -356,17 +397,47 @@ export function PitchGraph({ s }: { s: Studio }) {
           const xx = x(f.t),
             length = x(guide[j - 1].t) - xx
           if (length > 4) {
-            const half = clamp(unit * 0.32, 3.5, 10)
-            c.beginPath()
-            c.roundRect(xx, y(Math.round(midi(f.hz, tune))) - half, length, 2 * half, 5)
-            c.fillStyle = '#ac8aff60'
-            c.fill()
+            const mid = y(Math.round(midi(f.hz, tune)))
+            const half = clamp(unit * 0.35, 2, 12)
+            c.fillStyle = px >= xx && px <= xx + length ? '#aebdff55' : '#aebdff25'
+            c.fillRect(xx, mid - half, length, 2 * half)
+            c.fillStyle = guideColor
+            c.fillRect(xx, mid - half, 1.3, half * 2)
+            const placed = xx + length * 0.5
+            const actual = at(voice, f.t + (guide[j - 1].t - f.t) * 0.5)
+            if (
+              !s.song.lyrics &&
+              length >= 34 &&
+              unit >= 18 &&
+              mid > top + 25 &&
+              (!actual?.hz || Math.abs(y(midi(actual.hz, tune)) - (mid - half - 9)) > 10)
+            ) {
+              c.font = '600 11px "Manrope Variable", sans-serif'
+              c.textAlign = 'center'
+              c.fillStyle = '#bac9e3'
+              c.fillText(keyLabel(midi(f.hz, tune), s.coach.naming), placed, mid - half - 8)
+              c.textAlign = 'center'
+            }
           }
         }
         first = j
       }
     }
-    trace(guide, guideColor, 1.7)
+    // A fine comb joins synchronized measurements to their reference. Its length is pitch error.
+    let lastX = -Infinity
+    if (showGuide)
+      for (const f of voice) {
+        const xx = x(f.t)
+        if (xx - lastX < 3.6 || !f.hz || f.harmonic || (f.confidence ?? 1) < 0.5) continue
+        const g = at(guide, f.t)
+        if (!g?.hz || g.harmonic || (g.confidence ?? 1) < 0.5 || Math.abs(g.t - f.t) > 0.011) continue
+        const from = y(midi(g.hz, tune)),
+          to = y(midi(f.hz, tune))
+        if (Math.abs(to - from) > 2 && Math.abs(to - from) < unit * 5)
+          line(c, xx, from, xx, to, '#d5fca865', 1)
+        lastX = xx
+      }
+    trace(guide, guideColor, 1.55)
     trace(past, priorColor, 2.3)
     // Join both ends of each provisional run to the neighboring confirmed points.
     // Corrections can arrive out of order while a slow model catches up.
@@ -413,41 +484,90 @@ export function PitchGraph({ s }: { s: Studio }) {
   }
   return (
     <section className="pitch" aria-label="피치와 볼륨">
-      <Monitor s={s} showGuide={showGuide} />
-      <div className="plot">
-        <canvas aria-label="음정과 볼륨 시간 그래프" ref={ref} {...events} onPointerDown={tone} />
-      </div>
-      <div className="chart-head row">
-        <div className="legend row">
-          <button aria-pressed={showGuide} disabled={!s.song.guide} onClick={() => g(!showGuide)}>
-            <i className="guide-key" />
-            가이드
-          </button>
-          <button
-            aria-pressed={showVoice}
-            onClick={() => v(!showVoice)}
-            title={s.demo ? undefined : '가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.'}
-          >
-            <i className="voice-key" />
-            {s.demo ? '예시 보컬' : '내 보컬'}
-          </button>
-          {s.comparison && (
-            <button
-              title="이전 녹음 비교 해제"
-              onClick={() => {
-                if (s.audition === 'reference') s.stop()
-                s.comparison = undefined
-                s.emit()
-              }}
-            >
-              <i className="past-key" />
-              이전 녹음
-              <X />
-            </button>
+      {s.song.pulse ? <PulseBar s={s} /> : <Monitor s={s} showGuide={showGuide} />}
+      {s.song.sheet && s.coach.book.liveView !== '그래프' && s.coach.book.liveView !== '건반' && (
+        <Reading s={s} />
+      )}
+      {!s.song.pulse && s.coach.book.liveView === '건반' && <KeyMonitor s={s} />}
+      {!s.song.pulse && (
+        <div className="read-modes">
+          {(['그래프', '건반', '악보'] as const).map((v) =>
+            v === '악보' && !s.song.sheet ? null : (
+              <button key={v} aria-pressed={v === view} onClick={() => s.coach.update({ liveView: v })}>
+                {v}
+              </button>
+            ),
           )}
         </div>
-        <Zoom s={s} />
+      )}
+      {s.conditions?.speech && (
+        <div className="speech-level">
+          {(
+            [
+              ['Hz', s.student?.hz, s.conditions.speech.hz],
+              ['dBFS', s.student?.level, s.conditions.speech.level],
+            ] as const
+          ).map(([label, v, range]) => (
+            <span key={label} data-matched={v != null && inside(v, range)}>
+              {range.join('~')} {label} ·{' '}
+              {!s.student?.hz || v == null
+                ? '대기'
+                : inside(v, range)
+                  ? '범위 안'
+                  : v > range[1]
+                    ? '위'
+                    : '아래'}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="plot" hidden={!!s.song.pulse && !s.liveOn && !s.current}>
+        <canvas aria-label="음정과 볼륨 시간 그래프" ref={ref} {...events} onPointerDown={tone} />
       </div>
+      {(!s.song.pulse || s.liveOn || s.current) && (
+        <div className="chart-head row">
+          <div className="legend row">
+            <button aria-pressed={showGuide} disabled={!s.song.guide} onClick={() => g(!showGuide)}>
+              <i className="guide-key" />
+              가이드
+            </button>
+            <button
+              aria-pressed={showVoice}
+              onClick={() => v(!showVoice)}
+              title={s.demo ? undefined : '가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.'}
+            >
+              <i className="voice-key" />
+              {s.demo ? '예시 보컬' : '내 보컬'}
+            </button>
+            {s.comparison && (
+              <button
+                title="이전 녹음 비교 해제"
+                onClick={() => {
+                  if (s.audition === 'reference') s.stop()
+                  s.comparison = undefined
+                  s.emit()
+                }}
+              >
+                <i className="past-key" />
+                {s.coach.comparisonName || '이전 녹음'}
+                <X />
+              </button>
+            )}
+          </div>
+          <button
+            className="lens-toggle"
+            aria-pressed={s.lensOpen}
+            title="한 음 확대경"
+            onClick={() => {
+              s.lensOpen = !s.lensOpen
+              s.emit()
+            }}
+          >
+            <LocateFixed />
+          </button>
+          <Zoom s={s} />
+        </div>
+      )}
     </section>
   )
 }
@@ -462,10 +582,18 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
   const { target, nearest, delta } = pitchReading(vocal, s.song.guide?.frames, s.time, s.prefs.a4)
   const reference = !!s.song.guide
   const difference = reference ? delta : nearest
-  const referenceNote = Math.round(midi((reference ? target : f)?.hz ?? 0, s.prefs.a4))
-  const n = noteName(midi(f?.hz ?? 0, s.prefs.a4))
+  const entry = s.coach.run?.follow?.gate
+  const referenceNote = Math.round(midi(entry?.point.hz ?? (reference ? target : f)?.hz ?? 0, s.prefs.a4))
+  const n = keyLabel(midi(f?.hz ?? 0, s.prefs.a4), s.coach.naming)
   const dB = f?.level ?? -120,
     alert = (f?.peak ?? -120) > -1
+  const gesture = s.liveOn && s.song.student ? contour(s.song.student.frames.slice(-13)) : undefined
+  const recent = useRef<{ at: number; name: string } | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (gesture) recent.current = { at: s.time, name: gesture.name }
+    else if (!s.liveOn) recent.current = undefined
+  })
+  const event = s.liveOn && recent.current && s.time - recent.current.at < 0.7 ? recent.current.name : ''
   const hearingGuide = !vocal && !s.liveOn && reference
   const previous = at(s.comparison?.frames, s.time)
   const past = pitchReading(previous, s.song.guide?.frames, s.time, s.prefs.a4)
@@ -508,11 +636,17 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
             disabled={!Number.isFinite(referenceNote)}
             onClick={() => void playReference(s, referenceNote).catch(s.error)}
           >
-            {reference ? '목표 ' : '가까운 음 '}
-            {noteName(referenceNote)} <Volume2 />
+            {entry ? '진입음 ' : reference ? '목표 ' : '가까운 음 '}
+            {keyLabel(referenceNote, s.coach.naming)} <Volume2 />
           </button>
           <strong className="cent">
-            {!f?.hz ? (
+            {entry ? (
+              entry.ready ? (
+                '음 기다림'
+              ) : (
+                '다시 시작'
+              )
+            ) : !f?.hz ? (
               waiting
             ) : hearingGuide ? (
               '보컬 대기'
@@ -590,7 +724,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
             <Info />
           </button>
           <b>
-            {fullLabel(f, s.shown)} {f?.vibrato && <small>{f.vibrato.toFixed(1)} Hz</small>}
+            {event || fullLabel(f, s.shown)} {f?.vibrato && <small>{f.vibrato.toFixed(1)} Hz</small>}
           </b>
           <p>{describe(f, s.shown)}</p>
         </div>

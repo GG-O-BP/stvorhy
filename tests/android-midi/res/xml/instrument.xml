@@ -1,0 +1,5 @@
+<devices>
+    <device name="Stvorhy test" manufacturer="Stvorhy" product="LessonKeys">
+        <output-port name="Keys" />
+    </device>
+</devices>

@@ -23,15 +23,40 @@ def expected_assets():
         raise SystemExit("Missing frontend entry in dist/index.html")
     for name in entries:
         hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
-    for pattern in ("analyze.worker-*.js", "stretch-*.js", "signalsmith-stretch-wasm-*.wasm"):
+    for pattern in (
+        "analyze.worker-*.js",
+        "stretch-*.js",
+        "signalsmith-stretch-wasm-*.wasm",
+    ):
         files = list((dist / "assets").glob(pattern))
         if len(files) != 1:
             raise SystemExit(f"Expected one audio asset matching {pattern}")
         file = files[0]
-        hashes[sha256(file.read_bytes()).hexdigest()] = file.relative_to(dist).as_posix()
+        hashes[sha256(file.read_bytes()).hexdigest()] = file.relative_to(
+            dist
+        ).as_posix()
+    for pattern in (
+        "structure.worker-*.js",
+        "choir.worker-*.js",
+        "lyrics.worker-*.js",
+        "expert.worker-*.js",
+        "pdf.worker.min-*.mjs",
+        "abcjs-*.js",
+    ):
+        assets = list((dist / "assets").glob(pattern))
+        if len(assets) != 1:
+            raise SystemExit(f"Missing built analysis asset {pattern}")
+        hashes[sha256(assets[0].read_bytes()).hexdigest()] = (
+            assets[0].relative_to(dist).as_posix()
+        )
+    examples = list(Path("public/vocalset").glob("*.wav"))
+    if len(examples) < 26:
+        raise SystemExit("Expected packaged singing examples")
+    for f in examples:
+        hashes[sha256(f.read_bytes()).hexdigest()] = f.relative_to("public").as_posix()
     for line in Path("MODELS.sha256").read_text().splitlines():
         digest, name = line.split()
-        if name.startswith("public/models/"):
+        if name.startswith(("public/models/", "public/readings/", "public/lessons/")):
             hashes[digest] = name.removeprefix("public/")
     for file in Path("public/runtime").rglob("*"):
         if file.suffix in {".wasm", ".mjs"}:
@@ -51,6 +76,8 @@ def check(apk):
     permissions = subprocess.check_output(
         ["aapt", "dump", "permissions", apk], text=True
     )
+    if "android.permission.CAMERA" not in permissions:
+        raise SystemExit(f"{apk}: missing optional camera permission")
     if "android.permission.RECORD_AUDIO" not in permissions:
         raise SystemExit(f"{apk}: missing microphone permission")
     if "android.permission.MODIFY_AUDIO_SETTINGS" in permissions:
@@ -69,7 +96,17 @@ def check(apk):
             # The cache can contain several builds. Only accept complete Brotli
             # streams present in this APK, not a filename or a partial prefix.
             for file in build.glob("stvorhy*/**/out/tauri-codegen-assets/*"):
-                if file.suffix not in {".js", ".css", ".wasm", ".mjs", ".onnx", ".txt"}:
+                if file.suffix not in {
+                    ".js",
+                    ".css",
+                    ".wasm",
+                    ".mjs",
+                    ".onnx",
+                    ".txt",
+                    ".wav",
+                    ".webm",
+                    ".mxl",
+                }:
                     continue
                 data = file.read_bytes()
                 try:
@@ -83,7 +120,9 @@ def check(apk):
                 raise SystemExit(
                     f"{apk} ({abi}) missing or corrupt: {', '.join(missing.values())}"
                 )
-            print(f"{apk} ({abi}) verified the UI, audio runtimes and models")
+            print(
+                f"{apk} ({abi}) verified the UI, audio runtimes, lesson recordings, scores, film and models"
+            )
 
 
 if __name__ == "__main__":

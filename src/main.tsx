@@ -34,7 +34,11 @@ import { Expert } from './expert'
 import { Dialog } from './dialogs'
 import '@fontsource-variable/pretendard/dynamic-subset.css'
 import '@fontsource-variable/manrope/index.css'
+import { Quick, RunStatus } from './coach/Workspace.tsx'
+import { Lens, Overview } from './coach/Lens.tsx'
+import { corrected } from './coach/analysis.ts'
 import '../styles.css'
+import './coach/studio.css'
 
 const s = new Studio()
 function Header() {
@@ -50,9 +54,9 @@ function Header() {
           Stvorhy
         </div>
         <nav className="row" aria-label="연습 메뉴">
-          <button aria-current="page" onClick={() => document.querySelector('main')?.scrollTo(0, 0)}>
+          <button disabled={s.liveOn || s.waiting} onClick={() => s.coach.show()}>
             <AudioLines />
-            연습실
+            {s.coach.book.teacher ? '레슨' : '오늘'}
           </button>
           <button disabled={s.liveOn || s.waiting} onClick={() => s.open('training')}>
             <Dumbbell />
@@ -98,13 +102,6 @@ function Heading() {
   const song = s.song
   return (
     <div className="heading row">
-      <div className="cover" aria-hidden="true">
-        <svg viewBox="0 0 64 64">
-          {Array.from({ length: 16 }, (_, i) => (
-            <path key={i} d={`M-4 ${36 + i * 2} Q14 ${34 - i} 30 ${20 + i * 2.9} T70 ${10 + i * 2.6}`} />
-          ))}
-        </svg>
-      </div>
       <div className="now">
         <h1>
           <strong title={song.name}>{song.name}</strong>
@@ -131,6 +128,7 @@ function Heading() {
       <button title="사용 안내" className="help" onClick={() => s.open('help')}>
         <CircleHelp />
       </button>
+      {!s.liveOn && !s.waiting && <Quick s={s} />}
       <div className="actions row">
         {s.liveOn ? (
           <span className={'live live-' + s.mode}>
@@ -201,21 +199,24 @@ function Transport() {
         <LoopBar />
         <div className="timeline row">
           <time>{seconds(s.time, true)}</time>
-          <input
-            type="range"
-            aria-label="재생 위치"
-            aria-valuetext={seconds(s.time, true)}
-            disabled={s.liveOn || s.waiting}
-            step=".005"
-            min="0"
-            max={s.duration}
-            value={s.time}
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, var(--ink) ' + (100 * s.time) / s.duration + '%,#858f9c 0)',
-            }}
-            onInput={(e) => s.seek(+e.currentTarget.value)}
-          />
+          <div className="track-overview">
+            <Overview s={s} />
+            <input
+              type="range"
+              aria-label="재생 위치"
+              aria-valuetext={seconds(s.time, true)}
+              disabled={s.liveOn || s.waiting}
+              step=".005"
+              min="0"
+              max={s.duration}
+              value={s.time}
+              style={{
+                backgroundImage:
+                  'linear-gradient(to right, var(--ink) ' + (100 * s.time) / s.duration + '%,#858f9c 0)',
+              }}
+              onInput={(e) => s.seek(+e.currentTarget.value)}
+            />
+          </div>
           <time>{seconds(s.duration)}</time>
         </div>
         <div className="dock">
@@ -334,10 +335,17 @@ function Transport() {
 
 function Summary() {
   const f = s.song.student?.frames
-  const summary = useMemo(
-    () => score(f ?? [], s.song.guide?.frames, s.prefs.a4),
-    [f, s.song.guide, s.prefs.a4, s.liveOn ? Math.floor(s.time * 3) : 0],
-  )
+  const summary = useMemo(() => {
+    const e = s.current?.edits ?? [],
+      a = s.current?.conditions?.a4 ?? s.prefs.a4
+    if (s.conditions?.mixed || (s.liveOn && s.coach.book.mixed)) return score([])
+    return score(
+      corrected(f ?? [], e, false, a),
+      corrected(s.song.guide?.frames ?? [], e, true, a),
+      a,
+      s.current?.conditions?.range ?? (s.demo ? [0, 7.42] : undefined),
+    )
+  }, [f, s.current, s.song.guide, s.prefs.a4, s.liveOn ? Math.floor(s.time * 3) : 0])
   return (
     <>
       {s.comparison && !s.expert && (
@@ -350,7 +358,7 @@ function Summary() {
             disabled={s.waiting}
             onClick={() => s.auditionTrack('reference')}
           >
-            이전 녹음 {s.audition === 'reference' ? '정지' : '듣기'}
+            {s.coach.comparisonName || '이전 녹음'} {s.audition === 'reference' ? '정지' : '듣기'}
           </button>
           {s.song.student && (
             <button
@@ -370,8 +378,20 @@ function Summary() {
           {s.demo ? '예시 분석' : '연습 요약'}
         </span>
         <div>
-          <small>음정 일치율</small>
-          <b>{summary.match == null ? '—' : summary.match + '%'}</b>
+          <small>{s.song.name === '비브라토' ? '음정 중심 편차' : '음정 일치'}</small>
+          <b>
+            {s.song.name === '비브라토'
+              ? s.current?.observation?.centers == null
+                ? '—'
+                : s.current.observation.centers + ' ct'
+              : s.song.kind === '탄푸라' ||
+                  s.song.kind === '낭독' ||
+                  (s.conditions && s.conditions.intent !== '따라 부르기') ||
+                  summary.match == null
+                ? '—'
+                : summary.match + '%'}
+          </b>
+          {summary.coverage != null && <small className="amount">비교 {summary.coverage}%</small>}
         </div>
         <div>
           <small>음역</small>
@@ -379,7 +399,15 @@ function Summary() {
         </div>
         <div>
           <small>평균 편차</small>
-          <b>{summary.error == null ? '—' : summary.error + ' ct'}</b>
+          <b>
+            {s.song.name === '비브라토' ||
+            s.song.kind === '탄푸라' ||
+            s.song.kind === '낭독' ||
+            (s.conditions && s.conditions.intent !== '따라 부르기') ||
+            summary.error == null
+              ? '—'
+              : summary.error + ' ct'}
+          </b>
         </div>
         <button
           aria-label={'레슨 노트' + (s.notes.length ? ' ' + s.notes.length : '')}
@@ -445,7 +473,17 @@ function App() {
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
       if (s.modal || s.stage || e.isComposing || e.defaultPrevented) return
+      if (s.coach.recital) {
+        if (e.key === 'Escape') s.coach.leaveSet()
+        else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+          e.preventDefault()
+          s.play()
+        }
+        return
+      }
       if (e.key === 'Escape') {
+        if (s.coach.run || s.mode) s.stop()
+        s.lensOpen = false
         s.focus = false
         s.emit()
         return
@@ -459,6 +497,17 @@ function App() {
         (e.target instanceof HTMLElement && e.target.closest('summary'))
       )
         return
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.code === 'KeyR' || (s.coach.book.pedal && e.code === s.coach.book.pedal))
+      ) {
+        e.preventDefault()
+        s.play('record')
+        return
+      }
       if (e.code === 'Space') {
         e.preventDefault()
         if (!e.repeat) s.play()
@@ -471,7 +520,10 @@ function App() {
   }, [])
   return (
     <>
-      <div className={'studio' + (s.focus ? ' focused' : '')} inert={!!s.stage}>
+      <div
+        className={'studio' + (s.focus ? ' focused' : '') + (s.coach.book.big ? ' large' : '')}
+        inert={!!s.stage || !!s.coach.run?.stage || !!s.coach.recital}
+      >
         <Header />
         <main
           ref={main}
@@ -481,12 +533,20 @@ function App() {
         >
           <div className="wrap">
             <Heading />
-            {s.expert ? <Expert s={s} /> : <PitchGraph s={s} />}
+            {s.expert ? (
+              <Expert s={s} />
+            ) : (
+              <div className={s.lensOpen ? 'desk lens-on' : 'desk'}>
+                <PitchGraph s={s} />
+                <Lens s={s} />
+              </div>
+            )}
             <Summary />
           </div>
         </main>
         <Transport />
       </div>
+      <RunStatus s={s} />
       <Dialog s={s} />
       {s.stage && <Loading />}
     </>

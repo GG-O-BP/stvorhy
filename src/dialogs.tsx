@@ -1,4 +1,4 @@
-import { canInstall, offline } from './offline'
+import { canInstall, offline, offlineSize, watchOffline } from './offline'
 import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import {
   FileAudio,
@@ -35,8 +35,11 @@ import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
+import { corrected } from './coach/analysis.ts'
 import { score } from './history.ts'
+import { Workspace } from './coach/Workspace.tsx'
 const titles: Record<NonNullable<Modal>, string> = {
+  coach: '연습과 레슨',
   import: '곡 불러오기',
   lyrics: '가이드 한글 발음',
   records: '레슨 기록',
@@ -52,6 +55,7 @@ const titles: Record<NonNullable<Modal>, string> = {
   tempo: '속도와 키',
 }
 const symbols = {
+  coach: AudioLines,
   import: FileMusic,
   lyrics: Captions,
   records: Library,
@@ -161,6 +165,7 @@ function Import({ s }: { s: Studio }) {
   const bed = useAudioInput()
   const [mode, change] = useState<'split' | 'solo' | 'student' | 'bed'>('split')
   const [dual, setDual] = useState(false)
+  const [combine, ensemble] = useState(false)
   const [lyrics, showLyrics] = useState(false)
   const [language, select] = useState<LyricLanguage>('ja')
   const canAddBed = mode === 'solo' || mode === 'split'
@@ -179,13 +184,19 @@ function Import({ s }: { s: Studio }) {
       </label>
       {mode === 'split' && (
         <p>
-          원곡에서 Mamba B와 MF-TFA B로 음정을 먼저 찾고 SC-Former로 보컬과 반주를 분리합니다. 기기에 따라 곡
-          길이보다 오래 걸릴 수 있으며 악기와 코러스가 남을 수 있습니다.
+          원곡에서 {combine ? 'Mamba B와 MF-TFA B' : 'MF-TFA B'}로 음정을 먼저 찾고 SC-Former로 보컬과 반주를
+          분리합니다. 기기에 따라 곡 길이보다 오래 걸릴 수 있으며 악기와 코러스가 남을 수 있습니다.
         </p>
       )}
-      {mode === 'solo' && <p>분리된 보컬에서 Mamba B와 MF-TFA B로 음정을 분석합니다.</p>}
+      {mode === 'solo' && (
+        <p>분리된 보컬에서 {combine ? 'Mamba B와 MF-TFA B' : 'SwiftF0와 배음 분석'}로 음정을 분석합니다.</p>
+      )}
       {canAddBed && (
         <>
+          <label className="check">
+            <input type="checkbox" checked={combine} onChange={(e) => ensemble(e.target.checked)} />두 모델
+            결합 · Mamba B + MF-TFA B
+          </label>
           <label className="check">
             <input type="checkbox" checked={dual} onChange={(e) => setDual(e.target.checked)} />
             별도 반주 파일 사용
@@ -215,6 +226,7 @@ function Import({ s }: { s: Studio }) {
             mode,
             withBed ? bed.source : undefined,
             canAddBed && lyrics ? language : undefined,
+            combine,
           )
         }
       >
@@ -234,27 +246,74 @@ function Training({ s }: { s: Studio }) {
       <div className="drills" role="group" aria-label="트레이닝 선택">
         {drills.map((item, i) => (
           <button key={i} aria-pressed={drill === i} onClick={() => d(i)}>
-            <svg viewBox="0 0 76 28" aria-hidden="true">
+            <small aria-hidden="true">{String(i + 1).padStart(2, '0')}</small>
+            <span>{item.name}</span>
+            <svg viewBox="0 0 180 36" role="presentation" aria-hidden="true" preserveAspectRatio="none">
+              {[6, 12, 18, 24, 30].map((y) => (
+                <path key={y} d={'M0 ' + y + 'H180'} stroke="currentColor" opacity=".15" strokeWidth=".65" />
+              ))}
               {item.seq.map((note, j) => {
-                const unit = 74 / item.seq.length
+                const width = 176 / item.seq.length,
+                  x = 2 + width * j,
+                  y = 28 - note * 1.82
+                if (i === 5)
+                  return (
+                    <path
+                      key={j}
+                      d={
+                        'M' +
+                        x +
+                        ' ' +
+                        y +
+                        Array.from(
+                          { length: 4 },
+                          () => 'q' + width / 16 + ' -5 ' + width / 8 + ' 0t' + width / 8 + ' 0',
+                        ).join('')
+                      }
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      fill="none"
+                    />
+                  )
+                if (i === 4)
+                  return (
+                    <path
+                      key={j}
+                      d={
+                        'M' +
+                        x +
+                        ' 19 q' +
+                        width * 0.48 +
+                        ' -13 ' +
+                        width * 0.94 +
+                        ' 0 q-' +
+                        width * 0.46 +
+                        ' 13 -' +
+                        width * 0.94 +
+                        ' 0'
+                      }
+                      fill="currentColor"
+                    />
+                  )
                 return (
-                  <rect
+                  <path
                     key={j}
-                    x={1 + unit * j}
-                    y={22 - note * 1.7}
-                    rx={1.5}
-                    width={unit * 0.8}
-                    height={3.5}
+                    d={'M' + x + ' ' + y + 'h' + (width - 2)}
+                    stroke="currentColor"
+                    strokeWidth="3.3"
                   />
                 )
               })}
             </svg>
-            {item.name}
             {i === drill && <Check />}
           </button>
         ))}
       </div>
       <p className="instruction">{drills[drill].guide}</p>
+      <button className="list-row" onClick={() => s.coach.show('훈련')}>
+        <AudioLines />
+        교대 녹음 · 건반 제작 · 청음
+      </button>
       <label>
         시작 음 <b>{noteName(root)}</b>
         <input type="range" min="36" max="76" value={root} onChange={(e) => r(+e.target.value)} />
@@ -270,8 +329,7 @@ function Training({ s }: { s: Studio }) {
       <button
         className="primary full"
         onClick={() => {
-          s.set({ bpm })
-          s.reset(exercise(drill, root, bpm, rounds, false, s.prefs.a4))
+          s.coach.practice(exercise(drill, root, bpm, rounds, false, s.prefs.a4), bpm)
           s.play()
         }}
       >
@@ -327,6 +385,20 @@ function Profiles({ s }: { s: Studio }) {
 function Records({ s }: { s: Studio }) {
   const [confirm, set] = useState('')
   const records = s.records.filter((r) => r.profile === s.prefs.profile)
+  const [folder, filter] = useState(''),
+    [q, find] = useState('')
+  const folders = [
+    ...new Set(
+      records.flatMap((r) => r.folder?.split('/').map((_, i, a) => a.slice(0, i + 1).join('/')) ?? []),
+    ),
+  ].sort()
+  const matches = records.filter(
+    (r) =>
+      (!folder || r.folder === folder || r.folder?.startsWith(folder + '/')) &&
+      [r.title, r.alias, r.folder, r.goal, ...r.notes.map((n) => n.text)].some((t) =>
+        t?.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+  )
   return (
     <>
       <button className="list-row" onClick={() => s.open('profiles')}>
@@ -341,50 +413,99 @@ function Records({ s }: { s: Studio }) {
           <p>녹음 버튼으로 연습하면 음정 일치율과 음역을 함께 저장합니다.</p>
         </div>
       ) : (
-        records.map((r, i) => (
-          <article className="record" key={r.id} aria-current={r.id === s.current?.id}>
-            <small className="take">
-              녹음 {records.length - i}
-              {r.id === s.current?.id ? ' · 현재 녹음' : ''}
-            </small>
-            <div className="row spread">
-              <strong>{r.title}</strong>
-              <small>
-                {new Date(r.created).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}
+        <>
+          <div className="fields">
+            <label>
+              녹음과 노트 검색
+              <input type="search" value={q} onChange={(e) => find(e.target.value)} />
+            </label>
+            <label>
+              연습 폴더
+              <select aria-label="연습 폴더" value={folder} onChange={(e) => filter(e.target.value)}>
+                <option value="">모두 · {records.length}</option>
+                {folders.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!matches.length && <p>일치하는 녹음이 없습니다.</p>}
+          {matches.map((r) => (
+            <article className="record" key={r.id} aria-current={r.id === s.current?.id}>
+              <small className="take">
+                녹음 {records.length - records.indexOf(r)}
+                {r.id === s.current?.id ? ' · 현재 녹음' : ''}
               </small>
-            </div>
-            <p>
-              {seconds(r.seconds)} · {noteName(r.low)} – {noteName(r.high)}
-              {r.match == null ? '' : ' · 일치율 ' + r.match + '%'}
-            </p>
-            {r.goal && <p>목표　{r.goal}</p>}
-            <div className="row">
-              <button className="mini active" onClick={() => s.recall(r)}>
-                <Play />
-                열기
-              </button>
-              <button className="mini" onClick={() => s.recall(r, true)}>
-                <Layers2 />
-                비교
-              </button>
-              <small>노트 {r.notes.length}</small>
-              <button
-                title="녹음 삭제"
-                className="delete"
-                onClick={() =>
-                  confirm === r.id
-                    ? s
-                        .delete(r.id)
-                        .then(() => s.notify('녹음을 삭제했습니다.'))
-                        .catch(s.error)
-                    : set(r.id)
-                }
-              >
-                {confirm === r.id ? '삭제 확인' : <Trash2 />}
-              </button>
-            </div>
-          </article>
-        ))
+              <div className="row spread">
+                <strong>{r.alias || r.title}</strong>
+                <small>
+                  {new Date(r.created).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}
+                </small>
+              </div>
+              <p>
+                {r.role} {seconds(r.seconds)} · {noteName(r.low)} – {noteName(r.high)}
+                {r.match == null
+                  ? ''
+                  : ' · 일치율 ' + r.match + '%' + (r.coverage != null ? ' · 비교 ' + r.coverage + '%' : '')}
+              </p>
+              {r.alias && <p>{r.title}</p>}
+              {r.folder && <small>{r.folder}</small>}
+              {r.goal && <p>목표　{r.goal}</p>}
+              <details>
+                <summary>이름과 폴더</summary>
+                <form
+                  className="fields"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const data = new FormData(e.currentTarget)
+                    void s
+                      .describeTake(r, String(data.get('alias')), String(data.get('folder')))
+                      .then(() => {
+                        filter('')
+                        s.notify('녹음 정보를 저장했습니다.')
+                      })
+                      .catch(s.error)
+                  }}
+                >
+                  <label>
+                    시도 이름
+                    <input name="alias" maxLength={120} defaultValue={r.alias} />
+                  </label>
+                  <label>
+                    폴더 경로
+                    <input name="folder" placeholder="오디션/후렴" maxLength={180} defaultValue={r.folder} />
+                  </label>
+                  <button className="mini">녹음 정보 저장</button>
+                </form>
+              </details>
+              <div className="row">
+                <button className="mini active" onClick={() => s.recall(r)}>
+                  <Play />
+                  열기
+                </button>
+                <button className="mini" onClick={() => s.recall(r, true)}>
+                  <Layers2 />
+                  비교
+                </button>
+                <small>노트 {r.notes.length}</small>
+                <button
+                  title="녹음 삭제"
+                  className="delete"
+                  onClick={() =>
+                    confirm === r.id
+                      ? s
+                          .delete(r.id)
+                          .then(() => s.notify('녹음을 삭제했습니다.'))
+                          .catch(s.error)
+                      : set(r.id)
+                  }
+                >
+                  {confirm === r.id ? '삭제 확인' : <Trash2 />}
+                </button>
+              </div>
+            </article>
+          ))}
+        </>
       )}
     </>
   )
@@ -566,11 +687,57 @@ function Mixer({ s }: { s: Studio }) {
     </>
   )
 }
+function OfflineStorage() {
+  const [state, show] = useState<'' | 'busy' | 'ready' | 'waiting' | 'error'>('')
+  useEffect(() => (state === 'busy' ? undefined : watchOffline(show)), [state === 'busy'])
+  return (
+    <>
+      <button
+        className="list-row"
+        disabled={state === 'busy'}
+        onClick={async () => {
+          show('busy')
+          try {
+            show(await offline())
+          } catch {
+            show('error')
+          }
+        }}
+      >
+        <Download />
+        오프라인 사용 준비{offlineSize && <small>약 {offlineSize} MB</small>}
+      </button>
+      <div role="status" aria-live="polite">
+        {state === 'busy' && '오프라인용 파일을 준비합니다.'}
+        {state === 'waiting' && '업데이트를 저장했습니다. 연습을 마친 뒤 앱 탭을 모두 닫고 다시 여세요.'}
+        {state === 'ready' && '오프라인 사용 준비를 마쳤습니다.'}
+        {state === 'error' && '파일을 저장하지 못했습니다. 저장 공간과 네트워크 연결을 확인하세요.'}
+      </div>
+    </>
+  )
+}
+
 function Settings({ s }: { s: Studio }) {
   const [devices, set] = useState<InputDevice[]>([])
   useEffect(() => {
-    inputDevices().then(set).catch(s.error)
-  }, [])
+    let id = 0
+    const refresh = () => {
+      const request = ++id
+      inputDevices()
+        .then((devices) => {
+          if (request === id) set(devices)
+        })
+        .catch(s.error)
+    }
+    refresh()
+    window.addEventListener('studio-audiochange', refresh)
+    navigator.mediaDevices?.addEventListener?.('devicechange', refresh)
+    return () => {
+      ++id
+      window.removeEventListener('studio-audiochange', refresh)
+      navigator.mediaDevices?.removeEventListener?.('devicechange', refresh)
+    }
+  }, [s])
   const p = s.prefs
   return (
     <>
@@ -579,7 +746,7 @@ function Settings({ s }: { s: Studio }) {
         마이크
         <select value={p.device} onChange={(e) => s.set({ device: e.target.value })}>
           <option value="">{androidApp ? '자동 · 유선/USB 우선, 없으면 내장' : '시스템 기본 입력'}</option>
-          {androidApp && p.device.startsWith('android:') && !devices.some((d) => d.deviceId === p.device) && (
+          {p.device && !devices.some((d) => d.deviceId === p.device) && (
             <option value={p.device}>연결되지 않은 마이크</option>
           )}
           {devices.map((d, i) => (
@@ -620,11 +787,11 @@ function Settings({ s }: { s: Studio }) {
           type="range"
           min={-200}
           max={600}
-          step={5}
+          step={1}
           value={p.latency}
           onChange={(e) => s.set({ latency: +e.target.value })}
         />
-        <small>기기 출력 지연을 자동 보정합니다. 녹음이 늦으면 값을 높이세요.</small>
+        <small>{s.timingHint || '기기 출력 지연을 자동 보정합니다. 녹음이 늦으면 값을 높이세요.'}</small>
       </label>
       <h3>연습과 녹음</h3>
       <label className="check">
@@ -653,20 +820,7 @@ function Settings({ s }: { s: Studio }) {
         <input type="checkbox" checked={p.stayAwake} onChange={() => s.set({ stayAwake: !p.stayAwake })} />
         연습 중 화면 켜짐 유지
       </label>
-      {canInstall && (
-        <button
-          className="list-row"
-          onClick={() => {
-            s.notify('오프라인용 파일을 준비합니다.')
-            void offline()
-              .then(() => s.notify('오프라인 사용 준비를 마쳤습니다.'))
-              .catch(s.error)
-          }}
-        >
-          <Download />
-          오프라인 사용 준비<small>약 235 MB</small>
-        </button>
-      )}
+      {canInstall && <OfflineStorage />}
       <button className="primary full" onClick={() => s.open(null)}>
         완료
       </button>
@@ -742,7 +896,18 @@ function Export({ s }: { s: Studio }) {
         x.vibrato ?? '',
       ].join(','),
     )
-    const stats = score(f, s.song.student ? guide : undefined, s.prefs.a4)
+    const a = s.current?.conditions?.a4 ?? s.prefs.a4,
+      edits = s.current?.edits ?? []
+    const stats = score(
+      s.current?.conditions?.mixed ? [] : corrected(f, edits, false, a),
+      s.song.student &&
+        !s.current?.conditions?.mixed &&
+        (!s.current?.conditions?.intent || s.current.conditions.intent === '따라 부르기')
+        ? corrected(guide ?? [], edits, true, a)
+        : undefined,
+      a,
+      s.current?.conditions?.range,
+    )
     const out = csv
       ? [
           'time_s,f0_Hz,rms_dBFS,peak_dBFS,guide_Hz,guide_dBFS,technique,pitch_confidence,distortion_score,ring_ratio,centroid_Hz,vibrato_Hz',
@@ -752,6 +917,7 @@ function Export({ s }: { s: Studio }) {
           s.prefs.profile + ' · ' + s.song.name,
           '목표　' + s.goal,
           '음역　' + noteName(stats.low) + ' – ' + noteName(stats.high),
+          '음정 비교 범위　' + (stats.coverage == null ? '—' : stats.coverage + '%'),
           '일치율 (±50ct)　' + (stats.match == null ? '—' : stats.match + '%'),
           '평균 절대 오차　' + (stats.error ?? '—') + ' ct',
           '',
@@ -842,6 +1008,7 @@ function Help({ s }: { s: Studio }) {
   )
 }
 const views = {
+  coach: Workspace,
   import: Import,
   lyrics: Lyrics,
   training: Training,

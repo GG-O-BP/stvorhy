@@ -1,0 +1,78 @@
+.coach .entry-fields,
+.coach .entry-edit {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) minmax(94px, 30%);
+  gap: 10px;
+}
+.coach .entry-edit {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.coach .follow-strip {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.coach .follow-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 13px;
+  color: #3a5448;
+}
+.coach .follow-stamps b {
+  font-size: 15px;
+  color: #114835;
+}
+dialog .coach .follow-strip svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+  margin: 0;
+  overflow: hidden;
+  background: #eaf0eb;
+}
+dialog .coach .speed-plot svg {
+  height: 88px;
+}
+.speed-plot {
+  position: relative;
+  cursor: crosshair;
+}
+.speed-plot:focus-within {
+  outline: 2px solid #115541;
+  outline-offset: 3px;
+}
+dialog .coach .speed-plot input[type='range'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  padding: 0;
+  margin: 0;
+}
+@media (max-width: 370px) {
+  dialog .coach .entry-edit select,
+  .coach .entry-fields select,
+  .coach-box:has(.follow-strip) select {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .run-status:has(> button:nth-of-type(2)) {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .run-status:has(> button:nth-of-type(2)) button {
+    padding-inline: 8px;
+  }
+}
+.run-status .entry-count {
+  color: #fcce94;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}

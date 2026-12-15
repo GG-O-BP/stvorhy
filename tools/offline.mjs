@@ -1,14 +1,23 @@
 // Only shipped, immutable application resources belong in Cache Storage.
+import { byteRange } from './byte-range.mjs'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 const files = readdirSync('dist', { recursive: true, withFileTypes: true })
   .filter((x) => x.isFile() && x.name !== 'sw.js')
   .map((x) => join(x.parentPath, x.name).split(sep).slice(1).join('/'))
   .sort()
+// Use the same list the service worker will cache, including local teaching examples.
+const size = files.reduce((sum, file) => sum + statSync(join('dist', file)).size, 0)
+const index = 'dist/index.html'
+const html = readFileSync(index, 'utf8').replace(/<meta name="offline-mb" content="\d+">/, '')
+writeFileSync(
+  index,
+  html.replace('</head>', `<meta name="offline-mb" content="${Math.round(size / 1e6)}"></head>`),
+)
 const hash = createHash('sha256')
 for (const file of files) hash.update(file).update(readFileSync(join('dist', file)))
-const code = readFileSync('tools/service-worker.js', 'utf8')
+const code = byteRange.toString() + '\n' + readFileSync('tools/service-worker.js', 'utf8')
 const version = hash.update(code).digest('hex').slice(0, 20)
 writeFileSync(
   'dist/sw.js',

@@ -3,11 +3,14 @@ package com.ggobp.stvorhy
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.util.Base64
 import android.util.Log
@@ -39,6 +42,36 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     private val capture = Executors.newSingleThreadExecutor()
     private val active = AtomicReference<Channel?>()
     @Volatile private var stopped = false
+
+    // Changes to the playback path also invalidate a round-trip check.
+    // No names, device addresses or identifiers leave this callback.
+    @Volatile private var watcher: Channel? = null
+    private var lastRoute: Int? = null
+    private var lastSelection: String? = null
+    private var available = emptySet<Int>()
+    private fun ports() = audio.getDevices(AudioManager.GET_DEVICES_ALL).map { it.id }.toSet()
+    private val routes = object : AudioDeviceCallback() {
+        private fun refresh() {
+            val next = ports()
+            if (available != next) {
+                available = next
+                watcher?.send(JSObject().put("changed", true))
+            }
+        }
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = refresh()
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = refresh()
+    }
+
+    @Command
+    fun watch(invoke: Invoke) {
+        val channel = invoke.parseArgs(MicrophoneArgs::class.java).packets
+        if (watcher == null) {
+            available = ports()
+            audio.registerAudioDeviceCallback(routes, Handler(Looper.getMainLooper()))
+        }
+        watcher = channel
+        invoke.resolve()
+    }
 
     private fun inputs() = audio.getDevices(AudioManager.GET_DEVICES_INPUTS).filter {
         when (it.type) {
@@ -114,8 +147,15 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
                 val count = recorder.read(bytes, 0, bytes.size, AudioRecord.READ_BLOCKING)
                 check(count > 0)
                 if (active.get() !== channel) break
-                val route = recorder.routedDevice?.type
-                check(route != AudioDeviceInfo.TYPE_BLUETOOTH_SCO && route != AudioDeviceInfo.TYPE_BLE_HEADSET)
+                val route = recorder.routedDevice
+                check(route?.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO && route?.type != AudioDeviceInfo.TYPE_BLE_HEADSET)
+                if (route != null && route.id != lastRoute) {
+                    if (lastRoute != null && lastSelection == args.device) {
+                        watcher?.send(JSObject().put("changed", true))
+                    }
+                    lastRoute = route.id
+                }
+                lastSelection = args.device
                 channel.send(JSObject().put("pcm", Base64.encodeToString(bytes, 0, count, Base64.NO_WRAP)))
             }
         } catch (e: Exception) {
@@ -147,6 +187,8 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     }
 
     override fun onDestroy(activity: AppCompatActivity) {
+        if (watcher != null) audio.unregisterAudioDeviceCallback(routes)
+        watcher = null
         active.set(null)
         capture.shutdown()
     }

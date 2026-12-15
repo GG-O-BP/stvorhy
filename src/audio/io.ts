@@ -74,6 +74,7 @@ export function analyze(
   progress: (s: Status) => void,
   warn: (msg: string) => void,
   quick = false,
+  combine = true,
 ) {
   return runWorker<{ guide: Float32Array; backing?: Float32Array; frames: Frame[]; pitch?: GuidePitch }>(
     new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
@@ -81,7 +82,7 @@ export function analyze(
     progress,
     (worker) =>
       worker.postMessage(
-        { left, right, gate, quick, ...(typeof mode === 'string' ? { mode } : mode) },
+        { left, right, gate, quick, combine, ...(typeof mode === 'string' ? { mode } : mode) },
         right ? [left.buffer, right.buffer] : [left.buffer],
       ),
     warn,
@@ -125,6 +126,62 @@ export async function recognizeLyrics(
   if (!cues.length) throw Error('가이드에서 발음을 찾지 못했습니다. 발음 설정에서 직접 입력할 수 있어요.')
   return { language, cues }
 }
+export async function alignDiction(
+  track: import('./core.ts').Track,
+  cues: Cue[],
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+) {
+  const duration = track.samples.length / SR
+  const { aligned } = await runWorker<{ aligned: (import('./articulation.ts').Diction | null)[] }>(
+    new Worker(new URL('./lyrics.worker.ts', import.meta.url), { type: 'module' }),
+    signal,
+    progress,
+    (worker, start) => {
+      const end = Math.min(start + 12, duration)
+      const left = (start - 1) * SR,
+        right = Math.round((end + 1) * SR)
+      const samples = new Float32Array(right - left)
+      samples.set(track.samples.subarray(Math.max(0, left), right), Math.max(0, -left))
+      progress({ stage: 'ZIPA · 초성·모음·받침 정렬', progress: start / duration })
+      worker.postMessage({ samples, start, end, duration, align: { cues, offset: track.start } }, [
+        samples.buffer,
+      ])
+    },
+  )
+  return aligned
+}
+export async function analyzeStructure(
+  song: import('./core.ts').Song,
+  offset: number,
+  bpm: number,
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+) {
+  // Use the browser's bandlimited sample-rate converter and keep the source tracks intact.
+  const ctx = new OfflineAudioContext(1, Math.ceil(song.duration * 22050), 22050)
+  function add(samples: Float32Array | undefined, start: number) {
+    if (!samples?.length || -start * SR >= samples.length) return
+    const buf = ctx.createBuffer(1, samples.length, SR)
+    buf.getChannelData(0).set(samples)
+    const node = ctx.createBufferSource()
+    node.buffer = buf
+    node.connect(ctx.destination)
+    node.start(Math.max(0, start), Math.max(0, -start))
+  }
+  add(song.guide?.samples, song.guide?.start ?? 0)
+  add(song.backing, offset)
+  const x = (await ctx.startRendering()).getChannelData(0).slice()
+  signal.throwIfAborted()
+  const { result } = await runWorker<{ result: import('./structure.ts').Sections }>(
+    new Worker(new URL('./structure.worker.ts', import.meta.url), { type: 'module' }),
+    signal,
+    progress,
+    (worker) => worker.postMessage({ x, bpm }, [x.buffer]),
+  )
+  return result
+}
+
 function runWorker<T>(
   worker: Worker,
   signal: AbortSignal,
@@ -183,4 +240,21 @@ export async function saveFile(name: string, data: Uint8Array, mime: string) {
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+
+export async function separateChoir(
+  pack: Blob,
+  samples: Float32Array,
+  start: number,
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+) {
+  return (
+    await runWorker<{ tracks: import('./core.ts').Track[] }>(
+      new Worker(new URL('./choir.worker.ts', import.meta.url), { type: 'module' }),
+      signal,
+      progress,
+      (worker) => worker.postMessage({ pack, samples, start }, [samples.buffer]),
+    )
+  ).tracks
 }

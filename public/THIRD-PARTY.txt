@@ -50,3 +50,76 @@ Pretendard and Manrope via Fontsource (OFL-1.1) https://fontsource.org
 yt-dlp (Unlicense, with bundled ISC and MIT code) https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
 youtubedl-android (GPL-3.0) https://github.com/yausername/youtubedl-android
 Python https://docs.python.org/3/license.html
+
+Additions, 2026-12-15
+VocalSet 1.2 (CC BY 4.0), Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo.
+Original example audio, sources and file hashes in vocalset/NOTICE.txt.
+abcjs 6.7.3 (MIT), https://github.com/paulrosen/abcjs
+PDF.js 6.5.438 (Apache-2.0), https://github.com/mozilla/pdf.js
+fflate 0.8.4 (MIT), https://github.com/101arrowz/fflate
+M0TET and VESPA (MIT implementation references, see licenses/M0TET.txt and licenses/VESPA.txt).
+https://github.com/Junst/M0TET
+https://github.com/Junst/VESPA
+The optional CC BY-NC 4.0 model weights are not bundled in this application.
+
+Beat This! Accurate Beat Tracking Without DBN Postprocessing. F. Foscarin, J. Schlüter,
+G. Widmer, ISMIR 2024. MIT, licenses/beat-this.txt. https://github.com/CPJKU/beat_this
+https://huggingface.co/nilsbc/beat-this-onnx/tree/0d66b58ee1b3b42ec5e82334949626295f3ed82b
+final0 ONNX quantized to per-channel int8 for constant matrix weights. Beat
+filterbank extracted from logmel.onnx and stored sparsely in melBanks.json.
+
+LinkSeg, M. Buisson, B. McFee, S. Essid, Using Pairwise Link Prediction and
+Graph Attention Networks for Music Structure Analysis, ISMIR 2024.
+https://github.com/morgan76/LinkSeg  https://creativecommons.org/licenses/by/4.0/
+Unmodified 7-class ONNX conversion by elicwhite. CC BY 4.0.
+Section mel bank adapted to a sparse representation from the MIT web port.
+https://github.com/elicwhite/LinkSeg-web/tree/694d27356082712dc82a3e06dbf9c7d543c9e399
+See licenses/LinkSeg.txt.
+
+Native speech and text — Google FLEURS (CC BY 4.0), see licenses/FLEURS.txt.
+
+Vocal Warm-Up (2021-03-18), United States Navy Band, demonstrated by Robert Kurth.
+https://www.youtube.com/watch?v=t4IBN2ABsHY
+https://commons.wikimedia.org/wiki/File:Vocal_Warm-Up_-_United_States_Navy_Band.webm
+Wikimedia Commons identifies this U.S. federal government work as public domain in the United States (PD-USGov-Military-Navy, Public Domain Mark 1.0).
+https://creativecommons.org/publicdomain/mark/1.0/
+Source WebM SHA-256 d9e3b46c0b6873d6d1289dfba11c78d8f03cf07fc76f2e2f2852d91273df8b32
+lessons/warmup.webm is the full video resized to 640x360, 24 fps. Original Opus audio retained.
+Chapter selection, Korean practice prompts and IPA by Stvorhy. No endorsement or affiliation is implied.
+
+Study of spoken and sung verse. The audio excerpts below are independent files.
+Cuts, 24 kHz mono PCM conversion, level adjustment and short fades by Stvorhy.
+Attributions and licenses follow each original, including the excerpts.
+
+lessons/erl-read.wav (10.79–14.22 s)
+Goethe, Der Erlkönig, read by Gesine for LibriVox (2007). Public domain.
+https://commons.wikimedia.org/wiki/File:LibriVox_-_Goethe_Der_Erlk%C3%B6nig.ogg
+
+lessons/erl-sing.wav (20.04–27.43 s)
+Schubert, Erlkönig. Ernestine Schumann-Heink, Victor Talking Machine Company, 1913.
+Identified as public domain on Wikimedia Commons.
+https://commons.wikimedia.org/wiki/File:Schubert_-_Schumann-Heink_-_Erlk%C3%B6nig.ogg
+
+lessons/pluie-read.wav (12.05–14.03 s)
+Paul Verlaine, Il pleure dans mon cœur. Thalie Envolée, performed by Laura Dussard.
+Recording and mix by Matthieu Van Dyck, production Compagnie Artaban.
+https://commons.wikimedia.org/wiki/File:Paul_Verlaine_-_Il_pleure_dans_mon_c%C5%93ur_-_Thalie_Envol%C3%A9e.wav
+Original and excerpt CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+lessons/pluie-sing.wav (10.37–15.56 s)
+Claude Debussy, Ariettes oubliées No. 2. Xiaobo Su, soprano. Giorgi Latsabidze, piano.
+USC, Los Angeles, 29 March 2010. Recording credited to Michaellugansky.
+https://commons.wikimedia.org/wiki/File:Giorgi_Latsabidze_Ariettes_Oubli%C3%A9es2.ogg
+Original and excerpt CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+
+OpenScore Lieder Corpus, https://github.com/OpenScore/Lieder/tree/38c5db510224d9facdc4b08d741fc788cfb58ea8
+Unmodified MusicXML editions. CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+lessons/lc29062370.mxl — Schubert, Franz. Der Erlkönig, D.328
+lessons/lc5060918.mxl — Debussy, Claude. Ariettes Oubliées, 2. Il pleure dans mon coeur
+Study instructions, phonetic annotations and Korean translations by Stvorhy.
+External videos are links only. No endorsement, affiliation or certification is implied.
+
+Linux keyboard and direct class transport
+str0m 0.26.0, https://github.com/algesten/str0m
+if-addrs 0.16.0, https://github.com/messense/if-addrs
+Transport and supporting Rust components, see licenses/linux-class.txt and licenses/Apache-2.0.

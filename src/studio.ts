@@ -1,3 +1,5 @@
+import { Conductor } from './coach/follow.ts'
+import { evaluate } from './coach/performance.ts'
 import {
   at,
   clamp,
@@ -12,6 +14,7 @@ import {
 import { exercise } from './audio/exercises.ts'
 import {
   adjustBacking,
+  alignDiction,
   analyze,
   decode,
   mono,
@@ -22,12 +25,16 @@ import {
   type Status,
 } from './audio/io.ts'
 import { LiveAnalysis } from './audio/live.ts'
-import { androidApp, AndroidInput } from './audio/android.ts'
+import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
+import { watchAudioPorts } from './audio/routes.ts'
 import { mix, wave } from './audio/mix.ts'
 import { readSong, removeSong, saveSong, songDuration, type Original, type SongInfo } from './library.ts'
-import { list, read, persist, annotate, score, remove, type Note, type Summary } from './history.ts'
+import { list, read, putAsset, persist, annotate, score, remove, type Note, type Summary } from './history.ts'
 
+import { Session } from './coach/session.ts'
+import { corrected, type Edit } from './coach/analysis.ts'
 export type Modal =
+  | 'coach'
   | 'import'
   | 'lyrics'
   | 'library'
@@ -42,7 +49,7 @@ export type Modal =
   | 'profiles'
   | 'tempo'
   | null
-type Audition = 'reference' | 'student' | 'original' | 'bed'
+type Audition = 'filter' | 'model' | 'reference' | 'student' | 'original' | 'bed'
 type Mode = 'play' | 'listen' | 'record'
 type Mix = 'guide' | 'backing' | 'student'
 function backingName(source: AudioSource) {
@@ -59,6 +66,7 @@ const defaults = {
   a4: 440,
   gate: -55,
   latency: 0,
+  checked: false,
   device: '',
   profile: '내 연습',
   profiles: ['내 연습'],
@@ -87,16 +95,29 @@ export class Studio {
   library?: { id: string; state: 'saving' | 'saved' | 'failed' }
   mode?: Mode
   audition?: Audition
+  filtered?: { samples: Float32Array; range: Segment }
   time = 7.25
   zoom = window.innerWidth < 600 ? 7 : 14
+  lensOpen = false
   focus = false
   showLyrics = true
   expert = false
-  prefs = preference('studio-v1', defaults)
+  // A stored manual offset survives a reload. Verification belongs to this
+  // session, since hardware could have changed while the app was closed.
+  prefs: typeof defaults = { ...defaults, ...preference('studio-v1', defaults), checked: false }
+  timingHint = this.prefs.latency ? '저장한 보정값입니다. 현재 연결에서 다시 확인하세요.' : ''
+  private refreshPorts?: () => Promise<void>
   mix: Record<Mix, number> = { guide: 0.55, backing: 0.85, student: 1 }
   comparison?: Track
   loop?: Segment
   activeLoop = false
+  baseTempo = 1
+  baseKey = 0
+  coach = new Session(this)
+  private requestId = 0
+  private captured?: Summary['conditions']
+  private link?: Summary['link']
+  private role?: Summary['role']
   tempo = 1
   key = 0
   offset = 0
@@ -122,17 +143,36 @@ export class Studio {
   anchor = 0
   start = 0
   end = 0
+  private hold = false
+  conducting?: Conductor
+  conduct(rate = 1, replay?: import('./coach/follow.ts').Direction[]) {
+    if (this.liveOn || this.coach.run || this.stage || this.waiting) return
+    this.stop()
+    const range = this.coach.range
+    this.time = range[0]
+    this.conducting = new Conductor(this.song, this.offset, range)
+    this.conducting.rate = clamp(rate, 0.55, 1.4)
+    this.conducting.replay = replay
+    if (this.song.guide && !this.mix.guide && !this.song.backing && !this.song.student) this.mix.guide = 0.7
+    void this.begin('play')
+  }
   nextClick = 0
   outputDelay = 0
   inputDelay = 0
   lastSample = 0
   head = 0
   sources: AudioBufferSourceNode[] = []
+  private clicks = new Set<OscillatorNode>()
   gains: Partial<Record<Mix, GainNode>> = {}
   wake?: WakeLockSentinel
   private timer = 0
   constructor() {
     void this.sync()
+    if (androidApp)
+      void watchNativeAudio(this.routeChanged).catch(() => {
+        this.timingHint = '장치 변경을 감지할 수 없습니다. 연결을 바꾼 뒤 다시 측정하세요.'
+      })
+    else this.refreshPorts = watchAudioPorts(this.routeChanged)
     window.addEventListener('pagehide', () => {
       this.stop()
       void this.ctx?.suspend()
@@ -167,6 +207,10 @@ export class Studio {
       (this.modal === 'records' && m === 'profiles')
         ? this.modal
         : null
+    if (this.modal === 'coach' && m !== 'coach') {
+      this.coach.stopTone?.()
+      this.coach.stopTone = undefined
+    }
     this.modal = m
     this.emit()
   }
@@ -180,9 +224,35 @@ export class Studio {
     }, 4600)
   }
   error = (err: unknown) => this.notify(err instanceof Error ? err.message : String(err))
+  private routeChanged = () => {
+    window.dispatchEvent(new Event('studio-audiochange'))
+    if (!this.prefs.checked && !this.prefs.latency && !this.coach.calibration && !this.coach.run?.check)
+      return
+    // Do not move the transport or rewrite the conditions of a previous take.
+    if (this.liveOn && this.captured) this.captured.checked = false
+    if (this.coach.run?.check) this.coach.run.check.changed = true
+    this.set({ latency: 0 })
+    this.timingHint = '오디오 연결이 바뀌어 보정을 해제했습니다. 지연을 다시 확인하세요.'
+    this.notify(this.timingHint)
+  }
   set(p: Partial<typeof defaults>) {
+    if (p.profile && p.profile !== this.prefs.profile) this.coach.switchProfile(p.profile)
+    if (p.device !== undefined && p.device !== this.prefs.device) {
+      this.timingHint = '마이크를 바꿨습니다. 새 입력에서 지연을 확인하세요.'
+      p = { ...p, latency: 0, checked: false }
+    }
+    if (p.latency !== undefined) {
+      if (!p.checked) this.coach.calibration = undefined
+      p = { checked: false, ...p }
+      if (p.device === undefined) this.timingHint = ''
+    }
+    if (p.checked) this.timingHint = ''
     this.prefs = { ...this.prefs, ...p }
-    localStorage.setItem('studio-v1', JSON.stringify(this.prefs))
+    try {
+      localStorage.setItem('studio-v1', JSON.stringify(this.prefs))
+    } catch {
+      this.notify('저장 공간이 부족해 이번 실행에만 설정을 적용합니다.')
+    }
     this.emit()
   }
   get profileExamples() {
@@ -192,6 +262,28 @@ export class Studio {
     this.examples = { ...this.examples, [this.prefs.profile]: list }
     localStorage.setItem('examples', JSON.stringify(this.examples))
     this.emit()
+  }
+  get conditions() {
+    return this.current?.conditions ?? this.captured
+  }
+  private importedConditions(track: Track): NonNullable<Summary['conditions']> {
+    return {
+      key: this.coach.key,
+      tempo: this.coach.tempo,
+      gate: this.prefs.gate,
+      latency: 0,
+      device: 'file',
+      a4: this.prefs.a4,
+      bpm: this.prefs.bpm,
+      checked: false,
+      mixed: !!this.coach.book.mixed,
+      part: this.coach.book.part,
+      range: [track.start, track.start + track.samples.length / SR],
+      guide: 0,
+      backing: 0,
+      freeTime: this.coach.book.freeTime,
+      intent: this.coach.book.intent,
+    }
   }
   get liveOn() {
     return this.mode === 'listen' || this.mode === 'record'
@@ -241,18 +333,27 @@ export class Studio {
     this.key = 0
     this.offset = 0
     this.viewStart = undefined
+    this.captured = undefined
+    this.link = undefined
+    this.role = undefined
+    this.coach.reset()
+    this.baseKey = 0
+    this.baseTempo = 1
+    song.uid ??= crypto.randomUUID()
     this.song = song
     this.library = undefined
     this.showLyrics = true
     this.time = 0
-    this.zoom = song.lyrics ? (window.innerWidth < 600 ? 4 : 8) : window.innerWidth < 600 ? 7 : 14
+    this.zoom =
+      this.coach.book.sweep ??
+      (song.lyrics ? (window.innerWidth < 600 ? 4 : 8) : window.innerWidth < 600 ? 7 : 14)
     this.raw = undefined
     this.mix = { guide: song.guide ? (song.student ? 0 : 0.65) : 0, backing: 0.85, student: 1 }
     this.open(null)
   }
-  async task(job: (signal: AbortSignal) => Promise<void>, stage: string) {
+  async task(job: (signal: AbortSignal) => Promise<void>, stage: string, advance = false) {
     if (this.stage || this.waiting) return
-    this.stop()
+    if (!advance) this.stop()
     const controller = (this.abort = new AbortController())
     this.stage = { stage, progress: 0 }
     // Keep the import form mounted while busy so a retry retains both inputs.
@@ -281,6 +382,7 @@ export class Studio {
     mode: 'split' | 'solo' | 'student' | 'bed',
     bed?: AudioSource,
     language?: LyricLanguage,
+    combine = false,
   ) {
     const file = source instanceof File ? source : undefined
     await this.task(
@@ -318,6 +420,7 @@ export class Studio {
             const adjusted =
               this.raw && (await adjustBacking(backing, this.tempo, this.key, signal, this.progress))
             signal.throwIfAborted()
+            this.coach.structure = undefined
             this.song.backing = adjusted?.backing ?? backing
             this.song.bedName = name
             this.song.separated = false
@@ -335,10 +438,23 @@ export class Studio {
           return
         }
         const { left, right } = await decode(data, signal)
-        const result = await analyze(left, right, mode, this.prefs.gate, signal, this.progress, this.notify)
+        const result = await analyze(
+          left,
+          right,
+          mode,
+          mode === 'solo' ? -55 : this.prefs.gate,
+          signal,
+          this.progress,
+          this.notify,
+          false,
+          combine,
+        )
         const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
         if (mode === 'student') {
           this.song.student = track
+          this.role = '수강생'
+          this.captured = this.importedConditions(track)
+          this.link = undefined
           this.current = undefined
           this.time = 0
           this.mix.guide = 0
@@ -385,6 +501,27 @@ export class Studio {
   }
   async updateLyrics(lyrics: Song['lyrics']) {
     if (!this.song.lyrics && lyrics) this.zoom = Math.min(this.zoom, window.innerWidth < 600 ? 4 : 8)
+    const previous = this.song.lyrics?.cues,
+      updated = lyrics?.cues
+    if (
+      previous &&
+      (previous.length !== updated?.length ||
+        previous.some((v, i) => v.text !== updated?.[i]?.text || v.t !== updated?.[i]?.t))
+    ) {
+      if (this.song.student) delete this.song.student.diction
+      // A neighbouring boundary also limits the alignment window.
+      if (lyrics)
+        lyrics = {
+          ...lyrics,
+          cues: lyrics.cues.map((cue, i) =>
+            previous[i]?.t === cue.t &&
+            previous[i]?.text === cue.text &&
+            previous[i + 1]?.t === updated?.[i + 1]?.t
+              ? cue
+              : { ...cue, alignment: undefined },
+          ),
+        }
+    }
     this.song.lyrics = lyrics
     this.showLyrics = true
     this.open(null)
@@ -398,6 +535,27 @@ export class Studio {
       const lyrics = await recognizeLyrics(guide.samples, language, signal, this.progress)
       if (!signal.aborted) await this.updateLyrics(lyrics)
     }, '한글 발음 준비')
+  }
+  async diction(voice: boolean) {
+    const song = this.song,
+      track = voice ? song.student : song.guide,
+      lyrics = song.lyrics
+    if (!track || !lyrics || this.liveOn || (voice && (this.demo || this.conditions?.mixed))) return
+    await this.task(async (signal) => {
+      const result = await alignDiction(track, lyrics.cues, signal, this.progress)
+      if (this.song !== song || song.lyrics !== lyrics || signal.aborted) return
+      const count = result.filter(Boolean).length
+      if (!count) throw Error('모음의 근거가 부족합니다. 한글 발음 한 음절과 가사 시각을 확인하세요.')
+      if (voice) {
+        track.diction = result
+        if (this.current) await this.save(true)
+      } else {
+        const cues = lyrics.cues.map((v, i) => ({ ...v, alignment: result[i] ?? undefined }))
+        await this.updateLyrics({ ...lyrics, cues })
+      }
+      this.coach.show(voice ? '복습' : '곡 연습')
+      this.notify('모음 ' + count + '개 추정 · 직접 입력한 위치는 유지했습니다.')
+    }, '발음 경계 정렬')
   }
   async reanalyze() {
     const track = this.song.student
@@ -417,53 +575,69 @@ export class Studio {
       if (this.current) await this.save(true)
     }, '녹음 정밀 분석')
   }
-  async change(tempo: number, key: number) {
+  async change(tempo: number, key: number, advance = false) {
     const guide = this.song.guide
     if (!guide && !this.song.backing) return
-    await this.task(async (signal) => {
-      const raw = this.raw ?? { guide: guide?.samples, backing: this.song.backing }
-      let track: Track | undefined, backing: Float32Array | undefined
-      if (guide && raw.guide) {
-        const pitch = guide.pitch ?? pitchFromFrames(guide.frames, this.tempo, this.key)
-        const result = await analyze(
-          raw.guide.slice(),
-          undefined,
-          { tempo, key, bed: raw.backing, pitch },
-          this.prefs.gate,
-          signal,
-          this.progress,
-          this.notify,
-        )
-        track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
-        backing = result.backing
-      } else if (!guide && raw.backing) {
-        backing = (await adjustBacking(raw.backing, tempo, key, signal, this.progress)).backing
-      } else throw Error('곡의 원본 오디오를 찾을 수 없습니다.')
-      const factor = this.tempo / tempo
-      this.notes = this.notes.map((note) => ({ ...note, t: note.t * factor }))
-      this.offset *= factor
-      this.raw = tempo === 1 && key === 0 ? undefined : raw
-      this.song = {
-        ...this.song,
-        student: undefined,
-        lyrics: this.song.lyrics && {
-          ...this.song.lyrics,
-          cues: this.song.lyrics.cues.map((cue) => ({ ...cue, t: cue.t * factor })),
-        },
-        guide: track,
-        backing,
-        duration: (track?.samples.length ?? backing!.length) / SR,
-      }
-      this.time = clamp(this.time * factor, 0, this.duration)
-      this.tempo = tempo
-      this.key = key
-      this.current = undefined
-      this.comparison = undefined
-      this.activeLoop = false
-      this.loop = undefined
-      this.viewStart = undefined
-      if (this.library) await this.keepSong(true)
-    }, '재생 준비')
+    await this.task(
+      async (signal) => {
+        const raw = this.raw ?? { guide: guide?.samples, backing: this.song.backing }
+        let track: Track | undefined, backing: Float32Array | undefined
+        if (guide && raw.guide) {
+          const pitch = guide.pitch ?? pitchFromFrames(guide.frames, this.tempo, this.key)
+          const result = await analyze(
+            raw.guide.slice(),
+            undefined,
+            { tempo, key, bed: raw.backing, pitch },
+            this.prefs.gate,
+            signal,
+            this.progress,
+            this.notify,
+          )
+          track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
+          backing = result.backing
+        } else if (!guide && raw.backing) {
+          backing = (await adjustBacking(raw.backing, tempo, key, signal, this.progress)).backing
+        } else throw Error('곡의 원본 오디오를 찾을 수 없습니다.')
+        const factor = this.tempo / tempo
+        this.notes = this.notes.map((note) => ({ ...note, t: note.t * factor }))
+        this.offset *= factor
+        this.coach.structure = undefined
+        this.raw = tempo === 1 && key === 0 ? undefined : raw
+        this.song = {
+          ...this.song,
+          student: undefined,
+          follow: this.song.follow && { ...this.song.follow, speed: (this.song.follow.speed ?? 1) / factor },
+          lyrics: this.song.lyrics && {
+            ...this.song.lyrics,
+            cues: this.song.lyrics.cues.map((cue) => ({
+              ...cue,
+              t: cue.t * factor,
+              alignment: undefined,
+              coda: cue.coda == null ? undefined : cue.coda * factor,
+              consonant: cue.consonant == null ? undefined : cue.consonant * factor,
+              vowel: cue.vowel == null ? undefined : cue.vowel * factor,
+            })),
+          },
+          guide: track,
+          backing,
+          duration: (track?.samples.length ?? backing!.length) / SR,
+        }
+        this.time = clamp(this.time * factor, 0, this.duration)
+        this.tempo = tempo
+        this.key = key
+        this.current = undefined
+        this.captured = undefined
+        this.link = undefined
+        this.comparison = undefined
+        this.coach.referenceId = undefined
+        this.coach.layer = undefined
+        if (this.loop) this.loop = [this.loop[0] * factor, Math.min(this.duration, this.loop[1] * factor)]
+        this.viewStart = undefined
+        if (this.library) await this.keepSong(true)
+      },
+      '재생 준비',
+      advance,
+    )
   }
   setLoop(pair?: Segment, zoom = false) {
     const play = this.mode === 'play'
@@ -493,12 +667,17 @@ export class Studio {
     if (play) void this.begin('play')
   }
   gain(id: Mix, n: number) {
+    if (this.coach.run?.follow?.silent && (id === 'backing' || id === 'guide')) return
     this.mix[id] = n
     if (this.gains[id]) this.gains[id]!.gain.setTargetAtTime(n, this.ctx!.currentTime, 0.01)
     this.emit()
   }
   play = (mode: Mode = 'play') => {
     if (this.waiting || this.stage) return
+    if (this.coach.run) {
+      this.stop()
+      return
+    }
     if (this.mode) {
       const stop = this.mode === mode || mode === 'play' || this.mode === 'record'
       this.stop()
@@ -509,6 +688,14 @@ export class Studio {
       return
     }
     void this.begin(mode)
+  }
+  playFiltered(samples: Float32Array, range: Segment) {
+    if (this.liveOn || this.waiting || this.stage || this.coach.run) return
+    this.stop()
+    this.filtered = { samples, range }
+    this.time = range[0]
+    this.audition = 'filter'
+    void this.begin('play')
   }
   auditionTrack(which: Audition) {
     if (this.liveOn || this.waiting || this.stage) return
@@ -543,8 +730,11 @@ export class Studio {
         noiseSuppression: false,
       },
     }))
+    void this.refreshPorts?.()
     const source = (this.source = ctx.createMediaStreamSource(stream))
     stream.getAudioTracks()[0].onended = () => {
+      if (stream !== this.stream) return
+      this.routeChanged()
       this.stop()
       this.notify('마이크 연결이 종료됐습니다.')
     }
@@ -589,13 +779,31 @@ export class Studio {
     this.live!.capture(finish, t + this.start, this.prefs.gate)
   }
   async begin(mode: Mode) {
+    if (
+      mode === 'record' &&
+      this.coach.exhausted &&
+      !['강사 시범', '낭독'].includes(this.coach.run?.role ?? '')
+    ) {
+      this.coach.cancel()
+      this.notify('한 번만 확인하는 과제입니다. 과제에서 나오면 별도로 녹음할 수 있습니다.')
+      return
+    }
+    const id = ++this.requestId
+    this.coach.stopTone?.()
+    this.coach.stopTone = undefined
     if (mode !== 'play') this.toast = ''
     this.waiting = true
     this.emit()
     try {
       if (!this.ctx) this.ctx = new AudioContext({ latencyHint: 'interactive' })
+      this.ctx.addEventListener('sinkchange', this.routeChanged)
       await this.ctx.resume()
+      if (id !== this.requestId) return
       if (mode !== 'play') await this.microphone()
+      if (id !== this.requestId) {
+        this.stop()
+        return
+      }
       if (
         this.time >= this.duration - 0.03 ||
         (!this.current && this.song.kind === '예시' && this.time === 7.25)
@@ -608,13 +816,73 @@ export class Studio {
         this.activeLoop = false
       }
       if (
+        !this.filtered &&
         this.activeLoop &&
         this.loop &&
         (this.time < this.loop[0] || this.time >= this.loop[1] - 0.015 || mode !== 'play')
       )
         this.time = this.loop[0]
       if (mode !== 'play') {
-        this.comparison = undefined
+        if (this.current && this.song.student) {
+          this.comparison = this.song.student
+          this.coach.referenceId = this.current.id
+          this.coach.comparisonName = ['강사 시범', '낭독'].includes(this.current.role ?? '')
+            ? this.current.role!
+            : '이전 녹음'
+        }
+        const p = this.prefs,
+          c = this.coach
+        this.role = c.run?.role ?? '수강생'
+        this.link = c.run?.link
+        this.captured = {
+          part: c.book.part,
+          plan: this.song.lyrics?.cues.some((v) => v.breath || v.alternate)
+            ? c.planB
+              ? 'B'
+              : 'A'
+            : undefined,
+          support: c.run?.echo
+            ? '시범 뒤'
+            : this.mix.guide || c.layer
+              ? '가이드'
+              : this.mix.backing && this.song.backing
+                ? '반주만'
+                : '무반주',
+          instruction: c.run?.instruction || c.book.expression || undefined,
+          mixed: !!c.book.mixed,
+          layer: c.layer && !c.run?.stage ? c.layerName : undefined,
+          mixLevel: c.layer && !c.run?.stage ? c.layerGain : undefined,
+          tempo: c.tempo,
+          key: c.key,
+          device: p.device,
+          gate: p.gate,
+          latency: p.latency,
+          checked: !!p.checked,
+          a4: p.a4,
+          speech: c.run?.speech,
+          aid:
+            c.run?.stage ??
+            (c.run?.echo
+              ? c.run.firstNote && (c.run.rounds === 1 || c.run.round > 1)
+                ? '첫 음만'
+                : '시범 전체'
+              : undefined),
+          bpm: p.bpm,
+          range: [this.time, this.activeLoop && this.loop ? this.loop[1] : this.duration],
+          guide: this.mix.guide,
+          backing: this.mix.backing,
+          freeTime:
+            c.book.freeTime ||
+            (this.song.kind === '탄푸라' && !this.song.guide) ||
+            this.song.kind === '낭독' ||
+            !!this.song.follow ||
+            !!c.run?.follow,
+          intent: this.song.pulse
+            ? '리듬만'
+            : this.song.kind === '탄푸라'
+              ? '기준음과 프레이즈'
+              : (c.run?.intent ?? (this.song.kind === '낭독' ? '낭독 재현' : c.book.intent)),
+        }
         if (this.song.kind === '예시') this.song.kind = '트레이닝'
         this.current = undefined
         this.head = 0
@@ -622,7 +890,16 @@ export class Studio {
       }
       this.mode = mode
       if (!this.activeLoop) this.viewStart = undefined
-      this.schedule(mode === 'record' ? this.prefs.count : 0)
+      this.schedule(
+        mode === 'record' && !this.coach.run?.check && !this.coach.run?.follow?.silent
+          ? this.prefs.count ||
+              (this.coach.run?.stage === '시창'
+                ? 4
+                : this.coach.run?.echo || this.coach.book.cueSound
+                  ? 2
+                  : 0)
+          : 0,
+      )
       void this.lock()
       this.tick()
     } catch (e) {
@@ -633,7 +910,25 @@ export class Studio {
       this.emit()
     }
   }
-  schedule(count: number) {
+  skipCount() {
+    if (
+      !this.ctx ||
+      this.mode !== 'record' ||
+      !this.countIn ||
+      this.waiting ||
+      this.ctx.currentTime >= this.anchor ||
+      this.head ||
+      this.coach.run?.follow
+    )
+      return
+    // The input stays open. Replace the scheduled accompaniment and the live
+    // analysis epoch together, before a single sample belongs to the take.
+    this.countIn = 0
+    this.time = this.start
+    this.schedule(0, true)
+    this.emit()
+  }
+  schedule(count: number, skipLead = false) {
     const ctx = this.ctx!
     this.stopSources()
     this.start = this.time
@@ -642,12 +937,46 @@ export class Studio {
     this.lastSample = 0
     this.end =
       this.free && this.liveOn ? Infinity : this.activeLoop && this.loop ? this.loop[1] : this.duration
+    // A rehearsal mark ends the scheduled audio itself, not just the repaint timer.
+    this.hold = false
+    if (this.filtered) this.end = this.filtered.range[1]
+    if (!this.liveOn && !this.audition && !this.coach.run && !this.coach.recital) {
+      for (const item of this.coach.book.holds) {
+        const t = item.t / this.coach.tempo
+        if (item.source === this.song.uid && t > this.start + 0.02 && t < this.end - 0.02) {
+          this.end = t
+          this.hold = true
+        }
+      }
+    }
     this.nextClick = ctx.currentTime + 0.035
-    this.anchor = this.nextClick + (count * 60) / this.prefs.bpm
+    const lead =
+      !skipLead && this.mode === 'record' && this.song.backing
+        ? Math.min(this.start, ((this.coach.run?.preRoll ?? 0) * 60) / this.prefs.bpm)
+        : 0
+    this.anchor = this.nextClick + Math.max(lead, (count * 60) / this.prefs.bpm)
+    if (lead) this.nextClick = this.anchor - (count * 60) / this.prefs.bpm
     if (this.liveOn) this.live!.start(this.song.student!, this.anchor)
+    if (this.conducting) {
+      this.end = Math.min(this.conducting.end, this.end)
+      const { rate, replay } = this.conducting
+      this.conducting = new Conductor(this.song, this.offset, [this.start, this.end])
+      this.conducting.rate = rate
+      this.conducting.replay = replay
+    }
+    if (this.coach.run?.follow || this.conducting) {
+      for (const { key } of (this.conducting ?? this.coach.run!.follow!).channels) {
+        const gain = ctx.createGain()
+        gain.gain.value = this.conducting?.replay && key === 'guide' ? 1 : this.mix[key]
+        gain.connect(ctx.destination)
+        this.gains[key] = gain
+      }
+      return
+    }
     const add = (data: Float32Array | undefined, name: Mix, start = 0, volume = this.mix[name]) => {
       if (!data) return
-      const pos = this.start - start
+      const prefix = name === 'backing' ? lead : 0
+      const pos = this.start - prefix - start
       if (pos >= data.length / SR || start >= this.end) return
       const gain = ctx.createGain()
       gain.gain.value = volume
@@ -660,13 +989,30 @@ export class Studio {
       s.buffer = ctx.createBuffer(1, to - from, SR)
       s.buffer.getChannelData(0).set(data.subarray(from, to))
       s.connect(gain)
-      const when = this.anchor + Math.max(0, -pos)
+      const when = this.anchor - prefix + Math.max(0, -pos)
       s.start(when)
       if (Number.isFinite(this.end)) s.stop(this.anchor + this.end - this.start)
       this.sources.push(s)
     }
     if (this.audition) {
+      if (this.filtered) {
+        add(this.filtered.samples, 'student', this.filtered.range[0], 1)
+        return
+      }
       const track = this.comparison ?? this.song.guide
+      if (this.audition === 'model') {
+        const demo = this.coach.run?.model ?? this.song.guide
+        if (this.coach.run?.firstNote && (this.coach.run.round > 1 || this.coach.run.rounds === 1)) {
+          const f = demo?.frames.find((x) => x.hz > 0 && x.t >= this.start && x.t < this.end)
+          if (f) {
+            const after = demo?.frames.find(
+              (x) => x.t > f.t + 0.06 && (!x.hz || Math.abs(Math.log2(x.hz / f.hz)) > 0.065),
+            )
+            this.end = Math.min(this.end, after?.t ?? Infinity, f.t + 0.85)
+          }
+        }
+        add(demo?.samples, 'guide', demo?.start, 1)
+      }
       if (this.audition === 'reference') add(track?.samples, 'guide', track?.start, 1)
       if (this.audition === 'student') add(this.song.student?.samples, 'student', this.song.student?.start, 1)
       if (this.audition === 'original') {
@@ -678,6 +1024,8 @@ export class Studio {
     }
     add(this.song.guide?.samples, 'guide')
     add(this.song.backing, 'backing', this.offset)
+    if (this.coach.layer && !this.coach.run?.stage)
+      add(this.coach.layer.samples, 'student', this.coach.layer.start, this.coach.layerGain)
     if (!this.liveOn) add(this.song.student?.samples, 'student', this.song.student?.start)
   }
   tick = () => {
@@ -686,8 +1034,51 @@ export class Studio {
       now = ctx.currentTime
     this.countIn = Math.max(0, Math.ceil(((this.anchor - now - 0.04) * this.prefs.bpm) / 60))
     this.time = this.start + Math.max(0, now - this.anchor - this.outputDelay)
+    const follow = this.coach.run?.follow
+    const stream = this.conducting ?? follow
+    if (stream && !follow?.finished) {
+      this.conducting?.steer(this.mix.guide)
+      const from = stream.render(now - this.anchor + (this.conducting ? 0.115 : 0.18))
+      const to = this.conducting ? stream.head : Math.min(stream.head, Math.round(this.duration * SR))
+      if (this.conducting) this.time = this.conducting.at(now - this.anchor - this.outputDelay)
+      else this.end = this.duration
+      for (const { key, output } of stream.channels) {
+        if (to <= from) continue
+        const src = ctx.createBufferSource()
+        src.buffer = ctx.createBuffer(1, to - from, SR)
+        src.buffer
+          .getChannelData(0)
+          .set(this.conducting ? output.subarray(0, to - from) : output.subarray(from, to))
+        src.connect(this.gains[key]!)
+        const when = this.anchor + from / SR,
+          skipped = Math.max(0, ctx.currentTime - when)
+        if (skipped >= src.buffer.duration) {
+          src.disconnect()
+          continue
+        }
+        src.onended = () => {
+          src.disconnect()
+          const i = this.sources.indexOf(src)
+          if (i >= 0) this.sources.splice(i, 1)
+        }
+        src.start(when + skipped, skipped)
+        this.sources.push(src)
+      }
+    }
     while (this.nextClick < now + 0.1) {
-      if (this.nextClick < this.anchor - 0.001 || this.prefs.metronome) {
+      if (
+        this.nextClick < this.anchor - 0.001 ||
+        (this.prefs.metronome &&
+          !this.conducting &&
+          !this.coach.recital &&
+          !this.song.pulse &&
+          this.song.kind !== '탄푸라' &&
+          !follow &&
+          !this.song.follow &&
+          !this.filtered &&
+          !this.coach.run?.check &&
+          !this.coach.run?.stage)
+      ) {
         const osc = ctx.createOscillator(),
           gain = ctx.createGain()
         osc.frequency.value = 970
@@ -695,6 +1086,8 @@ export class Studio {
         gain.connect(ctx.destination)
         gain.gain.setValueAtTime(0.14, this.nextClick)
         gain.gain.exponentialRampToValueAtTime(0.001, this.nextClick + 0.055)
+        this.clicks.add(osc)
+        osc.onended = () => this.clicks.delete(osc)
         osc.start(this.nextClick)
         osc.stop(this.nextClick + 0.06)
       }
@@ -702,7 +1095,19 @@ export class Studio {
     }
     if (this.time >= this.end) {
       this.time = this.end
-      if (this.loop && this.activeLoop && this.mode !== 'record') {
+      if (this.hold) {
+        this.stop()
+        this.notify('대기 지점 · 재생을 누르면 이어 갑니다.')
+        return
+      }
+      if (
+        this.loop &&
+        this.activeLoop &&
+        this.mode !== 'record' &&
+        !this.coach.run &&
+        !this.filtered &&
+        !this.coach.recital
+      ) {
         this.time = this.loop[0]
         if (this.liveOn) {
           this.head = 0
@@ -712,7 +1117,7 @@ export class Studio {
         }
         this.schedule(0)
       } else {
-        this.stop()
+        this.stop(true)
         return
       }
     }
@@ -720,6 +1125,11 @@ export class Studio {
     this.timer = window.setTimeout(this.tick, 28)
   }
   stopSources() {
+    for (const osc of this.clicks) {
+      osc.stop()
+      osc.disconnect()
+    }
+    this.clicks.clear()
     for (const s of this.sources) {
       try {
         s.stop()
@@ -729,12 +1139,31 @@ export class Studio {
     this.sources = []
     this.gains = {}
   }
-  stop() {
+  stop(natural = false) {
+    const calibration = this.coach.run?.check
+    const follow = this.coach.run?.follow
+    ++this.requestId
+    if (!natural) this.coach.cancel()
+    let saved: Promise<boolean> | undefined
     clearTimeout(this.timer)
     const recording = this.mode === 'record',
       wasLive = this.liveOn
     this.mode = undefined
     this.audition = undefined
+    this.filtered = undefined
+    const ride = this.conducting
+    if (ride && !ride.replay && ride.commands.length && ride.end - ride.path[0] >= 0.2) {
+      this.coach.direction = {
+        ...this.coach.setting,
+        range: [ride.path[0], ride.end],
+        commands: ride.take(),
+        label: '지휘',
+        id: crypto.randomUUID(),
+        lead: 0,
+        tail: 0,
+      }
+    }
+    this.conducting = undefined
     this.countIn = 0
     this.stopSources()
     this.source?.disconnect()
@@ -752,6 +1181,20 @@ export class Studio {
       void this.wake.release()
       this.wake = undefined
     }
+    if (calibration) {
+      const tr = this.song.student
+      if (tr) tr.samples = tr.samples.slice(0, this.head)
+      this.coach.measured(natural ? tr : undefined)
+      return
+    }
+    if (follow) {
+      if (!wasLive || this.head < SR * 0.2) {
+        this.coach.cancel()
+        this.coach.before?.()
+        return
+      }
+      follow.seal(natural ? this.duration : this.head / SR)
+    }
     if (wasLive && this.song.student) {
       const tr = this.song.student
       tr.samples = tr.samples.slice(0, this.head)
@@ -762,9 +1205,10 @@ export class Studio {
       } else if (recording) {
         this.time = tr.start
         this.mix.guide = 0
-        void this.save()
+        saved = this.save()
       }
     }
+    if (natural) void this.coach.advance(saved)
     this.emit()
   }
   get canSaveSong() {
@@ -784,6 +1228,8 @@ export class Studio {
           id: entry.id,
           profile: this.prefs.profile,
           updated: Date.now(),
+          catalog: song.catalog,
+          uid: song.uid,
           name: song.name,
           kind: song.kind,
           duration: songDuration(song),
@@ -792,6 +1238,10 @@ export class Studio {
           bedName: song.bedName,
           separated: song.separated,
           lyrics: song.lyrics,
+          sheet: song.sheet,
+          pulse: song.pulse,
+          groove: song.groove,
+          follow: song.follow,
           mix: { guide: this.mix.guide, backing: this.mix.backing },
           offset: this.offset,
           tempo: this.tempo,
@@ -824,9 +1274,12 @@ export class Studio {
       this.key = info.key
     }, '저장한 곡 열기')
   }
-  async renameSong(info: SongInfo, name: string) {
-    await saveSong({ ...info, name, updated: Date.now() })
-    if (this.library?.id === info.id) this.song.name = name
+  async renameSong(info: SongInfo, name: string, catalog = info.catalog) {
+    await saveSong({ ...info, name, catalog, updated: Date.now() })
+    if (this.library?.id === info.id) {
+      this.song.name = name
+      this.song.catalog = catalog
+    }
     this.emit()
   }
   async deleteSong(id: string) {
@@ -836,13 +1289,43 @@ export class Studio {
   }
   async save(update = false) {
     const track = this.song.student
-    if (!track || this.liveOn) return
-    const { low, high, match } = score(track.frames, this.song.guide?.frames, this.prefs.a4)
+    if (!track || this.liveOn) return false
+    const prev = update ? this.current : undefined
+    let conditions =
+      prev?.conditions ??
+      (this.captured && {
+        ...this.captured,
+        range: [track.start, Math.min(this.duration, track.start + track.samples.length / SR)] as Segment,
+      })
+    if (track.parts?.length) conditions = { ...(conditions ?? this.importedConditions(track)), mixed: true }
+    const edits = prev?.edits ?? []
+    const a = conditions?.a4 ?? this.prefs.a4
+    const { low, high, match, coverage } = score(
+      corrected(track.frames, edits, false, a),
+      corrected(this.song.guide?.frames ?? [], edits, true, a),
+      a,
+      conditions?.range,
+    )
     const summary: Summary = {
       id: update && this.current ? this.current.id : crypto.randomUUID(),
+      alias: prev?.alias,
+      folder: prev?.folder,
+      source: this.song.uid,
+      role: prev?.role ?? this.role,
+      link: prev?.link ?? this.link,
+      conditions,
+      edits,
+      coverage,
+      taskId: prev?.taskId ?? this.coach.taskId,
       title: this.song.name,
       profile: this.prefs.profile,
       created: update && this.current ? this.current.created : Date.now(),
+      voicedSeconds: conditions?.mixed
+        ? undefined
+        : Math.min(
+            track.samples.length / SR,
+            track.frames.filter((f) => f.hz > 0 && !f.harmonic && (f.confidence ?? 1) >= 0.5).length * 0.016,
+          ),
       seconds: track.samples.length / SR,
       low,
       high,
@@ -852,14 +1335,57 @@ export class Studio {
       offset: this.offset,
       mix: { ...this.mix },
     }
+    if (conditions && !conditions.mixed)
+      summary.observation = evaluate(
+        corrected(track.frames, edits, false, a),
+        corrected(this.song.guide?.frames ?? [], edits, true, a),
+        conditions.range,
+        conditions,
+      ).summary
+    if (conditions?.mixed) {
+      summary.match = null
+      summary.coverage = null
+      summary.low = Infinity
+      summary.high = -Infinity
+    }
+    if (this.song.name === '비브라토' || (conditions?.intent && conditions.intent !== '따라 부르기'))
+      summary.match = null
     this.current = summary
     try {
       await persist({ song: this.song, summary })
       await this.sync()
       if (this.current === summary) this.notify('레슨 기록에 저장했습니다.')
+      return true
     } catch {
       if (this.current === summary) this.current = undefined
       this.notify('기기 저장 공간이 부족합니다. WAV로 내보내세요.')
+      return false
+    }
+  }
+  async describeTake(r: Summary, alias: string, folder: string) {
+    const original = this.records.find((x) => x.id === r.id && x.profile === this.prefs.profile)
+    if (!original) return
+    const next = {
+      ...original,
+      alias: alias.trim().slice(0, 120),
+      folder: folder
+        .split('/')
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .join('/')
+        .slice(0, 180),
+    }
+    await annotate(next)
+    if (this.current?.id === r.id) this.current = next
+    await this.sync()
+  }
+  async revise(edits: Edit[]) {
+    if (!this.current) return
+    const previous = this.current
+    this.current = { ...previous, edits }
+    if (!(await this.save(true)) && !this.current) {
+      this.current = previous
+      this.emit()
     }
   }
   async note(notes: Note[], goal = this.goal) {
@@ -881,11 +1407,20 @@ export class Studio {
     this.emit()
     return true
   }
-  async recall(summary: Summary, compare = false) {
+  async recall(summary: Summary, compare = false, resume = false) {
     try {
       const song = await read(summary.id)
+      if (summary.profile !== this.prefs.profile) return
       if (compare) {
         this.comparison = song.student
+        this.coach.referenceId = summary.id
+        this.coach.comparisonName = summary.role === '강사 시범' ? '강사 시범' : '이전 녹음'
+        if (
+          this.song.uid !== summary.source ||
+          this.coach.key !== summary.conditions?.key ||
+          this.coach.tempo !== summary.conditions?.tempo
+        )
+          this.notify('다른 곡 또는 조건입니다. 비교는 듣기 참고용입니다.')
         this.open(null)
         return
       }
@@ -893,20 +1428,59 @@ export class Studio {
       // the library's original PCM. Use its matching contour for later edits.
       if (song.guide?.pitch) song.guide.pitch = pitchFromFrames(song.guide.frames)
       this.reset(song)
+      this.baseKey = summary.conditions?.key ?? 0
+      this.baseTempo = summary.conditions?.tempo ?? 1
+      this.coach.taskId = summary.taskId
       this.current = summary
       this.notes = summary.notes
       this.goal = summary.goal
       this.offset = summary.offset ?? 0
       if (summary.mix) this.mix = { ...summary.mix }
       this.time = song.student?.start ?? 0
+      if (resume && summary.conditions) {
+        const [a, b] = summary.conditions.range
+        if (b - a >= 0.25) this.setLoop([a, Math.min(this.duration, b)], true)
+      }
       this.emit()
     } catch (e) {
       this.error(e)
     }
   }
   async delete(id: string) {
+    const c = this.coach,
+      p = c.profile
+    if (!c.records.some((r) => r.id === id)) return
     await remove(id)
-    if (id === this.current?.id) this.current = undefined
+    if (p === c.profile) {
+      const b = c.book
+      const comments = b.comments.filter((x) => x.take !== id)
+      if (
+        c.update({
+          comments,
+          marks: b.marks.filter((x) => x.take !== id),
+          voices: b.voices
+            ?.filter((v) => v.take !== id)
+            .map((v) => (v.model === id ? { ...v, model: undefined } : v)),
+          journal: b.journal?.map((x) => (x.take === id ? { ...x, take: undefined } : x)),
+          comps: b.comps?.map((x) => ({ ...x, cuts: x.cuts.filter((v) => v.take !== id) })),
+          sets: b.sets.filter((x) => x.take !== id),
+          pinned: b.pinned === id ? '' : b.pinned,
+          tasks: b.tasks.map((x) => ({
+            ...x,
+            submission: x.submission === id ? undefined : x.submission,
+            demo: x.demo === id ? undefined : x.demo,
+          })),
+        })
+      ) {
+        for (const x of b.comments) if (x.take === id && x.media) await putAsset(p, x.id, null)
+      }
+      if (id === c.referenceId) {
+        this.comparison = undefined
+        c.referenceId = undefined
+      }
+      if (id === c.layerName) c.layer = undefined
+      if (id === this.current?.id) this.current = undefined
+    }
     await this.sync()
   }
   audioFile(type: 'mix' | 'student' | 'guide' | 'backing') {

@@ -1,0 +1,290 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { keyLabel } from './keys.ts'
+import { midi } from '../audio/core.ts'
+import { Classroom, ClassEntry } from './Classroom.tsx'
+import { List, CalendarDays, Music2, AudioLines, Headphones, NotebookPen, Square } from 'lucide-react'
+import { Reading } from './Sight.tsx'
+import { pages } from './session.ts'
+import { currentCue } from '../phrase.ts'
+import { Today, Training } from './Training.tsx'
+import { SongPractice } from './SongPractice.tsx'
+import { Review } from './Review.tsx'
+import { Lessons } from './Lessons.tsx'
+
+import type { Props } from './fields.tsx'
+export function Workspace({ s }: Props) {
+  const coach = s.coach,
+    ref = useRef<HTMLDivElement>(null)
+  const [host, join] = useState<boolean>()
+  const previous = useRef<'teacher' | 'student' | null>(null)
+  const [index, list] = useState<HTMLHeadingElement[]>([])
+  const icons = [CalendarDays, AudioLines, Music2, Headphones, NotebookPen]
+  const Content = [Today, Training, SongPractice, Review, Lessons][pages.indexOf(coach.page)]
+  useLayoutEffect(() => {
+    list([])
+    if (ref.current?.parentElement) ref.current.parentElement.scrollTop = 0
+  }, [coach.page])
+  useLayoutEffect(() => {
+    if (host == null && previous.current) {
+      const target = ref.current?.querySelector<HTMLButtonElement>('[data-join="' + previous.current + '"]')
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'center' })
+      previous.current = null
+    }
+  }, [host])
+  if (host != null) return <Classroom host={host} s={s} exit={() => join(undefined)} />
+  return (
+    <div ref={ref} className="coach">
+      <div className="coach-tabs" role="group" aria-label="수업 메뉴">
+        {pages.map((p, i) => {
+          const Icon = icons[i]
+          return (
+            <button key={p} aria-pressed={p === coach.page} onClick={() => coach.show(p)}>
+              <Icon />
+              {p}
+            </button>
+          )
+        })}
+        <button
+          className="coach-list"
+          title="이 화면의 도구 찾기"
+          aria-label="이 화면의 도구 찾기"
+          aria-expanded={!!index.length}
+          onClick={() => {
+            if (index.length || !ref.current) return list([])
+            list(Array.from(ref.current.querySelectorAll<HTMLHeadingElement>('.coach-box > h3')))
+          }}
+        >
+          <List />
+        </button>
+        {!!index.length && (
+          <nav className="coach-index" aria-label="현재 화면의 도구">
+            {index.map((h, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  list([])
+                  h.tabIndex = -1
+                  h.focus({ preventScroll: true })
+                  h.scrollIntoView({ block: 'start' })
+                }}
+              >
+                <small>{String(i + 1).padStart(2, '0')}</small>
+                {h.textContent}
+              </button>
+            ))}
+          </nav>
+        )}
+      </div>
+      {!coach.run && coach.page === '레슨' && (
+        <ClassEntry
+          join={(v) => {
+            if (s.liveOn || s.stage) return s.notify('먼저 현재 연습을 마치세요.')
+            s.stop()
+            list([])
+            previous.current = v ? 'teacher' : 'student'
+            join(v)
+          }}
+        />
+      )}
+      {coach.before && (
+        <button className="return-song" onClick={coach.before}>
+          ↩ 연습하던 곡에 적용하기
+        </button>
+      )}
+      {coach.run ? <button onClick={() => s.stop()}>진행 중인 연습 중지</button> : <Content s={s} />}
+    </div>
+  )
+}
+function Concert({ s }: Props) {
+  const c = s.coach,
+    { index, cue } = c.recital!,
+    list = c.book.sets
+  const cues = s.song.lyrics?.cues ?? [],
+    i = currentCue(cues, s.time)
+  const next = list[index + 1],
+    song = next && c.records.find((r) => r.id === next.take)
+  const active = cues[i]
+  const range = s.loop!
+  const start = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => start.current?.focus(), [index])
+  return (
+    <div className="stage-mode in-set" role="region" aria-label="공연 세트">
+      <span>
+        {index + 1} / {list.length}　{list[index].name}　·　{s.song.name}　·　
+        {s.current?.conditions?.bpm ?? s.prefs.bpm} BPM
+      </span>
+      <div>
+        <p>{cue}</p>
+        <strong>{active?.original || active?.text || '간주'}</strong>
+        <p>
+          {cues
+            .slice(i + 1, i + 7)
+            .filter((v) => v.t < range[1])
+            .map((t) => t.original || t.text)
+            .join(' ')}
+        </p>
+      </div>
+      <progress max={range[1] - range[0]} value={Math.max(0, s.time - range[0])} aria-label="세트 진행" />
+      <div className="tools">
+        <button ref={start} onClick={() => s.play()}>
+          {s.mode ? '무대 일시 정지' : '무대 재생'}
+        </button>
+        {s.song.guide && !!s.song.backing && (
+          <button aria-pressed={!!s.mix.guide} onClick={() => s.gain('guide', s.mix.guide ? 0 : 0.5)}>
+            가이드 {s.mix.guide ? '끄기' : '켜기'}
+          </button>
+        )}
+        {index > 0 && <button onClick={() => void c.concert(index - 1)}>이전 곡</button>}
+        {next && (
+          <button disabled={!song} onClick={() => void c.concert(index + 1)}>
+            다음 곡 · {song?.title}
+          </button>
+        )}
+        <button onClick={() => c.leaveSet()}>세트 종료</button>
+      </div>
+    </div>
+  )
+}
+export function RunStatus({ s }: Props) {
+  const c = s.coach,
+    r = c.run
+  const stop = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (r?.stage) stop.current?.focus()
+  }, [r?.stage])
+  if (s.conducting)
+    return (
+      <div className="run-status director" role="region" aria-label="반주 지휘">
+        {s.conducting.replay ? (
+          <span>
+            저장한 지휘　{Math.round(100 * s.conducting.rate)}% · {s.conducting.paused ? '늘임표' : '진행'}
+            　가이드 {Math.round(100 * s.conducting.level)}%
+          </span>
+        ) : (
+          <>
+            <label>
+              속도 {Math.round(100 * s.conducting.rate)}%
+              <input
+                aria-label="지휘 속도"
+                type="range"
+                min={55}
+                max={140}
+                value={Math.round(100 * s.conducting.rate)}
+                onChange={(e) => {
+                  if (s.conducting) {
+                    s.conducting.rate = +e.target.value / 100
+                    s.emit()
+                  }
+                }}
+              />
+            </label>
+            {s.song.guide && (
+              <label>
+                가이드
+                <input
+                  aria-label="지휘 가이드"
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(s.mix.guide * 100)}
+                  onChange={(e) => s.gain('guide', +e.target.value / 100)}
+                />
+              </label>
+            )}
+            <button
+              onClick={() => {
+                s.conducting!.paused = !s.conducting!.paused
+                s.emit()
+              }}
+            >
+              {s.conducting.paused ? '이어가기' : '늘임표'}
+            </button>
+          </>
+        )}
+        <button onClick={() => s.stop()}>중지</button>
+      </div>
+    )
+  if (c.recital) return <Concert s={s} />
+  if (!r) return null
+  const cues = s.song.lyrics?.cues ?? [],
+    index = currentCue(cues, s.time)
+  return (
+    <div className={r.stage ? 'stage-mode' : 'run-status'} role="region" aria-label="진행 중인 연습">
+      {r.stage === '시창' && <Reading s={s} blind />}
+      {r.stage === '가사' && (
+        <div>
+          <strong>{cues[index]?.original || cues[index]?.text}</strong>
+          <p>{cues[index + 1]?.original || cues[index + 1]?.text}</p>
+        </div>
+      )}
+      <span role="status">
+        {s.countIn
+          ? '준비 ' + s.countIn
+          : r.follow
+            ? r.follow.gate
+              ? keyLabel(midi(r.follow.gate.point.hz, s.prefs.a4), c.naming) + ' 진입 대기'
+              : r.follow.follower.state + ' · ' + Math.round(r.follow.follower.rate * 100) + '%'
+            : r.check
+              ? '입력 지연 점검'
+              : r.stage
+                ? r.stage === '시창'
+                  ? '시창 녹음'
+                  : '실전 녹음'
+                : r.phase + '　' + r.round + ' / ' + r.rounds}
+      </span>
+      {r.follow?.gate && !s.countIn && <small className="entry-count">{r.follow.waitRemaining}초</small>}
+      {r.follow?.gate && !s.countIn && <button onClick={() => r.follow?.continue()}>이어가기</button>}
+      {r.pattern && r.pattern.shift !== 0 && r.round < r.rounds && (
+        <button
+          onClick={() => {
+            r.pattern!.shift *= -1
+            s.emit()
+          }}
+        >
+          {r.pattern.shift > 0 ? '하행으로' : '상행으로'}
+        </button>
+      )}
+      {r.alternate && <span>숨 {c.planB ? 'B' : 'A'}</span>}
+      {(!r.stage || r.stage === '시창') &&
+        !r.follow &&
+        (s.countIn > 0 || ['휴식', '시범 듣기', '내 소리 듣기'].includes(r.phase)) && (
+          <button disabled={s.waiting} onClick={() => c.skip()}>
+            {s.countIn ? '준비 생략' : '건너뛰기'}
+          </button>
+        )}
+      <button ref={stop} onClick={() => s.stop()}>
+        <Square />
+        중지
+      </button>
+    </div>
+  )
+}
+export function Quick({ s }: Props) {
+  const c = s.coach
+  const task = c.book.tasks.find((t) => t.id === c.taskId)
+  return (
+    <div className="coach-quick">
+      <button onClick={() => c.show('훈련')}>음형·청음</button>
+      <button onClick={() => c.show('곡 연습')}>구간·반복</button>
+      <button onClick={() => c.show('복습')}>테이크 복습</button>
+      <button onClick={() => c.show('레슨')}>과제·레슨</button>
+      {task && (
+        <>
+          <button disabled={!!c.exhausted} onClick={() => void c.beginTask().catch(s.error)}>
+            {c.exhausted ? '확인 완료' : '과제 ' + task.repeats + '회 부르기'}
+          </button>
+          <button
+            onClick={() => {
+              c.taskId = undefined
+              s.emit()
+            }}
+          >
+            과제에서 나오기
+          </button>
+        </>
+      )}
+      {c.before && <button onClick={c.before}>곡으로 복귀</button>}
+    </div>
+  )
+}

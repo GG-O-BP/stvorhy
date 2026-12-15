@@ -1,3 +1,4 @@
+import { vowelPath, type VowelInput } from './vowels.ts'
 import { createNgan } from '@wrinh/ngan'
 import { acoustic } from './acoustics.ts'
 const engine = fetch('/runtime/ngan.wasm')
@@ -10,6 +11,13 @@ const engine = fetch('/runtime/ngan.wasm')
 self.onmessage = async ({ data }) => {
   try {
     const instance = await engine
+    if (data.vowels) {
+      self.postMessage({
+        paths: data.vowels.map((input: VowelInput | null) => (input ? vowelPath(instance, input) : [])),
+        engine: 'analyzeFormants' in instance ? 'Ngan' : 'Praat',
+      })
+      return
+    }
     const results = data.parts.map((part: { wave: Float32Array; hz: number } | null) =>
       part ? acoustic(part.wave, part.wave.length / 2, part.hz, data.n, instance) : null,
     )

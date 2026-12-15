@@ -1,3 +1,5 @@
+import { VowelMap } from './coach/VowelMap.tsx'
+import { Region } from './coach/Region.tsx'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { AudioLines, SlidersHorizontal, ScanLine, Headphones, X, BookMarked, Trash2 } from 'lucide-react'
 import { type Studio } from './studio'
@@ -592,7 +594,44 @@ export function Expert({ s }: { s: Studio }) {
         </button>
         <Zoom s={s} />
       </div>
-      {config && <ConfigPanel cfg={cfg} update={update} />}
+      {config && (
+        <>
+          <ConfigPanel cfg={cfg} update={update} />
+          {s.current && (
+            <button
+              className="mini"
+              onClick={() => {
+                const p = s.current!.conditions
+                const text = [
+                  cfg.n + ' FFT · ' + cfg.min + '–' + cfg.max + ' Hz',
+                  cfg.log ? '로그' : '선형',
+                  '표시 ' + cfg.range + ' dB',
+                  p ? p.a4 + ' Hz · 감지 ' + p.gate + ' dBFS · 지연 ' + p.latency + ' ms' : '입력 조건 미상',
+                  s.coach.comparisonName || '가이드',
+                  seconds(s.time, true),
+                ].join(' / ')
+                if (
+                  s.coach.update({
+                    comments: [
+                      {
+                        id: crypto.randomUUID(),
+                        take: s.current!.id,
+                        range: s.coach.range,
+                        author: '분석 조건',
+                        text,
+                      },
+                      ...s.coach.book.comments,
+                    ],
+                  })
+                )
+                  s.notify('복습의 구간 피드백에 분석 조건을 남겼습니다.')
+              }}
+            >
+              이 범위의 분석 조건 기록
+            </button>
+          )}
+        </>
+      )}
       <div className="auditions row" role="group" aria-label="트랙별 듣기">
         <Headphones />
         {(
@@ -693,6 +732,8 @@ export function Expert({ s }: { s: Studio }) {
           ))}
         </div>
       </details>
+      <Region s={s} n={cfg.n} />
+      <VowelMap s={s} />
       <details open className="more">
         <summary>AI 판정 근거와 신뢰도</summary>
         <div className="two">

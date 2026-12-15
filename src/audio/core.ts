@@ -28,6 +28,7 @@ export type AI = {
   breath: number
 }
 export type Frame = {
+  boundary?: 'start' | 'join'
   t: number
   hz: number
   harmonic?: boolean
@@ -55,10 +56,47 @@ export function pitchFromFrames(frames: Frame[], tempo = 1, key = 0): GuidePitch
     frameRate: 1 / (step * tempo),
   }
 }
-export type Track = { samples: Float32Array; frames: Frame[]; start: number; pitch?: GuidePitch }
+export type Track = {
+  parts?: Track[]
+  diction?: (import('./articulation.ts').Diction | null)[]
+  samples: Float32Array
+  frames: Frame[]
+  start: number
+  pitch?: GuidePitch
+}
 export type LyricLanguage = 'ja' | 'ko' | 'multi'
-export type Cue = { t: number; text: string }
+export type Cue = {
+  t: number
+  text: string
+  ipa?: string
+  original?: string
+  meaning?: string
+  breath?: string
+  alternate?: string
+  diction?: string
+  consonant?: number
+  vowel?: number
+  coda?: number
+  alignment?: import('./articulation.ts').Diction
+}
+export const songFields = [
+  '가수',
+  '작곡가',
+  '언어',
+  '배역',
+  '시대',
+  '공연 목적',
+  '내 선곡 이유',
+  '갈래',
+] as const
+export type Catalog = Partial<Record<(typeof songFields)[number], string>>
 export type Song = {
+  catalog?: Catalog
+  pulse?: import('../coach/meter.ts').Pulse
+  groove?: import('../coach/groove.ts').Groove
+  sheet?: import('../coach/score.ts').Sheet
+  follow?: import('../coach/followMap.ts').FollowMap
+  uid?: string
   name: string
   kind: string
   duration: number

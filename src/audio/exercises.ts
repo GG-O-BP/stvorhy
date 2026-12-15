@@ -40,9 +40,19 @@ export const drills = [
     beats: 3,
   },
 ]
-export function exercise(index = 0, root = 60, bpm = 84, rounds = 1, demo = false, tuning = 440): Song {
+export function exercise(
+  index = 0,
+  root = 60,
+  bpm = 84,
+  rounds = 1,
+  demo = false,
+  tuning = 440,
+  ceiling?: number,
+): Song {
   const drill = drills[index],
-    notes = Array.from({ length: rounds }, (_, i) => drill.seq.map((n) => root + n + i)).flat()
+    notes = Array.from({ length: rounds }, (_, i) =>
+      drill.seq.map((n) => root + n + i).filter((n) => ceiling == null || n <= ceiling),
+    ).flat()
   const beat = 60 / bpm,
     span = (drill.beats ?? 1) * beat
   const duration = notes.length * span + 0.7
@@ -118,6 +128,7 @@ export function exercise(index = 0, root = 60, bpm = 84, rounds = 1, demo = fals
     return { samples, frames, start: 0 }
   }
   return {
+    uid: ['exercise', index, root, bpm, rounds, tuning, ...(ceiling == null ? [] : [ceiling])].join('-'),
     name: drill.name,
     kind: demo ? '예시' : '트레이닝',
     duration,

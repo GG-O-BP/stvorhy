@@ -1,8 +1,26 @@
 # 테스트 재현
 
+## 레퍼런스 완료 판정
+
+프로젝트 루트에서 의존성을 설치한 뒤 `npm run audit:references`를 실행합니다. 이 명령은 앱과 브라우저를 띄우거나 기기를 열지 않습니다. 음원 처리, 네트워크 연결, 설치본 빌드도 하지 않습니다.
+
+1. `tsc --noEmit`으로 현재 소스와 검사 코드의 타입을 확인합니다.
+2. [정적 검사](reference_paths.mjs)는 프로젝트에 설치된 Rolldown으로 `src/main.tsx`의 로컬 가져오기 경로를 따라갑니다. 다섯 항목의 화면 컴포넌트, 함수 호출, 속성 참조와 대입이 해당 TypeScript 파일의 구문 트리에 있는지 확인합니다. 주석이나 같은 내용을 적은 문자열은 근거로 쓰지 않습니다. 파일이 앱에서 분리되거나 지정한 확인 지점이 사라지면 실패합니다.
+3. [대장 대조](audit_references.py)는 [조사 원문](../docs/vocal-benchmark.md)과 [대장](../docs/reference-audit.md)의 순서·제품명·기능·수업 동작 및 구현·검사 경로를 비교합니다. **완료 95/95 · 정적 검증 5/5**의 분류를 확인하고 [체크리스트](../docs/vocal-checklist.md)와 대조합니다. 원문과 대장만 비교하려면 `python3 tests/audit_references.py`를 실행합니다.
+
+| 정적 검증 대상 | 코드에서 확인하는 연결 | 판정에서 제외한 실환경 |
+|---|---|---|
+| [R017](../docs/reference-audit.md#r017) 원격 건반 | 음형 인코딩·전송·수신, 미리 듣기와 교재 저장 | 서로 다른 교실망에서의 지연과 복구 |
+| [R076](../docs/reference-audit.md#r076) MIDI | 입력 선택, 페달, 건반 소리와 분리 시 해제 | 실물 건반과 페달 호환성 |
+| [R088](../docs/reference-audit.md#r088) 입출력 지연 | 측정과 보정 적용, 장치 변경 처리와 박자 판정 | 유선·스피커·블루투스에서의 실제 오차 |
+| [R096](../docs/reference-audit.md#r096) 두 성부 | 두 신호의 상관, 판정 보류와 시차 표시 | 실제 누음과 장기 시차 |
+| [R098](../docs/reference-audit.md#r098) 가창 추종 | 진입 대기, 속도 조절·기록, 자유 박자 처리와 복습 | 실제 가수가 반주에 반응하는 과정 |
+
+다섯 건은 완료 집계의 분자와 분모에서 모두 제외합니다. 검사 결과는 소스의 연결 지점과 기록된 근거를 확인한 범위에 한합니다. 모든 실행 분기, 기기에서의 신호 품질이나 수업 효과는 이 검사로 판단할 수 없습니다. 아래의 실행 검사는 별도 절차입니다.
+
 ## 자동 테스트
 
-프로젝트 루트에서 `npm ci` 후 `npm test`를 실행합니다. 28개 오디오·발음·연습 화면 로직 테스트와 Rust 빌드 검사를 실행합니다. Rust 측에는 별도의 단위 테스트가 없습니다.
+프로젝트 루트에서 `npm ci` 후 `npm test`를 실행합니다. TypeScript 단위 검사와 Rust의 수업 연결 단위 검사 3개를 실행합니다.
 
 - 44.1 kHz와 48 kHz의 입력에서 55–1,318.5 Hz 정현파 11종, 무음, RMS, 피크를 확인합니다. RMS는 진폭 0.25에서 −15.05 ±0.4 dBFS, 피치는 ±5 ct 조건입니다.
 - 같은 두 입력 주파수에서 82.41, 146.83, 220, 440 Hz를 기준으로 왜곡·진폭 변조·잡음이 섞인 신호와 기본음 없이 배음만 남긴 신호를 검사합니다. 각 신호의 90% 이상이 ±50 ct 안에 드는지, 무음·잡음에 직전 피치가 남지 않는지, 낮은 유성 점수와 높은 유성 점수에서 보정 결과가 달라지는지 확인합니다.
@@ -11,6 +29,13 @@
 - 일본어 촉음·장음·비음·무성화, 영어 발음, 분석 구간 경계와 무음 구간의 음절 결합, 한국어 음절의 시작 시점, 모델 입력 로그 멜 특성의 크기와 주파수 응답을 확인합니다.
 - `guide.test.ts`는 기준 CFP 값과 스테레오 리샘플링, 확률 결합과 미세 음정, 무보컬 판정, 배속·키 변경을 확인합니다. 왼쪽 채널만 통과시키는 테스트로 16 kHz를 포함하는 스테레오 신호의 복소 스펙트럼과 겹치는 구간, 끝부분의 복원을 검사합니다.
 - `stretch.test.ts`는 1배속 원키, 무음, 잘못된 입력, 0.5–1.5배속과 ±12반음의 조합을 검사합니다. 두 트랙의 출력 길이와 세 지점의 피치 오차(3센트 이내), 클리핑과 원본 보존을 확인합니다. 10 ms 길이의 합성 파열음이 한 번씩 남는지, 지속 잡음에서 20–90 ms 전의 파형이 반복되는지도 확인합니다.
+
+- `reference.test.ts`에서 초견 시창 4,992조합의 음역·시작·종료·길이, 박과 구간 경계, TextGrid, 두 녹음 편집과 건반 통신을 검증합니다. `range.test.ts`는 파일 중간·끝과 범위 바깥을 요청하는 경우를 검사합니다.
+- [제품별 대장](../docs/reference-audit.md)과 [모델 재현 및 화면 기록](../docs/source-methods-20261215.md)을 함께 보세요. 해시 대조는 프로젝트 루트에서 `sha256sum -c MODELS.sha256`으로 실행합니다. Rust 검사에서는 건반 연결에 미디어 트랙이 추가되거나 학생이 영상·음성 전송을 제안하는 경우를 거부하는지 확인합니다.
+
+### 공개 가창의 추종 진단
+
+`node --experimental-strip-types tests/singer-follow.ts`를 실행하면 동봉한 VocalSet의 음계·아르페지오 16개에서 프레임을 구하고 서로 다른 두 시간 변형을 적용합니다. 각 행에는 두 조건에서 추종·고정 속도의 평균 절대 위치 오차(ms)가 차례로 나옵니다. 합성 변형을 사용한 회귀 진단입니다.
 
 ## 브라우저 통합
 
@@ -26,8 +51,35 @@ python tests/unclean.py
 python tests/lesson.py
 python tests/library.py
 python tests/practice.py
+python tests/coach.py
+python tests/extended.py
+python tests/pattern.py
+python tests/sequence.py
+python tests/workshop.py
+python tests/courses.py
+python tests/annotations.py
+python tests/keyboard.py
+python tests/loop_stop.py
+python tests/director.py
+python tests/instruments.py
+python tests/sight.py
+python tests/exchange.py
+python tests/offline.py
 ```
 
+- `workshop.py`는 단계 편집, 원음 재생·위치 이동, 영상 시범 구간 반복, 수업 시간 분류와 합성 음색, 낭독 지표, 앞 여유와 실제 채집 시각을 확인합니다. `courses.py`는 8개 언어 원속도와 느린 재생, 발음 영상의 대목별 중지, 교사 파일, 녹음과 지속음을 확인합니다.
+- `keyboard.py`는 Chrome과 Chromium의 별도 프로세스에서 초대·응답 코드만 교환합니다. 88건반과 수업 제안·수락, 시범·반주 전환, 중지·거절과 연결 해제, 구간 예비박 건너뛰기, 원본을 보존한 편집 WAV와 폴더를 확인합니다. `instruments.py`는 가상 MIDI 이벤트, 중복 입력·두 번째 권한 거절, 220 Hz와 440 Hz 두 입력의 분리와 중단 시 해제를 확인합니다.
+- `director.py`는 저장한 지휘와 늘임표를 확인합니다. 좌우에 따로 합성한 두 음의 주파수와 두 성부 궤적, 종료 후 트랙 해제, 변박과 박 맞추기를 시험합니다. 외장 하드웨어 시험은 남아 있습니다.
+- `sight.py`는 시창 악보를, `extended.py`는 PDF 필기와 구간 이동을 검사합니다. `annotations.py`는 다층 Praat 주석과 곡 찾기, `exchange.py`는 과제·제출·회신에서 직접 선택한 미디어의 보존과 제출본 없이 새 과제 만들기를 확인합니다.
+- `STVORHY_SONG=/path/to/song.wav python tests/structure.py`로 [여러 구간이 있는 데모](https://github.com/elicwhite/LinkSeg-web/tree/694d27356082712dc82a3e06dbf9c7d543c9e399/docs/sample)를 로컬에서 엽니다. 파일을 반주로 불러와 추론하고 구간을 수정·저장·복원합니다. 입력 음원은 배포하지 않습니다.
+- offline.py는 `dist`에서 임시 루프백 서버를 실행해 두 버전의 서비스 워커를 설치합니다. 표시한 저장 크기, 업데이트 대기, 기존 연습 탭의 캐시 유지, 탭을 닫은 뒤 오프라인 재실행과 이전 캐시 정리를 확인합니다. 설정을 다시 열었을 때도 업데이트 안내가 남는지, 오프라인에서 가수 음원의 끝으로 이동하고 수업 영상을 재생할 수 있는지 확인합니다.
+- extended.py는 별도 계정과 외부 요청 없이 구간 필터 청취, CSV·WAV 저장, 로컬 PDF, 다성부 MusicXML·MIDI 왕복, 가창 추종, 파트 믹스, 코드 진행, VocalSet 시범 원음과 모음 궤적까지 실행합니다.
+- pattern.py는 320px 화면에서 상행 도중 하행으로 바꾸고 C4, B3에 대응한 두 녹음과 중지 버튼을 확인합니다.
+- sequence.py는 두 음의 첫 시도와 재시도, 원곡으로 연결, 앞뒤 구절, 무가이드 테이크를 한 묶음으로 복구할 수 있는지 확인합니다. 같은 구절에 숨 계획 A와 B를 연속 녹음합니다.
+- [확장 음향 검사](../docs/open-source.md)는 공개 가창과 한국어 낭독으로 진행합니다. 개발 서버에서 compare-pitch.py, diction.py, ensemble.py를 실행합니다. 개인 녹음이나 계정이 필요하지 않습니다. 공개 자료의 출처와 변환에 필요한 [모델 조건](../docs/ensemble-models.md)을 확인하세요.
+- 별도 변환한 비상업용 모델이 있으면 빌드 서버에서 `python tests/ensemble_ui.py /path/to/ensemble.zip`을 실행합니다. 공개 예시 둘을 합쳐 수강생 파일로 불러온 뒤 모델 설치, 분리, 혼합 녹음의 개인 점수 보류, WAV·피치 내보내기와 모델 제거를 검사합니다.
+
+- coach.py는 가상 마이크와 카메라를 이용해 입력 점검, 시범·교대 녹음, 취소 가능한 기준 수정, 음성·영상 첨부, 평가표, 과제·제출 파일과 개인 메모 제외, 새 프로필 복원, 회차별 속도 조정, 화면 숨김과 중지를 검사합니다. coach.test.ts는 검출 공백, 키 추천, 진동, 시간축, 지연 신호, 음형 생성, 백업 무결성을 확인합니다.
 - practice.py는 392 Hz 합성 입력으로 C4 목표와 G4의 차이, 녹음 도중 모드 변경, 작은 창의 중지 버튼과 키보드 초점 복귀를 확인합니다. 별도 브라우저 프로필의 롱톤에 시험용 한글 음절을 넣고 음절 탐색과 한 번 녹음, 긴 발음의 표시 범위를 확인합니다. STVORHY_SHOTS에 폴더 경로를 지정하면 화면도 남깁니다.
 - browser.py는 마이크 440 Hz, 가이드 330 Hz, 별도 반주 107 Hz를 만듭니다. 녹음 후 믹스에서는 440 Hz와 107 Hz가 들리고 가이드 성분은 남지 않는지, 단독 WAV에서는 440 Hz만 들리는지 대조합니다. 기록·노트 복원, FFT 설정, 재분석, 반복과 확대, 훈련, 조옮김 및 화면 너비 320–1,280 px도 확인합니다.
 - 같은 테스트에서 YouTube 응답을 각기 다른 테스트 음원으로 대체합니다. 파일 가이드와 YouTube 반주, YouTube 가이드와 YouTube 반주 조합에서 잘못된 주소 차단과 영상 ID 전달을 검사합니다. 곡 보관함에서 다시 열 때 추가 다운로드가 없는지, 내보낸 반주 WAV에 선택한 107 Hz 음원만 남는지 확인합니다. 두 다운로드를 보류해 각각의 진행 상태가 표시되는지, 취소 및 반주 오류 후 주소가 유지되는지도 확인합니다.
@@ -35,7 +87,7 @@ python tests/practice.py
 - library.py는 데스크톱과 모바일 크기의 Chrome을 각각 별도 프로필로 시작합니다. 330 Hz 가이드와 107 Hz 별도 반주를 불러온 뒤 발음을 추가하고 반주를 160 Hz로 교체합니다. 배속·키·시작 보정·음량을 변경하고 녹음 없이 브라우저를 종료합니다. 원본 WAV를 지운 상태로 브라우저를 다시 실행해 보관된 가이드·반주의 WAV가 이전과 바이트 단위로 일치하고, 발음과 시각이 유지되며 재분석이 일어나지 않는지 확인합니다. 0.75배속·+2반음에서 1.5배속·−1반음으로 바꾼 뒤 두 WAV의 실제 주파수와 길이, 가이드 음이름과 발음 시각을 확인합니다. 반주만 불러온 곡의 키 변경, 원래 배속과 키로 복구, 이름 변경, 수강생 분리, 삭제, 저장 공간 부족 시 부분 저장 방지와 재시도도 확인합니다.
 - lesson.py는 220 Hz와 330 Hz 파일을 각각 가이드와 수강생으로 가져옵니다. 음향 분석표, 맞춤 예시 저장, 노트, 기록 비교, 프로필 변경 후 분리 상태를 검증합니다.
 - `python tests/lyrics.py 일본어보컬.wav`는 가이드에 실제 모델로 한글을 붙입니다. [PJS 일본어 가창 자료](https://sites.google.com/site/shinnosuketakamichi/research-topics/pjs_corpus)처럼 여러 음절이 있는 보컬 단독 파일을 사용하세요. 두 그래프에 표시되는 글자, 가이드와 발음 표시 전환, 편집, 0.75배속 시간 보정, 곡 보관함에서 모든 발음과 시작 시각 복원, 레슨 기록 복원, 모델을 불러올 수 없을 때 기존 발음 유지와 수동 추가를 확인합니다. 가사 정확도 점수는 산출하지 않습니다.
-- imports.py는 오프라인 등록과 재진입, MP4 분석, 원곡 피치 검출과 분리 순서, 저장된 10 ms 피치와 키·속도 변경 후 그래프의 일치, 자동 분리한 가이드와 반주를 오프라인에서 곡 보관함으로 다시 열기, 라이브 AI 점수, 네 가지 트랙 재생, 네 가지 WAV 출력을 검사합니다. 아래 명령의 첫 파일에는 실제 노래와 반주가 함께 있는 5초 이상의 파일을 넣습니다. 이번 측정에서는 MIR-1K의 Ani_1_01 양 채널을 평균한 8.8초 파일을 사용했습니다. 두 번째는 4초 길이의 440 Hz MP4입니다. FFmpeg가 있으면 다음처럼 테스트 영상만 생성할 수 있습니다.
+- imports.py는 오프라인 등록과 재진입, 오프라인 시범 재생, MP4 분석, 원곡 피치 검출과 분리 순서, 저장된 10 ms 피치와 키·속도 변경 후 그래프의 일치, 자동 분리한 가이드와 반주를 오프라인에서 곡 보관함으로 다시 열기, 라이브 AI 점수, 네 가지 트랙 재생, 네 가지 WAV 출력을 검사합니다. 아래 명령의 첫 파일에는 실제 노래와 반주가 함께 있는 5초 이상의 파일을 넣습니다. 이번 측정에서는 MIR-1K의 Ani_1_01 양 채널을 평균한 8.8초 파일을 사용했습니다. 두 번째는 4초 길이의 440 Hz MP4입니다. FFmpeg가 있으면 다음처럼 테스트 영상만 생성할 수 있습니다.
 - youtube.py는 별도의 네트워크 테스트입니다. 접근 권한이 있는 공개 영상의 11자리 ID를 넣습니다. 외부 플랫폼 응답에 따라 달라질 수 있습니다.
 
 ```sh
@@ -95,7 +147,7 @@ Tauri가 파일 압축 도중 중단되면 다음 빌드에서 미완성 출력�
 
 Android API 36 에뮬레이터의 ARM64 변환 기능으로 휴대폰용 APK도 별도로 확인했습니다. 0.1.0의 손상된 설치본에서 440 Hz WAV의 보컬 분리 오류를 재현한 후 0.1.1로 업데이트했습니다. 같은 경로에서 `application/wasm` 응답과 `WebAssembly.validate` 성공을 확인하고 같은 WAV를 분리했습니다. 이 환경에서는 ARM64용 Python 라이브러리를 x86-64 변환기가 읽지 못하므로 YouTube 주소를 직접 불러오는 검사는 x86-64 APK에서 진행합니다.
 
-Android SDK의 `aapt`가 있는 빌드 도구 디렉터리를 PATH에 추가하세요. 아래 검사는 APK 버전과 녹음 권한, 시스템 오디오 설정 변경 권한이 빠졌는지 확인합니다. 화면 코드와 스타일, 분석 워커, 배속 변환 코드 및 Signalsmith WASM을 현재 웹 빌드와 대조하고 런타임과 모델의 체크섬도 검사합니다. 빌드 직후 `dist`와 Cargo의 빌드 디렉터리를 정리하기 전에 프로젝트 루트에서 실행하세요. 커스텀 경로를 쓰면 `CARGO_TARGET_DIR`을 지정합니다. 서명한 APK를 배포할 때는 실제 배포 파일 경로로도 검사하세요.
+Android SDK의 `aapt`가 있는 빌드 도구 디렉터리를 PATH에 추가하세요. 아래 검사는 APK 버전과 녹음·카메라 권한, 시스템 오디오 설정 변경 권한이 빠졌는지 확인합니다. 화면 코드와 스타일, 분석 워커, 배속 변환 코드 및 Signalsmith WASM을 현재 웹 빌드와 대조하고 런타임과 모델, PDF·악보·합창 워커 및 실제 가수 예시 26개의 체크섬도 검사합니다. 빌드 직후 `dist`와 Cargo의 빌드 디렉터리를 정리하기 전에 프로젝트 루트에서 실행하세요. 커스텀 경로를 쓰면 `CARGO_TARGET_DIR`을 지정합니다. 서명한 APK를 배포할 때는 실제 배포 파일 경로로도 검사하세요.
 
 ```sh
 python -m pip install brotli
@@ -121,3 +173,122 @@ done
 2026년 12월 14일, tools/server.mjs에서 Chrome의 GPU를 비활성화하고 공개 영상 aqz-KE-bpKQ를 입력했습니다. 634.58초 오디오를 내려받고 분리, 피치·음색 분석, 재생 위치의 전진과 전문가 모드의 분리 전 듣기 버튼까지 확인했습니다. 이 영상은 긴 파일의 처리 경로를 확인하는 용도입니다. 노래 피치의 평가에는 위의 MIR-1K를 사용했습니다. 접근이 되지 않는 다른 링크는 HTTP 422와 파일 사용 안내를 확인했습니다.
 
 440 Hz, 진폭 0.25의 가상 마이크는 일반 화면에서 A4, 440.0 Hz, −15.1 dBFS로 표시됐습니다. 별도 반주를 사용한 믹스의 440 Hz와 107 Hz 성분 진폭은 각각 0.2499, 0.0850이었고 330 Hz 가이드 성분은 0.00001 미만입니다. 자동 분리된 반주는 내보낸 믹스와 단독 보컬 + 0.85 × 분리 반주 합의 차이가 16비트 PCM 기준 RMS 0.48 미만이었습니다.
+
+## 0.1.6에서 재검사한 범위
+
+[최종 화면과 조건](../docs/source-methods-20261215.md)에 브라우저, Linux, Android 검증을 나눠 기록했습니다. Chrome용 통합 스크립트 21종에는 선택 모델을 사용하는 ensemble_ui.py와 테스트용 로컬 노래·영상 파일을 읽는 imports.py도 포함합니다. Android는 APK별로 버전과 서명, 권한, 앱 코드, 모델, 영상과 시범 음원을 검사했습니다. API 36 에뮬레이터에서 x86_64 설치 후 오프라인 시범과 수업 영상을 재생하고 제스처·버튼형 내비게이션 모두에서 녹음 버튼의 경계를 확인했습니다. ARM64 실행은 같은 에뮬레이터의 ARM 변환 기능을 사용했습니다. 기존 버전의 실험 결과는 현재 버전의 실기기 측정과 구별하세요.
+
+## 0.1.7 수업 경로 재현
+
+아래 명령은 저장소 루트와 임시 브라우저 프로필에서 실행합니다. 브라우저 스크립트에는 `node tools/server.mjs`로 연 로컬 빌드를 사용합니다. 실제 학생 자료를 지정할 필요가 없습니다.
+
+```sh
+npm run build
+npm test
+node --experimental-strip-types tests/score-singers.ts
+node --experimental-strip-types tests/score-singers.ts --scales
+node --experimental-strip-types tests/singer-follow.ts
+.venv-test/bin/python tests/classroom.py
+.venv-test/bin/python tests/art_songs.py
+.venv-test/bin/python tests/keyboard.py
+.venv-test/bin/python tests/instruments.py
+.venv-test/bin/python tests/offline.py
+```
+
+- `classroom.py`는 카메라와 마이크를 가상으로 제공한 강사 한 명, 권한을 주지 않은 학생 두 명으로 송수신 방향을 검사합니다. 미리보기와 송출의 분리, 수신 바이트, 개인·전체 중지와 녹화 파일의 수명도 확인합니다. 시작 시각은 Web Audio에 넘긴 예약 시각입니다.
+- `art_songs.py`는 8개 확인 문제와 책갈피·메모를 점검합니다. 기본 백업과 선택 백업의 바이트 및 복원 전 표시를 검사하고 두 언어의 낭독·노래, 구절 반주와 전체 악보를 엽니다. 외부 강사 링크는 자동으로 열지 않습니다.
+- `offline.py`는 설치·업데이트·캐시 전환 뒤 네트워크를 끈 새 탭에서 수업 영상, 낭독, 연주와 MXL 악보를 엽니다. 별도 서버를 생성하므로 다른 탭의 데이터는 건드리지 않습니다.
+- Linux에서 격리된 장치 검사에는 Chrome, ALSA 시퀀서, PulseAudio와 유틸리티, `aconnect`가 필요합니다. 실제 MIDI 기기와 다른 연주 앱을 분리한 시험 환경에서 `STVORHY_URL=http://127.0.0.1:1421 bash tests/linux_ports.sh`를 실행합니다. 임시 소켓, 가상 입출력과 개인 프로필만 사용합니다. 실제 녹음 대신 패키지의 VocalSet 아르페지오를 가상 마이크로 재생합니다. 입력별 실제 하드웨어의 성능은 별도로 측정해야 합니다.
+- 추종 비교에서 입력 파일과 악보의 대응, 음절 표기 해상도 및 시험 한계는 [검증 기록](../docs/lesson-validation.md)에 있습니다.
+
+## 0.1.8 건반과 원격 수업 재현
+
+[보고서와 검증 경계](../docs/native-lesson.md) · [원문 대조](audit_references.py)
+
+- `midi.test.ts`는 채널·포트별 음 유지, 페달, 장치 분리를 검사합니다. `webm.test.ts`는 잘린 VP8 키프레임 거부, 크기와 시각, 가변 길이 경계를 점검합니다. `offline-status.test.ts`는 설치 상태와 등록 정보가 서로 다른 순서로 갱신될 때 화면 알림을 검사합니다.
+- `loop_stop.py`는 1380×910과 390×844에서 4.5초 구간의 수동 중지·자동 저장을 한 번씩 실행하고 새로고침 후 두 기록을 확인합니다. 화면 캡처를 중간에 넣으면 구간이 먼저 끝날 수 있어 저장 검사를 따로 둡니다.
+- `instruments.py`와 `keyboard.py`는 MIDI 입력 해제와 두 브라우저의 수업 신호를 다룹니다. `classroom.py`는 합성 미디어로 강사 한 명과 두 학생을 확인합니다. `offline.py`는 실제 로컬 캐시의 두 버전을 교체합니다.
+
+### Linux 설치본과 Chrome
+
+실제 MIDI 장치가 없는 시험 환경에서 실행하세요. ALSA 시퀀서, libasound, PulseAudio와 유틸리티, Xvfb, xauth, Bubblewrap, dbus-run-session, tauri-driver, WebKitWebDriver, Chrome과 Playwright를 사용합니다. Linux 빌드에는 C 컴파일러, Linux UAPI의 sound/asequencer.h, OpenSSL 3 개발 파일, pkg-config가 필요합니다. 웹은 빌드한 dist를 제공하는 `node tools/server.mjs`로 먼저 시작합니다.
+
+```sh
+export STVORHY_URL=http://127.0.0.1:1421
+STVORHY_SHOTS="$PWD/.dev/lesson-linux" bash tests/linux_peer.sh target/release/stvorhy
+bash tests/linux_ports.sh
+```
+
+두 검사는 차례대로 실행합니다. `linux_peer.sh`는 임시 프로필·출력·마이크와 분리한 /dev, /run, D-Bus 세션을 사용합니다. 시퀀서 외에 실제 카메라나 음성 장치를 공유하지 않습니다. 격리를 제공할 수 없으면 중단합니다. `linux_peer.py`를 직접 호출하지 마세요. 시험 전용 영상 트랙이 미리보기에 붙었는지 확인한 뒤 같은 컴퓨터의 테스트용 Chrome과 양쪽 역할을 바꿉니다. 음성만 다시 켜기, 수업 종료와 10초 이후의 영상 시계, 소리 켜기 전과 다시 음소거한 뒤의 출력도 확인합니다.
+
+### Android 설치본과 가상 건반
+
+학생 자료가 없는 전용 에뮬레이터에서 실행합니다. Android SDK 36과 Build Tools 36.0.0, JDK 21, adb가 필요합니다. 시험 앱은 권한을 요구하지 않고 기기 안에서 MIDI 출력 포트 하나를 만듭니다. 제품 서명 키와 무관한 일회용 키로 서명하며 제품 APK에 넣지 않습니다. 아래의 emulator-5582는 시험용 에뮬레이터의 예입니다.
+
+```sh
+mkdir -p .dev/lesson-android
+serial=emulator-5582
+adb -s "$serial" shell wm size 720x1600
+adb -s "$serial" shell wm density 280
+adb -s "$serial" install --no-incremental -r release/0.1.8-20261215/Stvorhy-x86_64.apk
+bash tests/android-midi/build.sh .dev/lesson-android/keys.apk
+python3 tests/android-midi/check.py "$serial" .dev/lesson-android/keys.apk .dev/lesson-android
+```
+
+앱이 시작될 때 첫 프로필의 기본 음형과 영문 음 이름을 사용합니다. `check.py`는 시험 악기를 설치하고 연습 앱을 다시 시작합니다. 가상 악기가 페달을 밟은 채 C4와 G4를 여러 번 연주합니다. 입력 한 개, 7반음, 두 음이 모두 들어간 음형, 페달 해제와 소리가 남은 음의 표시가 사라지는지 확인합니다. 실행 중 설치한 시험 악기만 제거한 뒤 입력 수가 0으로 바뀌는지 검사합니다. 실물 USB 권한 처리나 외부 오디오 지연 확인은 별도로 필요합니다.
+
+## 0.1.9 지연과 두 입력
+
+[입력 화면과 결과](../docs/input-validation.md)를 함께 봅니다. 앱과 외부 기기 사이의 물리적 지연을 측정하는 절차는 별도입니다. 이 검사는 실제 마이크나 수강생 파일을 열지 않습니다.
+
+```sh
+node --experimental-strip-types --test tests/input_timing.test.ts
+node --experimental-strip-types tests/input_singers.ts
+python3 tests/input_rooms.py /path/to/rirs_noises.zip
+```
+
+- 단위 검사는 반사음, 위상 반전, 이전 보정값, 클리핑, 경계값, 무음, 장치 목록 변경, 주기음, 양방향 시차와 선형 변화를 다룹니다.
+- 가창 대조는 저장소의 VocalSet 26개 파일을 씁니다. 4,096표본씩 겹치지 않게 잘라 음량이 충분한 구간을 비교합니다. 한 파일을 복제한 대조군과 과제 이름이 같은 서로 다른 가수의 대조군을 구분합니다.
+- 별도 실내 응답 검사는 NumPy와 SciPy가 있는 Python 환경, [OpenSLR 28의 전체 원본 ZIP](https://www.openslr.org/28)이 필요합니다. ZIP에서 AIR 107개만 읽고 시험한 신호는 임시 디렉터리에서 삭제합니다. 앱 배포본에는 이 외부 자료가 들어 있지 않습니다.
+
+`npm run build` 후 별도 터미널에서 `npm start`로 실행한 로컬 서버를 대상으로 검사합니다.
+
+```sh
+mkdir -p .dev/input-shots
+STVORHY_SHOTS=.dev/input-shots .venv-test/bin/python tests/input_timing.py
+.venv-test/bin/python tests/loop_stop.py
+.venv-test/bin/python tests/instruments.py
+.venv-test/bin/python tests/director.py
+```
+
+`input_timing.py`는 4초 신호를 가상 지연선 두 개로 보내 80 ms와 112 ms를 만든 뒤 80 ms를 제안하는지, 오디오 장치와 카메라 변경을 구분하는지 봅니다. 이어서 두 사인파, 주기음의 지연 복제, 공통의 광대역 신호를 순서대로 넣습니다. 작은 화면의 두 입력과 큰 화면의 시차 표시, 종료 시 모든 입력 해제도 확인합니다. `loop_stop.py`는 4.5초 구간에서 수동 중지와 자연 종료 시 한 번씩만 저장되고 다시 열리는지 검사합니다.
+
+Android 연결 변경은 카메라·호스트 음성을 비활성화한 API 36 시험 에뮬레이터에서 확인했습니다. [Bumble](https://google.github.io/bumble/platforms/android.html)을 같은 에뮬레이터의 가상 컨트롤러에 연결하고 A2DP 테스트 출력을 페어링합니다. 앱의 **오늘 → 입력 점검**에서 보정을 확인한 뒤 가상 장치를 종료합니다. `adb -s "$serial" shell dumpsys media.audio_policy`의 사용 가능한 출력 목록에서 A2DP가 사라지고 확인 표시가 해제되는지 봅니다. 스피커를 향한 시험 신호가 전혀 없는 조건에서는 지연 측정 결과가 보류돼야 합니다. [설치본 화면과 한계](../docs/input-validation.md#설치본과-화면-확인)
+
+## 0.1.10 원격 건반과 MIDI
+
+[검사 조건과 수신 화면](../docs/keyboard-validation.md)을 함께 봅니다. 빌드 후 한 터미널에서 `npm start`를 실행합니다. 다른 터미널에서 다음 명령을 실행합니다.
+
+```sh
+node --experimental-strip-types --test tests/key_protocol.test.ts tests/midi.test.ts
+.venv-test/bin/python tests/remote_timing.py
+.venv-test/bin/python tests/keyboard.py
+.venv-test/bin/python tests/instruments.py
+.venv-test/bin/python tests/input_timing.py
+.venv-test/bin/python tests/loop_stop.py
+```
+
+- `remote_timing.py`는 서로 다른 두 브라우저 프로세스를 연결하고 WebRTC 메시지 전송 직전에 수락 지연과 건반 해제 지연을 넣습니다. 첫 준비 박의 오디오 예약 시각 차이가 80ms 미만인지, 늦은 수락을 중지하는지, 120 BPM에서 250ms 연주를 반 박으로 기록하는지 검사합니다. 실제 스피커의 발음 시차나 원격 인터넷 지연은 측정하지 않습니다.
+- 응답을 차단한 동안 상대의 음만 정리하는지, 같은 연결 재개·시간 초과·새 초대·이전 형식 연결이 가능한지 확인합니다. 연달아 온 악보를 순서대로 보고 연결이 닫힌 뒤 저장한 자료를 재시작해서 확인합니다. 포트·채널 선택, 반대 극성 페달, 장치 분리를 Web MIDI 대역으로 시험합니다.
+- `input_timing.py`는 화면이 작아지거나 가로로 바뀔 때 화음 측정 중지 버튼이 탭에 가려지지 않는지 확인합니다. `loop_stop.py`는 4.5초 구간의 수동 중지와 자동 종료를 나눠 저장 횟수까지 확인합니다.
+- Linux 격리 검사 `linux_peer.sh`는 두 앱에서 각각 음형을 보낸 뒤 실제 수신 악보와 회신을 기다립니다. Android 가상 건반 검사 `android-midi/check.py`에서 입력 건반, MIDI 채널, 페달 극성 반전과 소리 끄기 조작을 추가로 확인합니다. 장치 준비 절차와 제약은 위의 설치본 검사와 같습니다.
+
+### 격리된 두 네트워크에서 원격 건반 검사
+
+Linux에서 사용자·네트워크 네임스페이스, veth, `netem`, `ip`, `tc`, `nsenter`, `unshare`가 필요합니다. 빌드한 저장소의 루트에서 일반 사용자로 실행합니다.
+
+```sh
+bash tests/keyboard_network.sh
+```
+
+[실행 스크립트](keyboard_network.sh)는 별도 사용자·PID·네트워크 공간을 만들고 가상 선 한 쌍으로 연결한 두 네트워크에 각각 루프백 서버와 새 브라우저를 엽니다. 호스트의 통신 인터페이스와 기본 경로는 사용하지 않습니다. [브라우저 시나리오](keyboard_network.py)는 양쪽에 각각 45ms 지연과 4ms 변동을 추가합니다. 화상이나 음성 캡처 없이 악보를 전달하고, 교대 연습을 수락·중지하고, 한쪽의 모든 패킷을 차단해 눌려 있는 음이 해제되는지 봅니다. 연결 복구, 새 초대와 교재 저장까지 진행합니다. 실제 교실의 방화벽·공유기와 공용 인터넷을 거치지 않습니다.

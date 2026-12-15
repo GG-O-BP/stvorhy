@@ -1,12 +1,15 @@
 """Assemble portable web and accompanying source archives, excluding user data."""
 
+import argparse
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-output = Path("release")
-output.mkdir(exist_ok=True)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--output", type=Path, default=Path("release"))
+output = parser.parse_args().output
+output.mkdir(parents=True, exist_ok=True)
 common = "launch.cmd launch.sh README.md MODELS.md MODELS.sha256 docs vendor/yt-dlp"
-web = common + " dist tools/server.mjs tools/youtube.mjs"
+web = common + " dist tools/server.mjs tools/youtube.mjs tools/byte-range.mjs"
 source = (
     common
     + " .gitignore .prettierrc.json .taurignore Cargo.lock Cargo.toml index.html package.json package-lock.json public src src-tauri styles.css tests tools tsconfig.json vite.config.ts"
@@ -37,6 +40,9 @@ for name, items in (("Web", web), ("Source", source)):
             for file in [path] if path.is_file() else sorted(path.rglob("*")):
                 if (
                     set(file.parts) & skip
+                    or file.suffix.lower()
+                    in {".jks", ".keystore", ".p12", ".pem", ".key"}
+                    or file.name.startswith(".env")
                     or file.is_symlink()
                     or not file.is_file()
                     or file.is_relative_to("public/runtime")

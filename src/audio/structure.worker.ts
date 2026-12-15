@@ -1,0 +1,87 @@
+import { InferenceSession, Tensor, env } from 'onnxruntime-web/wasm'
+import { beatFeatures, sectionFeatures, localPeaks, type Sections } from './structure.ts'
+env.wasm.numThreads = 1
+env.wasm.proxy = false
+env.wasm.wasmPaths = new URL('/runtime/', self.location.href).href
+const load = (name: string) =>
+  InferenceSession.create('/models/' + name + '.onnx', {
+    executionProviders: ['wasm'],
+    executionMode: 'sequential',
+  })
+const status = (stage: string, progress: number) => self.postMessage({ stage, progress })
+async function detect(x: Float32Array) {
+  status('Beat This! · 박과 첫 박', 0)
+  const model = await load('beats')
+  const mel = beatFeatures(x),
+    frames = mel.length / 128
+  const beats = new Float32Array(frames),
+    bars = new Float32Array(frames)
+  try {
+    // Discard boundary context in adjacent windows; never average unrelated tracks.
+    for (let a = 0; a < frames; a += 1200) {
+      const first = Math.max(0, Math.min(frames - 1500, a - 150)),
+        last = Math.min(frames, first + 1500)
+      const input = new Tensor('float32', mel.slice(first * 128, last * 128), [1, last - first, 128])
+      const out = await model.run({ mel: input })
+      for (const [target, field] of [
+        [beats, 'beat_logits'],
+        [bars, 'downbeat_logits'],
+      ] as const) {
+        const src = out[field].data as Float32Array
+        target.set(src.subarray(a - first, Math.min(a + 1200, frames) - first), a)
+      }
+      status('Beat This! · 박과 첫 박', 0.64 * Math.min(1, (a + 1200) / frames))
+    }
+  } finally {
+    await model.release()
+  }
+  return { beats: localPeaks(beats), bars: localPeaks(bars) }
+}
+self.onmessage = async ({ data }: { data: { x: Float32Array; bpm: number } }) => {
+  try {
+    const { x, bpm } = data,
+      duration = x.length / 22050
+    const ticks = bpm
+      ? {
+          beats: Array.from({ length: Math.ceil((duration * bpm) / 60) }, (_, i) => (i * 60) / bpm),
+          bars: [],
+        }
+      : await detect(x)
+    const { beats, bars } = ticks
+    if (beats.length < 8) throw Error('박을 충분히 찾지 못했습니다. 직접 지정한 BPM으로 다시 분석하세요.')
+    const periods = beats
+      .slice(1)
+      .map((t, i) => t - beats[i])
+      .sort((a, b) => a - b)
+    const tempo = Math.round(60 / periods[Math.floor(periods.length / 2)])
+    // Bound quadratic link activations and keep overlap on long material.
+    let grid = Array.from(new Set([0, ...beats.map((t) => (Math.floor((t * 22050) / 256) * 256) / 22050)]))
+    while (grid.length > 1800) grid = grid.filter((_, i) => i % 2 === 0)
+    status('LinkSeg · 반복과 구간 경계', 0.65)
+    const model = await load('linkseg')
+    const label = new Float32Array(grid.length * 7),
+      bound = new Float32Array(grid.length - 1)
+    try {
+      for (let a = 0; a < grid.length; a += 300) {
+        const first = Math.max(0, Math.min(grid.length - 500, a - 100)),
+          end = Math.min(grid.length, first + 500)
+        const mel = sectionFeatures(x, grid.slice(first, end))
+        const out = await model.run({ mel: new Tensor('float32', mel, [end - first, 1, 64, 64]) })
+        label.set((out.label.data as Float32Array).subarray(7 * (a - first), 7 * (a - first + 300)), 7 * a)
+        if (a < bound.length)
+          bound.set((out.bound.data as Float32Array).subarray(a - first, a - first + 300), a)
+        status('LinkSeg · 반복과 구간 경계', 0.65 + 0.35 * Math.min(1, (a + 300) / grid.length))
+      }
+    } finally {
+      await model.release()
+    }
+    if (!label.every(Number.isFinite) || !bound.every(Number.isFinite))
+      throw Error('구간을 판별하지 못했습니다.')
+    self.postMessage({
+      done: true,
+      result: { grid, bound, label, beats, bars, bpm: tempo } satisfies Sections,
+    })
+  } catch (e) {
+    self.postMessage({ error: (e as Error).message })
+  }
+}

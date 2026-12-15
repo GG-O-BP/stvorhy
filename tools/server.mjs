@@ -3,10 +3,13 @@ import { createServer } from 'node:http'
 import { createReadStream, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { extname } from 'node:path'
+import { byteRange } from './byte-range.mjs'
 import { youtube } from './youtube.mjs'
 
 const types = {
   '.js': 'text/javascript',
+  '.wav': 'audio/wav',
+  '.webm': 'video/webm',
   '.mjs': 'text/javascript',
   '.css': 'text/css',
   '.html': 'text/html; charset=utf-8',
@@ -39,8 +42,15 @@ const server = createServer((req, res) => {
   if (!info?.isFile()) return finish(404)
   res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
   res.setHeader('Content-Length', info.size)
+  const media = /\.(?:wav|webm)$/.test(file)
+  if (media) res.setHeader('Accept-Ranges', 'bytes')
   if (req.method === 'HEAD') return finish(200)
-  createReadStream(file)
+  const range = media ? byteRange(req.headers.range, info.size) : undefined
+  if (range) {
+    res.writeHead(range.status, range.headers)
+    if (range.status === 416) return res.end()
+  }
+  createReadStream(file, range ? { start: range.start, end: range.end } : undefined)
     .on('error', () => res.destroy())
     .pipe(res)
 })

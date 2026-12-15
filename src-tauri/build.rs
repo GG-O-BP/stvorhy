@@ -30,6 +30,10 @@ fn main() -> io::Result<()> {
     if env::var("PROFILE").as_deref() == Ok("release") {
         check_asset_cache()?;
     }
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        println!("cargo:rerun-if-changed=src/keyboard.c");
+        cc::Build::new().file("src/keyboard.c").compile("stvkeys");
+    }
     tauri_build::build();
     Ok(())
 }

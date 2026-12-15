@@ -1,0 +1,250 @@
+import { useCallback, useMemo, useState } from 'react'
+import { clamp, midi, noteName, seconds } from '../audio/core.ts'
+import { levels, meters, signatures, minors, voices, starter, buildSight, type Prompt } from './sight.ts'
+import { keyLabel, keys } from './keys.ts'
+import { clock, renderScore } from './score.ts'
+import { Paper } from './ScoreEditor.tsx'
+import { single } from './session.ts'
+import { Box, Num, Pick, type Props } from './fields.tsx'
+export function Sight({ s }: Props) {
+  const c = s.coach
+  const [p, options] = useState<Prompt>(
+    () => c.book.sight ?? { ...starter, seed: Math.floor(Math.random() * 999999) + 1 },
+  )
+  const edit = (v: Partial<Prompt>) => options({ ...p, ...v })
+  const [cursor, select] = useState(0)
+  const sheet = useMemo(() => {
+    try {
+      return buildSight(p)
+    } catch {
+      return undefined
+    }
+  }, [p])
+  const start = (test: boolean) => {
+    if (!sheet) return
+    try {
+      const song = renderScore(sheet, s.prefs.a4)
+      song.uid = 'sight-' + JSON.stringify(p)
+      c.update({ sight: p, liveView: '악보' })
+      c.draft = sheet
+      c.practice(song, p.bpm)
+      if (test) c.start({ ...single, stage: '시창', role: '실전' })
+    } catch (e) {
+      s.error(e)
+    }
+  }
+  return (
+    <Box
+      title="초견 시창"
+      detail="성부는 시작 범위의 예시입니다. 준비 박 뒤 악보만 보고 부른 다음 음정, 진입, 길이를 확인하세요."
+    >
+      <div className="fields">
+        <Pick
+          title="시창 성부"
+          value={p.voice}
+          items={[...Object.keys(voices), '내 음역']}
+          set={(voice) => edit({ voice, bounds: voices[voice] ?? c.book.comfort ?? p.bounds })}
+        />
+        {p.bounds.map((v, i) => (
+          <Num
+            key={i}
+            title={(i ? '시창 최고음 ' : '시창 최저음 ') + noteName(v)}
+            value={v}
+            min={i ? p.bounds[0] + 1 : 21}
+            max={i ? 108 : p.bounds[1] - 1}
+            set={(n) => edit({ voice: '내 음역', bounds: i ? [p.bounds[0], n] : [n, p.bounds[1]] })}
+          />
+        ))}
+        <Pick
+          title="시창 난도"
+          items={levels}
+          value={levels[p.level]}
+          set={(v) => edit({ level: levels.indexOf(v) })}
+        />
+        <Pick
+          title="시창 조표"
+          items={[...signatures, ...minors]}
+          value={p.tonality}
+          set={(tonality) => edit({ tonality })}
+        />
+        <Pick title="시창 박자표" items={meters} value={p.meter} set={(meter) => edit({ meter })} />
+        <Num title="시창 마디 수" value={p.bars} min={1} max={32} set={(bars) => edit({ bars })} />
+        <Num title="시창 BPM" value={p.bpm} min={40} max={220} set={(bpm) => edit({ bpm })} />
+        <Num
+          title="문제 번호"
+          value={p.seed}
+          min={1}
+          max={999999}
+          set={(seed) => {
+            select(0)
+            edit({ seed })
+          }}
+        />
+      </div>
+      {sheet ? (
+        <>
+          <Paper sheet={sheet} cursor={cursor} select={select} bars={2} />
+          <small>
+            {sheet.parts[0].notes.length}음 · {p.bars}마디 · 첫 음 {noteName(sheet.parts[0].notes[0].note)} ·
+            연습에서만 가이드를 들을 수 있습니다.
+          </small>
+        </>
+      ) : (
+        <p role="alert">선택한 조의 으뜸음이 포함되도록 음역을 넓히세요.</p>
+      )}
+      <div className="tools">
+        <button
+          onClick={() => {
+            select(0)
+            edit({ seed: (p.seed % 999999) + 1 })
+          }}
+        >
+          같은 난도로 새 문제
+        </button>
+        {sheet && (
+          <>
+            <button onClick={() => void c.tones([sheet.parts[0].notes[0].note]).catch(s.error)}>
+              첫 음만 듣기
+            </button>
+            <button onClick={() => start(false)}>시창 연습 열기</button>
+            <button className="primary" onClick={() => start(true)}>
+              초견 녹음 시작
+            </button>
+          </>
+        )}
+      </div>
+    </Box>
+  )
+}
+export function Reading({
+  s,
+  blind = false,
+  time,
+  jump,
+}: Props & { blind?: boolean; time?: number; jump?: (t: number) => void }) {
+  const src = s.song.sheet,
+    transpose = s.coach.key,
+    tempo = s.coach.tempo
+  const sheet = useMemo(() => {
+    if (!src || !transpose) return src
+    const fifths = ((7 * transpose + (src.fifths ?? 0) + 126) % 12) - 6
+    return {
+      ...src,
+      fifths,
+      parts: src.parts.map((p) => ({
+        ...p,
+        notes: p.notes.map((n) => ({
+          ...n,
+          note: clamp(n.note + transpose, 0, 127),
+          grace: n.grace?.map((v) => clamp(v + transpose, 0, 127)),
+        })),
+      })),
+    }
+  }, [src, transpose])
+  const notes = useMemo(() => {
+    if (!sheet) return []
+    const sec = clock(sheet.tempo)
+    return sheet.parts[sheet.selected].notes.map((n) => ({
+      ...n,
+      from: sec(n.start) / tempo,
+      to: sec(n.end) / tempo,
+    }))
+  }, [sheet, tempo])
+  const select = useCallback(
+    (i: number) => {
+      if (!s.liveOn && !blind && notes[i]) {
+        if (jump) jump(notes[i].from)
+        else s.seek(notes[i].from)
+      }
+    },
+    [s, notes, blind, jump],
+  )
+  if (!sheet || !notes.length) return null
+  const at = time ?? s.time
+  let lo = 0,
+    hi = notes.length
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1
+    if (notes[mid].from <= at) lo = mid
+    else hi = mid
+  }
+  const n = notes[lo],
+    active = at >= n.from && at < n.to && !s.countIn
+  const next = notes[lo + 1]
+  const bar = Math.floor((n.start * sheet.meter[1]) / (sheet.meter[0] * 4)) + 1
+  const describe = (v: typeof n) => v?.text || (!blind && v ? keyLabel(v.note, s.coach.naming) : '')
+  return (
+    <div className="live-reading" aria-label="진행 악보" data-note={lo} data-active={active}>
+      <div className="paper-meta">
+        <span>
+          {sheet.meter.join('/')}　{bar}마디
+        </span>
+        <span>
+          {active ? describe(n) : s.countIn ? '준비' : '쉼'}　
+          {next && describe(next) && '→ ' + describe(next)}
+        </span>
+        <span>{seconds(at, true)}</span>
+      </div>
+      <Paper sheet={sheet} cursor={lo} active={active} select={select} bars={2} />
+    </div>
+  )
+}
+export function KeyMonitor({ s }: Props) {
+  const a4 = s.prefs.a4,
+    live = s.student,
+    guide = s.guide
+  const n = live?.hz ? Math.round(midi(live.hz, a4)) : 0,
+    t = guide?.hz ? Math.round(midi(guide.hz, a4)) : 0
+  const from = clamp(Math.floor((t || n || 60) / 12) * 12 - 12, 24, 84)
+  const window = keys.filter((x) => x.n >= from && x.n < from + 24)
+  const xy = (note: number) => {
+    const k = note % 12
+    return 52 - (Math.floor(note / 12) * 7 + [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6][k] - (from / 12) * 7) * 3.8
+  }
+  return (
+    <svg
+      className="keyboard-monitor"
+      viewBox="0 0 350 98"
+      aria-label={
+        '건반과 오선 · ' +
+        (s.demo ? '예시' : '입력') +
+        ' ' +
+        keyLabel(n || NaN, s.coach.naming) +
+        ' · 목표 ' +
+        keyLabel(t || NaN, s.coach.naming)
+      }
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <path key={i} stroke="#78868a" d={'M0 ' + (12 + 7.6 * i) + 'H350'} />
+      ))}
+      {[t, n].map(
+        (pitch, i) =>
+          pitch >= from &&
+          pitch < from + 24 && (
+            <g
+              key={i}
+              fill={i ? '#bfff78' : '#bbbaff'}
+              transform={'translate(' + (i ? 221 : 125) + ' ' + xy(pitch) + ')'}
+            >
+              <ellipse rx={6} ry={4} transform="rotate(-20)" />
+              <text fontSize={11} x="9" y="3" stroke="#14191c" strokeWidth="3" paintOrder="stroke">
+                {keyLabel(pitch, s.coach.naming)}
+              </text>
+            </g>
+          ),
+      )}
+      {window
+        .sort((a, b) => +a.black - +b.black)
+        .map((k) => (
+          <rect
+            key={k.n}
+            x={(k.left - keys[from - 21].left) * 25}
+            width={k.black ? 16 : 24}
+            y={57}
+            height={k.black ? 24 : 40}
+            fill={k.n === n ? '#bfff78' : k.n === t ? '#abaaff' : k.black ? '#11171e' : '#ebefed'}
+          />
+        ))}
+    </svg>
+  )
+}

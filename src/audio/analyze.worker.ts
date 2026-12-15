@@ -1,4 +1,4 @@
-import { SR, step, vibrato, type Frame, type AI, type GuidePitch } from './core.ts'
+import { SR, step, vibrato, pitchFromFrames, type Frame, type AI, type GuidePitch } from './core.ts'
 import { frame, sample16, refine, PitchState } from './dsp.ts'
 import { classifier, swift } from './models.ts'
 import { separate } from './separate.ts'
@@ -24,12 +24,20 @@ self.onmessage = async ({ data }) => {
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
     const split = mode === 'split'
-    if (split || mode === 'solo') {
+    if (split || (mode === 'solo' && data.combine)) {
       // Keep both source channels intact until the entire pitch pass ends.
-      const stage = '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
+      const stage = data.combine
+        ? '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
+        : '원곡 보컬 피치 검출 · MF-TFA B'
       send({ stage, progress: 0 })
       completed = split ? 0.4 : 0.85
-      pitch = await detectMelody(guide, right, !split, (n) => send({ stage, progress: n * completed }))
+      pitch = await detectMelody(
+        guide,
+        right,
+        !split,
+        (n) => send({ stage, progress: n * completed }),
+        data.combine,
+      )
     }
     if (tempo) {
       const stage = '가이드 속도와 키 조정'
@@ -54,6 +62,7 @@ self.onmessage = async ({ data }) => {
     }
     const state = new PitchState()
     let last: AI | undefined
+    if (mode === 'solo' && !pitch) send({ stage: '보컬 단독 · SwiftF0와 배음 분석', progress: 0 })
     const neural =
       !quick && !pitch
         ? await swift().catch((e) => {
@@ -96,6 +105,7 @@ self.onmessage = async ({ data }) => {
         if (i % 80 === 0) send({ stage, progress: completed + (i / count) * (1 - completed) })
       }
     }
+    if (mode === 'solo' && !pitch) pitch = { ...pitchFromFrames(frames), solo: true }
     const buffers = [guide.buffer]
     if (backing) buffers.push(backing.buffer)
     if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)

@@ -38,7 +38,7 @@ export function Lyrics({ s }: { s: Studio }) {
   const lyrics = s.song.lyrics
   const [language, select] = useState(lyrics?.language ?? 'ja')
   const [rows, setRows] = useState(
-    () => lyrics?.cues.map((cue) => ({ time: cue.t.toFixed(2), text: cue.text })) ?? [],
+    () => lyrics?.cues.map((cue) => ({ ...cue, time: cue.t.toFixed(2) })) ?? [],
   )
   const [replace, confirm] = useState(false)
   const size = 6
@@ -51,7 +51,7 @@ export function Lyrics({ s }: { s: Studio }) {
   function apply() {
     const cues = rows
       .filter((r) => r.text.trim())
-      .map((r) => ({ t: Number(r.time), text: r.text.trim() }))
+      .map(({ time, ...cue }) => ({ ...cue, t: Number(time), text: cue.text.trim() }))
       .sort((a, b) => a.t - b.t)
     if (
       rows.some((r) => r.text.trim() && !r.time) ||
@@ -71,7 +71,7 @@ export function Lyrics({ s }: { s: Studio }) {
     }
     const copy = [...rows],
       position = index === -1 ? rows.length : index
-    copy.splice(position, 0, { time, text: '' })
+    copy.splice(position, 0, { time, t: +time, text: '' })
     setRows(copy)
     move(Math.floor(position / size))
   }
@@ -208,6 +208,7 @@ export function LyricBar({ s }: { s: Studio }) {
                 }
                 onClick={() => s.seek(item.t)}
               >
+                {words && (s.coach.planB ? cues[pos].alternate : cues[pos].breath) ? '↟ ' : ''}
                 {item.text}
               </button>
             )
