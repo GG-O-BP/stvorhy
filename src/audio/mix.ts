@@ -1,4 +1,4 @@
-import { SR, clamp } from './core.ts'
+import { SR, clamp, type Song } from './core.ts'
 export async function stretch(
   x: Float32Array,
   tempo: number,
@@ -22,17 +22,38 @@ export function mix(
   start: number,
   voiceGain: number,
   bedGain: number,
+  guide?: { samples: Float32Array; start: number; gain: number },
 ) {
   const result = new Float32Array(input.length)
   let peak = 1
   const offset = Math.round(start * SR)
+  const guideOffset = Math.round((guide?.start ?? 0) * SR)
   for (let i = 0; i < input.length; i++) {
     result[i] = input[i] * voiceGain + (bed?.[i + offset] ?? 0) * bedGain
+    if (guide?.gain) result[i] += (guide.samples[i + guideOffset] ?? 0) * guide.gain
     peak = Math.max(peak, Math.abs(result[i]))
   }
   if (peak > 1) for (let i = 0; i < result.length; i++) result[i] /= peak
   return result
 }
+// Only the captured interval belongs to the take. The guide starts at song
+// time zero, and a positive mixer offset delays the backing, as in Studio.schedule.
+export function takeMix(
+  { student, guide, backing }: Pick<Song, 'student' | 'guide' | 'backing'>,
+  levels: Record<'student' | 'guide' | 'backing', number>,
+  offset: number,
+) {
+  if (!student?.samples.length) throw Error('내보낼 녹음이 없습니다.')
+  return mix(
+    student.samples,
+    backing,
+    student.start - offset,
+    levels.student,
+    levels.backing,
+    guide && { samples: guide.samples, start: student.start, gain: levels.guide },
+  )
+}
+
 export function wave(samples: Float32Array) {
   const buffer = new ArrayBuffer(44 + samples.length * 2),
     v = new DataView(buffer)

@@ -41,6 +41,8 @@ def expected_assets():
         "choir.worker-*.js",
         "lyrics.worker-*.js",
         "expert.worker-*.js",
+        "movie.worker-*.js",
+        "download-*.js",
         "pdf.worker.min-*.mjs",
         "abcjs-*.js",
     ):
@@ -161,7 +163,7 @@ def check(apk):
                     f"{apk} ({abi}) missing or corrupt: {', '.join(missing.values())}"
                 )
             print(
-                f"{apk} ({abi}) verified the UI, audio runtimes, lesson recordings, scores, film and models"
+                f"{apk} ({abi}) verified the UI, take exports, audio runtimes, lesson recordings, scores, film and models"
             )
 
 

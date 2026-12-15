@@ -456,7 +456,7 @@ function Loading() {
           <progress aria-label={stage} max={1} value={progress || undefined} />
         )}
         <small>
-          {progress > 0 && `분석 ${Math.floor(progress * 100)}% · `}
+          {progress > 0 && `${s.modal === 'export' ? '' : '분석 '}${Math.floor(progress * 100)}% · `}
           {seconds(elapsed)} 경과
         </small>
         {s.library?.state !== 'saving' && (

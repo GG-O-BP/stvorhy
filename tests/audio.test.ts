@@ -5,7 +5,7 @@ import { frame, refine, PitchState } from '../src/audio/dsp.ts'
 import { takePitchBatch } from '../src/audio/live.ts'
 import { spectrum, transform } from '../src/audio/fft.ts'
 import { acoustic } from '../src/audio/acoustics.ts'
-import { wave, stretch, mix } from '../src/audio/mix.ts'
+import { wave, stretch, mix, takeMix } from '../src/audio/mix.ts'
 import { createNgan } from '@wrinh/ngan'
 import { createPraatWasm } from 'praat-wasm'
 import { score } from '../src/history.ts'
@@ -164,6 +164,25 @@ test('independent tempo and key, guide pitch, vibrato and score', async () => {
   assert.equal(score([], g).match, null)
   assert.equal(at(g, 1)!.hz > 0, true)
 })
+test('take export uses the current mixer and trims guide and backing to the exact take', () => {
+  const student = { start: 2 / SR, samples: Float32Array.of(0.5, 0.25, 0, 0), frames: [] }
+  const guide = { start: 0, samples: Float32Array.of(1, 1, 0.25, 0.5), frames: [] }
+  const backing = Float32Array.of(0.125, 0.25, 0.5, 0.75)
+  const song = { student, guide, backing }
+  const gains = { student: 0.5, guide: 1, backing: 0.5 }
+  assert.deepEqual([...takeMix(song, gains, 3 / SR)], [0.5, 0.6875, 0.125, 0.25])
+  assert.deepEqual([...takeMix(song, gains, -1 / SR)], [0.875, 0.625, 0, 0])
+  assert.deepEqual([...takeMix(song, { ...gains, guide: 0, backing: 0 }, 0)], [0.25, 0.125, 0, 0])
+  assert.deepEqual([...takeMix(song, { ...gains, student: 0, backing: 0 }, 0)], [0.25, 0.5, 0, 0])
+  assert.deepEqual([...takeMix(song, { guide: 0, student: 0, backing: 0 }, 0)], [0, 0, 0, 0])
+  assert.deepEqual([...takeMix({ student }, gains, 2)], [0.25, 0.125, 0, 0])
+  const loud = takeMix(song, { guide: 1.5, student: 1.5, backing: 1.5 }, 3 / SR)
+  assert.equal(Math.max(...loud), 1)
+  near(loud[0] / loud[1], 0.75 / 0.875, 1e-6)
+  assert.equal(student.samples[0], 0.5)
+  assert.throws(() => takeMix({ guide }, gains, 0))
+})
+
 test('mix respects backing offset, avoids clipping, exports PCM', () => {
   const voice = tone(440),
     bed = tone(100, 0.4)

@@ -32,6 +32,7 @@ import { type Studio, type Modal } from './studio'
 import { drills, exercise } from './audio/exercises.ts'
 import {
   noteName,
+  SR,
   clamp,
   seconds,
   fullLabel,
@@ -44,6 +45,7 @@ import {
 import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
+import type { Choice } from './charts/download.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { comparison, corrected } from './coach/analysis.ts'
 import { Workspace } from './coach/Workspace.tsx'
@@ -663,7 +665,7 @@ function Loop({ s }: { s: Studio }) {
     </>
   )
 }
-function Mixer({ s }: { s: Studio }) {
+function MixerControls({ s, availableOnly = false }: { s: Studio; availableOnly?: boolean }) {
   return (
     <>
       {(
@@ -672,28 +674,35 @@ function Mixer({ s }: { s: Studio }) {
           ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
           ['backing', '반주', s.song.backing],
         ] as const
-      ).map(([id, name, data]) => (
-        <label key={id}>
-          <div className="row spread">
-            <span>
-              {name}　{data ? Math.round(s.mix[id] * 100) + '%' : '없음'}
-            </span>
-            <button className="mini" disabled={!data} onClick={() => s.gain(id, s.mix[id] ? 0 : 1)}>
-              {s.mix[id] ? '음소거' : '켜기'}
-            </button>
-          </div>
-          <input
-            disabled={!data}
-            aria-label={name + ' 음량'}
-            value={s.mix[id]}
-            onChange={(e) => s.gain(id, +e.target.value)}
-            min={0}
-            max={1.5}
-            step={0.01}
-            type="range"
-          />
-        </label>
-      ))}
+      )
+        .filter(([, , data]) => !availableOnly || data)
+        .map(([id, name, data]) => (
+          <label key={id}>
+            <div className="row spread">
+              <span>
+                {name}　{data ? Math.round(s.mix[id] * 100) + '%' : '없음'}
+              </span>
+              <button
+                className="mini"
+                aria-label={name + (s.mix[id] ? ' 음소거' : ' 켜기')}
+                disabled={!data}
+                onClick={() => s.gain(id, s.mix[id] ? 0 : 1)}
+              >
+                {s.mix[id] ? '음소거' : '켜기'}
+              </button>
+            </div>
+            <input
+              disabled={!data}
+              aria-label={name + ' 음량'}
+              value={s.mix[id]}
+              onChange={(e) => s.gain(id, +e.target.value)}
+              min={0}
+              max={1.5}
+              step={0.01}
+              type="range"
+            />
+          </label>
+        ))}
       {s.song.backing && (
         <label>
           반주 시작 보정 · 초
@@ -710,10 +719,14 @@ function Mixer({ s }: { s: Studio }) {
           <small>{s.song.bedName ?? '트레이닝 반주'} · 양수는 늦게, 음수는 일찍 시작합니다.</small>
         </label>
       )}
-      <p>
-        믹스 WAV에는 {s.demo ? '예시 보컬' : '내 보컬'}과 반주만 들어갑니다. 스피커 소리가 마이크에 섞이지
-        않도록 이어폰을 권장합니다.
-      </p>
+    </>
+  )
+}
+function Mixer({ s }: { s: Studio }) {
+  return (
+    <>
+      <MixerControls s={s} />
+      <p>녹음 다운로드의 오디오와 영상에 이 설정을 적용합니다. 음소거한 보컬도 영상에는 표시됩니다.</p>
       <button className="primary full" onClick={() => s.open(null)}>
         완료
       </button>
@@ -907,6 +920,66 @@ function Tempo({ s }: { s: Studio }) {
     </>
   )
 }
+function TakeExport({ s }: { s: Studio }) {
+  const [choices, setChoices] = useState<Choice[]>(['audio'])
+  const tracks = [
+    ['student', s.demo ? '예시 보컬' : '내 보컬'],
+    ['guide', '가이드'],
+    ['backing', '반주'],
+  ] as const
+  const active = tracks.filter(([id]) => s.song[id])
+  const download = () =>
+    s.task(async (signal) => {
+      const { downloadTake } = await import('./charts/download.ts')
+      await downloadTake(s, choices, signal)
+    }, '내보내기 준비')
+  return (
+    <section className="take-export" aria-label="녹음 다운로드">
+      <div className="row spread">
+        <h3>{s.demo ? '합성 예시' : '녹음 다운로드'}</h3>
+        <small>{seconds(s.song.student!.samples.length / SR, true)}</small>
+      </div>
+      <details>
+        <summary>
+          <span>트랙 믹서</span>
+          <span>
+            {active.map(([id, name]) => name + ' ' + Math.round(s.mix[id] * 100) + '%').join(' · ')}
+          </span>
+        </summary>
+        <MixerControls s={s} availableOnly />
+      </details>
+      {active.every(([id]) => !s.mix[id]) && <p role="alert">모든 트랙이 음소거되어 무음으로 저장됩니다.</p>}
+      <div role="group" aria-label="다운로드 형식">
+        {(
+          [
+            ['audio', '오디오', 'WAV'],
+            ['normal', '일반 모드 영상', '960 × 540'],
+            ['expert', '전문가 모드 영상', '960 × 540'],
+            ['combined', '일반 + 전문가 통합 영상', '960 × 1080'],
+          ] as const
+        ).map(([id, label, format]) => (
+          <label key={id}>
+            <input
+              type="checkbox"
+              checked={choices.includes(id)}
+              aria-label={label}
+              onChange={(e) =>
+                setChoices(e.target.checked ? [...choices, id] : choices.filter((i) => i !== id))
+              }
+            />
+            <span>{label}</span>
+            <small>{format}</small>
+          </label>
+        ))}
+      </div>
+      <button className="primary full" disabled={!choices.length} onClick={download}>
+        <Download />
+        {choices.length ? choices.length + '개 다운로드' : '형식을 선택하세요'}
+        {choices.length > 1 && ' · ZIP'}
+      </button>
+    </section>
+  )
+}
 function Export({ s }: { s: Studio }) {
   const audio = (id: 'mix' | 'guide' | 'student' | 'backing') =>
     saveFile(s.song.name + '-' + id + '.wav', s.audioFile(id), 'audio/wav').catch(s.error)
@@ -964,7 +1037,8 @@ function Export({ s }: { s: Studio }) {
   }
   return (
     <>
-      <h3>오디오</h3>
+      {!!s.song.student?.samples.length && <TakeExport s={s} />}
+      <h3>트랙별 WAV</h3>
       <p>44.1 kHz · 16비트 모노 WAV로 저장합니다.{s.demo && ' 현재 보컬은 합성 예시입니다.'}</p>
       {(
         [

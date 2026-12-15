@@ -29,6 +29,7 @@ import { LiveAnalysis } from './audio/live.ts'
 import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { watchAudioPorts } from './audio/routes.ts'
 import { mix, wave } from './audio/mix.ts'
+import { recordMovies } from './charts/recording.ts'
 import { readSong, removeSong, saveSong, songDuration, type Original, type SongInfo } from './library.ts'
 import { list, read, putAsset, persist, annotate, remove, type Note, type Summary } from './history.ts'
 
@@ -359,12 +360,13 @@ export class Studio {
     if (!advance) this.stop()
     const controller = (this.abort = new AbortController())
     this.stage = { stage, progress: 0 }
-    // Keep the import form mounted while busy so a retry retains both inputs.
-    if (this.modal === 'import') this.emit()
+    // Keep file inputs and export choices on retry or cancellation.
+    const form = this.modal === 'import' || this.modal === 'export'
+    if (form) this.emit()
     else this.open(null)
     try {
       await job(controller.signal)
-      if (this.modal === 'import' && !controller.signal.aborted) this.open(null)
+      if (form && !controller.signal.aborted) this.open(null)
     } catch (e) {
       if (!controller.signal.aborted) {
         controller.abort()
@@ -901,6 +903,7 @@ export class Studio {
                   : 0)
           : 0,
       )
+      if (mode === 'record' && !this.coach.run?.check) recordMovies(this)
       void this.lock()
       this.tick()
     } catch (e) {
@@ -1224,7 +1227,6 @@ export class Studio {
         this.notify('녹음된 소리가 너무 짧습니다.')
       } else if (recording) {
         this.time = tr.start
-        this.mix.guide = 0
         saved = this.save()
       }
     }

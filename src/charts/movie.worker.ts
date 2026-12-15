@@ -1,0 +1,63 @@
+import { fps, width, height, moviePainter, type Block, type Layout, type Packet } from './movie.ts'
+
+function stream(layout: Layout) {
+  const paint = moviePainter(layout)
+  const packets: Packet[] = []
+  let failure: Error | undefined
+  const encoder = new VideoEncoder({
+    output(chunk) {
+      const data = new Uint8Array(chunk.byteLength)
+      chunk.copyTo(data)
+      packets.push({ data, type: chunk.type, timestamp: chunk.timestamp, duration: chunk.duration! })
+    },
+    error(error) {
+      failure = error
+    },
+  })
+  encoder.configure({
+    codec: 'vp8',
+    width,
+    height: height(layout),
+    framerate: fps,
+    bitrate: layout === 'combined' ? 3200000 : 1800000,
+    latencyMode: 'quality',
+  })
+  return async ({ first, end, duration, sources, settings, recording }: Block) => {
+    for (let i = first; i < end; i++) {
+      // Pace both streams while the microphone and pitch models are active.
+      // Once stopped, catch up without delaying the transport.
+      if (recording && i > first) await new Promise((resolve) => setTimeout(resolve, 500 / fps))
+      const timestamp = Math.round((i * 1e6) / fps)
+      const frame = new VideoFrame(paint(sources, settings, i / fps), {
+        timestamp,
+        duration: Math.round(Math.min((i + 1) / fps, duration) * 1e6) - timestamp,
+      })
+      try {
+        encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 })
+      } finally {
+        frame.close()
+      }
+    }
+    await encoder.flush()
+    if (failure) throw failure
+    if (packets.length !== end - first) throw Error('누락된 영상 프레임')
+    const frames = packets.splice(0)
+    self.postMessage({ layout, frames }, { transfer: frames.map((p) => p.data.buffer) })
+  }
+}
+
+// The main thread sends another block only after both encoders have drained.
+const streams = new Map<Layout, ReturnType<typeof stream>>()
+self.onmessage = async ({ data }: MessageEvent<Block>) => {
+  try {
+    await Promise.all(
+      data.layouts.map((layout) => {
+        if (!streams.has(layout)) streams.set(layout, stream(layout))
+        return streams.get(layout)!(data)
+      }),
+    )
+    self.postMessage({ ready: true })
+  } catch (e) {
+    self.postMessage({ error: String(e) })
+  }
+}

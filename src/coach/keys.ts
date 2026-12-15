@@ -16,17 +16,7 @@ import {
 import { freq, noteName } from '../audio/core.ts'
 
 export const keyNames = ['영문 ♯', '영문 ♭', '계이름 ♯', '계이름 ♭'] as const
-export function keyLabel(n: number, style = 0) {
-  if (!Number.isFinite(n) || n < 0) return '—'
-  n = Math.round(n)
-  if (!style) return noteName(n)
-  const names = style > 1 ? ['도', '레', '미', '파', '솔', '라', '시'] : ['C', 'D', 'E', 'F', 'G', 'A', 'B']
-  const white = [0, 2, 4, 5, 7, 9, 11],
-    i = white.indexOf(n % 12),
-    flat = style % 2
-  const pos = i < 0 ? white.indexOf((n % 12) + (flat ? 1 : -1)) : i
-  return names[pos] + (i < 0 ? (flat ? '♭' : '♯') : '') + (Math.floor(n / 12) - 1)
-}
+export { keyLabel } from '../audio/core.ts'
 let whites = 0
 export const keys = Array.from({ length: 88 }, (_, i) => {
   const n = i + 21,

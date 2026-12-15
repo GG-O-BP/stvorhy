@@ -723,3 +723,93 @@ dialog[data-menu='import'] .dialog-body > .import-order {
     padding-block: 9px;
   }
 }
+
+.take-export details {
+  margin: 8px 0 14px;
+}
+.take-export summary {
+  cursor: pointer;
+  padding: 9px 0;
+  color: #385c4c;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
+}
+.take-export summary span:first-child {
+  margin-right: 12px;
+  font-weight: 750;
+}
+.take-export summary span:last-child {
+  word-spacing: 1px;
+  display: inline-block;
+}
+.take-export details label {
+  display: block;
+  margin: 10px 0 18px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.take-export p[role='alert'] {
+  padding: 0 0 12px;
+  color: #962d21;
+}
+.take-export [role='group'] {
+  border-top: 1px solid #b1bfba;
+}
+.take-export [role='group'] label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  border-bottom: 1px solid #cdd6cf;
+}
+.take-export [role='group'] label:is(:hover, :focus-within) {
+  background: #e7ece6;
+}
+.take-export [role='group'] input {
+  width: 24px;
+  height: 24px;
+  accent-color: #1e4936;
+}
+.dialog-body .take-export [role='group'] label small {
+  margin: 0 0 0 auto;
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dialog-body .take-export button.primary {
+  margin-top: 16px;
+  border-radius: 0;
+}
+@media (max-width: 360px) {
+  .take-export [role='group'] label {
+    font-size: 14px;
+    gap: 8px;
+  }
+}
+
+@media (min-width: 620px) and (max-height: 510px) {
+  dialog[data-menu='export'] .dialog-body {
+    padding-block-start: 12px;
+  }
+  .take-export details {
+    margin: 0 0 4px;
+  }
+  .take-export [role='group'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  .take-export [role='group'] label {
+    gap: 7px;
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .dialog-body .take-export button.primary {
+    min-height: 44px;
+    margin-top: 12px;
+  }
+}
