@@ -26,7 +26,7 @@ export function LyricLanguagePicker({
         {language === 'ko'
           ? '한국어 가사를 받아씁니다.'
           : language === 'ja'
-            ? '일본어 발음을 한글로 적습니다. (ありがとう → 아리가토)'
+            ? 'RomajiASR로 일본어 발음을 한글로 적고 ZIPA로 시작 시각을 맞춥니다.'
             : '영어나 여러 언어가 섞인 곡의 발음을 한글로 적습니다. (love → 러브)'}{' '}
         기기에서 추정한 발음과 시점은 나중에 수정할 수 있습니다.
       </p>

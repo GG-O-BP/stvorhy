@@ -643,3 +643,83 @@ progress:indeterminate {
     padding: 18px;
   }
 }
+
+.import-layout {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.import-layout .dialog-body {
+  flex: 0 1 auto;
+  padding-bottom: 14px;
+}
+.import-action {
+  padding: 8px calc(28px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) 28px;
+}
+.import-action button {
+  width: 100%;
+  min-height: 50px;
+}
+@media (max-width: 640px) {
+  .import-action {
+    padding: 6px 18px calc(16px + env(safe-area-inset-bottom));
+  }
+}
+.import-order > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.import-order strong {
+  color: #165c47;
+  border-bottom: 2px solid currentColor;
+  padding-block: 4px;
+}
+.import-order svg {
+  width: 16px;
+  height: 16px;
+  color: #516c62;
+}
+.dialog-body .import-order p {
+  margin: 6px 0 0;
+}
+.audio-picker .file {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  text-align: start;
+  gap: 3px 12px;
+  padding: 14px;
+  color: #235444;
+}
+.audio-picker .file > svg {
+  grid-row: 1 / 3;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+.audio-picker .file strong {
+  grid-column: 2;
+}
+.audio-picker .file:has(button) {
+  grid-template-columns: 28px minmax(0, 1fr) 40px;
+}
+.audio-picker .file:has(button) > svg {
+  grid-row: 1;
+}
+.audio-picker .file button {
+  grid-column: 3;
+  grid-row: 1;
+}
+dialog[data-menu='import'] .dialog-body > .import-order {
+  margin-top: 10px;
+}
+@media (max-height: 740px) {
+  dialog[data-menu='import'] .dialog-body > * + * {
+    margin-top: 10px;
+  }
+  .audio-picker .file {
+    padding-block: 9px;
+  }
+}

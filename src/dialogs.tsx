@@ -30,7 +30,17 @@ import {
 } from 'lucide-react'
 import { type Studio, type Modal } from './studio'
 import { drills, exercise } from './audio/exercises.ts'
-import { noteName, clamp, seconds, fullLabel, at, youtubeId, type LyricLanguage } from './audio/core.ts'
+import {
+  noteName,
+  clamp,
+  seconds,
+  fullLabel,
+  at,
+  youtubeId,
+  guideMethods,
+  type ImportMode,
+  type LyricLanguage,
+} from './audio/core.ts'
 import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
@@ -162,76 +172,98 @@ function AudioPicker({
 function Import({ s }: { s: Studio }) {
   const song = useAudioInput()
   const bed = useAudioInput()
-  const [mode, change] = useState<'split' | 'solo' | 'student' | 'bed'>('split')
+  const [mode, change] = useState<ImportMode>('split')
   const [dual, setDual] = useState(false)
-  const [combine, ensemble] = useState(false)
   const [lyrics, showLyrics] = useState(false)
   const [language, select] = useState<LyricLanguage>('ja')
-  const canAddBed = mode === 'solo' || mode === 'split'
+  const canAddBed = mode !== 'student' && mode !== 'bed'
   const withBed = canAddBed && dual
   return (
     <>
-      <AudioPicker input={song} />
-      <label>
-        분석 방식
-        <select value={mode} onChange={(e) => change(e.target.value as typeof mode)}>
-          <option value="split">원곡에서 보컬과 반주 분리</option>
-          <option value="solo">보컬 단독 파일로 분석</option>
-          {s.song.guide && <option value="student">수강생 파일로 추가해 현재 가이드와 비교</option>}
-          <option value="bed">반주만 불러오기 · 현재 반주 교체</option>
-        </select>
-      </label>
-      {mode === 'split' && (
-        <p>
-          원곡에서 {combine ? 'Mamba B와 MF-TFA B' : 'MF-TFA B'}로 음정을 먼저 찾고 SC-Former로 보컬과 반주를
-          분리합니다. 기기에 따라 곡 길이보다 오래 걸릴 수 있으며 악기와 코러스가 남을 수 있습니다.
-        </p>
-      )}
-      {mode === 'solo' && (
-        <p>분리된 보컬에서 {combine ? 'Mamba B와 MF-TFA B' : 'SwiftF0와 배음 분석'}로 음정을 분석합니다.</p>
-      )}
-      {canAddBed && (
-        <>
-          <label className="check">
-            <input type="checkbox" checked={combine} onChange={(e) => ensemble(e.target.checked)} />두 모델
-            결합 · Mamba B + MF-TFA B
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={dual} onChange={(e) => setDual(e.target.checked)} />
-            별도 반주 파일 사용
-          </label>
-          {dual && <AudioPicker input={bed} backing />}
-          <label className="check">
-            <input type="checkbox" checked={lyrics} onChange={(e) => showLyrics(e.target.checked)} />
-            가이드에 한글 발음 표시
-          </label>
-          {lyrics && <LyricLanguagePicker language={language} select={select} />}
-        </>
-      )}
-      {mode !== 'student' && <small>가이드·반주·한글 발음은 이 기기의 곡 보관함에 자동 저장됩니다.</small>}
-      {(song.youtube || (withBed && bed.youtube)) && (
-        <p>
-          이용 권한이 있는 공개 영상만 사용하세요. 주소는 YouTube에 전달되며 로그인·지역 제한에 따라 접근이
-          어려울 수 있습니다.
-        </p>
-      )}
-      <button
-        className="primary full"
-        disabled={!song.source || (withBed && !bed.source)}
-        onClick={() =>
-          song.source &&
-          s.load(
-            song.source,
-            mode,
-            withBed ? bed.source : undefined,
-            canAddBed && lyrics ? language : undefined,
-            combine,
-          )
-        }
-      >
-        불러오기
-        <ArrowRight />
-      </button>
+      <div className="dialog-body">
+        <AudioPicker input={song} />
+        <label>
+          피치 검출 방식
+          <select value={mode} onChange={(e) => change(e.target.value as ImportMode)}>
+            <optgroup label="가이드 음정 분석">
+              {Object.entries(guideMethods).map(([key, text]) => (
+                <option value={key} key={key}>
+                  {text}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="현재 곡에 추가">
+              {s.song.guide && <option value="student">수강생 음성 · 현재 가이드와 비교</option>}
+              <option value="bed">반주만 불러오기 · 현재 반주 교체</option>
+            </optgroup>
+          </select>
+        </label>
+        {canAddBed && (
+          <>
+            <div className="import-order" aria-live="polite">
+              <div>
+                <span>{mode === 'solo' ? '무반주 원본' : '원곡'}</span>
+                <ArrowRight aria-hidden="true" />
+                {mode === 'rmvpe' && (
+                  <>
+                    <span>보컬 분리</span>
+                    <ArrowRight aria-hidden="true" />
+                  </>
+                )}
+                <strong>피치 검출</strong>
+                {mode === 'split' && (
+                  <>
+                    <ArrowRight aria-hidden="true" />
+                    <span>보컬 분리</span>
+                  </>
+                )}
+              </div>
+              <p>
+                {mode === 'solo'
+                  ? '반주가 없는 녹음에 적합합니다. 원본을 그대로 가이드로 쓰고 반주를 만들지 않습니다.'
+                  : mode === 'rmvpe'
+                    ? 'SC-Former로 분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.'
+                    : '두 모델로 원곡에서 음정을 찾은 뒤 SC-Former로 보컬과 반주를 나눕니다.'}
+              </p>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={dual} onChange={(e) => setDual(e.target.checked)} />
+              별도 반주 파일 사용
+            </label>
+            {dual && <AudioPicker input={bed} backing />}
+            <label className="check">
+              <input type="checkbox" checked={lyrics} onChange={(e) => showLyrics(e.target.checked)} />
+              가이드에 한글 발음 표시
+            </label>
+            {lyrics && <LyricLanguagePicker language={language} select={select} />}
+          </>
+        )}
+        {mode !== 'student' && <small>가이드·반주·한글 발음은 이 기기의 곡 보관함에 자동 저장됩니다.</small>}
+        {(song.youtube || (withBed && bed.youtube)) && (
+          <p>
+            이용 권한이 있는 공개 영상만 사용하세요. 주소는 YouTube에 전달되며 로그인·지역 제한에 따라 접근이
+            어려울 수 있습니다.
+          </p>
+        )}
+      </div>
+      <div className="import-action">
+        <button
+          className="primary"
+          disabled={!song.source || (withBed && !bed.source)}
+          onClick={() =>
+            song.source &&
+            s.load(
+              song.source,
+              mode,
+              withBed ? bed.source : undefined,
+              canAddBed && lyrics ? language : undefined,
+            )
+          }
+        >
+          불러오기
+          <ArrowRight />
+        </button>
+      </div>
     </>
   )
 }
@@ -1087,7 +1119,7 @@ export function Dialog({ s }: { s: Studio }) {
             {s.toast}
           </div>
         )}
-        <div className="dialog-body" ref={body}>
+        <div className={s.modal === 'import' ? 'import-layout' : 'dialog-body'} ref={body}>
           {View && <View s={s} />}
         </div>
       </div>

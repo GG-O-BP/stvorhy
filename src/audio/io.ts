@@ -1,5 +1,5 @@
 import { Channel, isTauri, invoke } from '@tauri-apps/api/core'
-import { SR, type Frame, type GuidePitch, type Cue, type LyricLanguage } from './core.ts'
+import { SR, type Frame, type GuidePitch, type GuideMethod, type Cue, type LyricLanguage } from './core.ts'
 
 export type AudioSource = File | { videoId: string }
 
@@ -68,13 +68,12 @@ export type Status = {
 export function analyze(
   left: Float32Array,
   right: Float32Array | undefined,
-  mode: 'split' | 'solo' | 'student' | { tempo: number; key: number; bed?: Float32Array; pitch?: GuidePitch },
+  mode: GuideMethod | 'student' | { tempo: number; key: number; bed?: Float32Array; pitch?: GuidePitch },
   gate: number,
   signal: AbortSignal,
   progress: (s: Status) => void,
   warn: (msg: string) => void,
   quick = false,
-  combine = true,
 ) {
   return runWorker<{ guide: Float32Array; backing?: Float32Array; frames: Frame[]; pitch?: GuidePitch }>(
     new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
@@ -82,7 +81,7 @@ export function analyze(
     progress,
     (worker) =>
       worker.postMessage(
-        { left, right, gate, quick, combine, ...(typeof mode === 'string' ? { mode } : mode) },
+        { left, right, gate, quick, ...(typeof mode === 'string' ? { mode } : mode) },
         right ? [left.buffer, right.buffer] : [left.buffer],
       ),
     warn,
@@ -109,20 +108,36 @@ export async function recognizeLyrics(
   progress: (s: Status) => void,
 ) {
   const duration = guide.length / SR
-  const { cues } = await runWorker<{ cues: Cue[] }>(
-    new Worker(new URL('./lyrics.worker.ts', import.meta.url), { type: 'module' }),
-    signal,
-    progress,
-    (worker, start) => {
-      progress({ stage: '가이드 한글 발음 분석', progress: start / duration })
-      const end = Math.min(start + 12, duration)
-      const first = (start - 1) * SR,
-        last = Math.round((end + 1) * SR)
-      const samples = new Float32Array(last - first)
-      samples.set(guide.subarray(Math.max(0, first), last), Math.max(0, -first))
-      worker.postMessage({ samples, start, end, duration, language }, [samples.buffer])
-    },
-  )
+  // Terminate the ZIPA worker (and its WASM heap) before loading HuBERT.
+  // Only compact per-block phone events cross the boundary between passes.
+  function pass<T>(anchors?: Cue[][]) {
+    return runWorker<T>(
+      new Worker(new URL('./lyrics.worker.ts', import.meta.url), { type: 'module' }),
+      signal,
+      progress,
+      (worker, start) => {
+        const ratio = start / duration
+        progress(
+          language !== 'ja'
+            ? { stage: '가이드 한글 발음 분석', progress: ratio }
+            : anchors
+              ? { stage: 'RomajiASR · 한글 발음과 시작 시각 맞추기', progress: 0.4 + 0.6 * ratio }
+              : { stage: 'ZIPA · 일본어 소리의 시작 시각 찾기', progress: 0.4 * ratio },
+        )
+        const end = Math.min(start + 12, duration)
+        const first = (start - 1) * SR,
+          last = Math.round((end + 1) * SR)
+        const samples = new Float32Array(last - first)
+        samples.set(guide.subarray(Math.max(0, first), last), Math.max(0, -first))
+        worker.postMessage({ samples, start, end, duration, language, anchors: anchors?.[start / 12] }, [
+          samples.buffer,
+        ])
+      },
+    )
+  }
+  const first = language === 'ja' ? await pass<{ blocks: Cue[][] }>() : undefined
+  signal.throwIfAborted()
+  const { cues } = await pass<{ cues: Cue[] }>(first?.blocks)
   if (!cues.length) throw Error('가이드에서 발음을 찾지 못했습니다. 발음 설정에서 직접 입력할 수 있어요.')
   return { language, cues }
 }

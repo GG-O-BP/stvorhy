@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useMemo } from 'react'
 import { AudioLines, SlidersHorizontal, ScanLine, Headphones, X, BookMarked, Trash2 } from 'lucide-react'
 import { type Studio } from './studio'
 import {
+  guideMethods,
   type Frame,
   type Track,
   SR,
@@ -306,6 +307,7 @@ const pc = (x?: number) => (x == null ? '—' : Math.round(x * 100) + '%')
 function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
   const ai = f?.ai
   const recent = s.liveOn && name === '수강생'
+  const guidePitch = name === '가이드' ? s.song.guide?.pitch : undefined
   const neural =
     recent && f
       ? s.song.student?.frames
@@ -318,14 +320,17 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
       <h3>
         {name} <b>{fullLabel(f, s.shown)}</b>
       </h3>
+      {guidePitch?.method && <small>{guideMethods[guidePitch.method]}</small>}
       <p>{describe(f, s.shown)}</p>
       {(
         [
           [
-            name === '가이드' && s.song.guide?.pitch
-              ? s.song.guide.pitch.frameRate
-                ? '가이드 음정 신뢰도'
-                : '원곡 보컬 검출 점수'
+            guidePitch
+              ? guidePitch.method === 'rmvpe'
+                ? '피치 검출 점수'
+                : guidePitch.method === 'split' || !guidePitch.frameRate
+                  ? '원곡 보컬 검출 점수'
+                  : '가이드 음정 신뢰도'
               : recent
                 ? '최근 SwiftF0 신뢰도'
                 : 'SwiftF0 유성 신뢰도',

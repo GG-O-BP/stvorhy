@@ -1,4 +1,4 @@
-Stvorhy — open source and model acknowledgments (2026-12-14)
+Stvorhy — open source and model acknowledgments (2026-12-15)
 See MODELS.md, Cargo.lock, package-lock.json and the Android Gradle project in the accompanying source tree.
 License texts are in licenses/. The app runs the audio models locally. No contributor endorses this app.
 
@@ -14,6 +14,16 @@ SC-Former Small by Roman Solovyev (ZFTurbo, MIT), MUSDB18HQ + MoisesDB.
 Vocal-only FP16 ONNX export by diarizeapp, 128 frames, renamed sc-former.onnx.
 https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24
 https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx
+RMVPE by Dream-High (Apache-2.0), RVC weights (MIT), Scicom ONNX export.
+https://github.com/Dream-High/RMVPE
+https://huggingface.co/Scicom-intl/rmvpe-onnx/tree/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54
+Stvorhy quantized the network weights per channel for the WASM runtime.
+See licenses/rmvpe.txt and licenses/rmvpe-original.txt.
+RomajiASR v1.0.0 by Xiantaidu (Apache-2.0), singing phoneme CTC.
+https://github.com/Xiantaidu/RomajiASR/releases/tag/v1.0.0
+Stvorhy converted the ONNX graph to int8 weights and FP32 signals,
+exposed the CTC logits and converted the vocabulary to indexed text.
+See licenses/romajiasr.txt and licenses/romajiasr-notice.txt.
 ZIPA small CR-CTC 500k by AnySpeech (CC BY 4.0), unmodified int8 model and tokens.
 Jian Zhu, Farhan Samir, Eleanor Chodroff, David R. Mortensen
 https://aclanthology.org/2025.acl-long.961/

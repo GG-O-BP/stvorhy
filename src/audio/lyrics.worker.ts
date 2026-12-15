@@ -2,7 +2,8 @@ import { Tensor } from 'onnxruntime-web/wasm'
 import { SR, type Cue, type LyricLanguage } from './core.ts'
 import { sample16 } from './dsp.ts'
 import { filterBanks } from './fbank.ts'
-import { loadModel } from './models.ts'
+import { loadModel, predict } from './models.ts'
+import { JapaneseLine, peaks } from './japanese.ts'
 import { koreanCues, phoneticCues } from './hangul.ts'
 
 import { alignCues, type Diction } from './articulation.ts'
@@ -34,16 +35,19 @@ async function phoneRecognizer() {
   const model = await loadModel('zipa')
   return async (pcm: Float32Array) => {
     const { log_probs } = await model.run(features(pcm))
-    const scores = log_probs.data as Float32Array
-    const tokens: Cue[] = []
-    let last = 0
-    // CTC repeats separated by a blank are distinct sounds.
-    for (let i = 0; i < log_probs.dims[1]; i++) {
-      const id = best(scores.subarray(i * phones.length, (i + 1) * phones.length))
-      if (id > 3 && id !== last) tokens.push({ t: i * 0.02, text: phones[id] })
-      last = id
-    }
-    return tokens
+    return peaks(log_probs.data as Float32Array, phones)
+  }
+}
+async function moraRecognizer() {
+  const vocab = await vocabulary('romaji', 161)
+  const model = await loadModel('romaji')
+  const line = new JapaneseLine()
+  return async (pcm: Float32Array, anchors: Cue[], start: number, end: number) => {
+    // HuBERT's feature extractor has a 400-sample receptive field and 320-sample stride.
+    const frames = 1 + Math.floor((pcm.length - 400) / 320)
+    const logits = await predict(model, pcm, [1, pcm.length], [1, frames, vocab.length])
+    line.append(pcm, peaks(logits, vocab), anchors, start, end)
+    return line
   }
 }
 async function koreanRecognizer() {
@@ -78,8 +82,11 @@ async function koreanRecognizer() {
 let recognize: Awaited<ReturnType<typeof phoneRecognizer>>
 const tokens: Cue[] = []
 let zipa: Awaited<ReturnType<typeof loadModel>> | undefined, phones: string[] | undefined
+const blocks: Cue[][] = []
+let japanese: Awaited<ReturnType<typeof moraRecognizer>> | undefined
 const aligned: (Diction | null)[] = []
 type Block = {
+  anchors?: Cue[]
   align?: { cues: Cue[]; offset: number }
   samples: Float32Array
   language: LyricLanguage
@@ -109,6 +116,18 @@ self.onmessage = async ({ data }: MessageEvent<Block>) => {
       self.postMessage(end < duration ? { next: end } : { done: true, aligned })
       return
     }
+    if (language === 'ja') {
+      if (!data.anchors) {
+        recognize ??= await phoneRecognizer()
+        blocks.push(await recognize(pcm))
+        self.postMessage(end < duration ? { next: end } : { done: true, blocks })
+      } else {
+        japanese ??= await moraRecognizer()
+        const line = await japanese(pcm, data.anchors, start, end)
+        self.postMessage(end < duration ? { next: end } : { done: true, cues: line.cues(duration) })
+      }
+      return
+    }
     recognize ??= await (language === 'ko' ? koreanRecognizer() : phoneRecognizer())
     for (const token of await recognize(pcm)) {
       const t = start + (token.t - 1)
@@ -122,10 +141,20 @@ self.onmessage = async ({ data }: MessageEvent<Block>) => {
       self.postMessage({ next: end })
       return
     }
-    const cues = language === 'ko' ? koreanCues(tokens, duration) : phoneticCues(tokens, language === 'ja')
+    const cues = language === 'ko' ? koreanCues(tokens, duration) : phoneticCues(tokens, false)
     self.postMessage({ done: true, cues })
   } catch (e) {
     console.error(e)
-    self.postMessage({ error: '한글 발음 분석에 실패했습니다. 모델 파일과 기기 메모리를 확인하세요.' })
+    const stage =
+      data.language === 'ja'
+        ? data.anchors
+          ? 'RomajiASR'
+          : 'ZIPA'
+        : data.language === 'ko'
+          ? '한국어'
+          : 'ZIPA'
+    self.postMessage({
+      error: stage + ' 한글 발음 분석에 실패했습니다. 모델 파일과 기기 메모리를 확인하세요.',
+    })
   }
 }

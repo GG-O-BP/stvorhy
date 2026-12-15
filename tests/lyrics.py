@@ -21,6 +21,15 @@ with sync_playwright() as pw:
     )
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    loaded = []
+    page.context.on(
+        "request",
+        lambda request: (
+            loaded.append(Path(request.url).name)
+            if request.url.endswith(("/zipa.onnx", "/romaji.onnx"))
+            else None
+        ),
+    )
     page.add_init_script("""
         window.syllables = new Set()
         const original = CanvasRenderingContext2D.prototype.fillText
@@ -60,6 +69,7 @@ with sync_playwright() as pw:
         expect(page.locator(".overlay")).to_have_count(0, timeout=300000)
 
     load("solo")
+    assert loaded == ["zipa.onnx", "romaji.onnx"], loaded
     phrase = page.locator(".phrase")
     expect(phrase).to_have_text(re.compile("^[가-힣]+$"))
     first = phrase.text_content()[0]
@@ -119,13 +129,19 @@ with sync_playwright() as pw:
     button("레슨 기록").click()
     button("열기").click()
     expect(phrase).to_contain_text("연습")
+    button("전문가").click()
+    expect(page.locator(".evidence").first).to_contain_text("분리 없이 · SwiftF0")
+    button("일반").click()
     # A failed replacement must keep the edited cues and audio usable.
-    page.route("**/models/zipa.onnx", lambda route: route.abort())
-    button("발음 편집").click()
-    button("다시 분석").click()
-    button("기존 발음을 교체하고 분석").click()
-    expect(page.locator(".toast")).to_contain_text("발음 분석에 실패")
-    expect(phrase).to_contain_text("연습")
+    for model, label in [("romaji", "RomajiASR"), ("zipa", "ZIPA")]:
+        if model == "zipa":
+            page.unroute("**/models/romaji.onnx")
+        page.route("**/models/" + model + ".onnx", lambda route: route.abort())
+        button("발음 편집").click()
+        button("다시 분석").click()
+        button("기존 발음을 교체하고 분석").click()
+        expect(page.locator(".toast")).to_contain_text(label + " 한글 발음 분석에 실패")
+        expect(phrase).to_contain_text("연습")
     load("solo")
     expect(page.locator(".now strong")).to_have_text(source.stem)
     expect(button("한글 발음 추가")).to_be_visible()

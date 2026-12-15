@@ -42,9 +42,23 @@ export type Frame = {
   ai?: AI
   vibrato?: number
 }
-// Original guide timeline. Model predictions use 100 Hz. Exercises and
+export const guideMethods = {
+  split: '분리 전 · Mamba B + MF-TFA B',
+  rmvpe: '분리 후 · RMVPE',
+  solo: '분리 없이 · SwiftF0',
+} as const
+export type GuideMethod = keyof typeof guideMethods
+export type ImportMode = GuideMethod | 'student' | 'bed'
+
+// Original guide timeline. Melody and RMVPE use 100 Hz. SwiftF0 uses 62.5 Hz. Exercises and
 // older saved guides can instead supply a reference from their own frames.
-export type GuidePitch = { hz: Float32Array; confidence: Float32Array; solo: boolean; frameRate?: number }
+export type GuidePitch = {
+  hz: Float32Array
+  confidence: Float32Array
+  solo: boolean
+  frameRate?: number
+  method?: GuideMethod
+}
 export function pitchFromFrames(frames: Frame[], tempo = 1, key = 0): GuidePitch {
   const ratio = 2 ** (-key / 12)
   return {

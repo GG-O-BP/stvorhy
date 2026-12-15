@@ -45,13 +45,27 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 ## 불러온 가이드의 피치
 
-원곡 분리의 기본값은 [OhMyMelody의 MF-TFA B](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)입니다. 보컬 단독의 기본값은 SwiftF0와 파형·배음 보정으로, 마이크의 게이트 설정이 바뀌어도 −55 dBFS에서 분석합니다. 두 모델 결합을 선택하면 두 모드 모두 Mamba B와 MF-TFA B를 실행합니다. [공개 음정 비교](docs/open-source.md)에 선택 기준과 표본의 한계를 기록했습니다. 수강생 트랙, 마이크와 녹음 정밀 재분석에는 기존 SwiftF0 경로를 사용합니다. 아래 1~4단계는 원곡 분리와 두 모델 결합에 적용됩니다.
+**곡 불러오기**는 세 가지 검출 경로를 제공합니다. 새 가이드에 검출 방식과 음정·점수를 함께 저장합니다. 수강생 파일과 마이크, 녹음 재분석은 기존 SwiftF0 경로를 사용합니다. 비교 조건과 한계는 [가창 실험](docs/import-methods.md)에 있습니다.
+
+### 분리 전 · Mamba B + MF-TFA B
+
+기본값입니다. [OhMyMelody 모델 두 개](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)로 먼저 피치를 구합니다. 검출이 끝나면 SC-Former에 원래 좌우 채널을 전달합니다.
 
 1. 좌우 평균을 44.1 kHz에서 8 kHz로 저역 통과 필터링해 변환합니다. [CFP 전처리](https://github.com/Fan2me/OhMyMelody/blob/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/cfp.py)와 같은 768샘플 Blackman–Harris 창, 4,000점 DFT, 80샘플 홉을 사용합니다. 스펙트럼, 주파수 및 주기 특성을 최대 20.48초씩 채널별로 정규화합니다.
-2. 입력은 `[1, 3, 360, 128]`이며 출력은 361개 클래스의 확률입니다. 결합을 켜면 두 모델 출력을 시점별로 산술평균합니다. 0번이 가장 높으면 비워 둡니다. 그 외에는 최고점 좌우 두 칸까지 로그 주파수 축에서 가중평균합니다. 1번은 C1, 226번은 440 Hz이며 한 칸은 20센트입니다. 검출 점수는 1에서 0번 확률을 뺀 값입니다.
-3. 10 ms 간격의 원곡 음정과 검출 점수를 저장하고 16 ms 그래프 시점에 가장 가까운 값을 표시합니다. 분리 모드에서는 분리된 신호의 레벨이나 피치로 덮어쓰지 않습니다. 보컬 단독에서는 주기성이 0.99를 초과하는 깨끗한 단일음에 한해 모델이 비웠거나 35센트 이내로 일치하면 파형 추정치를 유지합니다.
-4. 배속과 키를 바꾸면 최초 검출한 음정과 점수를 재사용합니다. 원곡의 `재생 시각 × 배속` 지점을 읽어 주파수에 `2^(반음 수/12)`를 곱합니다. 변환된 소리에서 음량과 음색을 다시 구합니다.
-5. 기본 보컬 단독과 내장 트레이닝, 원곡 피치가 없는 이전 자료는 16 ms 간격의 음정 그래프를 사용합니다. 레슨 기록은 녹음 당시의 오디오와 그래프를 함께 보관합니다.
+2. 입력은 `[1, 3, 360, 128]`이며 출력은 361개 클래스의 확률입니다. 두 모델 출력을 시점별로 산술평균합니다. 0번이 가장 높으면 비워 둡니다. 그 외에는 최고점 좌우 두 칸까지 로그 주파수 축에서 가중평균합니다. 1번은 C1, 226번은 440 Hz이며 한 칸은 20센트입니다. 검출 점수는 1에서 0번 확률을 뺀 값입니다.
+3. 10 ms 간격의 음정을 보관하며 분리된 신호의 레벨이나 피치로 덮어쓰지 않습니다.
+
+### 분리 후 · RMVPE
+
+SC-Former가 분리한 가이드만 16 kHz 모노로 바꾸고 [RMVPE](https://github.com/Dream-High/RMVPE)의 내장 스펙트럼 변환을 사용합니다. 6.4초마다 양끝에 최대 0.96초의 문맥을 붙입니다. 합성곱의 32프레임 격자를 맞춰 중앙 구간만 취하고 마지막 부분도 보존합니다. 10 ms마다 360칸 중 최고 점수가 0.5를 넘으면 최고점 좌우 네 칸까지 가중평균한 칸 번호를 구합니다. 0번은 10 Hz 기준 1997.3794센트이고 한 칸은 20센트입니다. 점수는 해당 프레임의 최댓값입니다.
+
+### 분리 없이 · SwiftF0
+
+보컬과 반주를 분리하지 않습니다. 원본의 좌우 평균에 SwiftF0와 파형·배음 보정을 적용합니다. 마이크의 게이트 설정과 독립적으로 −55 dBFS에서 분석하며 16 ms 간격으로 저장합니다.
+
+### 보관함과 키·배속 변경
+
+원본의 `재생 시각 × 배속`에 가장 가까운 피치를 읽고 주파수에 `2^(반음 수/12)`를 곱합니다. 그래프는 16 ms 간격입니다. 음량과 음색은 변환된 소리에서 다시 구합니다. 보컬 단독의 깨끗한 단일음은 주기성이 0.99를 넘고 원본 검출이 비었거나 35센트 이내로 일치하면 파형 추정치를 유지할 수 있습니다. 원본 피치가 없는 이전 곡과 내장 연습은 기존 그래프를 재사용합니다. 레슨 기록은 녹음 당시의 오디오와 그래프를 함께 보관합니다.
 
 ## 추가 분석
 
@@ -75,11 +89,12 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 ## 가이드 한글 발음
 
-보컬 단독 또는 분리된 가이드만 16 kHz로 변환해 25 ms 창, 10 ms 간격의 80차원 로그 멜 특성을 계산합니다. 별도 워커가 12초씩 양끝 1초의 문맥을 포함해 처리하고 중앙 구간의 시각을 원래 곡 기준으로 모읍니다. 재생 속도를 바꾸면 기존 발음 시각에도 같은 배율을 적용합니다.
+원본 단독 보컬 또는 분리된 가이드를 16 kHz로 변환합니다. ZIPA와 한국어 모델에는 25 ms 창, 10 ms 간격의 80차원 로그 멜 특성을 전달합니다. 별도 워커가 12초씩 양끝 1초의 문맥을 포함해 처리하고 중앙 구간의 시각을 원래 곡 기준으로 모읍니다. 재생 속도를 바꾸면 기존 발음 시각에도 같은 배율을 적용합니다.
 
-- 일본어와 다국어는 [ZIPA small CR-CTC](https://huggingface.co/anyspeech/zipa-small-crctc-500k)의 20 ms 간격 소릿값을 CTC로 해석하고, 인접한 자음·모음과 반모음을 한글 음절로 조립합니다. 일본어 설정은 촉음·장음·무성화된 모음과 비음에 별도 규칙을 적용합니다. 언어를 자동 판별하거나 뜻을 번역하는 기능은 없습니다.
+- 일본어의 발음은 [RomajiASR v1.0.0](https://github.com/Xiantaidu/RomajiASR/releases/tag/v1.0.0)의 16 kHz PCM 입력과 161개 기호의 CTC 출력으로 구합니다. [ZIPA small CR-CTC](https://huggingface.co/anyspeech/zipa-small-crctc-500k)로 음소의 시작 시각 후보를 먼저 모으고 워커를 종료한 뒤 RomajiASR를 실행합니다. 두 출력은 20 ms 간격입니다. [한글 조립과 시간 정렬](src/audio/japanese.ts)은 음소 종류, 시간 차이와 순서를 고려해 각 후보를 한 번씩만 사용합니다. 두 시각을 각각 보정한 뒤 RomajiASR 75%, ZIPA 25%로 결합합니다. 대응하는 음소가 없으면 보정한 RomajiASR 시각을 사용합니다. 일본어 촉음과 비음은 앞 음절의 받침으로 조립하고 짧은 휴지 뒤의 반복음은 따로 둡니다.
+- 다국어는 ZIPA의 소릿값을 CTC로 해석하고 인접한 자음·모음과 반모음을 한글로 조립합니다. 언어를 자동 판별하거나 뜻을 번역하는 기능은 없습니다.
 - 한국어는 [한국어 Zipformer](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24)의 40 ms 간격 인코더 결과를 순차적으로 디코딩합니다. 한 조각에 들어 있는 한글은 다음 조각까지의 시간에 나눠 배치하며 음절 간격의 상한은 220 ms입니다.
-- 두 모델은 노래에서 틀리거나 음절 경계를 놓칠 수 있습니다. 가이드에 남은 악기음, 화음, 발음 변화와 고음에서는 직접 수정이 필요할 수 있습니다. 분석을 켜면 해당 언어의 모델만 메모리에 불러옵니다.
+- 각 모델은 노래에서 틀리거나 음절 경계를 놓칠 수 있습니다. 가이드에 남은 악기음, 화음, 발음 변화와 고음에서는 직접 수정이 필요할 수 있습니다. 분석을 켜면 해당 언어의 모델만 메모리에 불러옵니다.
 
 ## 측정 결과와 한계
 
@@ -126,6 +141,9 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 5. [ZIPA 배포본](https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/dfe87c97662606fa6db90ad06f627d4363314744)의 model.int8.onnx와 tokens.txt를 public/models/zipa.onnx와 zipa.txt로 복사합니다.
 6. [한국어 Zipformer 배포본](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4)의 encoder, decoder, joiner로 시작하는 *-epoch-99-avg-1.int8.onnx 세 파일과 tokens.txt를 public/models의 ko-encoder.onnx, ko-decoder.onnx, ko-joiner.onnx와 ko.txt로 복사합니다.
 7. [OhMyMelody](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)의 mamba_b.onnx와 mftfa_b.onnx를 public/models에 같은 이름으로 복사합니다.
-8. [SC-Former 보컬 출력 모델](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx)을 public/models/sc-former.onnx로 복사합니다. 프로젝트 루트에서 `sha256sum -c MODELS.sha256`으로 모든 파일을 확인합니다.
+8. [SC-Former 보컬 출력 모델](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx)을 public/models/sc-former.onnx로 복사합니다.
+9. 원본 폴더에 [RMVPE ONNX](https://huggingface.co/Scicom-intl/rmvpe-onnx/resolve/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54/rmvpe.onnx)를 `rmvpe.onnx`로, [RomajiASR ONNX](https://github.com/Xiantaidu/RomajiASR/releases/download/v1.0.0/model_onnx.zip)를 `model_onnx.zip`으로 둡니다. 프로젝트 루트에서 Python 3.13, NumPy 2.5.5, ONNX 1.23.2로 `python tools/convert-import.py 원본폴더`를 실행합니다. 원본 해시를 확인한 뒤 큰 가중치에 채널별 INT8 양자화를 적용합니다. RomajiASR는 행렬 곱에 동적 양자화를 쓰고 최종 ArgMax 앞의 값을 반환합니다. 어휘표도 기호 번호순으로 저장합니다. 다른 폴더에서 비교하려면 `--dest 경로`를 추가합니다.
+
+프로젝트 루트에서 `sha256sum -c MODELS.sha256`으로 동봉된 파일을 확인합니다.
 
 소스와 라이선스 파일을 보존하세요. 외부 재배포 전에는 GPL 등 각 구성요소의 소스 제공 조건과 음원 이용 조건을 검토하세요.

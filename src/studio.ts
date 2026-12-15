@@ -10,6 +10,7 @@ import {
   type Track,
   type Example,
   type LyricLanguage,
+  type ImportMode,
 } from './audio/core.ts'
 import { exercise } from './audio/exercises.ts'
 import {
@@ -379,13 +380,7 @@ export class Studio {
     this.stage = status
     this.emit()
   }
-  async load(
-    source: AudioSource,
-    mode: 'split' | 'solo' | 'student' | 'bed',
-    bed?: AudioSource,
-    language?: LyricLanguage,
-    combine = false,
-  ) {
+  async load(source: AudioSource, mode: ImportMode, bed?: AudioSource, language?: LyricLanguage) {
     const file = source instanceof File ? source : undefined
     await this.task(
       async (signal) => {
@@ -448,8 +443,6 @@ export class Studio {
           signal,
           this.progress,
           this.notify,
-          false,
-          combine,
         )
         const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
         if (mode === 'student') {
@@ -488,7 +481,7 @@ export class Studio {
           guide: track,
           lyrics,
           backing,
-          separated: mode === 'split' && !bed,
+          separated: (mode === 'split' || mode === 'rmvpe') && !bed,
           bedName: bed ? backingName(bed) : backing ? '분리한 반주' : undefined,
         })
         if (backing) {
@@ -1447,7 +1440,9 @@ export class Studio {
       }
       // Lesson history holds the audio as heard while recording, without
       // the library's original PCM. Use its matching contour for later edits.
-      if (song.guide?.pitch) song.guide.pitch = pitchFromFrames(song.guide.frames)
+      if (song.guide?.pitch) {
+        song.guide.pitch = { ...pitchFromFrames(song.guide.frames), method: song.guide.pitch.method }
+      }
       this.reset(song)
       this.baseKey = summary.conditions?.key ?? 0
       this.baseTempo = summary.conditions?.tempo ?? 1

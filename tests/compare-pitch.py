@@ -27,6 +27,7 @@ with sync_playwright() as pw:
         os.getenv("STVORHY_URL", "http://127.0.0.1:1420").rstrip("/")
         + "/benchmark-host"
     )
+    measure_separation = "--rmvpe" in sys.argv[2:]
     analyze = Path(__file__).with_suffix(".js").read_text().lstrip(";")
     previous = os.getenv("STVORHY_PREVIOUS")
     data = (
@@ -44,13 +45,13 @@ with sync_playwright() as pw:
     for path in sorted(folder.glob("*.pv")):
         if path.stem in completed or not path.with_suffix(".wav").is_file():
             continue
-        result = p.evaluate(analyze, path.stem)
+        result = p.evaluate(analyze, [path.stem, measure_separation])
         data.append(result)
         print(json.dumps(result), flush=True)
     if not data:
         raise ValueError("No annotated MIR-1K pairs found")
     total = {}
-    for mode in ["solo", "mix"]:
+    for mode in ["separated"] if measure_separation else ["solo", "mix"]:
         total[mode] = {}
         for algo in data[0][mode]:
             counts = {

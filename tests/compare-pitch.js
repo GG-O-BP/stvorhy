@@ -1,15 +1,10 @@
-;async (name) => {
+;async ([name, postSplit]) => {
   const { decode } = await import('/src/audio/io.ts')
   const { midi, SR, step } = await import('/src/audio/core.ts')
   const { frame, sample16, PitchState, refine } = await import('/src/audio/dsp.ts')
   const { loadModel, predict, swift } = await import('/src/audio/models.ts')
   const { bands, features, framesPerBlock, hop, melodySamples } = await import('/src/audio/cfp.ts')
   const { decodeMelody } = await import('/src/audio/melody.ts')
-  const [f0, mamba, mftfa] = await (window.pitchModels ??= Promise.all([
-    swift(),
-    loadModel('mamba_b'),
-    loadModel('mftfa_b'),
-  ]))
   const { left, right } = await decode(await (await fetch('/fixtures/' + name + '.wav')).arrayBuffer())
   const truth = (await (await fetch('/fixtures/' + name + '.pv')).text()).trim().split(/\s+/).map(Number)
   function score(estimates, interval, ms) {
@@ -33,6 +28,36 @@
     })
     return { voiced, hit, n, false: wrong, octaves, ms }
   }
+  if (postSplit) {
+    const { separate } = await import('/src/audio/separate.ts')
+    const { rmvpeBlocks } = await import('/src/audio/rmvpe.ts')
+    const begin = performance.now()
+    const mix = right.map((x, i) => (x + left[i]) / 2)
+    const { guide } = await separate(mix, mix, () => {})
+    const model = await (window.rmvpe ??= loadModel('rmvpe'))
+    const raw = await rmvpeBlocks(
+      guide,
+      async (pcm) => {
+        const scores = await predict(model, pcm, [1, pcm.length], [1, 1 + Math.floor(pcm.length / 160), 360])
+        // Retain every peak once so all thresholds see the exact same input.
+        return scores
+      },
+      () => {},
+      0,
+    )
+    const ms = performance.now() - begin
+    const separated = {}
+    for (const threshold of [0.03, 0.1, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5]) {
+      const hz = raw.hz.map((h, i) => (raw.confidence[i] > threshold ? h : 0))
+      separated[threshold] = score(hz, 0.01, ms)
+    }
+    return { name, seconds: left.length / SR, separated }
+  }
+  const [f0, mamba, mftfa] = await (window.pitchModels ??= Promise.all([
+    swift(),
+    loadModel('mamba_b'),
+    loadModel('mftfa_b'),
+  ]))
   async function evaluate(pcm) {
     const state = new PitchState()
     const len = Math.floor(pcm.length / (step * SR))

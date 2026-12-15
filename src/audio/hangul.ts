@@ -59,12 +59,12 @@ const finals: Record<string, string> = {
 }
 const palatal: Record<string, string> = { ㅏ: 'ㅑ', ㅓ: 'ㅕ', ㅔ: 'ㅖ', ㅐ: 'ㅒ', ㅗ: 'ㅛ', ㅜ: 'ㅠ' }
 const rounded: Record<string, string> = { ㅏ: 'ㅘ', ㅓ: 'ㅝ', ㅔ: 'ㅞ', ㅐ: 'ㅙ', ㅣ: 'ㅟ' }
-function syllable(initial: string, vowel: string) {
+export function syllable(initial: string, vowel: string) {
   const lead = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'.indexOf(initial)
   const middle = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'.indexOf(vowel)
   return String.fromCharCode(0xac00 + (lead * 21 + middle) * 28)
 }
-function addFinal(cue: Cue, letter: string) {
+export function addFinal(cue: Cue, letter: string) {
   const code = cue.text.charCodeAt(0)
   if ((code - 0xac00) % 28) return false
   cue.text = String.fromCharCode(

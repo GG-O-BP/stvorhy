@@ -1,6 +1,7 @@
 import { SR, step, vibrato, pitchFromFrames, type Frame, type AI, type GuidePitch } from './core.ts'
 import { frame, sample16, refine, PitchState } from './dsp.ts'
 import { classifier, swift } from './models.ts'
+import { detectRmvpe } from './rmvpe.ts'
 import { separate } from './separate.ts'
 import { applyMelody, detectMelody } from './melody.ts'
 import { stretch } from './mix.ts'
@@ -9,7 +10,8 @@ const send = (msg: object, transfer: ArrayBufferLike[] = []) =>
 
 self.onmessage = async ({ data }) => {
   try {
-    const { mode, right, gate, quick, tempo, key } = data
+    const { mode, right, gate, tempo, key } = data
+    const quick = mode === 'student' && data.quick
     if (data.backingOnly) {
       const stage = '반주 속도와 키 조정'
       send({ stage, progress: 0 })
@@ -23,21 +25,13 @@ self.onmessage = async ({ data }) => {
       backing: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
-    const split = mode === 'split'
-    if (split || (mode === 'solo' && data.combine)) {
+    const split = mode === 'split' || mode === 'rmvpe'
+    if (mode === 'split') {
       // Keep both source channels intact until the entire pitch pass ends.
-      const stage = data.combine
-        ? '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
-        : '원곡 보컬 피치 검출 · MF-TFA B'
+      const stage = '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
       send({ stage, progress: 0 })
-      completed = split ? 0.4 : 0.85
-      pitch = await detectMelody(
-        guide,
-        right,
-        !split,
-        (n) => send({ stage, progress: n * completed }),
-        data.combine,
-      )
+      completed = 0.4
+      pitch = await detectMelody(guide, right, (n) => send({ stage, progress: n * completed }))
     }
     if (tempo) {
       const stage = '가이드 속도와 키 조정'
@@ -53,9 +47,17 @@ self.onmessage = async ({ data }) => {
     } else if (split) {
       const stage = '보컬과 반주 분리 · SC-Former'
       send({ stage, progress: completed })
-      const res = await separate(guide, right ?? guide, (n) => send({ stage, progress: completed + n * 0.5 }))
+      const share = mode === 'rmvpe' ? 0.6 : 0.5
+      const res = await separate(guide, right ?? guide, (n) =>
+        send({ stage, progress: completed + n * share }),
+      )
       guide = res.guide
       backing = res.backing
+      if (mode === 'rmvpe') {
+        const stage = '분리한 보컬 피치 검출 · RMVPE'
+        send({ stage, progress: share })
+        pitch = await detectRmvpe(guide, (n) => send({ stage, progress: share + n * 0.3 }))
+      }
       completed = 0.9
     } else if (right) {
       for (let i = 0; i < guide.length; i++) guide[i] = 0.5 * (guide[i] + right[i])
@@ -66,6 +68,8 @@ self.onmessage = async ({ data }) => {
     const neural =
       !quick && !pitch
         ? await swift().catch((e) => {
+            if (mode === 'solo')
+              throw Error('SwiftF0를 불러오지 못했습니다. 모델과 기기 메모리를 확인하세요.')
             console.warn(e)
             send({ warning: 'SwiftF0 로드 실패 · 파형과 배음으로 분석합니다.' })
           })
@@ -96,8 +100,8 @@ self.onmessage = async ({ data }) => {
           x.ai = last
           if (prediction) refine(x, prediction.pitch[i - lo], prediction.confidence[i - lo])
         } else last = undefined
-        // Separation artifacts and the mic gate must never erase or fill
-        // original melody frames, including the model's no-vocal decisions.
+        // Neither the mic gate nor the waveform estimate may replace the
+        // selected model's predictions, including its unvoiced decisions.
         if (pitch) applyMelody(x, pitch, tempo, key)
         frames.push(x)
         if (i % 6 === 0) x.vibrato = vibrato(frames)
@@ -105,7 +109,7 @@ self.onmessage = async ({ data }) => {
         if (i % 80 === 0) send({ stage, progress: completed + (i / count) * (1 - completed) })
       }
     }
-    if (mode === 'solo' && !pitch) pitch = { ...pitchFromFrames(frames), solo: true }
+    if (mode === 'solo' && !pitch) pitch = { ...pitchFromFrames(frames), solo: true, method: 'solo' }
     const buffers = [guide.buffer]
     if (backing) buffers.push(backing.buffer)
     if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
