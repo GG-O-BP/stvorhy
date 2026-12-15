@@ -7,6 +7,7 @@ import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
+from struct import unpack_from
 from zipfile import ZipFile
 
 import brotli
@@ -68,6 +69,38 @@ def expected_assets():
     return hashes
 
 
+# The two release ABIs are little-endian ELF64. Read just the header and
+# segment table, even for the large library containing the lesson media.
+def check_elf(stream, name):
+    header = stream.read(64)
+    # The Python runtime also packages its standard library as a ZIP asset.
+    if name.endswith("/libpython.zip.so") and header.startswith(b"PK\x03\x04"):
+        return
+    if len(header) != 64 or not header.startswith(b"\x7fELF\x02\x01"):
+        raise SystemExit(f"{name}: expected a little-endian ELF64 library")
+    offset = unpack_from("<Q", header, 32)[0]
+    size, count = unpack_from("<HH", header, 54)
+    if size != 56 or offset < 64:
+        raise SystemExit(f"{name}: invalid ELF64 program header table")
+    stream.seek(offset)
+    loads = 0
+    for _ in range(count):
+        segment = stream.read(size)
+        if len(segment) != size:
+            raise SystemExit(f"{name}: incomplete ELF64 program header")
+        kind, _, position, address, _, _, _, align = unpack_from("<II6Q", segment)
+        if kind != 1:  # PT_LOAD
+            continue
+        loads += 1
+        if align < 16384 or align & (align - 1) or (address - position) % align:
+            raise SystemExit(
+                f"{name}: PT_LOAD {loads} is not 16 KiB compatible "
+                f"(alignment {align}, offset {position:#x}, address {address:#x})"
+            )
+    if not loads:
+        raise SystemExit(f"{name}: missing PT_LOAD segments")
+
+
 def check(apk):
     version = json.loads(Path("src-tauri/tauri.conf.json").read_text())["version"]
     package = subprocess.check_output(["aapt", "dump", "badging", apk], text=True)
@@ -82,8 +115,15 @@ def check(apk):
         raise SystemExit(f"{apk}: missing microphone permission")
     if "android.permission.MODIFY_AUDIO_SETTINGS" in permissions:
         raise SystemExit(f"{apk}: the app can change the system communication route")
+    # ZIP placement and ELF alignment are independent checks.
+    subprocess.run(["zipalign", "-c", "-P", "16", "4", apk], check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
     with ZipFile(apk) as archive:
+        for name in archive.namelist():
+            if name.startswith("lib/") and name.endswith(".so"):
+                with archive.open(name) as stream:
+                    check_elf(stream, name)
+        print(f"{apk} verified 16 KiB ZIP and ELF alignment")
         libs = [p for p in archive.namelist() if p.endswith("/libstvorhy_lib.so")]
         if not libs:
             raise SystemExit(f"{apk}: missing native library")

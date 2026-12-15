@@ -7,6 +7,21 @@ import { SR, step } from '../src/audio/core.ts'
 import { passages } from '../src/coach/performance.ts'
 import { guideNotes } from '../src/phrase.ts'
 import { scaleMarkers, landmarks } from './vocal-landmarks.ts'
+
+function analyzeFile(file: string) {
+  const wave = readFileSync('public/vocalset/' + file),
+    h = wave.indexOf('data', 36)
+  assert.ok(h > 0 && wave.readUInt32LE(24) === SR)
+  const samples = Float32Array.from(
+    { length: wave.readUInt32LE(h + 4) / 2 },
+    (_, i) => wave.readInt16LE(h + 8 + 2 * i) / 32768,
+  )
+  const state = new PitchState()
+  return Array.from({ length: Math.floor(samples.length / SR / step) }, (_, i) =>
+    frame(samples, SR, Math.round(i * step * SR), i * step, -60, state),
+  )
+}
+
 let targets = 0
 const totals = [
   [0, 0],
@@ -19,17 +34,8 @@ for (const file of readdirSync('public/vocalset')
   const scales = mode === 'scales'
   const notes = scales ? [0, 2, 4, 5, 7, 9, 11, 12, 14, 12, 11, 9, 7, 5, 4, 2, 0] : [0, 4, 7, 12, 7, 4, 0]
   const ts = (scales ? scaleMarkers : landmarks)[who + '_' + kind].map((i) => i * 9 * step)
-  const wave = readFileSync('public/vocalset/' + file),
-    h = wave.indexOf('data', 36)
-  assert.ok(h > 0 && wave.readUInt32LE(24) === SR && notes.length === ts.length)
-  const samples = Float32Array.from(
-    { length: wave.readUInt32LE(h + 4) / 2 },
-    (_, i) => wave.readInt16LE(h + 8 + 2 * i) / 32768,
-  )
-  const state = new PitchState()
-  const f = Array.from({ length: Math.floor(samples.length / SR / step) }, (_, i) =>
-    frame(samples, SR, Math.round(i * step * SR), i * step, -60, state),
-  )
+  assert.equal(notes.length, ts.length)
+  const f = analyzeFile(file)
   const analysis = passages(f, [0, Infinity]).map((n) => ({ t: n.start, n: n.pitch }))
   const menu = guideNotes(f, 440).map((n) => ({ t: n.t, n: n.note }))
   targets += ts.length
@@ -68,3 +74,25 @@ for (const [channel, [hits, found]] of totals.entries()) {
     'Review VocalSet ' + (channel ? 'menu' : 'analysis') + ' note alignment',
   )
 }
+
+// The sustained vowels have no onset labels. Report splits separately
+// from F1 and check that reducing the menu still leaves long regions.
+const longFiles = readdirSync('public/vocalset')
+  .filter((file) => file.includes('_long_'))
+  .sort()
+assert.equal(longFiles.length, 10)
+const held = { analysis: 0, menu: 0, sustainedAnalysis: 0, sustainedMenu: 0 }
+for (const file of longFiles) {
+  const frames = analyzeFile(file)
+  const analysis = passages(frames, [0, Infinity])
+  const menu = guideNotes(frames, 440)
+  const longAnalysis = analysis.filter((n) => n.end - n.start >= 1)
+  const longMenu = menu.filter((n) => n.end - n.t >= 1)
+  assert.ok(longAnalysis.length >= 3 && longMenu.length >= 3, 'Lost sustained regions in ' + file)
+  held.analysis += analysis.length
+  held.menu += menu.length
+  held.sustainedAnalysis += longAnalysis.length
+  held.sustainedMenu += longMenu.length
+  console.log(file, analysis.length, menu.length, longAnalysis.length, longMenu.length)
+}
+console.log('sustained vowels', held)

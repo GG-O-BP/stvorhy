@@ -35,7 +35,7 @@
 
 ### 음표 분석과 복습
 
-- `node --experimental-strip-types tests/note-voice.ts`로 동봉한 VocalSet 16개 녹음에서 기준음 192개의 검출과 음표 선택 메뉴를 비교한다. 기준 시각의 허용 폭은 ±144 ms다. 자세한 범위는 [품질 점검](../docs/training-quality.md)에 기록했다.
+- `node --experimental-strip-types tests/note-voice.ts`로 동봉한 VocalSet 16개 녹음에서 기준음 192개의 검출과 음표 선택 메뉴를 비교한다. 기준 시각의 허용 폭은 ±144 ms다. 나머지 10개 지속음 녹음은 파일별 전체 분석 후보·전체 메뉴 후보·1초 이상인 분석 후보·1초 이상인 메뉴 후보 수를 출력한다. 자세한 범위는 [품질 점검](../docs/training-quality.md)에 기록했다.
 - `node --experimental-strip-types tests/pitch-live.ts /path/to/fixtures`는 아래 실제 노래 샘플의 MIR-1K 원본 WAV와 같은 이름의 .pv 파일이 한 폴더에 있을 때 사용한다. 16 kHz 스테레오 PCM 원본에서 독창과 양 채널 평균을 따로 비교한다.
 - 빌드한 로컬 앱을 실행하고 `.venv-test/bin/python tests/note_review.py`로 한 음을 짚고, 앞뒤 시도와 비교하고, 판정과 메모를 저장하고, 경계 수정을 취소하고 다시 부르는 경로를 검사한다. 합성 입력과 별도 브라우저 프로필을 사용한다.
 
@@ -176,7 +176,9 @@ Tauri가 파일 압축 도중 중단되면 다음 빌드에서 미완성 출력�
 
 Android API 36 에뮬레이터의 ARM64 변환 기능으로 휴대폰용 APK도 별도로 확인했습니다. 0.1.0의 손상된 설치본에서 440 Hz WAV의 보컬 분리 오류를 재현한 후 0.1.1로 업데이트했습니다. 같은 경로에서 `application/wasm` 응답과 `WebAssembly.validate` 성공을 확인하고 같은 WAV를 분리했습니다. 이 환경에서는 ARM64용 Python 라이브러리를 x86-64 변환기가 읽지 못하므로 YouTube 주소를 직접 불러오는 검사는 x86-64 APK에서 진행합니다.
 
-Android SDK의 `aapt`가 있는 빌드 도구 디렉터리를 PATH에 추가하세요. 아래 검사는 APK 버전과 녹음·카메라 권한, 시스템 오디오 설정 변경 권한이 빠졌는지 확인합니다. 화면 코드와 스타일, 분석 워커, 배속 변환 코드 및 Signalsmith WASM을 현재 웹 빌드와 대조하고 런타임과 모델, PDF·악보·합창 워커 및 실제 가수 예시 26개의 체크섬도 검사합니다. 빌드 직후 `dist`와 Cargo의 빌드 디렉터리를 정리하기 전에 프로젝트 루트에서 실행하세요. 커스텀 경로를 쓰면 `CARGO_TARGET_DIR`을 지정합니다. 서명한 APK를 배포할 때는 실제 배포 파일 경로로도 검사하세요.
+[Android 16 KB 페이지 가이드](https://developer.android.com/guide/practices/page-sizes)에 따라 NDK r27에서도 Android용 공유 라이브러리를 16 KiB에 맞춰 링크합니다. [빌드 스크립트](../src-tauri/build.rs)의 [Cargo 옵션](https://doc.rust-lang.org/cargo/reference/build-scripts.html#rustc-link-arg-cdylib)은 Android의 `cdylib`에만 적용합니다. APK의 ZIP 정렬이 맞아도 라이브러리 안의 로드 위치가 어긋날 수 있습니다. 패키지 안의 ELF64 파일마다 `PT_LOAD`의 정렬 값과 파일 오프셋·가상 주소의 나머지를 검사합니다. Python 표준 라이브러리인 `libpython.zip.so`는 ZIP 헤더도 확인해 구별합니다. 이 검사는 16 KB 기기에서의 설치·실행을 포함하지 않습니다.
+
+Android SDK의 `aapt`와 `zipalign`이 있는 빌드 도구 디렉터리를 PATH에 추가하세요. 아래 검사는 APK 버전과 녹음·카메라 권한, 시스템 오디오 설정 변경 권한이 빠졌는지 확인합니다. 화면 코드와 스타일, 분석 워커, 배속 변환 코드 및 Signalsmith WASM을 현재 웹 빌드와 대조하고 런타임과 모델, PDF·악보·합창 워커 및 실제 가수 예시 26개의 체크섬도 검사합니다. 빌드 직후 `dist`와 Cargo의 빌드 디렉터리를 정리하기 전에 프로젝트 루트에서 실행하세요. 커스텀 경로를 쓰면 `CARGO_TARGET_DIR`을 지정합니다. 서명한 APK를 배포할 때는 실제 배포 파일 경로로도 검사하세요.
 
 ```sh
 python -m pip install brotli
