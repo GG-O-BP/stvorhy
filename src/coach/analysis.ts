@@ -1,3 +1,4 @@
+import { modulation } from '../audio/oscillation.ts'
 import { at, clamp, freq, midi, step, type Frame, type Segment } from '../audio/core.ts'
 
 export type Edit = {
@@ -76,6 +77,26 @@ export function score(frames: Frame[], guide?: Frame[], a = 440, range?: Segment
     error: total ? Math.round(delta / total) : null,
   }
 }
+// score() exposes raw counts to analysis and export tools. Only publish a
+// percentage when enough of the requested target was actually observed.
+export function comparison(frames: Frame[], guide?: Frame[], a = 440, range?: Segment) {
+  const raw = score(frames, guide, a, range)
+  let clip = 0,
+    count = 0
+  for (const f of frames)
+    if (!range || within(f, range)) {
+      count++
+      if (f.peak >= -0.2) clip++
+    }
+  const reason = !raw.targets
+    ? '목표 없음'
+    : clip >= Math.max(2, count * 0.02)
+      ? '입력 과다'
+      : raw.total < 5 || 100 * raw.total < 55 * raw.targets
+        ? '비교 부족'
+        : undefined
+  return { ...raw, clip, reason, match: reason ? null : raw.match, error: reason ? null : raw.error }
+}
 export function percentile(values: number[], q = 0.5) {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b)
   return sorted[Math.round((sorted.length - 1) * q)] ?? NaN
@@ -144,64 +165,7 @@ export function recommend(frames: Frame[], bounds: Segment, tuning: number, curr
     return { key, loss: loss / notes.length, percent: Math.round((count / notes.length) * 100), longest, t }
   }).sort((a, b) => a.loss - b.loss || Math.abs(a.key) - Math.abs(b.key))[0]
 }
-// Detrended least squares periodogram. Fit sin and cos jointly on actual time stamps.
-// Reject broad sweeps, irregular windows, and peaks explaining too little residual variance.
-function basis(x: number[], f: number) {
-  return {
-    sin: x.map((t) => Math.sin(2 * Math.PI * t * f)),
-    cos: x.map((t) => Math.cos(2 * Math.PI * t * f)),
-  }
-}
-const grid = Array.from({ length: 45 }, (_, i) => (i - 22) * step)
-const regular = Array.from({ length: 45 }, (_, i) => basis(grid, 3.5 + i / 8))
-export function modulation(frames: Frame[]) {
-  for (let k = 0; k + 45 <= frames.length; k += 4) {
-    const slice = frames.slice(k, k + 45)
-    if (!slice.every(voiced) || slice[44].t - slice[0].t > 0.79 || slice[44].t - slice[0].t < 0.64) continue
-    const x = slice.map((f) => f.t - slice[22].t),
-      y = slice.map((f) => 1200 * Math.log2(f.hz / slice[22].hz))
-    if (Math.max(...y) - Math.min(...y) > 290) continue
-    const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0)
-    const center = (a: number[]) => {
-      const m = a.reduce((s, v) => s + v) / a.length
-      return a.map((v) => v - m)
-    }
-    const xc = center(x),
-      yc = center(y),
-      slope = dot(xc, yc) / dot(xc, xc)
-    const r = yc.map((v, i) => v - slope * xc[i]),
-      power = dot(r, r)
-    let rate = 0,
-      width = 0,
-      fit = 0
-    if (power < 45 * 6 ** 2) continue
-    const uniform = x.every((t, i) => Math.abs(t - grid[i]) < 1e-6)
-    for (let f = 3.5; f <= 9; f += 0.125) {
-      const { sin, cos } = uniform ? regular[(f - 3.5) * 8] : basis(x, f)
-      const aa = dot(sin, sin),
-        bb = dot(cos, cos),
-        ab = dot(sin, cos),
-        ac = dot(r, sin),
-        bc = dot(r, cos),
-        det = aa * bb - ab * ab
-      const a = (bb * ac - ab * bc) / det,
-        b = (aa * bc - ab * ac) / det
-      const strength = (a * ac + b * bc) / power
-      if (strength > fit) {
-        fit = strength
-        rate = f
-        width = 2 * Math.hypot(a, b)
-      }
-    }
-    if (fit >= 0.75 && width >= 22) {
-      // Locate the first sustained oscillation, not the start of the analysis window.
-      const start = r.findIndex(
-        (v, i) => Math.abs(v) >= width * 0.23 && r.slice(i, i + 10).some((w) => w * v < 0),
-      )
-      return { rate, width, onset: slice[Math.max(0, start)].t, slope, fit }
-    }
-  }
-}
+export { modulation } from '../audio/oscillation.ts'
 export function describe(voice: Frame[], guide: Frame[], range: Segment, gate: number) {
   const v = voice.filter((f) => within(f, range)),
     g = guide.filter((f) => within(f, range)).filter(voiced)

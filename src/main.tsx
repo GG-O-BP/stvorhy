@@ -27,8 +27,7 @@ import {
   Headphones,
 } from 'lucide-react'
 import { Studio } from './studio'
-import { seconds, noteName } from './audio/core'
-import { score } from './history'
+import { SR, seconds, noteName } from './audio/core'
 import { PitchGraph } from './graphs'
 import { Expert } from './expert'
 import { Dialog } from './dialogs'
@@ -36,7 +35,7 @@ import '@fontsource-variable/pretendard/dynamic-subset.css'
 import '@fontsource-variable/manrope/index.css'
 import { Quick, RunStatus } from './coach/Workspace.tsx'
 import { Lens, Overview } from './coach/Lens.tsx'
-import { corrected } from './coach/analysis.ts'
+import { corrected, comparison } from './coach/analysis.ts'
 import '../styles.css'
 import './coach/studio.css'
 
@@ -338,12 +337,17 @@ function Summary() {
   const summary = useMemo(() => {
     const e = s.current?.edits ?? [],
       a = s.current?.conditions?.a4 ?? s.prefs.a4
-    if (s.conditions?.mixed || (s.liveOn && s.coach.book.mixed)) return score([])
-    return score(
+    if (s.conditions?.mixed || (s.liveOn && s.coach.book.mixed)) return comparison([])
+    return comparison(
       corrected(f ?? [], e, false, a),
       corrected(s.song.guide?.frames ?? [], e, true, a),
       a,
-      s.current?.conditions?.range ?? (s.demo ? [0, 7.42] : undefined),
+      s.current?.conditions?.range ??
+        (s.demo && s.song.student
+          ? [s.song.student.start, s.song.student.start + s.song.student.samples.length / SR]
+          : s.liveOn && s.song.student
+            ? [s.song.student.start, s.time]
+            : undefined),
     )
   }, [f, s.current, s.song.guide, s.prefs.a4, s.liveOn ? Math.floor(s.time * 3) : 0])
   return (
@@ -381,15 +385,15 @@ function Summary() {
           <small>{s.song.name === '비브라토' ? '음정 중심 편차' : '음정 일치'}</small>
           <b>
             {s.song.name === '비브라토'
-              ? s.current?.observation?.centers == null
+              ? summary.reason || s.current?.observation?.centers == null
                 ? '—'
                 : s.current.observation.centers + ' ct'
               : s.song.kind === '탄푸라' ||
                   s.song.kind === '낭독' ||
                   (s.conditions && s.conditions.intent !== '따라 부르기') ||
-                  summary.match == null
+                  !summary.targets
                 ? '—'
-                : summary.match + '%'}
+                : (summary.reason ?? summary.match + '%')}
           </b>
           {summary.coverage != null && <small className="amount">비교 {summary.coverage}%</small>}
         </div>

@@ -57,10 +57,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server, sync_playwright() 
     p.wait_for_function("!!navigator.serviceWorker.controller")
     assert p.evaluate("caches.keys()") == [version]
     server.current = next_version
-    p.evaluate("async()=>{await (await navigator.serviceWorker.ready).update()}")
+    # Poll the worker itself. A Promise returned by an async predicate can
+    # satisfy Playwright's truthiness check before installation finishes.
+    registration = p.evaluate_handle("navigator.serviceWorker.ready")
+    registration.evaluate("async reg => { await reg.update() }")
     p.wait_for_function(
-        "async()=>!!(await navigator.serviceWorker.ready).waiting", timeout=60000
+        "reg => reg.waiting?.state === 'installed'", arg=registration, timeout=60000
     )
+    registration.dispose()
     waiting = p.get_by_text("업데이트를 저장했습니다.", exact=False)
     expect(waiting).to_be_visible()
     install.click()
@@ -74,10 +78,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server, sync_playwright() 
     ctx.set_offline(True)
     new = ctx.new_page()
     new.goto(url)
-    new.wait_for_function(
-        "async v=>(await caches.keys()).length===1 && await caches.has(v)",
-        arg=next_version,
-    )
+    # The activate event only completes after cache cleanup and clients.claim().
+    new.wait_for_function("navigator.serviceWorker.controller?.state === 'activated'")
+    assert new.evaluate("caches.keys()") == [next_version]
     new.get_by_role("button", name="음형·청음", exact=True).click()
     expect(new.get_by_role("heading", name="전문 가수 시범실")).to_be_visible()
     new.locator(".coach-tabs").get_by_role("button", name="오늘", exact=True).click()
@@ -100,9 +103,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server, sync_playwright() 
     new.locator(".coach-tabs").get_by_role("button", name="곡 연습", exact=True).click()
     new.get_by_label("시와 가곡", exact=True).select_option(index=1)
     new.get_by_role("button", name="낭독 다음 연주 듣기", exact=True).click()
-    new.wait_for_function("document.querySelectorAll('.art-compare audio')[1]?.currentTime>.05")
+    new.wait_for_function(
+        "document.querySelectorAll('.art-compare audio')[1]?.currentTime>.05"
+    )
     new.get_by_role("button", name="첫 구절과 반주 열기", exact=True).click()
-    expect(new.locator("body")).to_contain_text("Il pleure dans mon cœur · 첫 구절",timeout=16000)
+    expect(new.locator("body")).to_contain_text(
+        "Il pleure dans mon cœur · 첫 구절", timeout=16000
+    )
     print(
         "Offline cache size, staged update, cache cleanup and offline restart OK",
         mb,

@@ -1,6 +1,18 @@
 import { useCallback, useMemo, useState } from 'react'
-import { clamp, midi, noteName, seconds } from '../audio/core.ts'
-import { levels, meters, signatures, minors, voices, starter, buildSight, type Prompt } from './sight.ts'
+import { clamp, midi, seconds } from '../audio/core.ts'
+import {
+  levels,
+  meters,
+  signatures,
+  minors,
+  voices,
+  starter,
+  buildSight,
+  unseenPrompt,
+  sightId,
+  readingIndex,
+  type Prompt,
+} from './sight.ts'
 import { keyLabel, keys } from './keys.ts'
 import { clock, renderScore } from './score.ts'
 import { Paper } from './ScoreEditor.tsx'
@@ -11,7 +23,11 @@ export function Sight({ s }: Props) {
   const [p, options] = useState<Prompt>(
     () => c.book.sight ?? { ...starter, seed: Math.floor(Math.random() * 999999) + 1 },
   )
-  const edit = (v: Partial<Prompt>) => options({ ...p, ...v })
+  const [heard, setHeard] = useState('')
+  const edit = (v: Partial<Prompt>) => {
+    select(0)
+    options({ ...p, ...v })
+  }
   const [cursor, select] = useState(0)
   const sheet = useMemo(() => {
     try {
@@ -20,15 +36,24 @@ export function Sight({ s }: Props) {
       return undefined
     }
   }, [p])
-  const start = (test: boolean) => {
+  const start = (test: boolean, fresh = false) => {
     if (!sheet) return
     try {
-      const song = renderScore(sheet, s.prefs.a4)
-      song.uid = 'sight-' + JSON.stringify(p)
-      c.update({ sight: p, liveView: '악보' })
-      c.draft = sheet
-      c.practice(song, p.bpm)
-      if (test) c.start({ ...single, stage: '시창', role: '실전' })
+      const generated = fresh
+        ? unseenPrompt(p, new Set(c.records.map((r) => r.source ?? '')))
+        : { sheet, prompt: p }
+      const song = renderScore(generated.sheet, s.prefs.a4)
+      song.uid = sightId(generated.prompt)
+      if (!c.update({ sight: generated.prompt, liveView: '악보' })) return
+      c.draft = generated.sheet
+      c.practice(song, generated.prompt.bpm)
+      if (test)
+        c.start({
+          ...single,
+          stage: '시창',
+          role: '실전',
+          aid: fresh ? '시창 · 새 악보' : heard === song.uid ? '시창 · 첫 음 듣기' : '시창 · 악보 미리 보기',
+        })
     } catch (e) {
       s.error(e)
     }
@@ -48,7 +73,7 @@ export function Sight({ s }: Props) {
         {p.bounds.map((v, i) => (
           <Num
             key={i}
-            title={(i ? '시창 최고음 ' : '시창 최저음 ') + noteName(v)}
+            title={(i ? '시창 최고음 ' : '시창 최저음 ') + keyLabel(v, c.naming)}
             value={v}
             min={i ? p.bounds[0] + 1 : 21}
             max={i ? 108 : p.bounds[1] - 1}
@@ -85,8 +110,9 @@ export function Sight({ s }: Props) {
         <>
           <Paper sheet={sheet} cursor={cursor} select={select} bars={2} />
           <small>
-            {sheet.parts[0].notes.length}음 · {p.bars}마디 · 첫 음 {noteName(sheet.parts[0].notes[0].note)} ·
-            연습에서만 가이드를 들을 수 있습니다.
+            {sheet.parts[0].notes.length}음 · {p.bars}마디 · 첫 음{' '}
+            {keyLabel(sheet.parts[0].notes[0].note, c.naming)} · 연습에서만 가이드를 들을 수 있습니다. 다른
+            악보로 시작하면 준비 박에 처음 공개합니다.
           </small>
         </>
       ) : (
@@ -103,12 +129,20 @@ export function Sight({ s }: Props) {
         </button>
         {sheet && (
           <>
-            <button onClick={() => void c.tones([sheet.parts[0].notes[0].note]).catch(s.error)}>
+            <button
+              onClick={() =>
+                void c
+                  .tones([sheet.parts[0].notes[0].note])
+                  .then(() => setHeard(sightId(p)))
+                  .catch(s.error)
+              }
+            >
               첫 음만 듣기
             </button>
             <button onClick={() => start(false)}>시창 연습 열기</button>
-            <button className="primary" onClick={() => start(true)}>
-              초견 녹음 시작
+            <button onClick={() => start(true)}>초견 녹음 시작</button>
+            <button className="primary" onClick={() => start(true, true)}>
+              다른 악보로 바로 시창
             </button>
           </>
         )}
@@ -159,19 +193,29 @@ export function Reading({
     },
     [s, notes, blind, jump],
   )
+  const barAt = useMemo(() => {
+    if (!sheet) return () => 1
+    const sec = clock(sheet.tempo)
+    const times = sheet.tempo.map((mark) => sec(mark.at) / tempo)
+    return (t: number) => {
+      let lo = 0,
+        hi = times.length
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1
+        if (times[mid] <= t) lo = mid
+        else hi = mid
+      }
+      const mark = sheet.tempo[lo]
+      const beat = mark.at + ((t - times[lo]) * tempo * mark.bpm) / 60
+      return 1 + Math.floor(Math.max(0, (beat * sheet.meter[1]) / (sheet.meter[0] * 4) + 1e-8))
+    }
+  }, [sheet, tempo])
   if (!sheet || !notes.length) return null
   const at = time ?? s.time
-  let lo = 0,
-    hi = notes.length
-  while (lo + 1 < hi) {
-    const mid = (lo + hi) >> 1
-    if (notes[mid].from <= at) lo = mid
-    else hi = mid
-  }
+  const { cursor: lo, active, next: index } = readingIndex(notes, at, !!s.countIn)
   const n = notes[lo],
-    active = at >= n.from && at < n.to && !s.countIn
-  const next = notes[lo + 1]
-  const bar = Math.floor((n.start * sheet.meter[1]) / (sheet.meter[0] * 4)) + 1
+    next = notes[index]
+  const bar = barAt(at)
   const describe = (v: typeof n) => v?.text || (!blind && v ? keyLabel(v.note, s.coach.naming) : '')
   return (
     <div className="live-reading" aria-label="진행 악보" data-note={lo} data-active={active}>

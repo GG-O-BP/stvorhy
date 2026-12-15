@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         args=["--mute-audio"],
     )
     shots = Path(os.getenv("STVORHY_SHOTS", td))
-    p = b.new_page(viewport=dict(width=390, height=844), service_workers="block")
+    p = b.new_page(viewport={"width": 390, "height": 844}, service_workers="block")
     p.set_default_timeout(10000)
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
@@ -54,30 +54,32 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     expect(p.locator(".director")).to_contain_text("저장한 지휘")
     expect(p.locator(".director")).to_contain_text("55%")
     p.locator(".director").get_by_text("중지", exact=True).click()
-    p.evaluate("""()=>{
- window.inputs=[];
- const ctx=new AudioContext();
- const out=ctx.createMediaStreamDestination(),merge=ctx.createChannelMerger(2);
- merge.connect(out);
- [220,329.62756].forEach((hz,i)=>{const o=ctx.createOscillator();o.frequency.value=hz;o.connect(merge,0,i);o.start()})
- navigator.mediaDevices.getUserMedia=async function(){
-  const tracks=out.stream.clone();const t=tracks.getAudioTracks()[0];t.getSettings=()=>({channelCount:2});inputs.push(t);return tracks
- }
- }""")
+    if os.getenv("STVORHY_TRAINING_ONLY") != "1":
+        p.evaluate("""()=>{
+     window.inputs=[];
+     const ctx=new AudioContext();
+     const out=ctx.createMediaStreamDestination(),merge=ctx.createChannelMerger(2);
+     merge.connect(out);
+     [220,329.62756].forEach((hz,i)=>{const o=ctx.createOscillator();o.frequency.value=hz;o.connect(merge,0,i);o.start()})
+     navigator.mediaDevices.getUserMedia=async function(){
+      const tracks=out.stream.clone();const t=tracks.getAudioTracks()[0];t.getSettings=()=>({channelCount:2});inputs.push(t);return tracks
+     }
+     }""")
     btn("음형·청음").click()
-    btn("저장 없이 두 성부 듣기").click()
-    p.wait_for_function(
-        "document.querySelector('.duo-values')?.innerText.includes('329.')"
-    )
-    values = p.locator(".duo-values").inner_text()
-    assert "220." in values or "219." in values, values
-    print(values, flush=True)
-    p.wait_for_function(
-        """Array.from(document.querySelectorAll('.lanes path')).filter(el=>(el.getAttribute('d').match(/L/g)||[]).length>=25).length===2"""
-    )
-    p.screenshot(path=shots / "duo.png")
-    btn("화음 측정 중지").click()
-    assert p.evaluate("inputs.every(t=>t.readyState==='ended')")
+    if os.getenv("STVORHY_TRAINING_ONLY") != "1":
+        btn("저장 없이 두 성부 듣기").click()
+        p.wait_for_function(
+            "document.querySelector('.duo-values')?.innerText.includes('329.')"
+        )
+        values = p.locator(".duo-values").inner_text()
+        assert "220." in values or "219." in values, values
+        print(values, flush=True)
+        p.wait_for_function(
+            """Array.from(document.querySelectorAll('.lanes path')).filter(el=>(el.getAttribute('d').match(/L/g)||[]).length>=25).length===2"""
+        )
+        p.screenshot(path=shots / "duo.png")
+        btn("화음 측정 중지").click()
+        assert p.evaluate("inputs.every(t=>t.readyState==='ended')")
     field("박 묶음").fill("3+2 3+2+2")
     field("4분음표 BPM").fill("185")
     p.keyboard.press("Tab")

@@ -132,3 +132,33 @@ export function buildSight(p: Prompt) {
     selected: 0,
   } satisfies Sheet)
 }
+
+export const sightId = (p: Prompt) => 'sight-' + JSON.stringify(p)
+
+// The same seed always recreates the same page. New test material must
+// differ in musical content, even when only a few notes fit the range.
+export function unseenPrompt(p: Prompt, used: Set<string>) {
+  const shape = (sheet: Sheet) => JSON.stringify(sheet.parts[sheet.selected].notes)
+  const current = shape(buildSight(p))
+  for (let i = 1; i <= 32; i++) {
+    const next = { ...p, seed: ((p.seed + i - 1) % 999999) + 1 }
+    if (used.has(sightId(next))) continue
+    const sheet = buildSight(next)
+    if (shape(sheet) !== current) return { prompt: next, sheet }
+  }
+  throw Error('같은 조건에서 다른 악보를 찾지 못했습니다. 마디 수나 음역을 늘리세요.')
+}
+
+export function readingIndex(notes: { from: number; to: number }[], at: number, counting = false) {
+  let left = 0,
+    right = notes.length
+  while (left < right) {
+    const mid = (left + right) >> 1
+    if (notes[mid].from <= at) left = mid + 1
+    else right = mid
+  }
+  const i = left - 1
+  const active = !counting && i >= 0 && at < notes[i].to
+  const next = counting && i >= 0 && at < notes[i].to ? i : left
+  return { cursor: active ? i : Math.max(0, Math.min(notes.length - 1, next)), active, next }
+}

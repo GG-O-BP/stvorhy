@@ -1,4 +1,4 @@
-import { at, midi, step, type Segment, type Song } from '../audio/core.ts'
+import { step, type Segment, type Song } from '../audio/core.ts'
 import { guideNotes } from '../phrase.ts'
 import type { Session } from './session.ts'
 import { piano, type Tone } from './piano.ts'
@@ -32,7 +32,7 @@ export function groups(
     .map((n) => ({
       start: Math.max(n.t, range[0]),
       end: Math.min(n.end + step, range[1]),
-      note: Math.round(midi(at(f, n.t)!.hz, a4)),
+      note: n.note,
       label: n.text,
     }))
     .filter((n) => n.end - n.start >= 0.06)

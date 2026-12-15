@@ -141,6 +141,16 @@ export async function lessonFilms(profile: string) {
     }
   })
 }
+// Only the new UUIDs allocated by a pending restore can reach this rollback.
+export function undoRestore(profile: string, entries: string[], assets: string[]) {
+  return change((tx) => {
+    for (const id of entries) {
+      tx.objectStore('index').delete(id)
+      tx.objectStore('audio').delete(id)
+    }
+    for (const id of assets) tx.objectStore('audio').delete(assetKey(profile, id))
+  })
+}
 export function restoreEntries(profile: string, entries: Entry[], assets: [string, unknown][]) {
   return change((tx) => {
     for (const { summary, song } of entries) {

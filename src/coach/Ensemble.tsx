@@ -1,10 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { read } from '../history.ts'
 import { saveFile } from '../audio/io.ts'
 import { wave } from '../audio/mix.ts'
-import { midi, seconds, noteName, SR } from '../audio/core.ts'
+import { midi, seconds, noteName } from '../audio/core.ts'
 import { Box, Check, Field, Num, type Props } from './fields.tsx'
-import { chorus, individual, interval, type Part, type Stem } from './ensemble.ts'
+import {
+  chorus,
+  individual,
+  interval,
+  bus,
+  renderPassage,
+  type AuditionMode,
+  type Part,
+  type Stem,
+} from './ensemble.ts'
 import { isModel } from './book.ts'
 import { Double } from './Double.tsx'
 import { Plot } from './Plot.tsx'
@@ -46,17 +55,41 @@ export function Ensemble({ s }: Props) {
   const range = c.range
   const update = (part: Part, d: Partial<Part>) =>
     c.update({ voices: all.map((v) => (v === part ? { ...v, ...d } : v)) })
+  const [includeBed, toggleBed] = useState(true)
+  const bed = includeBed && s.song.backing ? s.mix.backing : 0
+  const signature = JSON.stringify([key, parts, focus, range, s.offset, bed])
+  const preview = useRef<{ samples: Float32Array; mode: AuditionMode; peak: number } | undefined>(undefined)
+  const playing = s.filtered && preview.current?.samples === s.filtered.samples ? preview.current : undefined
+  function stop() {
+    if (preview.current && preview.current.samples === s.filtered?.samples) s.stop()
+    preview.current = undefined
+  }
+  useEffect(() => stop, [s, signature])
+  const render = (mode: AuditionMode) => renderPassage(bus(s.song, stems, target, mode, s.offset, bed), range)
+  const listen = (mode: AuditionMode) => {
+    if (s.waiting || s.liveOn || c.run) return
+    stop()
+    if (playing?.mode === mode) return
+    try {
+      const mix = render(mode)
+      preview.current = { ...mix, mode }
+      s.playFiltered(mix.samples, range)
+    } catch (e) {
+      s.error(e)
+    }
+  }
   const practice = (mode: '강조' | '균형' | '제외' | '믹스') => {
     try {
-      const song = chorus(s.song, stems, target, mode, s.offset, s.mix.backing)
+      stop()
       if (mode === '믹스') {
         void saveFile(
-          song.name + '.wav',
-          wave(song.backing!.subarray(Math.round(range[0] * SR), Math.round(range[1] * SR))),
+          s.song.name + ' · ' + target.part.name + '.wav',
+          wave(render('저장할 믹스').samples),
           'audio/wav',
         ).catch(s.error)
         return
       }
+      const song = chorus(s.song, stems, target, mode, s.offset, bed)
       c.practice(song, s.prefs.bpm, true)
       s.mix.guide = mode === '제외' ? 0 : mode === '강조' ? 0.95 : target.part.gain
       s.mix.backing = 0.8
@@ -116,6 +149,46 @@ export function Ensemble({ s }: Props) {
       {target && (
         <>
           {stems.length >= 2 && <Double s={s} target={target} stems={stems} />}
+          <div className="stem-listen">
+            <b>
+              {target.part.name}　·　{seconds(range[0], true)} – {seconds(range[1], true)}
+            </b>
+            {s.song.backing && (
+              <Check
+                title={'반주 포함 · 현재 음량 ' + Math.round(s.mix.backing * 100) + '%'}
+                value={includeBed}
+                set={toggleBed}
+              />
+            )}
+            <div className="tools">
+              {(['내 성부만', '저장할 믹스', '내 성부 없이'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  disabled={s.waiting}
+                  aria-pressed={playing?.mode === mode}
+                  onClick={() => listen(mode)}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+            {playing ? (
+              <>
+                <progress
+                  aria-label="성부 재생 위치"
+                  max={range[1] - range[0]}
+                  value={Math.max(0, s.time - range[0])}
+                />
+                <div>
+                  {playing.mode}　
+                  {playing.peak > 1 ? '피크 보정 −' + (20 * Math.log10(playing.peak)).toFixed(1) + ' dB' : ''}
+                  <button onClick={stop}>성부 듣기 중지</button>
+                </div>
+              </>
+            ) : (
+              <small>내 성부만 들을 때는 음량·음소거 설정을 잠시 무시합니다. 진입 보정은 유지합니다.</small>
+            )}
+          </div>
           <Plot data={analyses.map((x, i) => [parts[i].name, x.frames])} range={range} />
           {stems.map((v, i) => {
             const p = v.part,
@@ -144,8 +217,10 @@ export function Ensemble({ s }: Props) {
                 </p>
                 {v.model && (
                   <p>
-                    시범과 비교 {info.stats.coverage ?? '—'}% · ±50 ct 안 {info.stats.match ?? '—'}%{' '}
-                    {info.gap != null &&
+                    시범과 비교 {info.stats.coverage == null ? '—' : info.stats.coverage + '%'} ·{' '}
+                    {info.stats.reason ?? '±50 ct 안 ' + info.stats.match + '%'}{' '}
+                    {!info.stats.reason &&
+                      info.gap != null &&
                       timing?.checked &&
                       !timing.freeTime &&
                       ' · 진입 차이 ' + info.gap + ' ms'}
@@ -200,7 +275,10 @@ export function Ensemble({ s }: Props) {
               </div>
             )
           })}
-          <p>독주·음소거는 반주와 WAV에 적용합니다. 별도 연습 곡의 반주에는 이 수강생의 녹음이 포함됩니다.</p>
+          <p>
+            독주와 음소거를 반영해 선택 구간의 WAV를 저장합니다. 연습곡으로 열면 내 성부의 시범이 가이드가
+            되고 반주에는 다른 성부의 녹음이 들어갑니다.
+          </p>
           <div className="tools">
             {(['강조', '균형', '제외'] as const).map((v) => (
               <button key={v} onClick={() => practice(v)}>

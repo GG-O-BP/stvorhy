@@ -1,0 +1,47 @@
+.ear-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(65px, 1fr));
+  gap: 1px;
+  background: #c6d2cb;
+  border-block: 1px solid #afc1b8;
+}
+.ear-answers.direction {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+dialog .sheet .coach .coach-box .ear-answers > button {
+  background: #f5f6f2;
+  padding: 6px;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+dialog .sheet .coach .coach-box .ear-answers > button:is(:focus-visible, :hover) {
+  background: #d4e7d7;
+}
+.ear-result {
+  display: grid;
+  gap: 0;
+  border-top: 2px solid #1d4738;
+}
+.ear-result > b {
+  padding: 10px 0;
+}
+dialog .sheet .coach .coach-box .ear-result > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid #becbc3;
+  gap: 8px;
+}
+.ear-result > button span:before {
+  content: '▶';
+  font-size: 10px;
+  margin-right: 7px;
+}
+.ear-result > button strong {
+  color: #1e302a;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}

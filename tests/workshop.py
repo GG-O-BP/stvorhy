@@ -12,7 +12,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     )
     shots = Path(os.getenv("STVORHY_SHOTS", tmp))
     p = b.new_page(
-        viewport=dict(width=390, height=844),
+        viewport={"width": 390, "height": 844},
         permissions=["microphone"],
         service_workers="block",
     )
@@ -118,6 +118,14 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     snap(".harmonics", "synthesis")
     assert p.locator(".harmonics rect").count() > 55
     assert p.locator(".harmonics").bounding_box()["height"] > 95
+    btn("합성 중지").click()
+    btn("A · B · 숨긴 소리 X 듣기").click()
+    expect(btn("X는 A")).to_be_visible()
+    btn("X만 다시 듣기").click()
+    btn("X는 A").click()
+    expect(p.locator(".abx-listen [role=status]")).to_contain_text("X는 ")
+    expect(btn("X는 B")).to_have_count(0)
+    snap(".abx-listen", "abx")
     btn("합성 중지").click()
     btn("곡 연습").click()
     num("시작", 1.2)

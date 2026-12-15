@@ -1,0 +1,91 @@
+.submission-desk,
+.submission-copy,
+.prior-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.submission-desk {
+  border-block: 1px solid #aec0b7;
+  padding: 16px 0;
+}
+.submission-desk label,
+.submission-desk select,
+.submission-copy label {
+  min-width: 0;
+  max-width: 100%;
+}
+.submission-desk select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.submission-desk .take-listen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+dialog .sheet .coach .submission-desk button {
+  min-height: 42px;
+}
+dialog .sheet .coach .submission-desk .take-listen > button {
+  justify-self: start;
+  gap: 6px;
+  padding-inline: 0;
+}
+.submission-desk .delivery-status {
+  font-size: 14px;
+  color: #225941;
+  line-height: 1.5;
+}
+.submission-desk .delivery-status[data-changed='true'] {
+  color: #873c1b;
+}
+.submission-copy {
+  padding-top: 4px;
+}
+.submission-copy .letter {
+  border-left: 2px solid #257158;
+  padding: 3px 0 3px 12px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  color: #193b31;
+}
+.prior-turn {
+  border-top: 1px solid #c5d1cb;
+  padding: 13px 0;
+}
+.prior-turn b,
+.prior-turn p {
+  white-space: pre-wrap;
+}
+.delivery-archive {
+  overflow-wrap: anywhere;
+}
+.lesson-next {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  margin: 3px 0 8px;
+}
+.lesson-next p {
+  line-height: 1.6;
+  font-size: 15px;
+  white-space: pre-line;
+  margin: 0;
+}
+.coach article h3[tabindex] {
+  scroll-margin-block-start: 110px;
+}
+.coach article h3[tabindex]:focus {
+  outline: none;
+  border-inline-start: 3px solid #11634c;
+  padding-inline-start: 10px;
+}
+.backup-scope {
+  border-block: 1px solid #a8bcb1;
+  padding: 10px 0;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

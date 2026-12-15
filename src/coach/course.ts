@@ -1,3 +1,4 @@
+import { pendingAssignment } from './submissions.ts'
 import { drills } from '../audio/exercises.ts'
 import { coaching, type Book, type Pattern } from './book.ts'
 export type LessonStep = {
@@ -32,7 +33,7 @@ export function schedule(b: Book, day: number) {
   const drill = sequence30[Math.floor((day - 1) / 5)][(day - 1) % 5]
   const minutes = b.minutes,
     warm = Math.max(1, Math.round(minutes * 0.2))
-  const task = b.tasks.find((x) => !x.submission)
+  const task = pendingAssignment(b.tasks)
   const apply = minutes >= 6 ? Math.round(minutes * 0.3) : 0
   const all: LessonStep[] = [
     lessonStep(drill === 0 ? 1 : 0, warm),

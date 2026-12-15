@@ -99,6 +99,100 @@ export function sample16(wave: Float32Array, rate: number, mid: number, out: Flo
   }
   return out
 }
+
+// Recheck an ambiguous long-window lag at the analysis instant. An equal
+// number of sample pairs on either side of the center for every trial lag
+// avoids the high correlations at nearly empty tails of a full NSDF.
+const scores = new Float64Array(202)
+const halfPairs = 112
+// Score at a fractional lag. At high pitches even half a sample can be a
+// large shift for the upper partials, favouring a multiple of the period.
+const smooth = new Float32Array(1024)
+function fractionalClarity(lag: number) {
+  const pos = Math.floor(lag),
+    u = lag - pos
+  const a = (-u * (1 - u) * (2 - u)) / 6,
+    b = ((1 + u) * (1 - u) * (2 - u)) / 2,
+    c = ((1 + u) * u * (2 - u)) / 2,
+    d = (-(1 + u) * u * (1 - u)) / 6
+  const start = 512 - halfPairs - (pos >> 1)
+  let cross = 0,
+    energy = 0
+  for (let j = start; j < start + 2 * halfPairs; j++) {
+    const i = j + pos
+    const x = smooth[j],
+      y = a * smooth[i - 1] + b * smooth[i] + c * smooth[i + 1] + d * smooth[i + 2]
+    cross += x * y
+    energy += x * x + y * y
+  }
+  return (2 * cross) / (energy || 1)
+}
+// Confirm both a fundamental peak and a harmonic spectrum on the longer
+// window. A short local repetition by itself is ambiguous in accompaniment.
+function fundamental(hz: number, total: number) {
+  const bin = hz / binHz
+  const center = Math.round(bin)
+  let found = false
+  for (let i = center - 1; i <= center + 1; i++)
+    if (power[i] > total * 0.004 && power[i] >= power[i - 1] && power[i] >= power[i + 1]) found = true
+  if (!found) return false
+  let harmonic = 0,
+    count = 0
+  for (let i = 3; i < power.length; i++) {
+    const n = Math.round(i / bin)
+    if (n >= 1 && n <= 16 && Math.abs(i - n * bin) < Math.min(bin * 0.28, 1.55 + i * 0.02)) {
+      harmonic += power[i]
+      if (
+        i + 1 < power.length &&
+        power[i] > 0.006 * total &&
+        power[i] > power[i - 1] &&
+        power[i] > power[i + 1]
+      )
+        count++
+    }
+  }
+  return count >= 2 && harmonic >= total * 0.9
+}
+function centeredPeriod() {
+  for (let i = 256; i < 768; i++)
+    smooth[i] =
+      window16[i - 2] + 4 * window16[i - 1] + 6 * window16[i] + 4 * window16[i + 1] + window16[i + 2]
+  let best = 0,
+    first = 0
+  for (let lag = 1; lag <= 201; lag++) {
+    const start = 512 - halfPairs - (lag >> 1)
+    let ab = 0,
+      energy = 0
+    for (let i = start; i < start + 2 * halfPairs; i++) {
+      const a = smooth[i],
+        b = smooth[i + lag]
+      ab += a * b
+      energy += a * a + b * b
+    }
+    const v = (scores[lag] = (2 * ab) / (energy || 1))
+    if (!first && v <= 0) first = lag
+    if (first && v > best && lag >= 8) best = v
+  }
+  if (best < 0.57 || !first) return
+  let accepted
+  let quality = 0.9
+  for (let i = first + 1; i <= 200; i++) {
+    const a = scores[i - 1],
+      b = scores[i],
+      c = scores[i + 1]
+    if (b < best * 0.65 || b < a || b <= c) continue
+    const offset = (0.5 * (c - a)) / (2 * b - a - c)
+    const hz = 16000 / (i + offset)
+    const q = fractionalClarity(i + offset)
+    if (q >= quality) {
+      accepted = inRange(hz) ? { hz, clarity: q } : undefined
+      quality = q + 0.035
+      if (quality >= 1) break
+    }
+  }
+  return accepted
+}
+
 export function frame(
   wave: Float32Array,
   rate: number,
@@ -117,8 +211,8 @@ export function frame(
   }
   if (meter.level < gate) return base
   sample16(wave, rate, mid, window16)
-  const [pitch, clarity] = detector.findPitch(window16, 16000)
-  const hz = clarity >= 0.8 && inRange(pitch) ? pitch : 0
+  const [pitch, longClarity] = detector.findPitch(window16, 16000)
+  const initial = longClarity >= 0.8 && inRange(pitch) ? pitch : 0
   const bins = transform(1024).forward(window16, 0)
   let total = 1e-12,
     ring = 0,
@@ -132,6 +226,17 @@ export function frame(
     if (i >= 256) air += p
     else if (i >= 128) ring += p
   }
+  const candidate =
+    previous > 0 && !initial && pitch < 2094 && meter.level >= Math.min(gate + 15, -40)
+      ? centeredPeriod()
+      : undefined
+  // Never borrow a frequency from the preceding frame. It can only reject a candidate.
+  const short =
+    candidate && Math.abs(candidate.hz - previous) < candidate.hz * 0.11 && fundamental(candidate.hz, total)
+      ? candidate
+      : undefined
+  const hz = short?.hz ?? initial
+  const clarity = short?.clarity ?? longClarity
   // Require headroom above the noise gate for the less periodic path.
   const fallback =
     !hz && meter.level >= Math.min(gate + 15, -40)

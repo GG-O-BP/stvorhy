@@ -67,9 +67,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     fill("연습 시간 (분)", "15")
     assert book()["minutes"] == 15
     shot("today")
-    click("4초 지연 측정")
-    expect(page.locator(".coach-tabs")).to_be_visible(timeout=10000)
-    expect(page.locator(".inline-message")).to_contain_text("신호")
+    if os.getenv("STVORHY_TRAINING_ONLY") != "1":
+        click("4초 지연 측정")
+        expect(page.locator(".coach-tabs")).to_be_visible(timeout=10000)
+        expect(page.locator(".inline-message")).to_contain_text("신호")
     click("훈련")
     shot("train")
     click("새 문제 듣기")

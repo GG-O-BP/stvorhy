@@ -29,10 +29,11 @@ import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { watchAudioPorts } from './audio/routes.ts'
 import { mix, wave } from './audio/mix.ts'
 import { readSong, removeSong, saveSong, songDuration, type Original, type SongInfo } from './library.ts'
-import { list, read, putAsset, persist, annotate, score, remove, type Note, type Summary } from './history.ts'
+import { list, read, putAsset, persist, annotate, remove, type Note, type Summary } from './history.ts'
 
+import { retainSubmissions } from './coach/submissions.ts'
 import { Session } from './coach/session.ts'
-import { corrected, type Edit } from './coach/analysis.ts'
+import { comparison, corrected, type Edit } from './coach/analysis.ts'
 export type Modal =
   | 'coach'
   | 'import'
@@ -159,6 +160,7 @@ export class Studio {
   nextClick = 0
   outputDelay = 0
   inputDelay = 0
+  private tailDeadline?: number
   lastSample = 0
   head = 0
   sources: AudioBufferSourceNode[] = []
@@ -745,10 +747,14 @@ export class Studio {
         this.workletLoaded = true
       }
       const input = (this.input = new AudioWorkletNode(ctx, 'vocal-input'))
-      input.port.onmessage = ({ data }) => this.capture(data.pcm, data.end)
+      input.port.onmessage = ({ data }) => {
+        if (this.input === input) this.capture(data.pcm, data.end)
+      }
     } catch {
       const input = (this.input = ctx.createScriptProcessor(1024, 1, 1))
-      input.onaudioprocess = (e) => this.capture(e.inputBuffer.getChannelData(0), ctx.currentTime)
+      input.onaudioprocess = (e) => {
+        if (this.input === input) this.capture(e.inputBuffer.getChannelData(0), ctx.currentTime)
+      }
     }
     source.connect(this.input)
     this.input.connect(ctx.destination)
@@ -805,8 +811,9 @@ export class Studio {
         return
       }
       if (
-        this.time >= this.duration - 0.03 ||
-        (!this.current && this.song.kind === '예시' && this.time === 7.25)
+        !this.filtered &&
+        (this.time >= this.duration - 0.03 ||
+          (!this.current && this.song.kind === '예시' && this.time === 7.25))
       )
         this.time = 0
       if (this.free && mode !== 'play') {
@@ -861,6 +868,7 @@ export class Studio {
           a4: p.a4,
           speech: c.run?.speech,
           aid:
+            c.run?.aid ??
             c.run?.stage ??
             (c.run?.echo
               ? c.run.firstNote && (c.run.rounds === 1 || c.run.round > 1)
@@ -932,6 +940,7 @@ export class Studio {
     const ctx = this.ctx!
     this.stopSources()
     this.start = this.time
+    this.tailDeadline = undefined
     this.outputDelay = ctx.outputLatency || 0
     this.inputDelay = this.outputDelay + this.prefs.latency / 1000
     this.lastSample = 0
@@ -1063,6 +1072,24 @@ export class Studio {
         }
         src.start(when + skipped, skipped)
         this.sources.push(src)
+      }
+    }
+    // Output and input have different clocks. At a natural punch-out the
+    // last 1024-sample message can still be in the worklet or on the main
+    // queue. Keep only samples inside the original interval (see capture).
+    // Manual stop never waits. A stalled input must not trap the transport.
+    if (
+      this.time >= this.end &&
+      this.mode === 'record' &&
+      !follow &&
+      !this.coach.run?.check &&
+      this.head < Math.floor((this.end - this.start) * SR)
+    ) {
+      this.time = this.end
+      this.tailDeadline ??= performance.now() + 180 + Math.max(0, this.inputDelay - this.outputDelay) * 1000
+      if (performance.now() < this.tailDeadline) {
+        this.timer = window.setTimeout(this.tick, 10)
+        return
       }
     }
     while (this.nextClick < now + 0.1) {
@@ -1300,12 +1327,12 @@ export class Studio {
     if (track.parts?.length) conditions = { ...(conditions ?? this.importedConditions(track)), mixed: true }
     const edits = prev?.edits ?? []
     const a = conditions?.a4 ?? this.prefs.a4
-    const { low, high, match, coverage } = score(
-      corrected(track.frames, edits, false, a),
-      corrected(this.song.guide?.frames ?? [], edits, true, a),
-      a,
-      conditions?.range,
-    )
+    const recorded = corrected(track.frames, edits, false, a),
+      guide = corrected(this.song.guide?.frames ?? [], edits, true, a)
+    const evaluation =
+      conditions && !conditions.mixed ? evaluate(recorded, guide, conditions.range, conditions) : undefined
+    const { low, high, match, coverage } =
+      evaluation?.stats ?? comparison(recorded, guide, a, conditions?.range)
     const summary: Summary = {
       id: update && this.current ? this.current.id : crypto.randomUUID(),
       alias: prev?.alias,
@@ -1335,13 +1362,7 @@ export class Studio {
       offset: this.offset,
       mix: { ...this.mix },
     }
-    if (conditions && !conditions.mixed)
-      summary.observation = evaluate(
-        corrected(track.frames, edits, false, a),
-        corrected(this.song.guide?.frames ?? [], edits, true, a),
-        conditions.range,
-        conditions,
-      ).summary
+    if (evaluation) summary.observation = evaluation.summary
     if (conditions?.mixed) {
       summary.match = null
       summary.coverage = null
@@ -1466,8 +1487,7 @@ export class Studio {
           sets: b.sets.filter((x) => x.take !== id),
           pinned: b.pinned === id ? '' : b.pinned,
           tasks: b.tasks.map((x) => ({
-            ...x,
-            submission: x.submission === id ? undefined : x.submission,
+            ...retainSubmissions(x, (take) => take !== id),
             demo: x.demo === id ? undefined : x.demo,
           })),
         })

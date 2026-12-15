@@ -14,11 +14,13 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
   const left = clamp(t - 0.35, 0, s.duration),
     right = Math.min(s.duration, t + 0.85)
   const playing = useRef<AudioBufferSourceNode | undefined>(undefined)
+  const request = useRef(0)
   function stop() {
+    request.current++
     playing.current?.stop()
     playing.current = undefined
   }
-  useEffect(() => stop, [other?.part.id, target.part.id])
+  useEffect(() => stop, [other?.part.id, target.part.id, t, a, z])
   if (!other) return null
   const tracks = [target.track, other.track]
   const marks = tracks.map((tr) => tr.diction?.[cue])
@@ -52,11 +54,14 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
     return out.join('')
   }
   async function play(index: number) {
+    if (s.waiting || s.liveOn || s.coach.run) return
     s.stop()
+    s.coach.stopTone?.()
     stop()
+    const token = request.current
     const ctx = (s.ctx ??= new AudioContext({ latencyHint: 'interactive' }))
     await ctx.resume()
-    if (s.modal !== 'coach' || s.liveOn) return
+    if (token !== request.current || s.modal !== 'coach' || s.liveOn || s.mode) return
     const src = ctx.createBufferSource(),
       buffer = ctx.createBuffer(2, Math.max(1, Math.round((right - left) * SR)), SR)
     for (let i = 0; i < 2; i++) {
@@ -70,10 +75,20 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
     src.connect(ctx.destination)
     src.start()
     playing.current = src
-    src.onended = () => src.disconnect()
+    s.coach.stopTone = stop
+    src.onended = () => {
+      if (playing.current === src) playing.current = undefined
+      if (s.coach.stopTone === stop && token === request.current) s.coach.stopTone = undefined
+      src.disconnect()
+    }
   }
   return (
-    <details className="double-review">
+    <details
+      className="double-review"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) stop()
+      }}
+    >
       <summary>더블링 원래 시차 듣기</summary>
       <p>기준은 {target.part.name}입니다. 믹스 보정을 빼고 두 원음을 같은 축에 표시합니다.</p>
       <label>

@@ -1,4 +1,5 @@
 import { Synthesis, Spoken } from './Acoustics.tsx'
+import { attemptCount, nextAssignment } from './submissions.ts'
 import { Study } from './Study.tsx'
 import { Course } from './Course.tsx'
 import { Duo } from './Duo.tsx'
@@ -17,12 +18,12 @@ import { drills, exercise } from '../audio/exercises.ts'
 import { freq, noteName, seconds, clamp } from '../audio/core.ts'
 import { currentCue } from '../phrase.ts'
 import { routine, coaching, type Pattern } from './book.ts'
+import { Ear } from './Ear.tsx'
 import { Memory } from './Memory.tsx'
 import { patternDefault, piano, sequence, rootAt } from './piano.ts'
 import { recommend, tessitura, percentile } from './analysis.ts'
 import { Repetition } from './SongPractice.tsx'
 import { Box, Field, Num, Pick, Check, type Props } from './fields.tsx'
-import { single } from './session.ts'
 import { ScoreFiles } from './notation.tsx'
 const label = (v: number[]) => v.map(noteName).join(' – ')
 export function Today({ s }: Props) {
@@ -59,13 +60,15 @@ export function Today({ s }: Props) {
     )
     c.practice(exercise(drill, root, plan.bpm, rounds, false, p.a4, ceiling), plan.bpm)
   }
-  const latest = c.records.find((r) => r.id === b.pinned) ?? c.records[0],
-    task = b.tasks.find((t) => !t.submission)
-  const selected = b.teacher ? b.tasks.find((t) => t.submission && !t.reply) : task
-  const visit = () =>
-    selected?.submission
-      ? s.recall(c.records.find((r) => r.id === selected.submission)!)
-      : selected && c.openTask(selected).catch(s.error)
+  const latest = c.records.find((r) => r.id === b.pinned) ?? c.records[0]
+  const next = nextAssignment(b.tasks, c.records, b.teacher)
+  const selected = next?.task
+  const visit = () => {
+    if (!next) return
+    if (next.record) return void s.recall(next.record)
+    if (next.practice) return void c.openTask(next.task).catch(s.error)
+    c.assignmentDesk(next.task)
+  }
   return (
     <>
       <div className="coach-hero">
@@ -73,10 +76,23 @@ export function Today({ s }: Props) {
           {c.profile}　/　{b.teacher ? '강사 보기' : '개인 연습'}
         </small>
         <h3>{selected?.goal || b.target || '오늘은 어디를 다시 부를까요?'}</h3>
+        {selected && next && (
+          <div className="lesson-next">
+            <small>
+              {selected.due ? '마감 ' + selected.due : '기한 없음'}　·　
+              {next.count != null
+                ? attemptCount(selected, next.count)
+                : b.teacher
+                  ? '학생 질문'
+                  : '강사 답변'}
+            </small>
+            {next.detail && <p>{next.detail}</p>}
+          </div>
+        )}
         <div className="tools">
           {selected && (
             <button className="primary" onClick={visit}>
-              {b.teacher ? '제출본 확인' : '과제 이어 하기'}
+              {next?.action}
             </button>
           )}
           {latest && <button onClick={() => s.recall(latest, false, true)}>지난 녹음 열기</button>}
@@ -323,85 +339,6 @@ export function Today({ s }: Props) {
         {b.pedal && <button onClick={() => c.update({ pedal: '' })}>매핑 해제</button>}
       </Box>
     </>
-  )
-}
-function Ear({ s }: Props) {
-  const c = s.coach,
-    b = c.book
-  const [pair, choose] = useState<number[]>([]),
-    [msg, result] = useState('')
-  const [blind, hide] = useState(false)
-  const [type, set] = useState('높낮이')
-  const interval = type === '간격' || type === '화성 간격'
-  const play = (ns: number[]) => void c.tones(ns, type === '화성 간격').catch(s.error)
-  const ask = () => {
-    const a = 55 + Math.floor(Math.random() * 9),
-      delta = interval ? Math.floor(Math.random() * 25) - 12 : Math.floor(Math.random() * 5) - 2
-    const ns =
-      type === '선율 기억' ? [a, a + delta, a + 4, a + 2] : type === '단음 모사' ? [a] : [a, a + delta]
-    choose(ns)
-    result('')
-    play(ns)
-  }
-  return (
-    <Box
-      title="청음과 따라 부르기"
-      detail={'듣기 정답 ' + b.ear.correct + ' / ' + b.ear.done + ' · 발성 기록과 따로 저장합니다.'}
-    >
-      <Pick
-        title="문제"
-        items={['높낮이', '간격', '화성 간격', '단음 모사', '선율 기억']}
-        value={type}
-        set={(v) => {
-          set(v)
-          choose([])
-          result('')
-        }}
-      />
-      <div className="tools">
-        <button onClick={ask}>새 문제 듣기</button>
-        {!!pair.length && <button onClick={() => play(pair)}>다시 듣기</button>}
-      </div>
-      {pair.length === 2 && !msg && (
-        <div className="tools">
-          {(interval ? Array.from({ length: 13 }, (_, n) => n + '반음') : ['낮다', '같다', '높다']).map(
-            (v, i, opts) => (
-              <button
-                key={v}
-                onClick={() => {
-                  const d = pair[1] - pair[0],
-                    a = interval ? Math.abs(d) : Math.sign(d) + 1
-                  c.update({ ear: { done: b.ear.done + 1, correct: b.ear.correct + Number(a === i) } })
-                  result((i === a ? '정답 · ' : '정답은 ') + opts[a] + '　' + label(pair))
-                }}
-              >
-                {v}
-              </button>
-            ),
-          )}
-        </div>
-      )}
-      <p role="status">{msg}</p>
-      {!!pair.length && <Check title="음정 화면을 가리고 기억해서 부르기" value={blind} set={hide} />}
-
-      {!!pair.length && (
-        <button
-          onClick={() => {
-            c.practice(
-              piano(
-                pair.map((note, i) => ({ note, start: i * 0.6 + 0.24, end: i * 0.6 + 0.8 })),
-                '청음 · ' + type,
-                s.prefs.a4,
-              ),
-              100,
-            )
-            c.start({ ...single, echo: true, replay: !blind, stage: blind ? '화면 숨김' : undefined })
-          }}
-        >
-          듣고 무반주로 재현
-        </button>
-      )}
-    </Box>
   )
 }
 export function Training({ s }: Props) {

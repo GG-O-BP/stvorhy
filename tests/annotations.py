@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         args=["--mute-audio"],
     )
     shots = Path(os.getenv("STVORHY_SHOTS", td))
-    p = b.new_page(viewport=dict(width=390, height=844), service_workers="block")
+    p = b.new_page(viewport={"width": 390, "height": 844}, service_workers="block")
     p.set_default_timeout(10000)
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
@@ -110,7 +110,18 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     p.get_by_label("내 음역으로 선곡").select_option(label="도약")
     btn("음역과 구절로 추천").click()
     expect(btn("추천 구절 열기")).to_be_visible()
+    picker = p.get_by_label("추천 구절 선택", exact=False)
+    expect(picker.locator("option")).to_have_count(2)
+    picker.select_option(index=1)
+    expect(p.locator(".passage-choices")).to_contain_text("7반음 하행")
+    btn("저장된 키로 구절 듣기").click()
+    p.wait_for_function(
+        "document.querySelector('.passage-choices audio')?.duration < 3.8"
+    )
+    expect(p.locator(".now strong")).to_have_text("intervals")
     p.screenshot(path=shots / "repertoire.png")
+    picker.select_option(index=0)
+    expect(p.locator(".passage-choices audio")).to_have_count(0)
     btn("추천 구절 열기").click()
     expect(p.locator("dialog")).to_be_hidden()
     expect(p.locator(".loading")).to_have_count(0, timeout=60000)

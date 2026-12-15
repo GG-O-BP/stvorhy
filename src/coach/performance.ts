@@ -1,54 +1,11 @@
-import { at, clamp, midi, step, type Frame, type Segment } from '../audio/core.ts'
+import { clamp, type Frame, type Segment } from '../audio/core.ts'
 import type { Summary } from '../history.ts'
 import { sameTake, type Book } from './book.ts'
 import { drills } from '../audio/exercises.ts'
-import { percentile, voiced, within } from './analysis.ts'
+import { comparison, percentile, voiced, within } from './analysis.ts'
 
-type Passage = { start: number; end: number; pitch: number; level: number; spread: number; frames: number }
-export function passages(frames: Frame[], range: Segment) {
-  const notes: Passage[] = []
-  let span: Frame[] = [],
-    candidate: Frame[] = []
-  function flush() {
-    if (span.length >= 5) {
-      const heights = span.map((f) => midi(f.hz))
-      notes.push({
-        start: span[0].t,
-        end: span.at(-1)!.t + step,
-        pitch: percentile(heights),
-        level: percentile(span.map((f) => f.level)),
-        spread: 100 * (percentile(heights, 0.9) - percentile(heights, 0.1)),
-        frames: span.length,
-      })
-    }
-    span = []
-    candidate = []
-  }
-  for (const f of frames) {
-    if (!within(f, range) || !voiced(f)) continue
-    const last = candidate.at(-1) ?? span.at(-1)
-    if (last && (f.t - last.t > 0.072 || f.boundary === 'start')) flush()
-    if (f.boundary === 'join' && span.length) {
-      span.push(...candidate, f)
-      candidate = []
-      continue
-    }
-    const center = percentile(span.slice(-12).map((v) => midi(v.hz)))
-    if (span.length && Math.abs(midi(f.hz) - center) > 0.78) {
-      candidate.push(f)
-      if (candidate.length >= 4) {
-        const next = candidate
-        flush()
-        span = next
-      }
-    } else {
-      span.push(...candidate, f)
-      candidate = []
-    }
-  }
-  flush()
-  return notes
-}
+import { passages, type Passage } from './notes.ts'
+export { passages } from './notes.ts'
 function correlate(x: number[], y: number[]) {
   if (x.length < 4) return
   const center = (z: number[]) => {
@@ -61,40 +18,48 @@ function correlate(x: number[], y: number[]) {
   if (dot(a, a) < x.length || dot(b, b) < y.length) return
   return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b))
 }
-// Semi-global monotone note pairing with explicit insertions and omissions.
-// A pitch mistake must not move the whole remainder of a performance.
-function matchNotes(g: Passage[], v: Passage[], elastic: boolean) {
-  const width = v.length + 1
-  if (g.length * width > 4000000) return []
-  const back = new Uint8Array((g.length + 1) * width)
-  let previous = Float64Array.from({ length: width }, (_, i) => i * 1.2)
-  for (let i = 1; i <= g.length; i++) {
-    const x = g[i - 1],
-      row = new Float64Array(width)
-    row[0] = i * 1.2
-    for (let j = 1; j < width; j++) {
-      const y = v[j - 1],
-        dt = Math.abs(x.start - y.start)
-      const cost =
-        Math.min(1.35, Math.abs(x.pitch - y.pitch) * 0.38) +
-        dt / (elastic ? 0.8 : 0.26) +
-        0.16 * Math.abs(Math.log((x.end - x.start) / (y.end - y.start)))
-      const pair = previous[j - 1] + cost,
-        miss = previous[j] + 1.2,
-        extra = row[j - 1] + 1.2
-      row[j] = Math.min(pair, miss, extra)
-      back[i * width + j] = row[j] === pair ? 0 : row[j] === miss ? 1 : 2
+// Skipping both notes costs two gaps. No match outside the time bound
+// below can improve that cost. Of the remaining pairs, find the maximum
+// total savings on a strictly increasing chain in both voice and score.
+// One Fenwick prefix maximum per voice note replaces the full traceback
+// matrix. Insert each row only after its queries, so a note is never reused.
+type Pair = { goal: Passage; sung: Passage }
+type Link = Pair & { saved: number; index: number; prior?: Link }
+export function matchNotes(g: Passage[], v: Passage[], elastic: boolean) {
+  const scale = elastic ? 0.8 : 0.26,
+    gap = 1.2
+  const tree: (Link | undefined)[] = Array(v.length + 1)
+  function best(end: number) {
+    let choice: Link | undefined
+    for (let i = end; i > 0; i -= i & -i) {
+      const item = tree[i]
+      if (item && (!choice || item.saved > choice.saved)) choice = item
     }
-    previous = row
+    return choice
   }
-  const aligned: { goal: Passage; sung: Passage }[] = []
-  for (let i = g.length, j = v.length; i && j;) {
-    const dir = back[i * width + j]
-    if (dir === 0) aligned.push({ goal: g[i - 1], sung: v[j - 1] })
-    if (dir !== 2) i--
-    if (dir !== 1) j--
+  let from = 0
+  for (const goal of g) {
+    while (from < v.length && v[from].start < goal.start - 2 * gap * scale) from++
+    const row: Link[] = []
+    for (let j = from; j < v.length && v[j].start <= goal.start + 2 * gap * scale; j++) {
+      const sung = v[j]
+      const cost =
+        Math.min(1.35, Math.abs(goal.pitch - sung.pitch) * 0.38) +
+        Math.abs(goal.start - sung.start) / scale +
+        0.16 * Math.abs(Math.log((goal.end - goal.start) / (sung.end - sung.start)))
+      if (cost >= 2 * gap) continue
+      const prior = best(j)
+      row.push({ goal, sung, prior, index: j + 1, saved: (prior?.saved ?? 0) + 2 * gap - cost })
+    }
+    for (const item of row)
+      for (let i = item.index; i <= v.length; i += i & -i) {
+        if (tree[i] && tree[i]!.saved >= item.saved) break
+        tree[i] = item
+      }
   }
-  return aligned.reverse()
+  const pairs: Pair[] = []
+  for (let item = best(v.length); item; item = item.prior) pairs.push({ goal: item.goal, sung: item.sung })
+  return pairs.reverse()
 }
 export type Observation = {
   centers?: number
@@ -112,13 +77,18 @@ export function evaluate(voice: Frame[], guide: Frame[], range: Segment, c?: Sum
   const g = passages(guide, range),
     v = passages(voice, range)
   const raw = voice.filter((f) => within(f, range))
-  const eligible = guide.filter((f) => within(f, range) && voiced(f))
+  const stats = comparison(voice, guide, c?.a4 ?? 440, range)
   const pitch = !c?.mixed && (!c?.intent || c.intent === '따라 부르기')
   const rhythm = !c?.mixed && c?.checked && !c.freeTime
   const pairs = c?.mixed ? [] : matchNotes(g, v, !!c?.freeTime)
   const rows = pairs.map(({ goal, sung }) => ({
+    over: sung.clipped >= Math.max(2, sung.frames * 0.02),
+    drift: sung.drift == null ? undefined : Math.round(sung.drift),
     t: goal.start,
     end: goal.end,
+    heard: sung.start,
+    pitch: sung.pitch,
+    until: sung.end,
     cents: pitch ? Math.round(100 * (sung.pitch - goal.pitch)) : undefined,
     onset: rhythm ? Math.round(1000 * (sung.start - goal.start)) : undefined,
     duration: Math.round(1000 * (sung.end - sung.start - (goal.end - goal.start))),
@@ -127,17 +97,14 @@ export function evaluate(voice: Frame[], guide: Frame[], range: Segment, c?: Sum
     reference: goal.level,
     spread: sung.spread,
   }))
+  const supported = rows.filter((row) => !row.over)
   const abs = (key: 'onset' | 'duration' | 'cents' | 'release') => {
-    const values = rows.flatMap((r) => (r[key] != null ? [Math.abs(r[key])] : []))
+    const values = supported.flatMap((r) => (r[key] != null ? [Math.abs(r[key])] : []))
     if (values.length) return Math.round(percentile(values))
   }
-  const covered = eligible.filter((f) => {
-    const x = at(voice, f.t)
-    return voiced(x) && Math.abs(x.t - f.t) < step * 0.65
-  }).length
-  const coverage = eligible.length && !c?.mixed ? Math.round((covered * 100) / eligible.length) : 0
-  const clip = raw.filter((f) => f.peak >= -0.2).length
-  const stable = coverage >= 55 && !c?.mixed && rows.length > 0 && clip < Math.max(2, raw.length * 0.02)
+  const coverage = c?.mixed ? 0 : (stats.coverage ?? 0)
+  const clip = stats.clip
+  const stable = !stats.reason && !c?.mixed && supported.length > 0
   const summary: Observation = {
     centers: stable ? abs('cents') : undefined,
     entry: stable ? abs('onset') : undefined,
@@ -145,8 +112,8 @@ export function evaluate(voice: Frame[], guide: Frame[], range: Segment, c?: Sum
     length: stable && !c?.freeTime ? abs('duration') : undefined,
     shape: stable
       ? correlate(
-          rows.map((r) => r.level),
-          rows.map((r) => r.reference),
+          supported.map((r) => r.level),
+          supported.map((r) => r.reference),
         )
       : undefined,
     covered: coverage,
@@ -155,7 +122,17 @@ export function evaluate(voice: Frame[], guide: Frame[], range: Segment, c?: Sum
     clip,
     uncertain: raw.filter((f) => f.harmonic || (f.hz && !voiced(f))).length,
   }
-  return { summary, rows, stable }
+  const paired = new Map(pairs.map(({ goal }, i) => [goal, rows[i]]))
+  const sung = new Set(pairs.map((p) => p.sung))
+  return {
+    summary,
+    rows,
+    stable,
+    stats,
+    freeTime: !!c?.freeTime,
+    notes: c?.mixed ? [] : g.map((goal, i) => ({ number: i + 1, goal, row: paired.get(goal) })),
+    unpaired: c?.mixed ? [] : v.filter((note) => !sung.has(note)),
+  }
 }
 export function adapt(b: Book, records: Summary[], bpm: number) {
   const level = ['입문', '기초', '중급', '고급', '전문'].indexOf(b.level)

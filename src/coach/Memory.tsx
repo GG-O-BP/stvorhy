@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { midi, noteName } from '../audio/core.ts'
+import { noteName } from '../audio/core.ts'
 import { guideNotes } from '../phrase.ts'
 import { piano } from './piano.ts'
 import { single } from './session.ts'
@@ -24,9 +24,7 @@ export function Memory({ s }: Props) {
     const stable = guideNotes(frames, a)
       .filter((x) => x.t >= start && x.t < end)
       .slice(0, 8)
-    return stable
-      .map((x) => Math.round(midi(frames!.find((f) => f.t === x.t)!.hz, a)))
-      .filter((n) => n >= 21 && n <= 108)
+    return stable.map((x) => x.note).filter((n) => n >= 21 && n <= 108)
   }, [frames, a, start, end])
   const play = (notes: number[], chord = false) => void c.tones(notes, chord).catch(s.error)
   const run = (i: number) => {

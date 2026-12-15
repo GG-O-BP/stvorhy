@@ -2949,3 +2949,35 @@ dialog .sheet .coach .phrase-scroll svg {
 .phrase-scroll:focus-visible {
   outline: 2px solid #206344;
 }
+
+.abx-listen {
+  display: grid;
+  gap: 8px;
+  border-block: 1px solid #aac1b3;
+  padding: 10px 0;
+}
+dialog .sheet .coach .abx-listen button {
+  min-height: 44px;
+}
+.stem-listen {
+  display: grid;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid #a7b5ad;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.stem-listen progress {
+  width: 100%;
+  height: 5px;
+  accent-color: #1b6549;
+}
+dialog .sheet .coach .stem-listen button {
+  min-height: 44px;
+}
+.stem-listen > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}

@@ -267,19 +267,26 @@ export function PitchGraph({ s }: { s: Studio }) {
       c.fillText(String(level), 18, p)
     }
     c.fillText('dB', 12, bottom + 15)
+    const timeWidth = (precise: boolean) =>
+      c.measureText(seconds(Math.max(0, end), precise).replace(/[0-9]/g, '8')).width
+    const preciseWidth = timeWidth(true),
+      secondWidth = timeWidth(false)
     const spacing =
       [0.01, 0.025, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300].find(
-        (n) => (gw * n) / (end - start) > 48,
+        (n) => (gw * n) / (end - start) >= 13 + (n < 1 ? preciseWidth : secondWidth),
       ) ?? 600
     const tick = Math.ceil(start / spacing - 0.0001) * spacing
+    let textEnd = 23
     for (let t = tick; t < end + 0.0001; t += spacing) {
       const xx = x(t)
       c.fillStyle = '#bbc6d5'
-      c.fillText(
-        spacing < 1 ? seconds(t, true) : seconds(t),
-        clamp(xx, spacing < 1 ? 50 : 44, w - (spacing < 1 ? 26 : 18)),
-        bottom + 15,
-      )
+      const text = seconds(t, spacing < 1),
+        half = c.measureText(text).width / 2
+      const center = clamp(xx, 32 + half, w - half - 3)
+      if (center - half >= textEnd + 8) {
+        c.fillText(text, center, bottom + 15)
+        textEnd = center + half
+      }
       c.setLineDash([2, 4])
       line(c, xx, top, xx, bottom, '#ffffff29')
       c.setLineDash([])

@@ -1,5 +1,5 @@
 import { Accompanist } from './follow.ts'
-import { clamp, SR, type Segment, type Song, type Track } from '../audio/core.ts'
+import { SR, type Segment, type Song, type Track } from '../audio/core.ts'
 import { exercise } from '../audio/exercises.ts'
 import { read, readAsset, putAsset, type Summary } from '../history.ts'
 import type { Studio } from '../studio.ts'
@@ -16,8 +16,11 @@ import {
 import { probe, measureDelay, type DelayReport } from './calibration.ts'
 import { playNotes, piano, sequence } from './piano.ts'
 
-type Phase = '시범 듣기' | '내 차례' | '내 소리 듣기' | '저장 중' | '휴식'
+import { rehearsal, type Round } from './repetition.ts'
+
+type Phase = '다음 회 준비' | '시범 듣기' | '내 차례' | '내 소리 듣기' | '저장 중' | '휴식'
 export type RunOptions = {
+  aid?: string
   instruction?: string
   speech?: import('./acoustics.ts').Speech
   moveKey?: number
@@ -31,6 +34,7 @@ export type RunOptions = {
   rounds: number
   rest: number
   targetTempo?: number
+  stepRepeats?: number
   increase: number
   fade: boolean
   echo: boolean
@@ -41,7 +45,14 @@ export type RunOptions = {
   model?: Track
   stage?: '가사' | '화면 숨김' | '시창'
 }
-type Run = RunOptions & { phase: Phase; round: number; volume: number; from: number }
+type Run = RunOptions & {
+  plan: Round[]
+  restEnd?: number
+  phase: Phase
+  round: number
+  volume: number
+  from: number
+}
 export const single: RunOptions = {
   rounds: 1,
   rest: 1,
@@ -59,6 +70,11 @@ export class Session {
   structure?: { song: Song; offset: number; result: import('../audio/structure.ts').Sections; jump: boolean }
   calibration?: DelayReport & { device: string }
   focusCalibration = false
+  focusAssignment?: string
+  assignmentDesk(task: Assignment) {
+    this.focusAssignment = task.id
+    this.show('레슨')
+  }
   profile: string
   book: Book
   focusDraft = false
@@ -263,6 +279,9 @@ export class Session {
       id: crypto.randomUUID(),
       due: '',
       goal: item.goal + ' · 다시 확인',
+      prior: undefined,
+      submittedAt: undefined,
+      answeredAt: undefined,
       submission: undefined,
       receipt: undefined,
       replies: undefined,
@@ -477,6 +496,8 @@ export class Session {
       if (opts.model.start >= b || endOf(opts.model) <= a)
         return s.notify('현재 구간과 겹치는 시범을 고르세요.')
     }
+    const plan = rehearsal(opts, s.tempo, s.key, s.mix.guide)
+    if (plan.issue) return s.notify(plan.issue)
     s.stop()
     if (opts.stage && !opts.taskRange) {
       s.loop = undefined
@@ -486,6 +507,7 @@ export class Session {
     const from = s.activeLoop && s.loop ? s.loop[0] : 0
     const run: Run = {
       ...opts,
+      plan: plan.rows,
       phase: opts.echo ? '시범 듣기' : '내 차례',
       round: 1,
       volume: s.mix.guide,
@@ -507,10 +529,7 @@ export class Session {
       void s.begin('play')
     } else {
       run.phase = '내 차례'
-      s.mix.guide =
-        run.echo || run.stage
-          ? 0
-          : run.volume * (run.fade && run.rounds > 1 ? 1 - (run.round - 1) / (run.rounds - 1) : 1)
+      s.mix.guide = run.plan[run.round - 1].guide
       void s.begin('record')
     }
   }
@@ -524,6 +543,9 @@ export class Session {
     } else if (run.phase === '시범 듣기' || run.phase === '내 소리 듣기') this.s.stop(true)
   }
   private async next(run: Run) {
+    if (this.run !== run || run.phase !== '휴식') return
+    run.phase = '다음 회 준비'
+    run.restEnd = undefined
     const s = this.s
     if (run.pattern) {
       const multiplier = run.pattern.turn && run.round === run.pattern.turn ? -1 : 1
@@ -547,25 +569,14 @@ export class Session {
         return
       }
     }
-    if (run.increase || run.moveKey) {
-      const key = s.key + (run.moveKey ?? 0)
-      if (Math.abs(key) > 12) {
+    const { tempo, key } = run.plan[run.round]
+    if (tempo !== s.tempo || key !== s.key) {
+      await s.change(tempo, key, true)
+      if (this.run !== run) return
+      if (s.tempo !== tempo || s.key !== key) {
         this.cancel()
-        this.show('복습')
-        s.notify('키 이동 범위 끝에 도달해 마쳤습니다.')
+        s.emit()
         return
-      }
-      const delta =
-        run.targetTempo != null ? (run.targetTempo - s.tempo) / (run.rounds - run.round) : run.increase
-      const tempo = clamp(Math.round((s.tempo + delta) * 100) / 100, 0.5, 1.5)
-      if (tempo !== s.tempo || key !== s.key) {
-        await s.change(tempo, key, true)
-        if (this.run !== run) return
-        if (s.tempo !== tempo || s.key !== key) {
-          this.cancel()
-          s.emit()
-          return
-        }
       }
     }
     run.round++
@@ -605,6 +616,7 @@ export class Session {
       return
     }
     run.phase = '휴식'
+    run.restEnd = performance.now() + run.rest * 1000
     s.emit()
     this.timer = window.setTimeout(() => void this.next(run), run.rest * 1000)
   }

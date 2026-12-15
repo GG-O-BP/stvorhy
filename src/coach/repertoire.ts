@@ -1,28 +1,63 @@
-import { midi, step, type Frame, type Segment } from '../audio/core.ts'
-import { recommend, voiced } from './analysis.ts'
-import { sequence } from './piano.ts'
+import { midi, type Frame, type Segment } from '../audio/core.ts'
+import { recommend } from './analysis.ts'
+import { passages } from './notes.ts'
+import { sequence, type Tone } from './piano.ts'
 import type { Pattern } from './book.ts'
 
 export const aims = ['음역 우선', '긴 음', '도약', '빠른 음 전환']
-type Snippet = { range: Segment; why: string; strength: number }
-export type Choice = NonNullable<ReturnType<typeof recommend>> & { snippet?: Snippet }
+type Snippet = { range: Segment; focus: Segment; why: string; strength: number }
+export type Choice = NonNullable<ReturnType<typeof recommend>> & { snippet?: Snippet; options: Snippet[] }
 type Note = { n: number; t: number; end: number }
-function runs(frames: Frame[], tuning: number) {
-  const list: Note[] = []
-  let run: Note | undefined
-  for (const f of frames) {
-    if (!voiced(f)) continue
-    const n = midi(f.hz, tuning)
-    if (run && Math.abs(run.n - n) < 0.78 && f.t - run.end <= 0.055) {
-      run.n += ((n - run.n) * step) / (f.t + step - run.t)
-      run.end = f.t + step
-    } else {
-      if (run && run.end - run.t >= 0.072) list.push(run)
-      run = { n, t: f.t, end: f.t + step }
-    }
+function runs(frames: Frame[], duration: number, tuning: number) {
+  const adjust = midi(440, tuning) - 69
+  return passages(frames, [0, duration], true).map((f) => ({
+    t: f.start,
+    end: Math.min(duration, f.end),
+    n: f.pitch + adjust,
+  }))
+}
+
+// Fit a constant transposition and common positive tempo scale to all
+// matched notes. A wrong first pitch or a held final note must not set
+// the reference for every interval in the phrase.
+function patternCost(notes: Note[], i: number, target: Tone[], bpm: number) {
+  const first = notes[i],
+    origin = target[0]
+  const n = target.length
+  if (n === 1) {
+    const ratio = (first.end - first.t) / (origin.end - origin.start)
+    return ratio >= 0.5 && ratio <= 2 ? Math.abs(Math.log2(ratio)) : Infinity
   }
-  if (run && run.end - run.t >= 0.072) list.push(run)
-  return list
+  let shift = 0,
+    x2 = 0,
+    xy = 0
+  for (let j = 0; j < n; j++) {
+    const tone = target[j],
+      note = notes[i + j]
+    const x = tone.start - origin.start,
+      y = note.t - first.t
+    shift += note.n - tone.note
+    x2 += x * x
+    xy += x * y
+  }
+  shift /= n
+  const ratio = xy / x2
+  if (!Number.isFinite(ratio) || ratio < 0.45 || ratio > 2.25) return Infinity
+  let cost = 0
+  for (let j = 0; j < n; j++) {
+    const note = notes[i + j],
+      tone = target[j]
+    const delta = note.n - tone.note - shift
+    const onset = (((note.t - first.t) / ratio - (tone.start - origin.start)) * bpm) / 60
+    if (Math.abs(delta) > 1 || Math.abs(onset) > 0.55) return Infinity
+    if (j > 0) {
+      const rest = tone.start - target[j - 1].end
+      const gap = (note.t - notes[i + j - 1].end) / ratio
+      if ((Math.abs(rest - gap) * bpm) / 60 > 0.7) return Infinity
+    }
+    cost += delta * delta + 2 * onset * onset
+  }
+  return cost / n
 }
 export function chooseSong(
   frames: Frame[],
@@ -35,11 +70,15 @@ export function chooseSong(
 ): Choice | undefined {
   const rec = recommend(frames, bounds, tuning, current)
   if (!rec) return
-  const notes = runs(frames, tuning)
-  let snippet: Snippet | undefined
+  const notes = runs(frames, duration, tuning)
+  const candidates: Snippet[] = []
   function candidate(start: number, end: number, strength: number, why: string) {
-    if (snippet && strength <= snippet.strength) return
-    snippet = { range: [Math.max(0, start - 0.6), Math.min(duration, end + 0.58)], why, strength }
+    candidates.push({
+      range: [Math.max(0, start - 0.6), Math.min(duration, end + 0.58)],
+      focus: [start, end],
+      why,
+      strength,
+    })
   }
   const target = pattern ? sequence({ ...pattern, rounds: 1 }) : undefined
   for (let i = 0; i < notes.length; i++) {
@@ -48,21 +87,8 @@ export function chooseSong(
     if (target) {
       const last = notes[i + target.length - 1]
       if (!last) break
-      const ratio = (last.end - a.t) / (target.at(-1)!.end - target[0].start)
-      let error = 0
-      for (let j = 1; j < target.length; j++) {
-        const n = notes[i + j],
-          p = target[j]
-        const delta = n.n - a.n - (p.note - target[0].note)
-        if (Math.abs(delta) > 1.2) {
-          error = Infinity
-          break
-        }
-        const onset = (((n.t - a.t) / ratio - (p.start - target[0].start)) * pattern!.bpm) / 60
-        error += delta ** 2 + onset ** 2
-      }
-      if (error / target.length < 0.65)
-        candidate(a.t, last.end, 1 / (1 + error), pattern!.name + ' · 상대음과 리듬 유사')
+      const error = patternCost(notes, i, target, pattern!.bpm)
+      if (error < 0.35) candidate(a.t, last.end, 1 / (1 + error), pattern!.name + ' · 상대음과 리듬 유사')
     } else if (aim === 1 && d >= 0.85) candidate(a.t, a.end, d, '긴 음 ' + d.toFixed(1) + '초')
     else if (aim === 2 && i && a.t - notes[i - 1].end < 0.35) {
       const delta = Math.round(a.n - notes[i - 1].n)
@@ -79,9 +105,23 @@ export function chooseSong(
         candidate(start, a.end, 1 / (a.end - start), '네 음 전환 ' + (a.end - start).toFixed(2) + '초')
     }
   }
-  if (!aim) {
+  if (!aim && !target) {
     if (rec.longest > 0) candidate(rec.t, rec.t + rec.longest, 1, '음역 밖 ' + rec.longest.toFixed(2) + '초')
     else if (notes.length) candidate(notes[0].t, Math.min(notes[0].t + 6, notes.at(-1)!.end), 1, '첫 구절')
   }
-  return { ...rec, snippet }
+  const options: Snippet[] = []
+  for (const row of candidates.sort((a, b) => b.strength - a.strength || a.focus[0] - b.focus[0])) {
+    // Adjacent leaps can share an anchor note. Hide only near duplicates.
+    if (
+      options.some(
+        ({ focus: [a, b] }) =>
+          Math.min(b, row.focus[1]) - Math.max(a, row.focus[0]) >
+          0.67 * Math.min(b - a, row.focus[1] - row.focus[0]),
+      )
+    )
+      continue
+    options.push(row)
+    if (options.length >= 12) break
+  }
+  return { ...rec, snippet: options[0], options }
 }

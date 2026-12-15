@@ -98,6 +98,31 @@ for code, count in {"L": 40, "T": 28, "E": 12, "G": 6, "P": 10}.items():
                 f"{code}{index} 관련 항목",
             )
 
+quality = (docs / "training-quality.md").read_text()
+groups = re.findall(
+    r"^\| [^|]+ \| (\d+) \| (R\d{3}(?: R\d{3})*) \|$", quality, re.MULTILINE
+)
+mapped = []
+for count, ids in groups:
+    group = ids.split()
+    check(len(group) == int(count), f"품질 점검 묶음의 건수 불일치 · {ids}")
+    mapped.extend(group)
+check(sorted(mapped) == sorted(completed), "품질 점검의 누락·중복 또는 정적 항목 포함")
+evidence = set()
+for line in quality.splitlines():
+    cells = [value.strip() for value in line.split("|")]
+    if len(cells) != 5 or not cells[2].startswith("R"):
+        continue
+    ids = cells[2].split()
+    check(set(ids) <= completed, f"품질 점검 범위 밖 번호 · {ids}")
+    evidence.update(ids)
+    paths = re.findall(r"\]\((\.\./[^)]+)\)", cells[3])
+    check(any(x.startswith("../tests/") for x in paths), f"검사 경로 누락 · {ids}")
+    for target in paths:
+        check((docs / target).is_file(), f"품질 점검의 연결 파일 누락 · {target}")
+check(evidence == completed, f"품질 근거 누락 · {sorted(completed - evidence)}")
+print(f"품질 점검 {len(groups)}개 묶음 · {len(evidence)}개 과업의 검사 경로 확인")
+
 print(f"제품 요구사항 {len(rows)}건 원문 일치 · 연결 파일 {len(files)}개")
 print("수업 절차 40개 · 강사·기관 28건 · 과제 12종 · 장르 6종 · 교육·연구 10건 대조")
 print(

@@ -1,5 +1,5 @@
 import { SR, clamp, step, type Frame, type Segment, type Track } from '../audio/core.ts'
-import { voiced, modulation, within } from './analysis.ts'
+import { voiced, modulation, within, percentile } from './analysis.ts'
 
 export type Source = { pitch: number; vibrato: number; width: number; tilt: number; f1: number; f2: number }
 export const source: Source = { pitch: 160, vibrato: 5.5, width: 18, tilt: 10, f1: 700, f2: 1150 }
@@ -59,6 +59,8 @@ export const inside = (n: number, [a, z]: Segment) => n >= a && n <= z
 export function speechStats(frames: Frame[], range: Segment, goals: Speech) {
   const values = frames.filter((f) => within(f, range) && voiced(f) && Number.isFinite(f.level))
   if (!values.length) return []
+  const observed = frames.filter((f) => within(f, range))
+  const clipped = observed.filter((f) => f.peak >= -0.2).length >= Math.max(2, observed.length * 0.02)
   return (['hz', 'level'] as const).map((key) => {
     let min = Infinity,
       max = -Infinity,
@@ -71,7 +73,19 @@ export function speechStats(frames: Frame[], range: Segment, goals: Speech) {
       total += v
       n += +inside(v, goals[key])
     }
-    return { min, max, mean: total / values.length, fraction: n / values.length, count: values.length }
+    const row = values.map((v) => v[key])
+    return {
+      min,
+      max,
+      mean: total / values.length,
+      fraction: n / values.length,
+      count: values.length,
+      observed: observed.length,
+      median: percentile(row),
+      lower: percentile(row, 0.1),
+      upper: percentile(row, 0.9),
+      reason: clipped ? '입력 과다' : values.length < 5 ? '유성음 부족' : undefined,
+    }
   })
 }
 

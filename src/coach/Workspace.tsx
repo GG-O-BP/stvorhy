@@ -146,6 +146,15 @@ function Concert({ s }: Props) {
     </div>
   )
 }
+function RestTime({ until }: { until: number }) {
+  const remaining = () => Math.max(0, Math.ceil((until - performance.now()) / 1000))
+  const [left, set] = useState(remaining)
+  useEffect(() => {
+    const id = window.setInterval(() => set(Math.max(0, Math.ceil((until - performance.now()) / 1000))), 200)
+    return () => window.clearInterval(id)
+  }, [until])
+  return <>휴식 {left}초</>
+}
 export function RunStatus({ s }: Props) {
   const c = s.coach,
     r = c.run
@@ -219,19 +228,29 @@ export function RunStatus({ s }: Props) {
         </div>
       )}
       <span role="status">
-        {s.countIn
-          ? '준비 ' + s.countIn
-          : r.follow
-            ? r.follow.gate
-              ? keyLabel(midi(r.follow.gate.point.hz, s.prefs.a4), c.naming) + ' 진입 대기'
-              : r.follow.follower.state + ' · ' + Math.round(r.follow.follower.rate * 100) + '%'
-            : r.check
-              ? '입력 지연 점검'
-              : r.stage
-                ? r.stage === '시창'
-                  ? '시창 녹음'
-                  : '실전 녹음'
-                : r.phase + '　' + r.round + ' / ' + r.rounds}
+        {s.countIn ? (
+          '준비 ' + s.countIn
+        ) : r.follow ? (
+          r.follow.gate ? (
+            keyLabel(midi(r.follow.gate.point.hz, s.prefs.a4), c.naming) + ' 진입 대기'
+          ) : (
+            r.follow.follower.state + ' · ' + Math.round(r.follow.follower.rate * 100) + '%'
+          )
+        ) : r.check ? (
+          '입력 지연 점검'
+        ) : r.stage ? (
+          r.stage === '시창' ? (
+            '시창 녹음'
+          ) : (
+            '실전 녹음'
+          )
+        ) : r.phase === '휴식' && r.restEnd ? (
+          <>
+            <RestTime until={r.restEnd} />　{r.round} / {r.rounds}
+          </>
+        ) : (
+          r.phase + '　' + r.round + ' / ' + r.rounds
+        )}
       </span>
       {r.follow?.gate && !s.countIn && <small className="entry-count">{r.follow.waitRemaining}초</small>}
       {r.follow?.gate && !s.countIn && <button onClick={() => r.follow?.continue()}>이어가기</button>}

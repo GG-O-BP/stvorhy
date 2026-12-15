@@ -1,3 +1,5 @@
+import { useAudition } from './useAudition.ts'
+import { NoteReview } from './NoteReview.tsx'
 import { FollowReview } from './FollowPanel.tsx'
 import { lyricPhrases } from '../audio/structure.ts'
 import { Boundaries } from './Boundaries.tsx'
@@ -8,11 +10,11 @@ import { Annotations } from './Annotations.tsx'
 import { Plot } from './Plot.tsx'
 import { Separate } from './Separate.tsx'
 import { useMemo, useState } from 'react'
-import { seconds, step, type Frame, type Segment } from '../audio/core.ts'
+import { SR, seconds, step, type Frame, type Segment } from '../audio/core.ts'
 import { drills } from '../audio/exercises.ts'
 import { guideNotes } from '../phrase.ts'
 import { coaching, genres, isModel, sameTake } from './book.ts'
-import { corrected, describe, transitions, score, type Edit } from './analysis.ts'
+import { corrected, describe, transitions, comparison, type Edit } from './analysis.ts'
 import { Box, Field, Num, Pick, type Props } from './fields.tsx'
 import { stamp } from './SongPractice.tsx'
 import { MediaNotes } from './MediaNotes.tsx'
@@ -40,7 +42,8 @@ function Progress({ s }: Props) {
           <b>{['첫날', '지난주', '현재'][i]}</b>
           {r ? (
             <button onClick={() => s.recall(r)}>
-              {timeOf(r)} · 비교 {r.coverage ?? '—'}% / 일치 {r.match ?? '—'}%
+              {timeOf(r)} · {r.coverage == null ? '비교 대기' : '비교 ' + r.coverage + '%'} /{' '}
+              {r.match == null || (r.coverage ?? 0) < 55 ? '일치율 보류' : '일치 ' + r.match + '%'}
             </button>
           ) : (
             <span>같은 조건의 기록 없음</span>
@@ -48,7 +51,7 @@ function Progress({ s }: Props) {
         </div>
       ))}
       <p>
-        {now.goal}　{now.conditions?.support}　{now.conditions?.instruction}
+        {now.goal}　{now.conditions?.support}　{now.conditions?.aid}　{now.conditions?.instruction}
       </p>
       {now.conditions?.plan && <p>숨 계획 {now.conditions.plan}</p>}
       {now.goal && (
@@ -155,7 +158,15 @@ export function Review({ s }: Props) {
     b = c.book,
     r = s.current,
     conditions = s.conditions
-  const [range, move] = useState<Segment>(c.range)
+  const full = (): Segment =>
+    s.demo && s.song.student
+      ? [
+          s.song.student.start,
+          Math.min(s.duration, s.song.student.start + s.song.student.samples.length / SR),
+        ]
+      : c.range
+  const [range, move] = useState<Segment>(full)
+  const [lanes, setLanes] = useState(false)
   const [basis, setBasis] = useState('가이드')
   const [action, set] = useState<Edit['action']>('제외'),
     [n, change] = useState(60)
@@ -163,15 +174,35 @@ export function Review({ s }: Props) {
   const [rubric, grade] = useState(false)
   const [selected, choose] = useState(-1)
   const edits = r?.edits
+  const [before, inspect] = useState(false)
+  const changed = edits?.some((e) => e.action !== '확인' && e.action !== '보류')
+  const original = !!changed && before
+  const observed = original ? undefined : edits
   const a = conditions?.a4 ?? s.prefs.a4
   const student = s.song.student,
     guide = s.song.guide
   const voice = useMemo(
-    () => (conditions?.mixed ? [] : corrected(student?.frames ?? [], edits ?? [], false, a)),
-    [student, edits, a, conditions?.mixed],
+    () => (conditions?.mixed ? [] : corrected(student?.frames ?? [], observed ?? [], false, a)),
+    [student, observed, a, conditions?.mixed],
   )
-  const ref = basis === '비교 녹음' ? s.comparison : guide
-  const target = useMemo(() => corrected(ref?.frames ?? [], edits ?? [], true, a), [ref, edits, a])
+  const comparing = basis === '비교 녹음' && !!s.comparison
+  const record = s.comparison ? c.related.find((t) => t.id === c.referenceId) : undefined
+  const aligned = !!record && !record.conditions?.mixed
+  const ref = comparing ? s.comparison : guide
+  const other = useMemo(
+    () =>
+      corrected(
+        s.comparison?.frames ?? [],
+        [...(record?.edits ?? []), ...(observed?.filter((e) => e.action === '제외') ?? [])],
+        false,
+        record?.conditions?.a4 ?? a,
+      ),
+    [s.comparison, record, observed, a],
+  )
+  const target = useMemo(
+    () => (comparing ? (aligned ? other : []) : corrected(guide?.frames ?? [], observed ?? [], true, a)),
+    [comparing, aligned, other, guide, observed, a],
+  )
   const notes = useMemo(
     () => guideNotes(target, a).filter((x) => x.end >= range[0] && x.t < range[1]),
     [target, a, range],
@@ -185,40 +216,43 @@ export function Review({ s }: Props) {
   const note = notes[selected]
   const section: Segment = note ? [Math.max(range[0], note.t), Math.min(note.end + step, range[1])] : range
   const [from, to] = section
-  const stats = useMemo(() => score(voice, target, a, [from, to]), [voice, target, a, from, to])
   const m = useMemo(
     () => describe(voice, target, [from, to], conditions?.gate ?? s.prefs.gate),
     [voice, target, from, to, conditions, s.prefs.gate],
   )
+  const evidence = useMemo(
+    () =>
+      comparing && conditions
+        ? {
+            ...conditions,
+            checked: conditions.checked && !!record?.conditions?.checked,
+            freeTime: conditions.freeTime || !!record?.conditions?.freeTime,
+          }
+        : conditions,
+    [conditions, comparing, record],
+  )
   const result = useMemo(
-    () => evaluate(voice, target, [from, to], conditions),
-    [voice, target, from, to, conditions],
+    () => evaluate(voice, target, [from, to], evidence),
+    [voice, target, from, to, evidence],
   )
   const changes = useMemo(() => transitions(voice, [from, to]), [voice, from, to])
+  const stats = result.stats
   const observation = result.summary
-  const problems = result.rows.filter(
-    (x) =>
-      Math.abs(x.cents ?? 0) > 50 ||
-      Math.abs(x.onset ?? 0) > 110 ||
-      (!conditions?.freeTime && Math.abs(x.duration) > 140),
-  )
   const v = m.vibrato
   const drill = drills.findIndex((d) => d.name === s.song.name)
   const takes = c.overlapping(section).filter((t) => t.id !== r?.id)
   const model = takes.find(isModel),
-    prev = takes.find((t) => !isModel(t))
-  const audition = async (rec?: Summary) => {
-    if (s.waiting) return
-    if (rec) await c.reference(rec)
+    prev = takes.find((t) => !isModel(t) && (!r || t.created < r.created))
+  const audition = useAudition(s, section, basis)
+  const same = r
+    ? takes.filter((t) => t.created < r.created && sameTake(t, r)).sort((a, b) => a.created - b.created)
+    : []
+  const first = same[0]
+  const previous = same.at(-1)
+  const retry = (cut: Segment = section) => {
     s.stop()
-    s.loop = section
-    s.activeLoop = true
-    s.time = from
-    s.auditionTrack(rec ? 'reference' : 'student')
-  }
-  const retry = () => {
-    s.stop()
-    s.setLoop(section, true)
+    audition.cancel()
+    s.setLoop(cut, true)
     if (conditions?.speech) c.start({ ...single, intent: '말소리', speech: conditions.speech })
     else if (!s.free) c.start(single)
     else s.play('record')
@@ -227,7 +261,9 @@ export function Review({ s }: Props) {
     !conditions?.mixed &&
     (conditions?.intent ?? b.intent) === '따라 부르기' &&
     (!s.comparison || basis !== '비교 녹음' || c.related.some((t) => t.id === c.referenceId))
-  const timing = conditions?.checked && !conditions.freeTime
+  const timing =
+    conditions?.checked && !conditions.freeTime && (!comparing || (evidence?.checked && !evidence.freeTime))
+  const canInspect = !!ref && !!result.notes.length && !conditions?.mixed
   if (!student)
     return (
       <Box title="복습할 소리 선택" detail="먼저 한 번 녹음하거나 레슨 기록을 열어 주세요.">
@@ -236,7 +272,7 @@ export function Review({ s }: Props) {
       </Box>
     )
   const rows: [string, Frame[]][] = [['목표', target]]
-  if (s.comparison && ref !== s.comparison) rows.push([c.comparisonName || '직전', s.comparison.frames])
+  if (s.comparison && aligned && !comparing) rows.push([c.comparisonName || '직전', other])
   rows.push([s.demo ? '예시' : '현재', voice])
   const dynamics = m.levels.map((l) => value(l, ' dBFS')).join(' → ')
   const details = [
@@ -275,11 +311,38 @@ export function Review({ s }: Props) {
       >
         <div className="tools">
           {conditions?.plan && <b>숨 계획 {conditions.plan}</b>}
-          {model && <button onClick={() => void audition(model).catch(s.error)}>시범 듣기</button>}
-          {prev && <button onClick={() => void audition(prev).catch(s.error)}>직전 듣기</button>}
-          <button onClick={() => void audition()}>{s.mode ? '처음부터 듣기' : '현재 듣기'}</button>
+          {model && (
+            <button
+              aria-pressed={audition.playing === '시범'}
+              onClick={() => audition.play('시범', model, section)}
+            >
+              시범 듣기
+            </button>
+          )}
+          {first && first.id !== prev?.id && (
+            <button
+              aria-pressed={audition.playing === '첫 시도'}
+              onClick={() => audition.play('첫 시도', first, section)}
+            >
+              첫 시도 듣기
+            </button>
+          )}
+          {prev && (
+            <button
+              aria-pressed={audition.playing === '직전'}
+              onClick={() => audition.play('직전', prev, section)}
+            >
+              직전 듣기
+            </button>
+          )}
+          <button
+            aria-pressed={audition.playing === '현재'}
+            onClick={() => audition.play('현재', student, section)}
+          >
+            현재 듣기
+          </button>
           {s.mode && <button onClick={() => s.stop()}>재생 중지</button>}
-          <button className="primary" onClick={retry}>
+          <button className="primary" onClick={() => retry()}>
             다시 부르기
           </button>
         </div>
@@ -295,6 +358,7 @@ export function Review({ s }: Props) {
           <label>
             비교할 녹음
             <select
+              aria-label="비교할 녹음"
               value=""
               onChange={(e) => {
                 const row = takes.find((t) => t.id === e.target.value)
@@ -314,14 +378,92 @@ export function Review({ s }: Props) {
           <Pick title="복습 기준" value={basis} set={setBasis} items={['가이드', '비교 녹음']} />
         )}
         <div className="tools">
-          <button aria-pressed={!level} onClick={() => view(false)}>
+          {canInspect && (
+            <button
+              aria-pressed={!level && !lanes}
+              onClick={() => {
+                view(false)
+                setLanes(false)
+              }}
+            >
+              음표 복습
+            </button>
+          )}
+          <button
+            aria-pressed={!level && (!canInspect || lanes)}
+            onClick={() => {
+              view(false)
+              setLanes(true)
+            }}
+          >
             음높이
           </button>
           <button aria-pressed={level} onClick={() => view(true)}>
             강약
           </button>
         </div>
-        <Plot data={rows} range={section} level={level} />
+        {changed && (
+          <div className="tools">
+            <button
+              aria-pressed={original}
+              onClick={() => {
+                audition.cancel()
+                inspect(true)
+                choose(-1)
+              }}
+            >
+              수정 전 추정
+            </button>
+            <button
+              aria-pressed={!original}
+              onClick={() => {
+                audition.cancel()
+                inspect(false)
+                choose(-1)
+              }}
+            >
+              수정 반영
+            </button>
+            <small>
+              {original ? '수정 전 추정값을 보고 있습니다.' : '분석 수정이 반영됐습니다.'} 재생은 원음입니다.
+            </small>
+          </div>
+        )}
+        {canInspect && !level && !lanes ? (
+          <NoteReview
+            key={String(comparing) + (r?.id ?? s.song.uid)}
+            s={s}
+            voice={voice}
+            target={target}
+            reference={ref}
+            guide={!comparing}
+            range={section}
+            prior={!comparing && record && r && sameTake(record, r) ? other : undefined}
+            result={result}
+            pitch={pitch}
+            original={original}
+            previous={comparing ? undefined : previous}
+            first={comparing ? undefined : first}
+            audition={audition}
+            retry={retry}
+            select={(cut) => {
+              move(cut)
+              choose(-1)
+            }}
+          />
+        ) : (
+          <Plot data={rows} range={section} level={level} />
+        )}
+        {(selected >= 0 || from !== full()[0] || to !== full()[1]) && (
+          <button
+            onClick={() => {
+              move(full())
+              choose(-1)
+            }}
+          >
+            원래 검토 범위로
+          </button>
+        )}
         {!!phrases.length && (
           <details>
             <summary>가사 구절별 비교 · {phrases.length}개</summary>
@@ -330,11 +472,11 @@ export function Review({ s }: Props) {
               미만이면 일치율을 보류합니다.
             </p>
             {phrases.slice(index, index + 8).map((p, i) => {
-              const m = score(voice, target, a, p.range)
+              const m = comparison(voice, target, a, p.range)
               const note = !pitch
                 ? '청취로 확인'
-                : (m.coverage ?? 0) < 55
-                  ? '비교 부족'
+                : m.reason
+                  ? m.reason
                   : m.match == null
                     ? '측정 대기'
                     : '일치 ' + m.match + '% · 평균 절대 차 ' + Math.round(m.error ?? 0) + ' ct'
@@ -380,7 +522,7 @@ export function Review({ s }: Props) {
         {notes.length > 0 && (
           <label>
             음표별로 듣기
-            <select value={selected} onChange={(e) => choose(+e.target.value)}>
+            <select aria-label="음표별로 듣기" value={selected} onChange={(e) => choose(+e.target.value)}>
               <option value={-1}>선택한 구간 전체</option>
               {notes.map((x, i) => (
                 <option key={i} value={i}>
@@ -391,7 +533,18 @@ export function Review({ s }: Props) {
           </label>
         )}
         {r && <LeakCheck key={r.id} s={s} />}
-        {r && !conditions?.mixed && <Expression s={s} voice={voice} section={section} />}
+        {r && !conditions?.mixed && (
+          <Expression
+            s={s}
+            voice={voice}
+            section={section}
+            audition={audition}
+            select={(v) => {
+              move(v)
+              choose(-1)
+            }}
+          />
+        )}
         <button onClick={() => s.setLoop(section, true)}>연습실에서 이 구간 확대</button>
         <Annotations
           s={s}
@@ -414,7 +567,11 @@ export function Review({ s }: Props) {
           <>
             {drill >= 0 && (
               <>
-                <b>{details[path]}</b>
+                <b>
+                  {(path === 2 || path === 6) && (!pitch || stats.reason)
+                    ? (stats.reason ?? '청취로 확인')
+                    : details[path]}
+                </b>
                 <p>{coaching[path]}</p>
               </>
             )}
@@ -428,23 +585,37 @@ export function Review({ s }: Props) {
               <div>
                 <small>{v || drill === 5 ? '음정 중심 편차' : '비교 범위 안 ±50 ct'}</small>
                 <b>
-                  {pitch && (v || drill === 5)
-                    ? value(observation.centers ?? NaN, ' ct')
-                    : pitch && stats.match != null
-                      ? stats.match + '%'
-                      : '판정 보류'}
+                  {pitch && stats.reason
+                    ? stats.reason
+                    : pitch && (v || drill === 5)
+                      ? value(observation.centers ?? NaN, ' ct')
+                      : pitch && stats.match != null
+                        ? stats.match + '%'
+                        : '판정 보류'}
                 </b>
               </div>
               <div>
                 <small>유성 시작 차이</small>
-                <b>{timing ? value(m.entry, ' ms') : conditions?.freeTime ? '자유 박자' : '지연 미확인'}</b>
+                <b>
+                  {stats.reason
+                    ? stats.reason
+                    : timing
+                      ? value(m.entry, ' ms')
+                      : conditions?.freeTime
+                        ? '자유 박자'
+                        : '지연 미확인'}
+                </b>
               </div>
               <div>
                 <small>유성 길이 차이</small>
-                <b>{value(m.deltaDuration, '초', 2)}</b>
+                <b>
+                  {stats.reason ?? (conditions?.freeTime ? '자유 박자' : value(m.deltaDuration, '초', 2))}
+                </b>
               </div>
             </div>
-            {pitch && <p>진입 · 중간 · 끝　{m.contour.map((x) => value(x, ' ct')).join(' → ')}</p>}
+            {pitch && !stats.reason && (
+              <p>진입 · 중간 · 끝　{m.contour.map((x) => value(x, ' ct')).join(' → ')}</p>
+            )}
             <p>음량　{dynamics}</p>
             <p>
               음높이 가운데 80%의 폭 {value(m.spread, ' ct')} · 끝과 중앙 차이 {value(m.end, ' ct')} ·
@@ -505,10 +676,8 @@ export function Review({ s }: Props) {
                   return (
                     <div className="coach-item" key={v.t}>
                       <button
-                        onClick={() => {
-                          s.setLoop(cut, true)
-                          s.auditionTrack('student')
-                        }}
+                        aria-pressed={audition.playing === text}
+                        onClick={() => audition.play(text, student, cut)}
                       >
                         {text} 듣기
                       </button>
@@ -574,8 +743,8 @@ export function Review({ s }: Props) {
               <div className="measurements">
                 {[
                   ['음정 중심', pitch ? observation.centers : undefined, ' ct'],
-                  ['진입', observation.entry, ' ms'],
-                  ['끝음', observation.release, ' ms'],
+                  ['진입', timing ? observation.entry : undefined, ' ms'],
+                  ['끝음', timing ? observation.release : undefined, ' ms'],
                   ['유성 길이', observation.length, ' ms'],
                   ['강약 상관', observation.shape, ''],
                 ].map(([label, v, unit]) => (
@@ -589,57 +758,6 @@ export function Review({ s }: Props) {
                 강약 상관은 −1부터 +1까지입니다. 강약 변화가 있는 네 음 이상에서 표시합니다. 감정과 발음의
                 적절성은 강사 평가표에서 확인하세요.
               </small>
-              {problems.length > 0 && (
-                <p>
-                  다시 들을 후보 · 50 ct, 진입 110 ms 또는 길이 140 ms를 넘은 차이입니다. 의도한 변형은 직접
-                  제외하세요.
-                </p>
-              )}
-              {problems.slice(0, 8).map((v) => (
-                <div className="coach-item" key={v.t}>
-                  <button
-                    onClick={() => s.setLoop([Math.max(from, v.t - 0.16), Math.min(to, v.end + 0.16)], true)}
-                  >
-                    {seconds(v.t, true)} 구간 연습
-                  </button>
-                  <label>
-                    강사 판정
-                    <select
-                      aria-label={'강사 판정 ' + seconds(v.t, true)}
-                      value={
-                        edits?.find(
-                          (e) =>
-                            (e.action === '확인' || e.action === '보류') &&
-                            Math.abs(e.range[0] - v.t) < 0.001,
-                        )?.action ?? ''
-                      }
-                      onChange={(e) => {
-                        const next = (edits ?? []).filter(
-                          (x) =>
-                            !(x.action === '확인' || x.action === '보류') ||
-                            Math.abs(x.range[0] - v.t) >= 0.001,
-                        )
-                        if (e.target.value)
-                          next.push({
-                            action: e.target.value as '확인' | '보류',
-                            range: [v.t, v.end],
-                            value: 0,
-                          })
-                        void s.revise(next)
-                      }}
-                    >
-                      <option value="">검토 전</option>
-                      <option>확인</option>
-                      <option>보류</option>
-                    </select>
-                  </label>
-                  <small>
-                    {pitch && v.cents != null && '중심 ' + v.cents + ' ct　'}
-                    {v.onset != null && '진입 ' + v.onset + ' ms　'}
-                    {!conditions?.freeTime && '길이 ' + v.duration + ' ms'}
-                  </small>
-                </div>
-              ))}
             </>
           )}
         </Box>
@@ -647,12 +765,13 @@ export function Review({ s }: Props) {
       <Separate s={s} />
       {r && (
         <>
-          {!conditions?.mixed && (
+          {!conditions?.mixed && !original && (
             <Boundaries
-              key={r.id}
+              key={r.id + String(comparing) + range.join('/')}
               s={s}
               voice={voice}
               guide={basis === '가이드' ? target : []}
+              audition={audition}
               range={range}
             />
           )}
@@ -683,16 +802,30 @@ export function Review({ s }: Props) {
                 )
               )}
             </div>
-            <button onClick={() => s.revise([...(edits ?? []), { range: section, action, value: n }])}>
+            {original && <button onClick={() => inspect(false)}>수정 반영 화면에서 계속 편집</button>}
+            <button
+              disabled={original || (comparing && action.startsWith('목표'))}
+              onClick={() => s.revise([...(edits ?? []), { range: section, action, value: n }])}
+            >
               선택 범위에 적용
             </button>
+            {comparing && action.startsWith('목표') && (
+              <small>목표음 수정은 가이드를 기준으로 선택하세요.</small>
+            )}
             {edits?.map((e, i) => (
               <div key={i} className="coach-item">
                 <span>
                   {stamp(e.range)} · {e.action}{' '}
                   {['제외', '확인', '보류', '목표 음표', '내 음표'].includes(e.action) ? '' : e.value}
                 </span>
-                <button onClick={() => s.revise(edits.filter((x) => x !== e))}>수정 취소</button>
+                <button
+                  onClick={() => {
+                    inspect(false)
+                    void s.revise(edits.filter((x) => x !== e))
+                  }}
+                >
+                  수정 취소
+                </button>
               </div>
             ))}
           </Box>

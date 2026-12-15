@@ -1,3 +1,4 @@
+import type { Audition } from './useAudition.ts'
 import { useMemo, useState } from 'react'
 import { seconds, type Frame, type Segment } from '../audio/core.ts'
 import { Box, Num, Pick, type Props } from './fields.tsx'
@@ -26,6 +27,16 @@ export function Synthesis({ s }: Props) {
     [value, change] = useState(350)
   const [key, label, low, high, step] = params[idx]
   const other = { ...base, [key]: value }
+  const [quiz, ask] = useState<{ x: 0 | 1; answer?: 0 | 1 }>()
+  const distinct = value !== base[key] && (key !== 'vibrato' || base.width !== 0)
+  function begin() {
+    const x = Math.random() < 0.5 ? 0 : 1
+    ask({ x })
+    void play([base, other, x === 0 ? base : other]).catch((e) => {
+      ask(undefined)
+      s.error(e)
+    })
+  }
   async function play(samples: Source[]) {
     s.stop()
     const ctx = (s.ctx ??= new AudioContext({ latencyHint: 'interactive' }))
@@ -78,6 +89,7 @@ export function Synthesis({ s }: Props) {
         value={label}
         set={(v) => {
           const i = params.findIndex((x) => x[1] === v)
+          ask(undefined)
           edit(i)
           change(base[params[i][0]])
         }}
@@ -91,7 +103,10 @@ export function Synthesis({ s }: Props) {
           max={high}
           step={step}
           value={value}
-          onChange={(e) => change(+e.target.value)}
+          onChange={(e) => {
+            ask(undefined)
+            change(+e.target.value)
+          }}
         />
       </label>
       <div className="tools">
@@ -106,6 +121,41 @@ export function Synthesis({ s }: Props) {
         ))}
         <button onClick={() => s.coach.stopTone?.()}>합성 중지</button>
       </div>
+      <div className="abx-listen">
+        <button disabled={!distinct} onClick={begin}>
+          A · B · 숨긴 소리 X 듣기
+        </button>
+        {!distinct ? (
+          <small>두 소리가 같습니다. 진동 편폭 또는 비교값을 바꾸세요.</small>
+        ) : quiz ? (
+          <>
+            <div className="tools">
+              <button onClick={() => void play([quiz.x === 0 ? base : other]).catch(s.error)}>
+                X만 다시 듣기
+              </button>
+              {quiz.answer == null &&
+                ([0, 1] as const).map((i) => (
+                  <button key={i} onClick={() => ask({ ...quiz, answer: i })}>
+                    X는 {i ? 'B' : 'A'}
+                  </button>
+                ))}
+            </div>
+            <p role="status">
+              {quiz.answer == null
+                ? '세 번째 소리가 어느 쪽과 같은지 골라 보세요.'
+                : (quiz.answer === quiz.x ? '맞았습니다. ' : '다시 비교해 보세요. ') +
+                  'X는 ' +
+                  (quiz.x ? 'B' : 'A') +
+                  '입니다. ' +
+                  label +
+                  ' ' +
+                  (quiz.x ? value : base[key])}
+            </p>
+          </>
+        ) : (
+          <small>합성 소리의 차이를 듣는 연습입니다. 기록에는 남지 않습니다.</small>
+        )}
+      </div>
       <details>
         <summary>기준음 A 설정</summary>
         <div className="fields">
@@ -117,7 +167,10 @@ export function Synthesis({ s }: Props) {
               min={a}
               max={z}
               step={d}
-              set={(n) => set({ ...base, [k]: n })}
+              set={(n) => {
+                ask(undefined)
+                set({ ...base, [k]: n })
+              }}
             />
           ))}
         </div>
@@ -164,21 +217,41 @@ export function SpeechReview({ s, voice, section }: Props & { voice: Frame[]; se
   const results = speechStats(voice, section, goals)
   return (
     <Box title="말소리 녹음 결과" detail="선택 범위의 유효한 유성 프레임을 기준으로 계산합니다.">
-      {results.length ? (
-        results.map((v, i) => (
-          <p key={i}>
-            {i ? '입력 크기' : '높이'}　평균 {v.mean.toFixed(1)} {i ? 'dBFS' : 'Hz'}　·　범위{' '}
-            {v.min.toFixed(1)}~{v.max.toFixed(1)}　·　목표 {goals[i ? 'level' : 'hz'].join('~')} 안에{' '}
-            {Math.round(v.fraction * 100)}%
-          </p>
-        ))
-      ) : (
+      {results.length > 0 && (
+        <p>
+          유성음 {results[0].count} / {results[0].observed}프레임
+        </p>
+      )}
+      {!results.length ? (
         <p>측정 가능한 소리를 찾지 못했습니다.</p>
+      ) : results[0].reason ? (
+        <p>{results[0].reason} · 목표 범위 판정을 보류합니다.</p>
+      ) : (
+        results.map((v, i) => (
+          <div key={i}>
+            <b>
+              {i ? '입력 크기' : '높이'}　중앙값 {v.median.toFixed(1)} {i ? 'dBFS' : 'Hz'}
+            </b>
+            <p>
+              가운데 80%　{v.lower.toFixed(1)}~{v.upper.toFixed(1)}　·　목표{' '}
+              {goals[i ? 'level' : 'hz'].join('~')} 안에 {Math.round(v.fraction * 100)}%
+            </p>
+            <small>
+              평균 {v.mean.toFixed(1)}　·　전체 범위 {v.min.toFixed(1)}~{v.max.toFixed(1)}
+            </small>
+          </div>
+        ))
       )}
     </Box>
   )
 }
-export function Expression({ s, voice, section }: Props & { voice: Frame[]; section: Segment }) {
+export function Expression({
+  s,
+  voice,
+  section,
+  audition,
+  select,
+}: Props & { voice: Frame[]; section: Segment; audition: Audition; select: (cut: Segment) => void }) {
   const events = useMemo(() => gestures(voice, section), [voice, section[0], section[1]])
   const [page, move] = useState(0)
   const pos = page < events.length ? page : 0
@@ -189,20 +262,21 @@ export function Expression({ s, voice, section }: Props & { voice: Frame[]; sect
         음높이 모양에서 찾은 후보입니다. 음의 연결, 추적 오류와 장식음을 직접 들어 구분하세요. 점수에는 더하지
         않습니다.
       </p>
-      {events.slice(pos, pos + 8).map((m) => (
-        <div key={m.from} className="coach-item">
-          <button
-            onClick={() => {
-              s.stop()
-              s.setLoop([Math.max(0, m.from - 0.25), Math.min(s.duration, m.end + 0.3)], true)
-              s.auditionTrack('student')
-            }}
-          >
-            {seconds(m.from, true)}　{m.name}
-          </button>
-          <small>{m.value}</small>
-        </div>
-      ))}
+      {events.slice(pos, pos + 8).map((m) => {
+        const cut: Segment = [Math.max(section[0], m.from - 0.25), Math.min(section[1], m.end + 0.3)]
+        return (
+          <div key={m.from} className="coach-item">
+            <button
+              aria-pressed={audition.playing === m.name + m.from}
+              onClick={() => audition.play(m.name + m.from, s.song.student!, cut)}
+            >
+              {seconds(m.from, true)}　{m.name}
+            </button>
+            <small>{m.value}</small>
+            <button onClick={() => select(cut)}>이 표현 검토</button>
+          </div>
+        )
+      })}
       <div className="tools">
         {pos > 0 && <button onClick={() => move(pos - 8)}>앞 표지</button>}
         {pos + 8 < events.length && <button onClick={() => move(pos + 8)}>다음 표지</button>}

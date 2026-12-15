@@ -111,7 +111,7 @@ export function songGuide(item: SongInfo) {
         : undefined
   })
 }
-export async function previewSong(item: SongInfo) {
+export async function previewSong(item: SongInfo, guideRange?: [number, number]) {
   const audio = await transact('readonly', (songs, tracks) => {
     const entry = songs.get(item.id),
       data = tracks.get(item.id)
@@ -120,6 +120,14 @@ export async function previewSong(item: SongInfo) {
         ? (data.result as Audio)
         : undefined
   })
+  if (guideRange) {
+    const guide = audio?.guide
+    if (!guide) throw Error('저장된 가이드를 확인하세요.')
+    const [from, to] = guideRange.map((t) => Math.max(0, Math.round((t - guide.start) * SR)) * 4)
+    const clip = guide.samples.slice(from, to)
+    if (!clip.size) throw Error('가이드 구간을 확인하세요.')
+    return pcm(clip)
+  }
   const samples = audio?.backing ?? audio?.guide?.samples
   if (!samples) throw Error('미리 들을 곡을 다시 선택하세요.')
   return pcm(samples)

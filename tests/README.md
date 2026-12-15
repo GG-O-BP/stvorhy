@@ -33,6 +33,33 @@
 - `reference.test.ts`에서 초견 시창 4,992조합의 음역·시작·종료·길이, 박과 구간 경계, TextGrid, 두 녹음 편집과 건반 통신을 검증합니다. `range.test.ts`는 파일 중간·끝과 범위 바깥을 요청하는 경우를 검사합니다.
 - [제품별 대장](../docs/reference-audit.md)과 [모델 재현 및 화면 기록](../docs/source-methods-20261215.md)을 함께 보세요. 해시 대조는 프로젝트 루트에서 `sha256sum -c MODELS.sha256`으로 실행합니다. Rust 검사에서는 건반 연결에 미디어 트랙이 추가되거나 학생이 영상·음성 전송을 제안하는 경우를 거부하는지 확인합니다.
 
+### 음표 분석과 복습
+
+- `node --experimental-strip-types tests/note-voice.ts`로 동봉한 VocalSet 16개 녹음에서 기준음 192개의 검출과 음표 선택 메뉴를 비교한다. 기준 시각의 허용 폭은 ±144 ms다. 자세한 범위는 [품질 점검](../docs/training-quality.md)에 기록했다.
+- `node --experimental-strip-types tests/pitch-live.ts /path/to/fixtures`는 아래 실제 노래 샘플의 MIR-1K 원본 WAV와 같은 이름의 .pv 파일이 한 폴더에 있을 때 사용한다. 16 kHz 스테레오 PCM 원본에서 독창과 양 채널 평균을 따로 비교한다.
+- 빌드한 로컬 앱을 실행하고 `.venv-test/bin/python tests/note_review.py`로 한 음을 짚고, 앞뒤 시도와 비교하고, 판정과 메모를 저장하고, 경계 수정을 취소하고 다시 부르는 경로를 검사한다. 합성 입력과 별도 브라우저 프로필을 사용한다.
+
+### 95개 과업의 검사 범위
+
+[품질 점검표](../docs/training-quality.md)에는 연습실에서 따라 할 경로와 측정 기준이 있습니다. `npm run audit:references`는 95개 과업의 분류와 검사 파일 경로도 대조합니다. 파일이 존재한다는 사실만으로 동작 검사까지 통과한 것으로 집계하지 않습니다.
+
+```sh
+node --experimental-strip-types --test --test-skip-pattern='^(latency sweep|lesson peers)' tests/{audio,stretch,coach,reference,extended,phrase,range,guide,lyrics,offline-status,voices,ear,rehearsal,submissions,note-review,pitch-window}.test.ts
+export STVORHY_URL=http://127.0.0.1:1421
+for name in coach extended keyboard director; do
+  STVORHY_TRAINING_ONLY=1 .venv-test/bin/python "tests/$name.py" || exit 1
+done
+for name in note_review lesson_delivery exchange rehearsal ear sight voices workshop; do
+  .venv-test/bin/python "tests/$name.py" || exit 1
+done
+```
+
+위 묶음의 셸은 Bash이며, 브라우저 검사에는 아래 안내에 따라 설치한 Python 환경과 이미 실행 중인 로컬 빌드를 사용합니다. 선택 변수는 네 스크립트에서 4초 측정, 가창 추종, 원격 건반 연결과 두 실시간 성부 검사를 각각 건너뜁니다. Node의 이름 필터는 지연 측정용 합성 신호와 원격 건반 메시지 검사도 제외합니다. 악보 MIDI 파일의 읽기·쓰기는 장비 연결과 별도로 확인합니다.
+
+- `rehearsal.py`는 가상 마이크의 입력 전달을 68ms 늦추고 회차별 구간, 가이드 감쇠, 건너뛰기, 곡 길이보다 긴 마디 수 경고와 무대 이동을 확인합니다.
+- `ear.py`와 `sight.py`는 틀린 음정과 정답의 재생, 조를 옮긴 재시도, 미리 본 악보와 다른 악보로 시작한 녹음 조건을 확인합니다.
+- `voices.py`는 합성 성부 3개로 반주와 테너를 끈 1.5초 WAV에서 세 주파수의 진폭을 각각 확인합니다. `workshop.py`에는 숨긴 음색 X의 정답 공개와 재생 검사가 포함됩니다.
+
 ### 공개 가창의 추종 진단
 
 `node --experimental-strip-types tests/singer-follow.ts`를 실행하면 동봉한 VocalSet의 음계·아르페지오 16개에서 프레임을 구하고 서로 다른 두 시간 변형을 적용합니다. 각 행에는 두 조건에서 추종·고정 속도의 평균 절대 위치 오차(ms)가 차례로 나옵니다. 합성 변형을 사용한 회귀 진단입니다.
@@ -64,12 +91,14 @@ python tests/director.py
 python tests/instruments.py
 python tests/sight.py
 python tests/exchange.py
+python tests/lesson_delivery.py
 python tests/offline.py
 ```
 
 - `workshop.py`는 단계 편집, 원음 재생·위치 이동, 영상 시범 구간 반복, 수업 시간 분류와 합성 음색, 낭독 지표, 앞 여유와 실제 채집 시각을 확인합니다. `courses.py`는 8개 언어 원속도와 느린 재생, 발음 영상의 대목별 중지, 교사 파일, 녹음과 지속음을 확인합니다.
 - `keyboard.py`는 Chrome과 Chromium의 별도 프로세스에서 초대·응답 코드만 교환합니다. 88건반과 수업 제안·수락, 시범·반주 전환, 중지·거절과 연결 해제, 구간 예비박 건너뛰기, 원본을 보존한 편집 WAV와 폴더를 확인합니다. `instruments.py`는 가상 MIDI 이벤트, 중복 입력·두 번째 권한 거절, 220 Hz와 440 Hz 두 입력의 분리와 중단 시 해제를 확인합니다.
 - `director.py`는 저장한 지휘와 늘임표를 확인합니다. 좌우에 따로 합성한 두 음의 주파수와 두 성부 궤적, 종료 후 트랙 해제, 변박과 박 맞추기를 시험합니다. 외장 하드웨어 시험은 남아 있습니다.
+- `lesson_delivery.py`는 합성 녹음 3개로 제출 전 미리 듣기, 선택 변경과 되돌리기, 같은 녹음의 다른 질문, 늦게 받은 답변과 중복 수신, 한 개만 백업·복원, 마감일 순서와 단계 이동을 확인합니다. `exchange.py`는 첨부가 있는 제출본을 받을 때 저장 실패를 일으켜 복구·재시도도 확인합니다. `node --experimental-strip-types --test tests/submissions.test.ts`로 답변 연결과 과제 우선순위를 따로 검사합니다.
 - `sight.py`는 시창 악보를, `extended.py`는 PDF 필기와 구간 이동을 검사합니다. `annotations.py`는 다층 Praat 주석과 곡 찾기, `exchange.py`는 과제·제출·회신에서 직접 선택한 미디어의 보존과 제출본 없이 새 과제 만들기를 확인합니다.
 - `STVORHY_SONG=/path/to/song.wav python tests/structure.py`로 [여러 구간이 있는 데모](https://github.com/elicwhite/LinkSeg-web/tree/694d27356082712dc82a3e06dbf9c7d543c9e399/docs/sample)를 로컬에서 엽니다. 파일을 반주로 불러와 추론하고 구간을 수정·저장·복원합니다. 입력 음원은 배포하지 않습니다.
 - offline.py는 `dist`에서 임시 루프백 서버를 실행해 두 버전의 서비스 워커를 설치합니다. 표시한 저장 크기, 업데이트 대기, 기존 연습 탭의 캐시 유지, 탭을 닫은 뒤 오프라인 재실행과 이전 캐시 정리를 확인합니다. 설정을 다시 열었을 때도 업데이트 안내가 남는지, 오프라인에서 가수 음원의 끝으로 이동하고 수업 영상을 재생할 수 있는지 확인합니다.

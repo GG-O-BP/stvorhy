@@ -7,6 +7,7 @@ import { Box, Field, Num, Pick, type Props } from './fields.tsx'
 import { piano, sequence } from './piano.ts'
 import { single } from './session.ts'
 import { Clip } from './MediaNotes.tsx'
+import { matchingTake } from './submissions.ts'
 import { adapt } from './performance.ts'
 import {
   categories,
@@ -38,6 +39,7 @@ export function Course({ s }: Props) {
   const step = steps[j],
     drill = step.drill,
     task = b.tasks.find((t) => t.id === step.task)
+  const finished = task?.attempt === '한 번만 확인' && c.records.some((r) => matchingTake(task, r))
   const config = adapt({ ...b, focus: drill ?? b.focus }, c.records, p.bpm)
   const root = clamp(
     config.root,
@@ -75,6 +77,7 @@ export function Course({ s }: Props) {
     if (steps.length < 30 && persist([...steps, x])) select(steps.length)
   }
   function run(listen: boolean) {
+    if (!listen && finished && task) return c.assignmentDesk(task)
     if (!persist(steps)) return
     if (step.task) {
       if (!task) return s.notify('이 과제를 다시 연결하세요.')
@@ -188,7 +191,15 @@ export function Course({ s }: Props) {
             <button onClick={() => run(true)}>{step.task ? '문제 열기' : '음형 미리 듣기'}</button>
           )}
           <button className="primary" disabled={!!step.task && !task} onClick={() => run(false)}>
-            {step.task ? '과제 녹음' : step.pattern || drill != null ? '두 번 녹음' : '곡으로 연결'}
+            {finished
+              ? task?.submission
+                ? '제출 내역 보기'
+                : '대표본 고르기'
+              : step.task
+                ? '과제 녹음'
+                : step.pattern || drill != null
+                  ? '두 번 녹음'
+                  : '곡으로 연결'}
           </button>
           <button
             onClick={() => {

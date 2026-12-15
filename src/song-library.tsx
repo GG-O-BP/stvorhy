@@ -7,13 +7,13 @@ import { wave } from './audio/mix.ts'
 import { previewSong, songGuide, songList, type SongInfo } from './library.ts'
 import type { Studio } from './studio.ts'
 
-function Preview({ item }: { item: SongInfo }) {
+function Preview({ item, range }: { item: SongInfo; range?: [number, number] }) {
   const [url, open] = useState(''),
     [error, fail] = useState(false)
   useEffect(() => {
     let active = true,
       href = ''
-    void previewSong(item)
+    void previewSong(item, range)
       .then((samples) => {
         if (active) open((href = URL.createObjectURL(new Blob([wave(samples)], { type: 'audio/wav' }))))
       })
@@ -24,9 +24,9 @@ function Preview({ item }: { item: SongInfo }) {
       active = false
       if (href) URL.revokeObjectURL(href)
     }
-  }, [item.id, item.updated])
+  }, [item.id, item.updated, range])
   return url ? (
-    <ClipPlayer key={url} url={url} autoPlay label="후보곡 전체 미리 듣기" />
+    <ClipPlayer key={url} url={url} autoPlay label={range ? '저장된 가이드 구절' : '후보곡 전체 미리 듣기'} />
   ) : (
     <small>{error ? '미리 들을 수 없습니다.' : '곡 여는 중…'}</small>
   )
@@ -41,6 +41,7 @@ export function SongLibrary({ s }: { s: Studio }) {
   const [deleting, confirm] = useState('')
   const [catalog, describe] = useState<Catalog>({})
   const [rank, order] = useState<Map<string, Choice>>()
+  const [position, selectPosition] = useState<Record<string, number>>({})
   const [aim, pick] = useState(0)
   const { comfort, patterns } = s.coach.book
   const [title, rename] = useState('')
@@ -99,6 +100,8 @@ export function SongLibrary({ s }: { s: Studio }) {
         )
         if (choice) result.set(item.id, choice)
       }
+      selectPosition({})
+      audition('')
       order(result)
     } catch (e) {
       s.error(e)
@@ -110,7 +113,11 @@ export function SongLibrary({ s }: { s: Studio }) {
     if (!rank) return
     const match = rank.get(item.id)
     if (!match) return <p>비교할 가이드 음이 부족합니다.</p>
-    const { snippet, key, percent } = match
+    const { options, key, percent } = match
+    const index = position[item.id] ?? 0
+    const snippet = options[index]
+    const previewId = 'excerpt/' + item.id
+    const listening = preview === previewId
     const words =
       snippet &&
       item.lyrics?.cues
@@ -129,11 +136,59 @@ export function SongLibrary({ s }: { s: Studio }) {
         <strong>
           {key === 0 ? '원키' : (key > 0 ? '+' : '') + key + '키'} · 가이드의 {percent}%가 범위 안
         </strong>
-        <p>
-          {snippet
-            ? seconds(snippet.range[0], true) + '　' + snippet.why + (words ? '　' + words : '')
-            : '일치하는 구절을 찾지 못했습니다.'}
-        </p>
+        {options.length > 1 && (
+          <label>
+            추천 구절 선택 · {options.length}곳
+            <select
+              value={index}
+              onChange={(e) => {
+                audition('')
+                selectPosition({ ...position, [item.id]: Number(e.target.value) })
+              }}
+            >
+              {options.map((x, i) => (
+                <option key={i} value={i}>
+                  {i + 1}. {seconds(x.focus[0], true)}　{x.why}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {snippet ? (
+          <div className="passage-choices">
+            <div className="passage-locations" aria-hidden="true">
+              {options.map(({ focus: [a, b] }, i) => (
+                <i
+                  key={i}
+                  data-active={index === i}
+                  style={{
+                    left: (a / item.duration) * 100 + '%',
+                    width: ((b - a) / item.duration) * 100 + '%',
+                  }}
+                />
+              ))}
+            </div>
+            <p>
+              {seconds(snippet.range[0], true)} – {seconds(snippet.range[1], true)}　{snippet.why}
+              {words ? '　' + words : ''}
+            </p>
+            <button
+              className="mini"
+              aria-pressed={listening}
+              onClick={() => {
+                s.stop()
+                audition(listening ? '' : previewId)
+              }}
+            >
+              {listening ? '구절 듣기 닫기' : '저장된 키로 구절 듣기'}
+            </button>
+            {listening && (
+              <Preview key={previewId + item.updated + index} item={item} range={snippet.range} />
+            )}
+          </div>
+        ) : (
+          <p>일치하는 구절을 찾지 못했습니다.</p>
+        )}
         <div className="row">
           {snippet && (
             <button className="mini active" disabled={busy} onClick={() => apply(true)}>
@@ -210,6 +265,7 @@ export function SongLibrary({ s }: { s: Studio }) {
                   disabled={busy}
                   value={aim}
                   onChange={(e) => {
+                    audition('')
                     pick(+e.target.value)
                     order(undefined)
                   }}
@@ -226,7 +282,14 @@ export function SongLibrary({ s }: { s: Studio }) {
                   음역과 구절로 추천
                 </button>
                 {rank && (
-                  <button className="mini" disabled={busy} onClick={() => order(undefined)}>
+                  <button
+                    className="mini"
+                    disabled={busy}
+                    onClick={() => {
+                      audition('')
+                      order(undefined)
+                    }}
+                  >
                     최신순
                   </button>
                 )}

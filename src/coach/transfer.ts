@@ -1,5 +1,14 @@
+import {
+  handIn,
+  keepReply,
+  matchingTake,
+  receiptOf,
+  submittedTake,
+  retainSubmissions,
+} from './submissions.ts'
 import { validMap } from './followMap.ts'
 import { validSpeech } from './acoustics.ts'
+import { validEar } from './ear.ts'
 import { validStudy } from './study.ts'
 import { validCourse } from './course.ts'
 import { buildSight } from './sight.ts'
@@ -8,7 +17,7 @@ import { beatMap } from './meter.ts'
 import { checkGrid } from './textgrid.ts'
 import { validPaper } from './page.ts'
 import { checkScore } from './score.ts'
-import { read, readAsset, restoreEntries, type Entry, type Summary } from '../history.ts'
+import { read, readAsset, restoreEntries, undoRestore, type Entry, type Summary } from '../history.ts'
 import { type Song, type Track, type Segment } from '../audio/core.ts'
 import { type Book, blank, type Material, isModel, storageKey, genres } from './book.ts'
 import type { Session } from './session.ts'
@@ -27,6 +36,7 @@ export type Selection = {
   takes: string[]
   lessons: boolean
   privateNotes: boolean
+  notes?: boolean
   audio: boolean
   video: boolean
   attachment?: File
@@ -160,6 +170,7 @@ function validate(data: Archive) {
     (b.speech && !validSpeech(b.speech)) ||
     !validCourse(b) ||
     !validStudy(b.study) ||
+    !validEar(b.ear) ||
     (b.cues &&
       (!Array.isArray(b.cues) ||
         b.cues.some(
@@ -374,7 +385,23 @@ function validate(data: Archive) {
       (x.origin != null && !str(x.origin)) ||
       (x.clip != null &&
         (!media.has(x.clip.id) || !str(x.clip.name) || !['audio', 'video'].includes(x.clip.type))) ||
-      (x.receipt != null && !str(x.receipt)) ||
+      (x.receipt != null && (!str(x.receipt) || !x.receipt.trim())) ||
+      (x.submittedAt != null && !Number.isFinite(x.submittedAt)) ||
+      (x.answeredAt != null && !Number.isFinite(x.answeredAt)) ||
+      (x.question != null && !str(x.question)) ||
+      (x.reply != null && !str(x.reply)) ||
+      (x.prior != null &&
+        (!Array.isArray(x.prior) ||
+          x.prior.some(
+            (row) =>
+              !ids.has(row.take) ||
+              !str(row.receipt) ||
+              !row.receipt.trim() ||
+              !str(row.question) ||
+              !Number.isFinite(row.at) ||
+              row.receipt === receiptOf(x),
+          ) ||
+          new Set(x.prior.map((row) => row.receipt)).size !== x.prior.length)) ||
       (x.replies != null &&
         (!Array.isArray(x.replies) ||
           x.replies.some((v) => !str(v.id) || !str(v.receipt) || !str(v.reply) || !Number.isFinite(v.at)))) ||
@@ -410,7 +437,35 @@ function validate(data: Archive) {
       (x.rest != null && (!Number.isInteger(x.rest) || x.rest < 0 || x.rest > 60))
     )
       throw invalid()
-  if (data.mode === '제출' && (!b.tasks[0]?.submission || data.entries.length !== 1)) throw invalid()
+  if (data.mode === '제출' || data.mode === '과제') {
+    const x = b.tasks[0]
+    if (
+      b.tasks.length !== 1 ||
+      b.privateNote ||
+      b.comments.length ||
+      x.prior?.length ||
+      x.reply ||
+      x.replies?.length
+    )
+      throw invalid()
+    const expected = data.mode === '제출' ? x.submission : x.demo
+    if (data.mode === '제출' && !expected) throw invalid()
+    if (data.entries.length !== (expected ? 1 : 0)) throw invalid()
+    if (expected) {
+      const r = data.entries[0].summary
+      if (
+        r.id !== expected ||
+        r.source !== x.source ||
+        r.notes.length ||
+        r.profile ||
+        r.goal ||
+        r.alias ||
+        r.folder ||
+        (data.mode === '제출' ? !matchingTake(x, r) : !isModel(r))
+      )
+        throw invalid()
+    }
+  }
   return data
 }
 export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
@@ -444,8 +499,11 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     records = c.records
   const task = b.tasks.find((t) => t.id === taskId)
   const ids = new Set(sel.takes)
+  if (mode === '백업' && [...ids].some((id) => !records.some((r) => r.id === id)))
+    throw Error('선택한 녹음이 변경되었습니다. 다시 선택하세요.')
   let book = blank()
   const shared = mode !== '백업'
+  const notes = !shared && sel.notes !== false
   const file = mode === '피드백' || mode === '제출' ? sel.attachment : undefined
   if (file && (!/^(audio|video)\//.test(file.type) || file.size > 100 * 1024 * 1024))
     throw Error('100MB 이하의 음성 또는 영상만 첨부하세요.')
@@ -457,7 +515,7 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     const receipt = task.receipt ?? task.submission
     const feedback = {
       id: crypto.randomUUID(),
-      at: Date.now(),
+      at: task.answeredAt ?? Date.now(),
       receipt,
       task: task.id,
       source: task.source,
@@ -496,8 +554,16 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     if (!task) throw invalid()
     const demo = mode === '과제' ? task.demo : undefined,
       submission = mode === '제출' ? task.submission : undefined
-    if (demo && isModel(records.find((r) => r.id === demo))) ids.add(demo)
-    if (submission) ids.add(submission)
+    if (demo) {
+      if (!records.some((r) => r.id === demo && r.source === task.source && isModel(r)))
+        throw Error('이 과제와 연결된 시범을 확인하세요.')
+      ids.add(demo)
+    }
+    if (mode === '제출') {
+      if (!submission || !records.some((r) => r.id === submission && matchingTake(task, r)))
+        throw Error('현재 과제에 제출할 녹음을 확인하세요.')
+      ids.add(submission!)
+    }
     if (mode === '과제' && task.paper)
       book.sheets = b.sheets
         .filter((x) => x.id === task.paper && x.source === task.source)
@@ -515,6 +581,9 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
         demo,
         submission,
         replies: undefined,
+        prior: undefined,
+        answeredAt: undefined,
+        submittedAt: submission ? task.submittedAt : undefined,
         receipt: submission ? (task.receipt ?? submission) : undefined,
         question: submission ? task.question : undefined,
         reply: undefined,
@@ -530,12 +599,8 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
       pinned: ids.has(b.pinned) ? b.pinned : '',
       tasks: sel.lessons
         ? b.tasks.map((t) => ({
-            ...t,
+            ...retainSubmissions(t, (id) => ids.has(id)),
             clip: t.clip && (t.clip.type === 'video' ? sel.video : sel.audio) ? t.clip : undefined,
-            replies: t.submission && ids.has(t.submission) ? t.replies : undefined,
-            receipt: t.submission && ids.has(t.submission) ? (t.receipt ?? t.submission) : undefined,
-            reply: t.submission && ids.has(t.submission) ? t.reply : undefined,
-            question: t.submission && ids.has(t.submission) ? t.question : undefined,
             demo: t.demo && ids.has(t.demo) ? t.demo : undefined,
             submission: t.submission && ids.has(t.submission) ? t.submission : undefined,
           }))
@@ -555,10 +620,10 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
       voices: b.voices
         ?.filter((v) => ids.has(v.take))
         .map((v) => ({ ...v, model: v.model && ids.has(v.model) ? v.model : undefined })),
-      marks: b.marks.filter(include),
-      comments: b.comments.filter(
-        (x) => include(x) && (!x.media || (x.media === 'video' ? sel.video : sel.audio)),
-      ),
+      marks: notes ? b.marks.filter(include) : [],
+      comments: b.comments
+        .filter((x) => include(x) && (x.media ? (x.media === 'video' ? sel.video : sel.audio) : notes))
+        .map((x) => (notes ? x : { ...x, text: '', marks: undefined, author: '', parent: undefined })),
     }
   }
   const entries: Entry[] = []
@@ -570,14 +635,17 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
       profile: '',
       conditions: r.conditions && { ...r.conditions, device: shared ? '외부 입력' : r.conditions.device },
     }
-    if (shared) {
+    if (!notes) {
       summary.notes = []
+      summary.edits = r.edits?.filter((e) => e.action !== '확인' && e.action !== '보류')
+      if (summary.conditions) summary.conditions.instruction = undefined
+      summary.goal = ''
+    }
+    if (shared) {
       summary.alias = undefined
       summary.folder = undefined
       song.catalog = undefined
       summary.link = undefined
-      if (summary.conditions) summary.conditions.instruction = undefined
-      summary.goal = ''
       summary.taskId = taskId
     }
     entries.push({ song, summary })
@@ -591,6 +659,14 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     ...book.comments.filter((x) => x.media),
   ]) {
     if (assets.some(([id]) => item.id === id)) continue
+    // The recipient already owns the original assignment. Version 1
+    // readers still require its material ID, but never use that second
+    // copy of the backing, guide and raw song when receiving a take.
+    if (mode === '제출' && item.id === taskId) {
+      const { name, uid, duration, kind } = entries[0].song
+      assets.push([item.id, { song: { name, uid, duration, kind } }])
+      continue
+    }
     const data = await readAsset<Material | Blob>(p, item.id)
     if (!data) throw Error('선택한 자료를 열지 못했습니다.')
     if (shared && !(data instanceof Blob)) data.song.catalog = undefined
@@ -617,93 +693,87 @@ export async function restore(c: Session, input: Archive) {
   for (const e of data.entries) ids.set(e.summary.id, crypto.randomUUID())
   let book = data.book
   const p = c.profile
+  // Import the binary objects first, then link the lesson in local storage.
+  // Undo this import alone if the destination changes or metadata won't fit.
+  const commit = async (
+    local: Book['tasks'][number],
+    next: typeof local,
+    entries: Entry[],
+    take: string,
+    author: string,
+    text: string,
+  ) => {
+    const assets: [string, Material | Blob][] = clip ? [[clip.id, clip.file]] : []
+    await restoreEntries(p, entries, assets)
+    let linked = false
+    try {
+      if (c.profile !== p || !c.book.tasks.includes(local))
+        throw Error('수강생이나 과제가 변경됐습니다. 연결할 과제를 다시 확인하세요.')
+      const comments = clip
+        ? [{ take, id: clip.id, range: local.range, media: clip.media, author, text }, ...c.book.comments]
+        : c.book.comments
+      linked = c.update({ comments, tasks: c.book.tasks.map((t) => (t === local ? next : t)) })
+      if (!linked) throw Error('과제 변경을 저장하지 못했습니다. 파일을 보관하고 저장 공간을 확인하세요.')
+    } finally {
+      if (!linked)
+        await undoRestore(
+          p,
+          entries.map((row) => row.summary.id),
+          assets.map(([id]) => id),
+        )
+    }
+  }
   if (data.mode === '피드백') {
     const f = data.feedback!,
       local = c.book.tasks.find((t) => t.id === f.task)
+    const take = local && submittedTake(local, f.receipt)
     if (
       !local ||
+      !take ||
       local.source !== f.source ||
-      !local.submission ||
-      (local.receipt ?? local.submission) !== f.receipt ||
-      !c.records.some((r) => r.id === local.submission && r.taskId === local.id)
+      !c.records.some((r) => r.id === take && matchingTake(local, r))
     )
-      throw Error('현재 수강생의 과제와 대표 제출본에 해당하는 답변이 아닙니다.')
+      throw Error('현재 수강생의 과제와 제출본에 해당하는 답변이 아닙니다.')
     if (
       local.replies?.some((x) => x.id === f.id || (!clip && x.receipt === f.receipt && x.reply === f.reply))
     ) {
       s.notify('이미 받은 답변입니다.')
       return
     }
-    const replies = [...(local.replies ?? [])]
-    if (local.reply && !replies.some((x) => x.reply === local.reply && x.receipt === f.receipt))
-      replies.push({ id: crypto.randomUUID(), at: 0, reply: local.reply, receipt: f.receipt })
-    replies.push({ id: f.id, reply: f.reply, receipt: f.receipt, at: f.at })
-    const reply = replies.filter((x) => x.receipt === f.receipt).sort((a, b) => b.at - a.at)[0].reply
-    if (clip) await restoreEntries(p, [], [[clip.id, clip.file]])
-    if (c.profile !== p || !c.book.tasks.includes(local)) return
-    const comments = clip
-      ? [
-          {
-            take: local.submission,
-            id: clip.id,
-            range: local.range,
-            media: clip.media,
-            author: '강사 답변',
-            text: f.reply,
-          },
-          ...c.book.comments,
-        ]
-      : c.book.comments
-    if (c.update({ comments, tasks: c.book.tasks.map((x) => (x === local ? { ...x, replies, reply } : x)) }))
-      s.notify('이 제출본에 답변을 연결했습니다.')
+    const current = receiptOf(local) === f.receipt
+    const replies = [
+      ...(current && local.reply !== f.reply ? keepReply(local) : (local.replies ?? [])),
+      { id: f.id, reply: f.reply, receipt: f.receipt, at: f.at },
+    ]
+    const latest = replies.filter((x) => x.receipt === f.receipt).sort((a, b) => b.at - a.at)[0]
+    const next = current
+      ? { ...local, replies, reply: latest.reply, answeredAt: latest.at }
+      : { ...local, replies }
+    await commit(local, next, [], take, '강사 답변', f.reply)
+    s.notify(current ? '이 제출본에 답변을 연결했습니다.' : '이전 제출본의 답변 이력에 추가했습니다.')
     return
   }
   if (data.mode === '제출') {
     const task = book.tasks[0],
       local = c.book.tasks.find((x) => x.id === task.id)
-    const result = data.entries[0]
-    if (
-      !local ||
-      !result ||
-      local.source !== result.summary.source ||
-      result.summary.id !== task.submission ||
-      isModel(result.summary)
-    )
+    const result = data.entries[0],
+      receipt = receiptOf(task)
+    if (!local || !receipt || !result || local.source !== task.source || !matchingTake(local, result.summary))
       throw Error('현재 수강생의 원 과제를 확인하세요.')
-    const receipt = task.receipt ?? task.submission
-    if (
-      receipt &&
-      receipt === (local.receipt ?? local.submission) &&
-      c.records.some((r) => r.id === local.submission)
-    ) {
+    if (submittedTake(local, receipt)) {
       s.notify('이미 연결된 제출본입니다.')
       return
     }
     const submission = remap(task.submission)!
-    await restoreEntries(
-      p,
+    const next = handIn(local, submission, task.question ?? '', receipt, task.submittedAt ?? Date.now())
+    await commit(
+      local,
+      next,
       [{ song: result.song, summary: { ...result.summary, id: submission, taskId: local.id } }],
-      clip ? [[clip.id, clip.file]] : [],
+      submission,
+      '학생 질문',
+      task.question ?? '',
     )
-    if (c.profile === p)
-      c.update({
-        comments: clip
-          ? [
-              {
-                take: submission,
-                id: clip.id,
-                range: local.range,
-                media: clip.media,
-                author: '학생 질문',
-                text: task.question ?? '',
-              },
-              ...c.book.comments,
-            ]
-          : c.book.comments,
-        tasks: c.book.tasks.map((x) =>
-          x.id === local.id ? { ...x, submission, receipt, question: task.question, reply: '' } : x,
-        ),
-      })
     await s.sync()
     return
   }
@@ -731,7 +801,12 @@ export async function restore(c: Session, input: Archive) {
     comps: book.comps?.map((x) => ({ ...x, cuts: x.cuts.map((v) => ({ ...v, take: remap(v.take)! })) })),
     pinned: remap(book.pinned) ?? '',
     voices: book.voices?.map((v) => ({ ...v, take: remap(v.take)!, model: remap(v.model) })),
-    tasks: book.tasks.map((t) => ({ ...t, demo: remap(t.demo), submission: remap(t.submission) })),
+    tasks: book.tasks.map((t) => ({
+      ...t,
+      demo: remap(t.demo),
+      submission: remap(t.submission),
+      prior: t.prior?.map((row) => ({ ...row, take: remap(row.take)! })),
+    })),
     comments: book.comments.map((x) => ({ ...x, take: remap(x.take)! })),
     sets: book.sets.map((x) => ({ ...x, take: remap(x.take)! })),
     marks: book.marks.map((x) => ({ ...x, take: remap(x.take)! })),

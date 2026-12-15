@@ -1,3 +1,4 @@
+import { passages } from './coach/notes.ts'
 import { at, midi, noteName, step, type Cue, type Frame } from './audio/core.ts'
 
 // Compare the two signals at the captured frame, even when input compensation
@@ -34,21 +35,9 @@ export function currentCue(cues: Cue[], time: number) {
 // A navigation aid for guides without lyrics. Keep actual frame times, silence
 // and octave, ignoring runs too brief to make a useful jump target.
 export function guideNotes(frames: Frame[] | undefined, a4: number) {
-  const result: (Cue & { end: number })[] = []
-  if (!frames) return result
-  let run: (typeof result)[number] | undefined
-  for (const f of frames) {
-    const text = f.hz && !f.harmonic && (f.confidence ?? 1) >= 0.5 ? noteName(midi(f.hz, a4)) : ''
-    if (
-      !run ||
-      f.boundary === 'start' ||
-      (run.text !== text && !(f.boundary === 'join' && run.text && text)) ||
-      f.t - run.end > 0.09
-    ) {
-      if (run?.text && run.end - run.t >= 0.06) result.push(run)
-      run = { text, t: f.t, end: f.t }
-    } else run.end = f.t
-  }
-  if (run?.text && run.end - run.t >= 0.06) result.push(run)
-  return result
+  const offset = 12 * Math.log2(440 / a4)
+  return passages(frames ?? [], [-Infinity, Infinity], true).map((n) => {
+    const note = Math.round(n.pitch + offset)
+    return { t: n.start, end: n.last, note, text: noteName(note) }
+  })
 }

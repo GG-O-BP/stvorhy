@@ -1,6 +1,6 @@
 # Stvorhy 보컬 수업 체크리스트
 
-2026년 12월 15일 · [100개 제품과 교재, 강사·학교 28건, 연구·기준 10건을 정리한 조사 원문](vocal-benchmark.md) · [화면 선택과 검증](coach-methods.md) · [오픈소스와 모델 비교](open-source.md) · [조사 순서로 보는 구현과 검사](goal-evidence.md)
+2026년 12월 15일 · [100개 제품과 교재, 강사·학교 28건, 연구·기준 10건을 정리한 조사 원문](vocal-benchmark.md) · [화면 선택과 검증](coach-methods.md) · [오픈소스와 모델 비교](open-source.md) · [조사 순서로 보는 구현과 검사](goal-evidence.md) · [95개 훈련 기능의 품질 점검](training-quality.md)
 
 [제품별 대장](reference-audit.md)에서 수업 동작 40개의 근거와 별도로 제품 100건을 대조할 수 있다. 공개 시범과 개별 교재, 실제 입력 장치 검증과 실시간 수업의 범위를 나눠 표시했다. 0.1.6의 [기술·화면 확인 기록](source-methods-20261215.md)에서 재현 방법과 보류 사유를 볼 수 있다.
 

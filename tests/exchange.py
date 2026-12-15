@@ -100,6 +100,28 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     click("과제·레슨")
     switch("내 연습")
     read(submitted)
+
+    def stored_keys():
+        return page.evaluate("""async()=>{
+          const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('stvorhy',1);q.onsuccess=()=>resolve(q.result);q.onerror=reject})
+          const stores=Array.from(db.objectStoreNames)
+          const tx=db.transaction(stores,'readonly')
+          const keys=await Promise.all(stores.map(s=>new Promise(r=>{const q=tx.objectStore(s).getAllKeys();q.onsuccess=()=>r(q.result)})))
+          db.close()
+          return keys
+        }""")
+
+    before = stored_keys()
+    page.evaluate("""()=>{
+        window.saved=Storage.prototype.setItem
+        Storage.prototype.setItem=function(k,v){if(k.includes("stvorhy-coach-v1/내 연습"))throw Error("quota");return saved.apply(this,[k,v])}
+    }""")
+    click("현재 수강생 과제에 제출본 연결")
+    expect(page.locator(".inline-message")).to_contain_text("저장하지 못했습니다")
+    expect(button("제출본 열기")).to_have_count(0)
+    expect(button("현재 수강생 과제에 제출본 연결")).to_be_enabled()
+    assert stored_keys() == before
+    page.evaluate("()=>{Storage.prototype.setItem=window.saved}")
     click("현재 수강생 과제에 제출본 연결")
     expect(page.locator("article .clip-transport:visible")).to_have_count(1)
     fill("강사 피드백", "다시 읽어 보세요")

@@ -4,14 +4,15 @@ import { Diction } from './Diction.tsx'
 import { Structure } from './Structure.tsx'
 import { Breakdown } from './Chain.tsx'
 import { Ensemble } from './Ensemble.tsx'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { seconds, type Cue, type Segment } from '../audio/core.ts'
 import { currentCue, guideNotes } from '../phrase.ts'
 import { Box, Num, Pick, Field, Check, type Props } from './fields.tsx'
 import { isModel, genres } from './book.ts'
+import { rehearsal, sessionLength, stepCount } from './repetition.ts'
+import './repetition.css'
 import { single } from './session.ts'
 import { piano } from './piano.ts'
-import { midi, at } from '../audio/core.ts'
 import { ScoreFiles } from './notation.tsx'
 export const stamp = (r: Segment) => r.map((n) => seconds(n, true)).join(' – ')
 export function Repetition({ s }: Props) {
@@ -19,15 +20,39 @@ export function Repetition({ s }: Props) {
     b = c.book,
     task = b.tasks.find((t) => t.id === c.taskId)
   const [opts, set] = useState({ ...single, rounds: task?.repeats ?? 3 })
+  const plan = rehearsal(opts, s.tempo, s.key, s.mix.guide)
+  const steps = stepCount(opts.rounds, opts.stepRepeats)
+  const change =
+    opts.targetTempo != null && steps > 1 ? (opts.targetTempo - s.tempo) / (steps - 1) : opts.increase
+  const [startAt, finish] = s.activeLoop && s.loop ? s.loop : [0, s.duration]
+  const timing = sessionLength(
+    plan.rows,
+    startAt,
+    finish - startAt,
+    s.tempo,
+    opts.rest,
+    s.song.backing ? (opts.preRoll ?? 0) : 0,
+    s.prefs.count || (b.cueSound ? 2 : 0),
+    s.prefs.bpm,
+    opts.replay,
+  )
+  const moving = plan.rows.some((r) => r.key !== s.key || r.tempo !== s.tempo)
   const models = c.overlapping(c.range).filter(isModel)
   const [id, choose] = useState(task?.demo ?? models[0]?.id ?? '')
   const demo = models.find((r) => r.id === id)
   const start = async (echo: boolean) => {
+    if (plan.issue) return s.notify(plan.issue)
     const model = echo && demo ? await c.reference(demo) : undefined
     if (model && !s.activeLoop) {
       s.setLoop([model.start, Math.min(s.duration, model.start + model.samples.length / 44100)])
     }
-    c.start({ ...opts, echo, model, role: b.part === '주선율' ? '수강생' : (b.part as '화음' | '더블링') })
+    c.start({
+      ...opts,
+      increase: change,
+      echo,
+      model,
+      role: b.part === '주선율' ? '수강생' : (b.part as '화음' | '더블링'),
+    })
   }
   return (
     <Box
@@ -73,10 +98,7 @@ export function Repetition({ s }: Props) {
                 set({
                   ...opts,
                   rounds,
-                  increase:
-                    rounds > 1 && opts.targetTempo != null
-                      ? (opts.targetTempo - s.tempo) / (rounds - 1)
-                      : opts.increase,
+                  stepRepeats: Math.min(Math.max(1, rounds - 1), opts.stepRepeats ?? 1),
                 })
               }
             />
@@ -87,11 +109,20 @@ export function Repetition({ s }: Props) {
               value={opts.rest}
               set={(rest) => set({ ...opts, rest })}
             />
+            {opts.rounds > 1 && (
+              <Num
+                title="한 단계에 부를 횟수"
+                min={1}
+                max={Math.max(1, opts.rounds - 1)}
+                value={opts.stepRepeats ?? 1}
+                set={(stepRepeats) => set({ ...opts, stepRepeats })}
+              />
+            )}
             <Num
-              title="회당 속도 변화 (%)"
+              title={(opts.stepRepeats ?? 1) > 1 ? '단계별 속도 변화 (%)' : '회당 속도 변화 (%)'}
               min={-100}
               max={100}
-              value={Number((opts.increase * 100).toFixed(2))}
+              value={Number((change * 100).toFixed(2))}
               step={0.01}
               set={(n) => set({ ...opts, increase: n / 100, targetTempo: undefined })}
             />
@@ -102,13 +133,10 @@ export function Repetition({ s }: Props) {
                 max={150}
                 value={Math.min(
                   150,
-                  Math.max(
-                    50,
-                    Math.round(100 * (opts.targetTempo ?? s.tempo + opts.increase * (opts.rounds - 1))),
-                  ),
+                  Math.max(50, Math.round(100 * (opts.targetTempo ?? s.tempo + opts.increase * (steps - 1)))),
                 )}
                 set={(v) =>
-                  set({ ...opts, targetTempo: v / 100, increase: (v / 100 - s.tempo) / (opts.rounds - 1) })
+                  set({ ...opts, targetTempo: v / 100, increase: (v / 100 - s.tempo) / (steps - 1) })
                 }
               />
             )}
@@ -124,7 +152,7 @@ export function Repetition({ s }: Props) {
             />
           )}
           <Num
-            title="회당 키 변화 (반음)"
+            title={(opts.stepRepeats ?? 1) > 1 ? '단계별 키 변화 (반음)' : '회당 키 변화 (반음)'}
             min={-12}
             max={12}
             value={opts.moveKey ?? 0}
@@ -145,21 +173,87 @@ export function Repetition({ s }: Props) {
             value={opts.replay}
             set={(replay) => set({ ...opts, replay })}
           />
-          <p>
-            교대할 때는 시범 뒤 가이드를 끕니다. 준비 박을 0으로 두면 2박을 세며, 준비 중에는 생략할 수
-            있습니다. 녹음 시 이어폰을 사용하세요.
-          </p>
+          <div className="round-plan">
+            <div>
+              <b>연속 녹음 순서</b>
+              {!plan.issue && (
+                <span>
+                  약 {Math.ceil(timing.total)}초 · 노래 {Math.round(timing.singing * 10) / 10}초
+                </span>
+              )}
+            </div>
+            <table aria-label="연속 녹음 회차별 조건">
+              <thead>
+                <tr>
+                  <th scope="col">회차</th>
+                  <th scope="col">속도</th>
+                  <th scope="col">키</th>
+                  <th scope="col">가이드</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.rows.map((r, i) => (
+                  <tr key={r.number} data-step={r.step !== plan.rows[i - 1]?.step}>
+                    <th scope="row">{r.number}</th>
+                    <td>{Math.round(r.tempo * 100)}%</td>
+                    <td>
+                      {r.key > 0 ? '+' : ''}
+                      {r.key}
+                    </td>
+                    <td>
+                      <i aria-hidden style={{ width: Math.min(r.guide, 1) * 100 + '%' }} />
+                      {r.guide ? Math.round(100 * r.guide) + '%' : '끔'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {plan.issue ? (
+              <div role="alert">
+                <b>{plan.issue}</b>
+                {plan.rows.length > 0 && (
+                  <button
+                    onClick={() =>
+                      set({
+                        ...opts,
+                        rounds: plan.rows.length,
+                        stepRepeats: Math.min(opts.stepRepeats ?? 1, Math.max(1, plan.rows.length - 1)),
+                        targetTempo: undefined,
+                        increase: change,
+                      })
+                    }
+                  >
+                    {plan.rows.length}회까지만 부르기
+                  </button>
+                )}
+              </div>
+            ) : (
+              <small>
+                준비와 휴식{opts.replay ? ', 다시 듣기' : ''}을 합친 시간입니다. 파일 처리 시간은 제외합니다.
+              </small>
+            )}
+            <small>
+              시범과 교대하면 먼저 듣고 가이드 없이 부릅니다. 준비 박이 0이면 교대할 때 2박을 셉니다.
+            </small>
+          </div>
           <div className="tools">
             <button
               className="primary"
-              disabled={(!demo && !s.song.guide) || (!!demo && (!!opts.increase || !!opts.moveKey))}
+              disabled={!!plan.issue || (!demo && !s.song.guide) || (!!demo && moving)}
               onClick={() => void start(true).catch(s.error)}
             >
               시범 → 내 차례
             </button>
-            <button onClick={() => void start(false).catch(s.error)}>연속 녹음 시작</button>
+            <button disabled={!!plan.issue} onClick={() => void start(false).catch(s.error)}>
+              연속 녹음 시작
+            </button>
           </div>
-          {demo && !!opts.increase && <p>강사 녹음의 속도를 유지하려면 변화율을 0으로 두세요.</p>}
+          {demo && moving && (
+            <p>
+              강사 시범은 녹음한 키와 속도에서만 교대할 수 있습니다. 먼저 들을 소리를 곡 가이드로 바꾸거나
+              키와 속도 변화를 0으로 두세요.
+            </p>
+          )}
         </>
       )}
     </Box>
@@ -306,7 +400,10 @@ function Words({ s }: Props) {
       alignment: 't' in values || 'text' in values ? undefined : cue.alignment,
     })
   const end = cues[index + 1]?.t ?? s.duration
-  const notes = guideNotes(s.song.guide?.frames, s.prefs.a4).filter((n) => n.t < end && n.end >= cue.t)
+  const frames = s.song.guide?.frames
+  const notes = useMemo(() => guideNotes(frames, s.prefs.a4), [frames, s.prefs.a4]).filter(
+    (n) => n.t < end && n.end >= cue.t,
+  )
   const save = () => {
     const next = cues.slice()
     next[index] = cue
@@ -463,7 +560,7 @@ export function SongPractice({ s }: Props) {
     const notes = guideNotes(frames, s.prefs.a4).map((n) => ({
       start: n.t,
       end: n.end,
-      note: Math.round(midi(at(frames, n.t)!.hz, s.prefs.a4)),
+      note: n.note,
     }))
     try {
       c.layer = piano(notes, '건반', s.prefs.a4).guide

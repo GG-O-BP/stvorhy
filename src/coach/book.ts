@@ -46,6 +46,9 @@ export type Assignment = Setting & {
   due: string
   submission?: string
   receipt?: string
+  prior?: import('./submissions.ts').PriorSubmission[]
+  submittedAt?: number
+  answeredAt?: number
   replies?: { id: string; at: number; reply: string; receipt: string }[]
   question?: string
   reply?: string
@@ -106,7 +109,7 @@ export type Book = {
   problems: { date: string; text: string }[]
   comfort?: Segment
   cues?: { name: string; notes: number[] }[]
-  ear: { done: number; correct: number }
+  ear: import('./ear.ts').EarLog
   holds: { source: string; t: number }[]
   patterns: Pattern[]
   sections: Section[]

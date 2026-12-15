@@ -35,8 +35,7 @@ import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
-import { corrected } from './coach/analysis.ts'
-import { score } from './history.ts'
+import { comparison, corrected } from './coach/analysis.ts'
 import { Workspace } from './coach/Workspace.tsx'
 const titles: Record<NonNullable<Modal>, string> = {
   coach: '연습과 레슨',
@@ -444,8 +443,10 @@ function Records({ s }: { s: Studio }) {
               </div>
               <p>
                 {r.role} {seconds(r.seconds)} · {noteName(r.low)} – {noteName(r.high)}
-                {r.match == null
-                  ? ''
+                {r.match == null || (r.coverage ?? 0) < 55
+                  ? r.coverage != null && r.coverage < 55
+                    ? ' · 비교 ' + r.coverage + '% · 일치율 보류'
+                    : ''
                   : ' · 일치율 ' + r.match + '%' + (r.coverage != null ? ' · 비교 ' + r.coverage + '%' : '')}
               </p>
               {r.alias && <p>{r.title}</p>}
@@ -898,7 +899,7 @@ function Export({ s }: { s: Studio }) {
     )
     const a = s.current?.conditions?.a4 ?? s.prefs.a4,
       edits = s.current?.edits ?? []
-    const stats = score(
+    const stats = comparison(
       s.current?.conditions?.mixed ? [] : corrected(f, edits, false, a),
       s.song.student &&
         !s.current?.conditions?.mixed &&
@@ -918,7 +919,7 @@ function Export({ s }: { s: Studio }) {
           '목표　' + s.goal,
           '음역　' + noteName(stats.low) + ' – ' + noteName(stats.high),
           '음정 비교 범위　' + (stats.coverage == null ? '—' : stats.coverage + '%'),
-          '일치율 (±50ct)　' + (stats.match == null ? '—' : stats.match + '%'),
+          '일치율 (±50ct)　' + (stats.match == null ? (stats.reason ?? '—') : stats.match + '%'),
           '평균 절대 오차　' + (stats.error ?? '—') + ' ct',
           '',
           ...s.notes.map((n) => seconds(n.t, true) + '　' + n.text),

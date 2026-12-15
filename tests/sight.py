@@ -12,7 +12,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     )
     shots = Path(os.getenv("STVORHY_SHOTS", tmp))
     p = b.new_page(
-        viewport=dict(width=390, height=844),
+        viewport={"width": 390, "height": 844},
         permissions=["microphone"],
         service_workers="block",
     )
@@ -71,6 +71,20 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         """async()=>{const db=await new Promise(ok=>{const r=indexedDB.open('stvorhy');r.onsuccess=()=>ok(r.result)});const q=db.transaction('index').objectStore('index').getAll();return new Promise(ok=>q.onsuccess=()=>ok(q.result))}"""
     )
     assert len(items) == 1 and items[0]["conditions"]["guide"] == 0, items
+    assert items[0]["conditions"]["aid"] == "시창 · 악보 미리 보기"
+    btn("닫기").click()
+    open_sight()
+    btn("다른 악보로 바로 시창").click()
+    expect(p.locator(".stage-mode .live-reading svg").first).to_be_visible()
+    expect(p.locator(".coach-tabs")).to_be_visible(timeout=15000)
+    played = p.evaluate(
+        """async()=>{const db=await new Promise(ok=>{const r=indexedDB.open('stvorhy');r.onsuccess=()=>ok(r.result)});const q=db.transaction('index').objectStore('index').getAll();return new Promise(ok=>q.onsuccess=()=>ok(q.result.sort((a,b)=>a.created-b.created)))}"""
+    )
+    assert len(played) == 2 and played[-1]["source"] != played[0]["source"]
+    assert (
+        played[-1]["conditions"]["aid"] == "시창 · 새 악보"
+        and played[-1]["conditions"]["guide"] == 0
+    )
     assert not errors, errors
     print(items[0]["title"], items[0]["conditions"]["range"], flush=True)
     b.close()
