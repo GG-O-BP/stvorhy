@@ -219,6 +219,7 @@ function runWorker<T>(
       worker.terminate()
     }
     worker.onmessage = ({ data }) => {
+      if (signal.aborted) return
       if (data.stage) progress(data)
       if (data.warning) warn?.(data.warning)
       if (data.next != null) send(worker, data.next)

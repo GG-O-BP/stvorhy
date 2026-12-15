@@ -237,11 +237,16 @@ export async function downloadTake(s: Studio, choices: Choice[], signal: AbortSi
         : await videoFile({ student, guide, lyrics }, movieSettings(s), id, pcm, signal, progress)
     signal.throwIfAborted()
     const filename = base + '-' + titles[id] + '.' + file.ext
-    if (choices.length === 1) return saveFile(filename, file.data, file.mime)
+    if (choices.length === 1) {
+      await s.prepareDownload(signal)
+      return saveFile(filename, file.data, file.mime)
+    }
     files[filename] = file.data
   }
   s.progress({ stage: 'ZIP 파일로 묶는 중', progress: 1 })
   const { zipSync } = await import('fflate')
   signal.throwIfAborted()
-  await saveFile(base + '.zip', zipSync(files, { level: 0 }), 'application/zip')
+  const archive = zipSync(files, { level: 0 })
+  await s.prepareDownload(signal)
+  await saveFile(base + '.zip', archive, 'application/zip')
 }

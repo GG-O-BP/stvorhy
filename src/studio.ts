@@ -27,6 +27,7 @@ import {
 } from './audio/io.ts'
 import { LiveAnalysis } from './audio/live.ts'
 import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
+import { Processing, waitUntilVisible } from './audio/processing.ts'
 import { watchAudioPorts } from './audio/routes.ts'
 import { mix, wave } from './audio/mix.ts'
 import { recordMovies } from './charts/recording.ts'
@@ -65,6 +66,7 @@ function preference<T>(name: string, fallback: T): T {
     return fallback
   }
 }
+const pendingSong = 'stvorhy-pending-song'
 const defaults = {
   a4: 440,
   gate: -55,
@@ -127,6 +129,8 @@ export class Studio {
   viewStart?: number
   stage?: Status
   abort?: AbortController
+  processing?: Processing
+  private returnNotice = ''
   toast = ''
   timeout = 0
   records: Summary[] = []
@@ -172,11 +176,15 @@ export class Studio {
   private timer = 0
   constructor() {
     void this.sync()
-    if (androidApp)
+    if (androidApp) {
       void watchNativeAudio(this.routeChanged).catch(() => {
         this.timingHint = '장치 변경을 감지할 수 없습니다. 연결을 바꾼 뒤 다시 측정하세요.'
       })
-    else this.refreshPorts = watchAudioPorts(this.routeChanged)
+      // A completed import may outlive the WebView. Restore the committed library
+      // entry once, with the normal profile check, without re-running any models.
+      const id = preference<string>(pendingSong, '')
+      if (id) void this.loadSong(id).finally(() => localStorage.removeItem(pendingSong))
+    } else this.refreshPorts = watchAudioPorts(this.routeChanged)
     window.addEventListener('pagehide', () => {
       this.stop()
       void this.ctx?.suspend()
@@ -184,7 +192,15 @@ export class Studio {
     document.addEventListener('visibilitychange', () => {
       // Android also hides the WebView while asking for microphone permission.
       if (document.hidden && this.liveOn && this.androidInput) this.stop()
-      if (this.mode && document.visibilityState === 'visible') void this.lock()
+      if (document.visibilityState === 'visible') {
+        if (this.mode) void this.lock()
+        if (androidApp && this.library?.id === preference<string>(pendingSong, ''))
+          localStorage.removeItem(pendingSong)
+        if (this.returnNotice) {
+          this.notify(this.returnNotice)
+          this.returnNotice = ''
+        }
+      }
     })
   }
   async lock() {
@@ -219,6 +235,10 @@ export class Studio {
     this.emit()
   }
   notify = (message: string) => {
+    if (document.hidden && this.stage) {
+      this.returnNotice = message
+      return
+    }
     this.toast = message
     this.emit()
     clearTimeout(this.timeout)
@@ -355,30 +375,69 @@ export class Studio {
     this.mix = { guide: song.guide ? (song.student ? 0 : 0.65) : 0, backing: 0.85, student: 1 }
     this.open(null)
   }
-  async task(job: (signal: AbortSignal) => Promise<void>, stage: string, advance = false) {
+  async task(
+    job: (signal: AbortSignal) => Promise<void>,
+    stage: string,
+    options: { advance?: boolean; downloading?: boolean; foregroundOnly?: boolean } = {},
+  ) {
     if (this.stage || this.waiting) return
-    if (!advance) this.stop()
+    if (!options.advance) this.stop()
     const controller = (this.abort = new AbortController())
+    const background = (this.processing =
+      androidApp && !options.foregroundOnly ? new Processing(controller, this.emit, this.notify) : undefined)
+    const previous = this.library
+    let failed = false
     this.stage = { stage, progress: 0 }
     // Keep file inputs and export choices on retry or cancellation.
     const form = this.modal === 'import' || this.modal === 'export'
     if (form) this.emit()
     else this.open(null)
     try {
+      if (background) await background.begin(stage, !!options.downloading)
+      controller.signal.throwIfAborted()
       await job(controller.signal)
-      if (form && !controller.signal.aborted) this.open(null)
+      if (controller.signal.aborted) return
+      if (form) this.open(null)
+      if (this.library !== previous && this.library?.state === 'failed') failed = true
+      if (
+        document.hidden &&
+        this.library !== previous &&
+        this.library?.state === 'saved' &&
+        !this.song.student
+      ) {
+        if (androidApp) {
+          try {
+            localStorage.setItem(pendingSong, JSON.stringify(this.library.id))
+          } catch {
+            /* Already in IndexedDB. */
+          }
+        }
+        this.returnNotice ||= '완료한 곡을 연습실에 적용했습니다.'
+      }
     } catch (e) {
       if (!controller.signal.aborted) {
+        failed = true
         controller.abort()
         this.error(e)
       }
     } finally {
+      if (background) await background.finish(failed ? 'error' : controller.signal.aborted ? '' : 'done')
+      this.processing = undefined
       this.stage = undefined
       this.abort = undefined
       this.emit()
     }
   }
+  async prepareDownload(signal: AbortSignal) {
+    if (!this.processing) return
+    this.progress({ stage: '저장 위치 선택', progress: 1 })
+    await this.processing.finish('save')
+    await waitUntilVisible(signal)
+    signal.throwIfAborted()
+  }
   progress = (status: Status) => {
+    if (this.abort?.signal.aborted) return
+    this.processing?.update(status, this.library?.state !== 'saving')
     this.stage = status
     this.emit()
   }
@@ -494,6 +553,7 @@ export class Studio {
         await this.keepSong(true)
       },
       file ? '파일 읽기' : mode === 'bed' ? 'YouTube 반주 가져오기' : 'YouTube 오디오 가져오기',
+      { downloading: !file || (!!bed && !(bed instanceof File)) },
     )
   }
   async updateLyrics(lyrics: Song['lyrics']) {
@@ -633,7 +693,7 @@ export class Studio {
         if (this.library) await this.keepSong(true)
       },
       '재생 준비',
-      advance,
+      { advance },
     )
   }
   setLoop(pair?: Segment, zoom = false) {
@@ -1284,17 +1344,21 @@ export class Studio {
     }
   }
   async loadSong(id: string) {
-    await this.task(async (signal) => {
-      const { info, song, original } = await readSong(id)
-      if (signal.aborted || info.profile !== this.prefs.profile) return
-      this.reset(song)
-      this.library = { id, state: 'saved' }
-      this.raw = original
-      Object.assign(this.mix, info.mix)
-      this.offset = info.offset
-      this.tempo = info.tempo
-      this.key = info.key
-    }, '저장한 곡 열기')
+    await this.task(
+      async (signal) => {
+        const { info, song, original } = await readSong(id)
+        if (signal.aborted || info.profile !== this.prefs.profile) return
+        this.reset(song)
+        this.library = { id, state: 'saved' }
+        this.raw = original
+        Object.assign(this.mix, info.mix)
+        this.offset = info.offset
+        this.tempo = info.tempo
+        this.key = info.key
+      },
+      '저장한 곡 열기',
+      { foregroundOnly: true },
+    )
   }
   async renameSong(info: SongInfo, name: string, catalog = info.catalog) {
     await saveSong({ ...info, name, catalog, updated: Date.now() })

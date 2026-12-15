@@ -124,6 +124,39 @@ async fn cancel_youtube(app: tauri::AppHandle, token: u32) -> Result<(), String>
 }
 
 #[cfg(target_os = "android")]
+struct Processing(tauri::plugin::PluginHandle<tauri::Wry>);
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+async fn android_processing(
+    webview: tauri::Webview,
+    plugin: tauri::State<'_, Processing>,
+    action: String,
+    token: String,
+    status: Option<serde_json::Value>,
+    events: Option<JavaScriptChannelId>,
+) -> Result<serde_json::Value, String> {
+    if !matches!(
+        action.as_str(),
+        "begin" | "update" | "finish" | "notifications"
+    ) {
+        return Err("지원하지 않는 작업 명령입니다.".into());
+    }
+    let mut args = status.unwrap_or_else(|| serde_json::json!({}));
+    let fields = args.as_object_mut().ok_or("작업 상태를 확인하세요.")?;
+    fields.insert("token".into(), token.into());
+    if action == "begin" {
+        let events: Channel = events.ok_or("작업 채널이 없습니다.")?.channel_on(webview);
+        fields.insert("events".into(), serde_json::json!(events));
+    }
+    plugin
+        .0
+        .run_mobile_plugin_async(&action, args)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "android")]
 struct Microphone(tauri::plugin::PluginHandle<tauri::Wry>);
 
 #[cfg(target_os = "android")]
@@ -226,6 +259,18 @@ pub fn run() {
     );
     #[cfg(target_os = "android")]
     let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("processing")
+            .setup(|app, api| {
+                app.manage(Processing(api.register_android_plugin(
+                    "com.ggobp.stvorhy",
+                    "ProcessingPlugin",
+                )?));
+                Ok(())
+            })
+            .build(),
+    );
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(
         tauri::plugin::Builder::<tauri::Wry>::new("microphone")
             .setup(|app, api| {
                 app.manage(Microphone(api.register_android_plugin(
@@ -275,6 +320,8 @@ pub fn run() {
             peer::peer_close,
             youtube_audio,
             cancel_youtube,
+            #[cfg(target_os = "android")]
+            android_processing,
             #[cfg(target_os = "android")]
             android_microphone,
             #[cfg(target_os = "android")]

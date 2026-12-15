@@ -459,10 +459,26 @@ function Loading() {
           {progress > 0 && `${s.modal === 'export' ? '' : '분석 '}${Math.floor(progress * 100)}% · `}
           {seconds(elapsed)} 경과
         </small>
+        {s.processing && s.processing.state !== 'finished' && (
+          <small className="background-status" role="status">
+            {s.processing.state === 'active'
+              ? '홈으로 나가거나 화면을 꺼도 계속됩니다.'
+              : s.processing.state === 'restricted'
+                ? '작업이 끝날 때까지 앱을 열어 두세요.'
+                : '백그라운드 실행 준비 중'}
+          </small>
+        )}
         {s.library?.state !== 'saving' && (
-          <button autoFocus className="mini" onClick={() => s.abort?.abort()}>
-            취소
-          </button>
+          <div className="row">
+            {s.processing?.offerNotifications && s.processing.state === 'active' && (
+              <button className="primary" onClick={() => void s.processing?.notifications()}>
+                진행 알림 켜기
+              </button>
+            )}
+            <button autoFocus className="mini" onClick={() => s.abort?.abort()}>
+              취소
+            </button>
+          </div>
         )}
       </div>
     </div>

@@ -115,6 +115,17 @@ def check(apk):
         raise SystemExit(f"{apk}: missing optional camera permission")
     if "android.permission.RECORD_AUDIO" not in permissions:
         raise SystemExit(f"{apk}: missing microphone permission")
+    for name in (
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "FOREGROUND_SERVICE_MEDIA_PROCESSING",
+        "WAKE_LOCK",
+        "POST_NOTIFICATIONS",
+    ):
+        if f"name='android.permission.{name}'" not in permissions:
+            raise SystemExit(f"{apk}: missing processing permission {name}")
+    if "android.permission.FOREGROUND_SERVICE_MICROPHONE" in permissions:
+        raise SystemExit(f"{apk}: unexpected background microphone permission")
     if "android.permission.MODIFY_AUDIO_SETTINGS" in permissions:
         raise SystemExit(f"{apk}: the app can change the system communication route")
     # ZIP placement and ELF alignment are independent checks.

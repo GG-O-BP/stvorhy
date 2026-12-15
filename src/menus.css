@@ -504,9 +504,24 @@ textarea::placeholder {
 }
 .loading h2 {
   font-size: 21px;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.loading > .row {
+  justify-content: center;
+  flex-wrap: wrap;
 }
 .loading button {
   min-width: 104px;
+  min-height: 44px;
+  border-radius: 3px;
+}
+.loading .background-status {
+  font-size: 14px;
+  color: var(--ink);
+  word-break: keep-all;
+  text-wrap: balance;
 }
 .transfer,
 progress {
