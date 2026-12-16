@@ -97,7 +97,10 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
           ['클린 AI', ai ? 1 - ai.rough : undefined],
           ['언클린 AI', ai?.rough],
           ['벨팅 AI', ai?.belt],
+          ['벨팅 보조', ai?.timbre?.belt],
           ['브레시 AI', ai?.breathy],
+          ['브레시 보조', ai?.timbre?.breathy],
+          ['1–2 kHz 비중', f?.midBand],
           ['2–4 kHz 비중', f?.ring],
           ['4–8 kHz 비중', f?.air],
         ] as const
@@ -111,8 +114,8 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
         </div>
       ))}
       <p>
-        중심 주파수 {f?.center ? Math.round(f.center) + ' Hz' : '—'} · 모음 추정 {ai?.vowel ?? '—'} · 밝기{' '}
-        {pc(ai?.bright)} · 기식성 {pc(ai?.breath)}
+        중심 주파수 {f?.center ? Math.round(f.center) + ' Hz' : '—'} · 모음 추정&nbsp;{ai?.vowel ?? '—'} ·
+        밝기&nbsp;{pc(ai?.bright)} · 기식성&nbsp;{pc(ai?.breath)}
       </p>
     </div>
   )
@@ -513,9 +516,9 @@ export function Expert({ s }: { s: Studio }) {
           주기성 기준을 96% 미만으로 넓힙니다.
         </p>
         <p>
-          트왱은 주기성과 2–4 kHz 에너지, 중심 주파수로 추정합니다. 높은 주파수 성분이 많을 때는 밝기와
-          기식성도 봅니다. 벨팅과 브레시는 Vibrato v2.2의 분류 점수와 음질 지표를 참고합니다. 비브라토는
-          음높이의 반복 변동으로 측정합니다. 모델 점수는 검출률이 아닙니다.
+          트왱은 1–4 kHz에 소리가 얼마나 모이는지, 주기성과 밝기, 기식성을 함께 봅니다. 벨팅과 브레시는 기본
+          모델과 두 특징을 각각 평가하는 보조 모델의 점수를 참고합니다. 점수는 해당 음색과의 유사도를
+          나타냅니다. 비브라토는 음높이가 규칙적으로 오르내리는 속도로 측정합니다.
         </p>
         <div className="row calibrate">
           <BookMarked />

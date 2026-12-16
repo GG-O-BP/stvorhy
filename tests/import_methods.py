@@ -80,7 +80,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
         button("불러오기").click()
         expect(p.locator(".overlay")).to_have_count(0, timeout=360000)
         expect(p.locator(".now strong")).to_have_text(mode)
-        routes = [n for n in requests if n not in ("distortion.onnx", "vibrato.onnx")]
+        routes = [n for n in requests if n not in ("distortion.onnx", "vibrato.onnx", "timbre.onnx")]
         print(mode, routes, flush=True)
         assert routes == expected
         result = snapshot(mode)

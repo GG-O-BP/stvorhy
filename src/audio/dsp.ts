@@ -215,6 +215,7 @@ export function frame(
   const initial = longClarity >= 0.8 && inRange(pitch) ? pitch : 0
   const bins = transform(1024).forward(window16, 0)
   let total = 1e-12,
+    midBand = 0,
     ring = 0,
     air = 0,
     center = 0
@@ -225,6 +226,7 @@ export function frame(
     center += i * p
     if (i >= 256) air += p
     else if (i >= 128) ring += p
+    else if (i >= 64) midBand += p
   }
   const candidate =
     previous > 0 && !initial && pitch < 2094 && meter.level >= Math.min(gate + 15, -40)
@@ -248,6 +250,7 @@ export function frame(
     hz: fallback?.accept ? fallback.pitch : hz,
     harmonic: fallback?.accept,
     clarity: fallback?.accept ? fallback.clarity : clarity,
+    midBand: midBand / total,
     ring: ring / total,
     air: air / total,
     center: (center * 16000) / (1024 * total),

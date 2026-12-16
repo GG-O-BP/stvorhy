@@ -76,6 +76,11 @@ See licenses/GPL-3 and DISTRIBUTION.md in the source repository.
 Additions, 2026-12-15
 VocalSet 1.2 (CC BY 4.0), Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo.
 Original example audio, sources and file hashes in vocalset/NOTICE.txt.
+Stvorhy timbre.onnx was trained on resampled, pitch-modulated and spectrally
+augmented windows of VocalSet 1.2. File manifest and procedure in tools/timbre-train.txt
+and tools/train_timbre.py. No additional training recordings are bundled.
+https://zenodo.org/records/1442513
+https://creativecommons.org/licenses/by/4.0/
 abcjs 6.7.3 (MIT), https://github.com/paulrosen/abcjs
 PDF.js 6.5.438 (Apache-2.0), https://github.com/mozilla/pdf.js
 fflate 0.8.4 (MIT), https://github.com/101arrowz/fflate

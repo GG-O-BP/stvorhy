@@ -1,18 +1,20 @@
-;async ({ url, targets, modulate }) => {
+;async ({ url, targets, modulate, sweep }) => {
   const { analyze, decode } = await import('/src/audio/io.ts')
   const { fullLabel, SR } = await import('/src/audio/core.ts')
   const response = await fetch(url)
   if (!response.ok) throw Error('Missing fixture')
   const { left, right } = await decode(await response.arrayBuffer())
   // Time-varying resampling, not an annotation of naturally produced vibrato.
-  if (modulate) {
-    const omega = (2 * Math.PI * 5.5) / SR,
-      depth = (Math.log(2) * 50) / 1200
+  if (modulate || sweep) {
+    const omega = (2 * Math.PI * (sweep ? 4.5 : 5.5)) / SR,
+      depth = (Math.log(2) * (sweep ? 55 : 50)) / 1200
     for (const samples of [left, right]) {
       if (!samples) continue
       const source = samples.slice()
+      const slope = sweep ? (2 * Math.PI * 2) / (SR * samples.length) : 0
       for (let i = 0; i < samples.length; i++) {
-        const x = i + (Math.sin(omega * i) * depth) / omega,
+        const phase = (omega + 0.5 * slope * i) * i
+        const x = i + (Math.sin(phase) * depth) / (omega + slope * i),
           j = Math.floor(x)
         samples[i] = (source[j] ?? 0) * (j + 1 - x) + (source[j + 1] ?? 0) * (x - j)
       }
@@ -30,7 +32,7 @@
     (w) => warnings.push(w),
   )
   const active = frames.filter((f) => f.level >= gate)
-  if (warnings.length || !active.length || active.some((f) => !f.ai || f.confidence == null))
+  if (warnings.length || !active.length || active.some((f) => !f.ai?.timbre || f.confidence == null))
     throw Error(warnings.join(' · ') || 'No active audio or incomplete inference')
   const counts = {}
   let hits = 0,

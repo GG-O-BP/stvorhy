@@ -1,4 +1,5 @@
-import { SR, step, vibrato, pitchFromFrames, type Frame, type AI, type GuidePitch } from './core.ts'
+import { SR, step, pitchFromFrames, type Frame, type AI, type GuidePitch } from './core.ts'
+import { markVibrato } from './vibrato.ts'
 import { frame, sample16, refine, PitchState } from './dsp.ts'
 import { classifier, swift } from './models.ts'
 import { detectRmvpe } from './rmvpe.ts'
@@ -104,15 +105,10 @@ self.onmessage = async ({ data }) => {
         // selected model's predictions, including its unvoiced decisions.
         if (pitch) applyMelody(x, pitch, tempo, key)
         frames.push(x)
-        if (x.hz && x.level >= gate) {
-          const previous = frames[i - 1]
-          if (i % 3 === 0) x.vibrato = vibrato(frames)
-          else if (previous?.hz && Math.abs(12 * Math.log2(x.hz / previous.hz)) <= 1.6)
-            x.vibrato = previous.vibrato
-        }
         if (i % 80 === 0) send({ stage, progress: completed + (i / count) * (1 - completed) })
       }
     }
+    markVibrato(frames, gate)
     if (mode === 'solo' && !pitch) pitch = { ...pitchFromFrames(frames), solo: true, method: 'solo' }
     const buffers = [guide.buffer]
     if (backing) buffers.push(backing.buffer)

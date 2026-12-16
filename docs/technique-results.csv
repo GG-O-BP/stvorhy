@@ -1,0 +1,837 @@
+sample,condition,task,source,sha256,target,active,hits_4db8484,hits_a75f9b3,hits,클린,언클린,트왱,벨팅,브레시,비브라토,트왱 벨팅,트왱 벨팅 비브라토,both_cues,belt_dropped
+initial,original,twang,F031.mp3,9217f2c7ff1a9a6d9e3473a3bf70e1249e8866d8cdbc9327073a5974a7e626ab,트왱,326,195,195,195,303,0,195,313,0,0,195,0,195,0
+initial,original,twang,F032.mp3,a2bc2e2a287f32f9aa97bb9a489702fe3313910f05b4c8581b4f8c61019ea979,트왱,325,240,240,240,305,0,240,251,0,0,211,0,165,0
+initial,original,twang,F033.mp3,25c35573d3b6d85270b36b49777d5eaf9fe8e8e7d96754150ef27a79e50c20b9,트왱,306,223,223,223,278,0,223,286,0,0,223,0,221,0
+initial,original,twang,F034.mp3,d91c75261a536bcefe876428b27265d0c6a4b1e821da323b91468905e4103035,트왱,326,279,279,279,302,0,279,314,0,3,279,3,279,0
+initial,original,twang,F035.mp3,36c7a11686edcb3cfbae0e59d321218e9c96bfb3f0bacc19653e99c332375320,트왱,352,0,0,0,326,0,0,84,0,15,0,0,0,0
+initial,original,twang,F036.mp3,e97e57ba846e8622768442c4ee2b5af802837da3ac8b0b6dfa4ba5a1e97f0698,트왱,367,0,0,0,345,0,0,288,15,102,0,0,0,0
+initial,original,twang,F037.mp3,2d5a6c69f2e85aa4e60b7b10cf4441fd019f7349b25e0458875f9b486e388932,트왱,366,0,0,14,340,3,14,223,0,16,14,0,14,0
+initial,original,twang,F038.mp3,fc8895e149bcd8b3212a2126a6ef9eab624237a410bb1b1fac06b59e548070c4,트왱,325,0,0,275,304,0,275,310,0,5,275,3,275,0
+initial,original,twang,F039.mp3,2bd56211d4de6b9675a82f322dbf521cd404b832b8f826ed664a18ca5e3e8147,트왱,394,358,358,358,361,0,358,361,0,76,346,63,346,0
+initial,original,twang,F040.mp3,c893fe16f7c614d6c2efff53167e0dd444a7fe5e8a73a315066f53a6581603a8,트왱,362,293,293,310,332,0,310,331,0,3,310,3,310,0
+initial,original,cv-compare,F055.mp3,270b44900615207fbeacce3f520e84914874c86205d36820e6b9dd3611c3ba73,트왱,450,0,0,0,426,0,0,0,156,0,0,0,0,0
+initial,original,cv-compare,F056.mp3,0bd8aebae8b131a61cb7916999552c64b604e4cf5d08c04e12c83f6dec0bfff7,트왱,506,41,41,39,489,0,39,72,0,0,0,0,0,0
+initial,original,cv-compare,F072.mp3,951979d23af2b77e371915e0b444381a8c45e9c20af4021252c12091c5d83849,트왱,189,29,50,50,173,0,50,169,0,0,50,0,42,0
+initial,original,cv-compare,F097.mp3,a36745290bd7accbd64035266323b92cc155d213a64cd3035a0996dc2fa78cc5,트왱,105,44,44,44,100,0,44,100,0,0,44,0,44,0
+initial,original,cv-edge,F120.mp3,bbdb61ef3a8c5b94e1047a4d20178b8dfb38ab2e835ff8c5ef6aa6d4b614f2d7,트왱,272,198,235,239,232,1,239,264,0,0,239,0,239,0
+initial,original,twang,F163.mp3,fc00d53e1987b1c6afa5a0f0cbdc4fb76542176610b8b43db549837a768d020b,트왱,401,373,373,373,392,0,373,379,0,0,373,0,361,0
+initial,original,twang,M031.mp3,c135d4d7b709f707cd46ead6e928942271de792f3e59d923daddb3cfe78970e3,트왱,365,48,143,188,217,18,188,331,0,131,184,53,184,0
+initial,original,twang,M032.mp3,3271dae8d5d887008637a0e99535114ca890ecf85eb59a9efddfcf4d64dddaf8,트왱,388,135,265,287,259,9,287,368,0,68,287,47,287,0
+initial,original,twang,M033.mp3,b99ead0545ada2ce7170891c348e273e1e0db5b552f5211e94c863f13009b061,트왱,378,282,282,285,283,1,285,365,0,65,285,31,285,0
+initial,original,twang,M034.mp3,0679776308fd001b2e1be115a088ec04653e75c9adc761854a9baab8f2f5e7a0,트왱,359,280,288,292,292,0,292,347,0,0,292,0,292,0
+initial,original,twang,M035.mp3,a23dd3709ce0a0e33727e75bd62454b41a92d24aa99f3df145c3863526a6caee,트왱,337,0,0,0,314,0,0,319,0,9,0,0,0,0
+initial,original,twang,M036.mp3,099cabe794259fcd35e715ff9906bb0cee54e690350cd2e8132b18ced217385a,트왱,410,26,28,28,382,7,28,385,0,33,28,0,17,0
+initial,original,twang,M037.mp3,b99f3cd799e04b00358935a0f0799f10fe0db313ea9d5817799b45ac03717d79,트왱,390,227,257,263,322,0,263,376,0,54,263,30,257,0
+initial,original,twang,M038.mp3,09231a173154eb248636e08756f0ece7c0ac563d83e7530a06f578e253f8556b,트왱,352,246,249,263,246,0,263,339,0,24,263,12,263,0
+initial,original,twang,M039.mp3,d8c17117d2241de166005f3a4ab57893e158aecfbb0a57d5effb429256b76001,트왱,376,307,307,311,308,0,311,347,0,32,299,24,295,0
+initial,original,twang,M040.mp3,078f6f705b8ceb7a720cae5351cbd5955e82cd233db90d33783bc18571679d06,트왱,376,259,278,285,273,0,285,362,0,51,285,32,285,0
+initial,original,cv-compare,M055.mp3,a43c4b8e5c88934b6ec0f1592df43d7c0f3c3de47ddf55491abf5f18ca8fc624,트왱,440,0,0,0,233,84,0,0,176,0,0,0,0,0
+initial,original,cv-compare,M056.mp3,e923620cca5dc7f734a185efa5b23b840a763c9151fb4ea7b858378870eb3700,트왱,362,0,0,0,283,0,0,0,57,0,0,0,0,0
+initial,original,cv-compare,M072.mp3,0e9395e626978febcc744f24bbac04aef9241a2eedda5a16fa065bf7261daa42,트왱,111,4,4,4,92,0,4,61,0,0,4,0,2,0
+initial,original,cv-compare,M097.mp3,8775c3c729a9477340a99f38e6a7f9378f08e5af362618428211003844122694,트왱,77,0,0,0,72,0,0,41,0,0,0,0,0,0
+initial,original,cv-edge,M120.mp3,41f53fd4333715b83aee947857f008859a89877a79c7f80901d4e41e21d0eb4f,트왱,233,157,175,178,188,0,178,214,0,36,178,28,178,0
+initial,original,twang,M163.mp3,d9dc13de8009b5863aadd2a41ba33e7915f7d190aecd7144d91111cebaa65eb8,트왱,354,278,289,292,282,0,292,349,0,0,292,0,292,0
+initial,original,BlackShriek,Singer10_BlackShriek_High_a.wav,a76de90ed6d3d21def3fb73071ccc6a868b7bbd3a29db81d3b661804258f368d,언클린,302,216,280,280,5,280,163,163,10,0,163,0,163,0
+initial,original,BlackShriek,Singer10_BlackShriek_Mid_a.wav,e4c0cf7b87259c1a4ea2cae9cfcfa03ec2df08cab8e23e056c80e82303b26dc6,언클린,287,257,283,283,0,283,1,43,4,0,1,0,1,0
+initial,original,ClearVoice,Singer10_ClearVoice_High_a.wav,5801b484dfe9105a7a7cbd6f137c9995c767ebdfb27254ac841b267a00844a80,클린,320,305,305,305,305,0,0,96,0,0,0,0,0,0
+initial,original,ClearVoice,Singer10_ClearVoice_Low_a.wav,90ee499c1d110a491ffe9b6768a9a035fcb1195d33b7d3dfab6ab02261d80835,클린,339,333,333,333,333,0,0,0,312,0,0,0,0,0
+initial,original,ClearVoice,Singer10_ClearVoice_Mid_a.wav,b16a45825eb156feba71b76ffac81b594910ebb743a918b4f0cc920ee4a8c8f3,클린,343,340,340,340,340,0,0,0,216,0,0,0,0,0
+initial,original,DeathGrowl,Singer10_DeathGrowl_Low_a.wav,3dd925f41b4c3304ea7453a436e7738c837f49e4001acb885570e3c229ae446f,언클린,230,212,228,228,0,228,0,0,0,0,0,0,0,0
+initial,original,DeathGrowl,Singer10_DeathGrowl_Mid_a.wav,be4acbfc640eed4cd79ba8635dbd7544bbe82c2243db3c2c247f0b169338f925,언클린,293,236,272,272,0,272,0,0,21,0,0,0,0,0
+initial,original,HardcoreScream,Singer10_HardcoreScream_High_a.wav,3d4f2303afb099c20cb5b2303b8246c1cf7be91552275414d2904c12486cabf9,언클린,311,261,305,305,0,305,42,83,5,0,42,0,42,0
+initial,original,HardcoreScream,Singer10_HardcoreScream_Low_a.wav,e620df65eb1759fbae4a80e469dbfe90da78871733e732a02e12a58260150d37,언클린,286,221,285,285,0,285,0,1,1,0,0,0,0,0
+initial,original,HardcoreScream,Singer10_HardcoreScream_Mid_a.wav,84e79c58726a5e4682ec9233db1ec9ff060f154c8f9de740493c5df03e1aec3f,언클린,304,252,290,290,1,290,0,0,2,0,0,0,0,0
+initial,original,BlackShriek,Singer15_BlackShriek_High_a.wav,b0b23fce90f0534f4c7fb5de9131e7ac2943b9785a598660cc1747509990c5cf,언클린,274,225,268,268,0,268,0,39,3,0,0,0,0,0
+initial,original,BlackShriek,Singer15_BlackShriek_Mid_a.wav,54f7318721141dabf26c2b38e820debee68270d795d3b54b9730efc804b73ab2,언클린,243,188,235,235,0,235,0,31,2,0,0,0,0,0
+initial,original,ClearVoice,Singer15_ClearVoice_High_a.wav,49b24690d7d494f739663533e3ec38564086f0e884753d23529b1d64908f2bf3,클린,262,256,256,256,256,0,0,258,0,0,0,0,0,0
+initial,original,ClearVoice,Singer15_ClearVoice_Low_a.wav,f82f5f3cc250b176d68116b05d59640195d13d434ff732c7474ac83b9c8f4c4c,클린,332,326,326,326,326,0,0,0,312,0,0,0,0,0
+initial,original,ClearVoice,Singer15_ClearVoice_Mid_a.wav,84e6aa78d8731d22130326505acef5a6af58134c7befdccb0106724a80cc90d5,클린,323,317,317,317,317,0,0,144,0,0,0,0,0,0
+initial,original,DeathGrowl,Singer15_DeathGrowl_Low_a.wav,8befc1193b9af6c652b6ea3a25cbf7eb9e8f13d6d8615c4f2c2d0c578dbcf799,언클린,132,117,129,129,0,129,0,0,1,0,0,0,0,0
+initial,original,DeathGrowl,Singer15_DeathGrowl_Mid_a.wav,4b0dd5dabeb0b7f66d5d4b10b4510c39cb97e428ba620f52796912bb3e497f2a,언클린,217,168,204,204,0,204,0,0,0,0,0,0,0,0
+initial,original,HardcoreScream,Singer15_HardcoreScream_High_a.wav,28b5e99d5405e6bb8b1011a18680f9614ecdf821104586b5c4981eb6243f6693,언클린,168,110,160,160,0,160,0,108,7,0,0,0,0,0
+initial,original,HardcoreScream,Singer15_HardcoreScream_Low_a.wav,05bdb20cd6996e39aecfef37f21f78338158efbeadf7b8ee35bde20c3a775c55,언클린,209,175,201,201,0,201,0,13,2,0,0,0,0,0
+initial,original,HardcoreScream,Singer15_HardcoreScream_Mid_a.wav,29ea08b3e4c9fbd5560f4376000ddaac43f9014c3b1ae05820a8e4fa4e3dba63,언클린,241,210,235,235,0,235,0,1,0,0,0,0,0,0
+initial,original,BlackShriek,Singer20_BlackShriek_High_a.wav,7fa0acae888501b1b8955537fd7deb21f2218aa80b8329c41df7db9836f6de5a,언클린,287,266,283,283,0,283,1,1,3,0,1,0,1,0
+initial,original,BlackShriek,Singer20_BlackShriek_Mid_a.wav,e6c1abbf1228f9667eafe54120c95e4b35e26a69a1f8d0bc6ebcb4ac7d40cf6a,언클린,298,266,291,291,0,291,0,0,5,0,0,0,0,0
+initial,original,ClearVoice,Singer20_ClearVoice_High_a.wav,99bd8bc2aaa64369d97da27b9615bbb36f2ece22a34287bfa4060d7b7a67b552,클린,315,296,296,296,296,0,36,304,0,0,36,0,36,0
+initial,original,ClearVoice,Singer20_ClearVoice_Low_a.wav,c032886d404bffe2d71b81744cee30e03fee862d959187827e4670b9e5c9a6a8,클린,316,313,313,313,313,0,0,291,0,0,0,0,0,0
+initial,original,ClearVoice,Singer20_ClearVoice_Mid_a.wav,c766ad43d7bea167f21a19890ffdec2c209a2602f477e244fb2201d0065aaa4f,클린,293,288,288,288,288,0,21,289,0,0,21,0,21,0
+initial,original,DeathGrowl,Singer20_DeathGrowl_Low_a.wav,88fb9ce2c600d46b58106dc6f461dd94dd34848a2e4ddfb647c2d4a0b3c430bb,언클린,319,248,299,299,0,299,0,0,18,3,0,0,0,0
+initial,original,DeathGrowl,Singer20_DeathGrowl_Mid_a.wav,7be47df50a09c9467c830e83e1ebebceb8952cedbde8c82c78da7142b2a26341,언클린,271,204,259,259,0,259,0,0,1,0,0,0,0,0
+initial,original,HardcoreScream,Singer20_HardcoreScream_High_a.wav,36e1904ac1c2148f8e1986028c8588dbf6f6e22d57cb848bf93012b798b84793,언클린,249,225,244,244,0,244,0,0,2,0,0,0,0,0
+initial,original,HardcoreScream,Singer20_HardcoreScream_Low_a.wav,04abc65828a76f6481a9c98f0722ab74bcd88e274804f8e7bf81c420bb02fdfa,언클린,264,240,257,257,0,257,0,0,0,0,0,0,0,0
+initial,original,HardcoreScream,Singer20_HardcoreScream_Mid_a.wav,683c7ab221b2c4ccb4f8aa991f279adc000090ef90d8e001c8c14135b67f49be,언클린,267,231,258,258,0,258,0,0,6,0,0,0,0,0
+initial,original,BlackShriek,Singer25_BlackShriek_High_a.wav,17d528e870b42b1e5135651de16942dc68903ed492ae1b4ac0322dd37b318631,언클린,293,249,284,284,0,284,6,12,0,0,6,0,6,0
+initial,original,BlackShriek,Singer25_BlackShriek_Mid_a.wav,d9267c955953b15decdc3c0046d28390d2431c7613d00ed1bbc0e5862bf96c1b,언클린,286,246,281,281,0,281,0,7,0,0,0,0,0,0
+initial,original,ClearVoice,Singer25_ClearVoice_High_a.wav,685f478014b611810f1ebc357b71e9a1b34cd993655eb310159751fa495859ce,클린,299,293,293,293,293,0,0,0,287,0,0,0,0,0
+initial,original,ClearVoice,Singer25_ClearVoice_Low_a.wav,34ed740084e9f75d6440c13fede8b38255e9b19041687feb8a703d2dfb498232,클린,318,303,303,303,303,0,0,0,295,0,0,0,0,0
+initial,original,ClearVoice,Singer25_ClearVoice_Mid_a.wav,b6e7aeb5912b8e0623b7e951416bfbc37adee47fe8d3d96c746c7837d6d3845a,클린,303,288,288,288,288,0,0,0,288,0,0,0,0,0
+initial,original,DeathGrowl,Singer25_DeathGrowl_Low_a.wav,854cd651ccadf0fcf5a221cce4250f5f72af23f24a339a83b0436f0dad61aa73,언클린,206,171,199,199,0,199,0,0,1,0,0,0,0,0
+initial,original,DeathGrowl,Singer25_DeathGrowl_Mid_a.wav,daaab514720315f8e81d4306f26fb28bd4bcbcc66eb8d57a83b7776d350f9de4,언클린,213,183,206,206,0,206,0,6,1,0,0,0,0,0
+initial,original,HardcoreScream,Singer25_HardcoreScream_High_a.wav,1458056e64014425bef201cc9ced0beaff934f33f4da03c3bd2ba660f09e7721,언클린,307,252,289,289,3,289,3,26,0,0,3,0,3,0
+initial,original,HardcoreScream,Singer25_HardcoreScream_Mid_a.wav,a0d62c60d51bc7425f365c612c3714aa09d8253cdc66fd0f61bcc0b4a8abba92,언클린,280,239,275,275,0,275,0,0,0,0,0,0,0,0
+initial,original,BlackShriek,Singer5_BlackShriek_High_a.wav,5e55100d537e49a34accdfbfa076420df4f088b3eeb0731337eabf940ab811cf,언클린,311,244,297,297,0,297,18,19,3,0,18,0,18,0
+initial,original,BlackShriek,Singer5_BlackShriek_Mid_a.wav,c4b9249fc5b8b7327a986e58ab922aa51f5fadc77ae4b1ff8edc8148d7421ae2,언클린,308,288,307,307,0,307,0,0,0,0,0,0,0,0
+initial,original,ClearVoice,Singer5_ClearVoice_High_a.wav,f32628ce10c2936dd9b4ff7e772c34e0da244ee32695c7139f62ee09e8ffebac,클린,311,307,307,307,307,0,0,240,24,0,0,0,0,0
+initial,original,ClearVoice,Singer5_ClearVoice_Low_a.wav,afdf57b71d4f0a29a3291a3364d7540c6f464cd39645f607402a765fa06f13c5,클린,312,309,309,309,309,0,0,0,300,0,0,0,0,0
+initial,original,ClearVoice,Singer5_ClearVoice_Mid_a.wav,bab038e44f108542ff4c40a2e9f6823468958e37a6a94a7da23f94a0ffe8578b,클린,326,322,322,322,322,0,0,0,240,0,0,0,0,0
+initial,original,DeathGrowl,Singer5_DeathGrowl_Low_a.wav,b85a6162825e7517ded0bca3d7c8873819c50344252c507fbb9874b400941138,언클린,280,210,261,261,0,261,0,0,0,0,0,0,0,0
+initial,original,DeathGrowl,Singer5_DeathGrowl_Mid_a.wav,1bd5d71fe0213ff9974bffd272dd006825ace8b30a52b1428deb9ace13b3d3db,언클린,280,257,276,276,0,276,0,0,5,0,0,0,0,0
+initial,original,DeathGrowl,Singer5_DeathGrowl_Mid_a_2.wav,7bdb63794b1df4adeb96c27968b728c7dcf6abf7088e8a6e3fc4814e07da0598,언클린,254,222,249,249,0,249,0,0,19,0,0,0,0,0
+initial,original,breathy,f1_arpeggios_breathy_a.wav,18306bdc3d68f0fbd55828ed6d0ec225b9df84fbbacd6d15a4d551e27f4ef7f7,브레시,407,212,392,404,390,0,0,0,404,0,0,0,0,0
+initial,original,straight,f1_arpeggios_straight_a.wav,451381cd80d9006251a3af694251abb9c756bafa5051130635142abbc210f3de,비브라토,398,4,70,80,392,0,0,36,12,80,0,0,0,0
+initial,original,messa,f1_long_messa_a.wav,6d7bcc523f6e0092a759bff4abba0bb570143b899ee8cd4b1711c9287494e768,,576,,,,554,0,43,0,84,478,0,0,0,0
+initial,original,straight,f1_long_straight_a.wav,e1ff90d89de7e30a4dd717dd642173e57b083832f38e74eb8033d349c02bc340,비브라토,514,237,243,253,511,0,11,0,45,253,0,0,0,0
+initial,original,straight,f1_scales_straight_a.wav,427ba76d22784db3ed1e7ef8c52977f8ad069be5b9639beccf02020876fa8e8e,비브라토,637,0,63,98,636,0,6,48,30,98,0,0,0,0
+initial,original,vibrato,f1_scales_vibrato_a.wav,afee183c6cfa8d0d0b81bf66745219798cac20ba6bff311d47896b612c87a83e,비브라토,654,0,598,648,604,0,35,168,9,648,17,17,0,0
+initial,original,breathy,f2_arpeggios_breathy_e.wav,994bfe3d6bc77fabc92a071348bd0b0783474917ec672ebed91c296d08603af5,브레시,331,87,183,327,171,0,0,0,327,9,0,0,0,0
+initial,original,straight,f2_arpeggios_straight_e.wav,1a2641cf32884382346f697fad22e155397a2291be80d1e3dd3889cfd98759a1,비브라토,433,0,0,0,402,0,0,0,94,0,0,0,0,0
+initial,original,messa,f2_long_messa_e.wav,95cb337c715a91179ed379fa7bf476b84ed57b4d1143dd0013be25e620af132c,,835,,,,810,0,0,0,103,741,0,0,0,0
+initial,original,straight,f2_long_straight_e.wav,710bb8e52c23e15c10f1407a96297f34f0dd0b57f5a4550d3a6a9c3d41053d48,비브라토,595,0,0,0,587,0,0,0,60,0,0,0,0,0
+initial,original,straight,f2_scales_straight_e.wav,40d722fde89657a01746ff6c20ce70d05bfb6e2f8d0f9c661a9fc6f246294d20,비브라토,725,0,0,0,722,0,0,0,60,0,0,0,0,0
+initial,original,vibrato,f2_scales_vibrato_e.wav,c47d29bbfc087b757131648611321d03a56b9ad9e6341a12504a7e920edb9978,비브라토,637,0,568,614,633,0,43,0,12,614,0,0,0,0
+initial,original,belt,f3_arpeggios_belt_a.wav,5ad9db7c2b9ae6833de730042e61fd5e05db6b546221956c60814740492d2dfb,벨팅,489,456,468,483,455,0,60,483,0,457,60,60,60,0
+initial,original,breathy,f3_arpeggios_breathy_a.wav,9d626ee94cf5716d6bc19897ffc26344ce48d9bfb1ab083c63826abcf3a4951d,브레시,468,96,167,371,454,0,0,12,371,0,0,0,0,0
+initial,original,straight,f3_arpeggios_straight_a.wav,380ca745eeb3d809d24da83054788e38b49786c1f64eb1f87c6563d214d47458,비브라토,506,6,18,34,491,0,0,0,0,34,0,0,0,0
+initial,original,vibrato,f3_arpeggios_vibrato_a.wav,75a874a773cdf94fead0998fadbee26cbef13badb98f09a4f465777bd28d4323,비브라토,530,80,407,506,528,0,0,12,0,506,0,0,0,0
+initial,original,messa,f4_long_messa_o.wav,0de7bfbe534ed82ea0a48f2b295c806f49c7251b7072fe181161f08cfb00c1ed,,524,,,,518,0,0,0,4,416,0,0,0,0
+initial,original,straight,f4_long_straight_o.wav,6f22e12f8e2833cc88654d3c0c605c0ec6a3ed27e04490def5b8f0534931d636,비브라토,512,0,0,0,507,0,0,0,0,0,0,0,0,0
+initial,original,belt,f5_arpeggios_belt_i.wav,e176d1684562e9e727f386795ddce45762a53e94a34531d53290f8574b88abc3,벨팅,399,176,348,384,379,0,177,384,0,209,177,93,174,0
+initial,original,breathy,f5_arpeggios_breathy_i.wav,2e696ee2dbf3774850f93c11232babd0fe04bb362cf2cafc3a4cab56c7519cbe,브레시,420,359,419,419,275,0,0,0,419,65,0,0,0,0
+initial,original,straight,f5_arpeggios_straight_i.wav,1c35a8428eea60104743cd2603f2dc4916afb28a74241eeded09f010d561efa4,비브라토,417,0,0,0,415,0,0,0,0,0,0,0,0,0
+initial,original,vibrato,f5_arpeggios_vibrato_i.wav,23da444e8e18dab9e0ab1d6fe94178168a2510c754f9f8575bd286a49cd04abd,비브라토,495,24,380,464,490,0,0,12,0,464,0,0,0,0
+initial,original,belt,f6_arpeggios_belt_2_u.wav,fa70d5301644160ae5bf4ef44cb40f06f4ebf307d71f022524e52f9e50665bc4,벨팅,397,12,24,228,386,0,0,228,13,0,0,0,0,0
+initial,original,breathy,f6_arpeggios_breathy_u.wav,2dc804106bd985899de73e2801281f7930931b2e437f820933081d35bbed9f96,브레시,455,138,267,357,426,0,0,0,357,0,0,0,0,0
+initial,original,straight,f6_arpeggios_straight_u.wav,cc5dafe6de93cbcd54e4aeadf9c74674d1cecd823cdeaed7eacf2e0b85ac7dc4,비브라토,455,0,0,0,446,0,0,0,0,0,0,0,0,0
+initial,original,vibrato,f6_arpeggios_vibrato_u.wav,d3ad8f82208ad56cc3181e3d7cb799f8ed00e4f104c46b1aae56cbda67e7920f,비브라토,496,19,220,296,482,0,0,156,0,296,0,0,0,0
+initial,original,belt,f7_arpeggios_belt_e.wav,061b539f374f953651aff9fa42e5009d2d9d574d17a1d0de861e1ad169d72dff,벨팅,375,60,336,368,360,0,279,368,0,1,279,0,276,0
+initial,original,breathy,f7_arpeggios_breathy_e.wav,bb990088912324cab548f9545ccea48c4c311245530b43ba62bca486e7988558,브레시,435,48,85,205,433,0,7,0,205,3,0,0,0,0
+initial,original,straight,f7_arpeggios_straight_e.wav,212afdf3959baaa6cb7f7db44f284a8ba6c1cf886a4e20f3f75dff3de4bde788,비브라토,460,0,0,0,456,0,0,0,116,0,0,0,0,0
+initial,original,vibrato,f7_arpeggios_vibrato_e.wav,f1f80901960037b1b86f172de7252320e5c96ae06df373ae40598ae77be6beb2,비브라토,389,0,297,371,377,0,68,12,48,371,9,9,9,0
+initial,original,belt,f8_arpeggios_belt_o.wav,e7f9cf452299b451975ff4796d4d70a148dcd2fc2a27ddf55f2b3b23f59c1379,벨팅,506,11,324,420,486,0,436,420,0,40,404,31,316,0
+initial,original,breathy,f8_arpeggios_breathy_o.wav,4ae169c939a7f1f68c6480bfacf527992a728f95c0a06b57bf13d33bbb210f27,브레시,530,175,439,511,450,0,0,0,511,0,0,0,0,0
+initial,original,straight,f8_arpeggios_straight_o.wav,fffd8c4e5837f268a4681ea05386a8fe621e1096d1418eada3c38a47e29ec577,비브라토,475,0,0,0,467,0,0,0,0,0,0,0,0,0
+initial,original,vibrato,f8_arpeggios_vibrato_o.wav,273875d5b75f871d0a44b374e6c445de5c6f958bef792d08c112289c96e6ac63,비브라토,498,51,314,462,460,0,61,0,0,462,0,0,0,0
+initial,original,belt,f9_arpeggios_belt_a.wav,8c362fc9a1cbb85c3454fe4320210820ffddacb3e57c1e6fb88a28f64bfa78f7,벨팅,255,223,244,244,234,0,39,244,0,32,39,4,39,0
+initial,original,breathy,f9_arpeggios_breathy_a.wav,b6d8bdff1032610ded9589f126e1a2e2a5c5b87fc498b1ac8c4ece05af119669,브레시,279,48,144,246,225,6,0,0,246,0,0,0,0,0
+initial,original,straight,f9_arpeggios_straight_a.wav,99a89076c48b2429c4d26defb832b3db217a14fcbb90a7ff99eeb8f8b9f85222,비브라토,377,0,0,0,368,0,0,0,98,0,0,0,0,0
+initial,original,vibrato,f9_arpeggios_vibrato_a.wav,ea103d4ea047f4153b85637b146e3794e85c06b3392192733745a74355388458,비브라토,409,18,301,348,337,0,49,24,20,348,10,5,5,0
+initial,original,belt,m1_scales_belt_e.wav,5b4715219c74c1d6017e7b00de743946152bf4a4c2020fa914aeeb2a42a24c81,벨팅,394,40,372,372,335,0,343,372,0,135,330,119,330,0
+initial,original,breathy,m1_scales_breathy_e.wav,257f26606d160ec9e151629a6e947d9f67e2d7420492d249e84dad06c28b7b2a,브레시,723,539,705,705,705,0,0,0,705,0,0,0,0,0
+initial,original,straight,m1_scales_straight_e.wav,a9bea2b29c607704cc5d3e4b0fdfff4fed521341b143f49b108076ed08528579,비브라토,953,0,25,41,947,0,0,0,0,41,0,0,0,0
+initial,original,vibrato,m1_scales_vibrato_e.wav,5e68aa273333c46c5daad627e8aeb7160077a7e688784972135c13bf47996706,비브라토,850,6,557,678,409,94,134,0,0,678,0,0,0,0
+initial,original,breathy,m2_arpeggios_breathy_i.wav,e55bf53733ad4239cedc43d183c029d0f345b2e9bed0a1c6ffa194fb521ed6fd,브레시,539,80,80,428,536,0,0,0,428,30,0,0,0,0
+initial,original,straight,m2_arpeggios_straight_i.wav,28b964441d073b0aa9ad0782417ece8c3353c32693431ab329476a4829dbacc6,비브라토,595,60,96,121,580,0,16,0,0,121,0,0,0,0
+initial,original,messa,m2_long_messa_i.wav,f5d9ff84c2f9f3bfdfc70bb4d95069d32ab5bc2896b8bc3c3496b1a0a7770994,,547,,,,504,2,58,0,1,322,0,0,0,0
+initial,original,straight,m2_long_straight_i.wav,6df61ec7415355514af516cdd363be6c9722405e695801020f0fce0efbf9c63b,비브라토,433,110,94,126,416,0,226,0,0,126,0,0,0,0
+initial,original,straight,m2_scales_straight_i.wav,929cc834724dd1aff43ebb6eb94d446aaa745b3e173b8037c3597318468596b1,비브라토,663,0,48,67,629,0,81,0,0,67,0,0,0,0
+initial,original,vibrato,m2_scales_vibrato_i.wav,abaeba8bdbcaf06d109992ed5ef8540b0eb72997562373cf4af8d4982fa256c9,비브라토,623,6,438,485,474,16,204,36,0,485,29,10,0,0
+initial,original,belt,m4_scales_belt_o.wav,b9a322df449223782451bd783d9ff862042f41b25313ccd7bba0ebee0cfe9874,벨팅,385,0,0,0,364,0,0,0,0,30,0,0,0,0
+initial,original,breathy,m4_scales_breathy_o.wav,ba32ece19c9ba64dc2644eb460eacf5bc10963277c693755a6026de89b7e7659,브레시,382,81,81,285,381,0,0,0,285,3,0,0,0,0
+initial,original,straight,m4_scales_straight_o.wav,31550bd34f519b567b2779230abefa2588a0836f29a387700c1cbb3889d8f71f,비브라토,379,0,6,6,345,0,0,0,0,6,0,0,0,0
+initial,original,vibrato,m4_scales_vibrato_o.wav,ee6d0b04b43eb8a2114189f687bf678924a2fde827c1dfc81638dfe167a79860,비브라토,459,15,396,452,242,37,0,0,0,452,0,0,0,0
+initial,original,breathy,m5_arpeggios_breathy_u.wav,cbd2939e0be9f26b1c3897d5261094e60e804f85a0f64be683e89761c261d922,브레시,386,359,371,335,382,0,0,0,335,50,0,0,0,0
+initial,original,straight,m5_arpeggios_straight_u.wav,f6b5e2a6f76c5587948d9761e5d9d0978acd9e0e27b84b1b1ecc7f0580dec489,비브라토,311,0,17,42,304,0,0,0,0,42,0,0,0,0
+initial,original,messa,m5_long_messa_u.wav,083931c592b9a5ebc993c9c3963bb19b25f2db3226da663e2f55f4a41b6c47ff,,861,,,,850,0,0,0,168,666,0,0,0,0
+initial,original,straight,m5_long_straight_u.wav,1a70e04780c3530a730cbf1e14b7235f8ed6f853cf0e687e5ebbb94ebcd2b23b,비브라토,605,90,21,21,603,0,0,0,0,21,0,0,0,0
+initial,original,straight,m5_scales_straight_u.wav,61a2bcf81033cf2371366abee8f9dea73bfaae424100790c157b6948eeeaabf7,비브라토,379,0,39,67,377,0,0,0,0,67,0,0,0,0
+initial,original,vibrato,m5_scales_vibrato_u.wav,391a03e0f2811f4d1454dddf33ee9f23c11901d0a5f07faf6d68e2f6fdc423b1,비브라토,549,1,70,95,546,0,0,0,7,95,0,0,0,0
+initial,original,belt,m6_scales_belt_a.wav,7dd7adef0f3335ceed5a8627d9a99c4c788441f877095168212edb746220f05e,벨팅,694,485,597,645,647,0,207,645,0,3,207,0,206,0
+initial,original,breathy,m6_scales_breathy_a.wav,39bf7d048997ae7996c4f7fda4352bd25fcff617bba32cdb4c3ed47e0460a23a,브레시,643,126,126,232,628,0,0,0,232,3,0,0,0,0
+initial,original,straight,m6_scales_straight_a.wav,cb3ee27a703e9b439e3f9f0ed8dcc785c4019f4a06bc419c62bcb3306c9172f6,비브라토,471,0,15,40,463,0,0,0,0,40,0,0,0,0
+initial,original,vibrato,m6_scales_vibrato_a.wav,dcc38a776763ed1480beeaccfbb19098388d6df72e041ccd7f6925e23b572d3e,비브라토,860,21,663,750,730,7,50,120,0,750,3,3,0,0
+initial,original,belt,m7_scales_belt_i.wav,965d127e4d5502cfc30e194d4b05c7a24d20c1355531d7a0fb795eec14a3ea9c,벨팅,535,37,60,144,472,5,87,144,0,468,42,37,23,0
+initial,original,breathy,m7_scales_breathy_i.wav,764b028a9a9428738dddcda20eb0769a96a59e512870a2c9f86f43c1e481ba58,브레시,531,271,283,518,524,0,0,0,518,331,0,0,0,0
+initial,original,straight,m7_scales_straight_i.wav,2a759b1358ce88b48aa3f3ca93e0e0fa483e71f3ae0bac2a14d40b4cfa236ec7,비브라토,616,0,9,9,611,0,0,0,0,9,0,0,0,0
+initial,original,vibrato,m7_scales_vibrato_i.wav,8a88e891cbdb29d1d9372b726a09e63bbe06d6d7e3b12b9d219362efaaddd744,비브라토,703,12,632,682,535,15,96,48,0,682,14,14,14,0
+initial,original,belt,m8_scales_belt_u.wav,f5e0c1e85fff5158463994d674afe0b5456a83a11935650ab80b771058554d70,벨팅,459,0,0,36,453,0,77,36,0,112,0,0,0,0
+initial,original,breathy,m8_scales_breathy_u.wav,a6fa9601cc698a5c7991b540a1f59bba46aa048fb444122b0533efcf2785ca4d,브레시,528,36,36,202,507,0,0,0,202,0,0,0,0,0
+initial,original,straight,m8_scales_straight_u.wav,2a677e4e2d358b7ca163496d200b2adae25a9d650f26fd4c3b483e7da6bebb8f,비브라토,501,0,15,15,444,1,0,0,0,15,0,0,0,0
+initial,original,vibrato,m8_scales_vibrato_u.wav,876ec801b7fb90efe981581832397fc0034e87144c715cd33278163b73ffb90c,비브라토,567,46,313,417,534,0,23,0,0,417,0,0,0,0
+initial,original,belt,m9_scales_belt_e.wav,3d866c17ade15b68b41c4fbe5a52b43e3a01aba522794d26147fdb3452a163ed,벨팅,625,31,252,312,547,1,319,312,0,229,256,57,227,0
+initial,original,breathy,m9_scales_breathy_e.wav,1487b25a5e59e3ea099b7d5c871b0519eae48e9c0d9a029ffc4cea0fa645159b,브레시,617,5,168,396,603,0,0,0,396,6,0,0,0,0
+initial,original,straight,m9_scales_straight_e.wav,3a0e84f110618ab8e38e6a72d52df45541c269f73bbdad21c1c9b85d64c06f62,비브라토,664,0,21,31,662,0,0,0,10,31,0,0,0,0
+initial,original,vibrato,m9_scales_vibrato_e.wav,46db57c15cf5aac80c45df444dc73706315da6481174f5aea0ee24681dbf138a,비브라토,655,0,131,172,652,0,0,0,8,172,0,0,0,0
+initial,5.5Hz,twang,F031.mp3,9217f2c7ff1a9a6d9e3473a3bf70e1249e8866d8cdbc9327073a5974a7e626ab,트왱 비브라토,326,0,100,137,301,0,187,301,0,252,187,137,179,0
+initial,5.5Hz,twang,F032.mp3,a2bc2e2a287f32f9aa97bb9a489702fe3313910f05b4c8581b4f8c61019ea979,트왱 비브라토,325,0,141,172,297,0,225,251,0,236,199,151,139,0
+initial,5.5Hz,twang,F033.mp3,25c35573d3b6d85270b36b49777d5eaf9fe8e8e7d96754150ef27a79e50c20b9,트왱 비브라토,306,0,151,210,279,0,219,286,0,251,219,210,218,0
+initial,5.5Hz,twang,F034.mp3,d91c75261a536bcefe876428b27265d0c6a4b1e821da323b91468905e4103035,트왱 비브라토,326,0,185,247,294,0,268,313,0,281,268,247,268,0
+initial,5.5Hz,twang,F035.mp3,36c7a11686edcb3cfbae0e59d321218e9c96bfb3f0bacc19653e99c332375320,트왱 비브라토,352,0,0,0,326,2,0,84,0,268,0,0,0,0
+initial,5.5Hz,twang,F036.mp3,e97e57ba846e8622768442c4ee2b5af802837da3ac8b0b6dfa4ba5a1e97f0698,트왱 비브라토,367,0,0,0,346,0,0,276,15,233,0,0,0,0
+initial,5.5Hz,twang,F037.mp3,2d5a6c69f2e85aa4e60b7b10cf4441fd019f7349b25e0458875f9b486e388932,트왱 비브라토,366,0,0,6,340,3,15,175,12,223,15,6,15,0
+initial,5.5Hz,twang,F038.mp3,fc8895e149bcd8b3212a2126a6ef9eab624237a410bb1b1fac06b59e548070c4,트왱 비브라토,325,0,0,176,303,0,262,308,0,212,262,176,262,0
+initial,5.5Hz,twang,F039.mp3,2bd56211d4de6b9675a82f322dbf521cd404b832b8f826ed664a18ca5e3e8147,트왱 비브라토,393,0,257,322,357,0,352,374,0,339,352,322,340,0
+initial,5.5Hz,twang,F040.mp3,c893fe16f7c614d6c2efff53167e0dd444a7fe5e8a73a315066f53a6581603a8,트왱 비브라토,362,0,130,273,334,0,306,331,0,295,306,273,306,0
+initial,5.5Hz,twang,F163.mp3,fc00d53e1987b1c6afa5a0f0cbdc4fb76542176610b8b43db549837a768d020b,트왱 비브라토,401,0,302,355,382,0,367,390,0,384,367,355,355,0
+initial,5.5Hz,twang,M031.mp3,c135d4d7b709f707cd46ead6e928942271de792f3e59d923daddb3cfe78970e3,트왱 비브라토,365,0,49,108,165,18,147,331,0,275,144,108,144,0
+initial,5.5Hz,twang,M032.mp3,3271dae8d5d887008637a0e99535114ca890ecf85eb59a9efddfcf4d64dddaf8,트왱 비브라토,388,0,106,147,124,9,178,368,0,333,178,147,177,0
+initial,5.5Hz,twang,M033.mp3,b99ead0545ada2ce7170891c348e273e1e0db5b552f5211e94c863f13009b061,트왱 비브라토,378,0,131,191,154,1,195,365,0,347,195,191,195,0
+initial,5.5Hz,twang,M034.mp3,0679776308fd001b2e1be115a088ec04653e75c9adc761854a9baab8f2f5e7a0,트왱 비브라토,358,0,143,182,179,0,198,347,0,308,198,182,193,0
+initial,5.5Hz,twang,M035.mp3,a23dd3709ce0a0e33727e75bd62454b41a92d24aa99f3df145c3863526a6caee,트왱 비브라토,337,0,0,0,316,0,0,319,0,257,0,0,0,0
+initial,5.5Hz,twang,M036.mp3,099cabe794259fcd35e715ff9906bb0cee54e690350cd2e8132b18ced217385a,트왱 비브라토,410,0,10,10,369,9,10,385,0,314,10,10,5,0
+initial,5.5Hz,twang,M037.mp3,b99f3cd799e04b00358935a0f0799f10fe0db313ea9d5817799b45ac03717d79,트왱 비브라토,390,0,148,190,239,0,206,374,0,295,206,190,202,0
+initial,5.5Hz,twang,M038.mp3,09231a173154eb248636e08756f0ece7c0ac563d83e7530a06f578e253f8556b,트왱 비브라토,352,0,87,149,132,0,169,339,0,298,169,149,169,0
+initial,5.5Hz,twang,M039.mp3,d8c17117d2241de166005f3a4ab57893e158aecfbb0a57d5effb429256b76001,트왱 비브라토,376,0,189,242,245,0,260,355,0,317,256,242,252,0
+initial,5.5Hz,twang,M040.mp3,078f6f705b8ceb7a720cae5351cbd5955e82cd233db90d33783bc18571679d06,트왱 비브라토,376,0,115,149,151,0,178,362,0,296,178,149,173,0
+initial,5.5Hz,twang,M163.mp3,d9dc13de8009b5863aadd2a41ba33e7915f7d190aecd7144d91111cebaa65eb8,트왱 비브라토,354,0,97,146,183,0,210,344,0,253,210,146,210,0
+initial,5.5Hz,ClearVoice,Singer10_ClearVoice_High_a.wav,5801b484dfe9105a7a7cbd6f137c9995c767ebdfb27254ac841b267a00844a80,클린 비브라토,320,239,263,288,304,0,0,108,0,291,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer10_ClearVoice_Low_a.wav,90ee499c1d110a491ffe9b6768a9a035fcb1195d33b7d3dfab6ab02261d80835,클린 비브라토,339,211,307,332,332,0,0,0,132,334,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer10_ClearVoice_Mid_a.wav,b16a45825eb156feba71b76ffac81b594910ebb743a918b4f0cc920ee4a8c8f3,클린 비브라토,343,6,59,109,337,0,0,12,180,109,0,0,0,0
+initial,5.5Hz,HardcoreScream,Singer10_HardcoreScream_Mid_a.wav,84e79c58726a5e4682ec9233db1ec9ff060f154c8f9de740493c5df03e1aec3f,언클린 비브라토,304,0,165,215,0,292,0,0,0,215,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer15_ClearVoice_High_a.wav,49b24690d7d494f739663533e3ec38564086f0e884753d23529b1d64908f2bf3,클린 비브라토,262,185,230,237,256,0,0,258,0,238,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer15_ClearVoice_Low_a.wav,f82f5f3cc250b176d68116b05d59640195d13d434ff732c7474ac83b9c8f4c4c,클린 비브라토,332,262,298,323,326,0,0,0,312,323,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer15_ClearVoice_Mid_a.wav,84e6aa78d8731d22130326505acef5a6af58134c7befdccb0106724a80cc90d5,클린 비브라토,323,241,277,293,316,0,0,156,0,293,0,0,0,0
+initial,5.5Hz,HardcoreScream,Singer15_HardcoreScream_Mid_a.wav,29ea08b3e4c9fbd5560f4376000ddaac43f9014c3b1ae05820a8e4fa4e3dba63,언클린 비브라토,241,0,0,0,0,234,0,2,0,0,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer20_ClearVoice_High_a.wav,99bd8bc2aaa64369d97da27b9615bbb36f2ece22a34287bfa4060d7b7a67b552,클린 비브라토,315,235,262,287,308,0,36,310,0,288,36,22,36,0
+initial,5.5Hz,ClearVoice,Singer20_ClearVoice_Low_a.wav,c032886d404bffe2d71b81744cee30e03fee862d959187827e4670b9e5c9a6a8,클린 비브라토,316,236,272,282,311,0,0,290,12,282,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer20_ClearVoice_Mid_a.wav,c766ad43d7bea167f21a19890ffdec2c209a2602f477e244fb2201d0065aaa4f,클린 비브라토,293,211,244,269,291,0,16,291,0,269,16,14,16,0
+initial,5.5Hz,HardcoreScream,Singer20_HardcoreScream_Mid_a.wav,683c7ab221b2c4ccb4f8aa991f279adc000090ef90d8e001c8c14135b67f49be,언클린 비브라토,267,0,0,0,0,261,0,0,8,0,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer25_ClearVoice_High_a.wav,685f478014b611810f1ebc357b71e9a1b34cd993655eb310159751fa495859ce,클린 비브라토,299,233,266,266,292,0,0,0,287,266,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer25_ClearVoice_Low_a.wav,34ed740084e9f75d6440c13fede8b38255e9b19041687feb8a703d2dfb498232,클린 비브라토,318,247,277,302,303,0,0,0,295,302,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer25_ClearVoice_Mid_a.wav,b6e7aeb5912b8e0623b7e951416bfbc37adee47fe8d3d96c746c7837d6d3845a,클린 비브라토,303,211,226,226,252,0,0,0,288,274,0,0,0,0
+initial,5.5Hz,HardcoreScream,Singer25_HardcoreScream_Mid_a.wav,a0d62c60d51bc7425f365c612c3714aa09d8253cdc66fd0f61bcc0b4a8abba92,언클린 비브라토,280,0,0,0,0,272,0,2,0,0,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer5_ClearVoice_High_a.wav,f32628ce10c2936dd9b4ff7e772c34e0da244ee32695c7139f62ee09e8ffebac,클린 비브라토,311,231,261,283,306,0,0,204,12,283,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer5_ClearVoice_Low_a.wav,afdf57b71d4f0a29a3291a3364d7540c6f464cd39645f607402a765fa06f13c5,클린 비브라토,312,240,282,307,310,0,0,0,300,307,0,0,0,0
+initial,5.5Hz,ClearVoice,Singer5_ClearVoice_Mid_a.wav,bab038e44f108542ff4c40a2e9f6823468958e37a6a94a7da23f94a0ffe8578b,클린 비브라토,326,252,297,322,322,0,0,0,264,322,0,0,0,0
+initial,5.5Hz,breathy,f1_arpeggios_breathy_a.wav,18306bdc3d68f0fbd55828ed6d0ec225b9df84fbbacd6d15a4d551e27f4ef7f7,브레시 비브라토,407,0,228,301,388,0,0,0,404,301,0,0,0,0
+initial,5.5Hz,breathy,f2_arpeggios_breathy_e.wav,994bfe3d6bc77fabc92a071348bd0b0783474917ec672ebed91c296d08603af5,브레시 비브라토,330,0,18,116,220,0,0,0,322,116,0,0,0,0
+initial,5.5Hz,belt,f3_arpeggios_belt_a.wav,5ad9db7c2b9ae6833de730042e61fd5e05db6b546221956c60814740492d2dfb,벨팅 비브라토,489,0,313,434,435,0,34,487,0,434,34,34,34,0
+initial,5.5Hz,breathy,f3_arpeggios_breathy_a.wav,9d626ee94cf5716d6bc19897ffc26344ce48d9bfb1ab083c63826abcf3a4951d,브레시 비브라토,469,0,87,217,460,0,0,24,287,360,0,0,0,0
+initial,5.5Hz,belt,f5_arpeggios_belt_i.wav,e176d1684562e9e727f386795ddce45762a53e94a34531d53290f8574b88abc3,벨팅 비브라토,399,0,229,318,375,0,162,372,0,340,159,123,159,0
+initial,5.5Hz,breathy,f5_arpeggios_breathy_i.wav,2e696ee2dbf3774850f93c11232babd0fe04bb362cf2cafc3a4cab56c7519cbe,브레시 비브라토,420,0,183,247,357,0,0,0,417,247,0,0,0,0
+initial,5.5Hz,belt,f6_arpeggios_belt_2_u.wav,fa70d5301644160ae5bf4ef44cb40f06f4ebf307d71f022524e52f9e50665bc4,벨팅 비브라토,397,0,0,162,385,0,0,252,1,250,0,0,0,0
+initial,5.5Hz,breathy,f6_arpeggios_breathy_u.wav,2dc804106bd985899de73e2801281f7930931b2e437f820933081d35bbed9f96,브레시 비브라토,455,0,130,197,425,0,0,0,370,273,0,0,0,0
+initial,5.5Hz,belt,f7_arpeggios_belt_e.wav,061b539f374f953651aff9fa42e5009d2d9d574d17a1d0de861e1ad169d72dff,벨팅 비브라토,375,0,171,243,360,0,263,344,0,271,263,192,261,0
+initial,5.5Hz,breathy,f7_arpeggios_breathy_e.wav,bb990088912324cab548f9545ccea48c4c311245530b43ba62bca486e7988558,브레시 비브라토,435,0,39,98,432,0,6,0,156,309,0,0,0,0
+initial,5.5Hz,belt,f8_arpeggios_belt_o.wav,e7f9cf452299b451975ff4796d4d70a148dcd2fc2a27ddf55f2b3b23f59c1379,벨팅 비브라토,506,0,190,317,487,0,432,396,0,398,381,308,313,0
+initial,5.5Hz,breathy,f8_arpeggios_breathy_o.wav,4ae169c939a7f1f68c6480bfacf527992a728f95c0a06b57bf13d33bbb210f27,브레시 비브라토,530,0,265,367,423,0,0,0,495,367,0,0,0,0
+initial,5.5Hz,belt,f9_arpeggios_belt_a.wav,8c362fc9a1cbb85c3454fe4320210820ffddacb3e57c1e6fb88a28f64bfa78f7,벨팅 비브라토,255,0,36,108,234,0,48,244,0,112,48,14,48,0
+initial,5.5Hz,breathy,f9_arpeggios_breathy_a.wav,b6d8bdff1032610ded9589f126e1a2e2a5c5b87fc498b1ac8c4ece05af119669,브레시 비브라토,279,0,46,99,227,4,0,0,237,129,0,0,0,0
+initial,5.5Hz,belt,m1_scales_belt_e.wav,5b4715219c74c1d6017e7b00de743946152bf4a4c2020fa914aeeb2a42a24c81,벨팅 비브라토,394,0,147,269,274,0,297,372,0,273,284,185,284,0
+initial,5.5Hz,breathy,m1_scales_breathy_e.wav,257f26606d160ec9e151629a6e947d9f67e2d7420492d249e84dad06c28b7b2a,브레시 비브라토,723,0,543,583,706,0,0,0,700,587,0,0,0,0
+initial,5.5Hz,breathy,m2_arpeggios_breathy_i.wav,e55bf53733ad4239cedc43d183c029d0f345b2e9bed0a1c6ffa194fb521ed6fd,브레시 비브라토,539,0,49,324,537,0,0,0,405,454,0,0,0,0
+initial,5.5Hz,belt,m4_scales_belt_o.wav,b9a322df449223782451bd783d9ff862042f41b25313ccd7bba0ebee0cfe9874,벨팅 비브라토,385,0,0,0,327,5,0,0,0,272,0,0,0,0
+initial,5.5Hz,breathy,m4_scales_breathy_o.wav,ba32ece19c9ba64dc2644eb460eacf5bc10963277c693755a6026de89b7e7659,브레시 비브라토,382,0,24,211,381,0,0,0,273,295,0,0,0,0
+initial,5.5Hz,breathy,m5_arpeggios_breathy_u.wav,cbd2939e0be9f26b1c3897d5261094e60e804f85a0f64be683e89761c261d922,브레시 비브라토,386,0,150,254,381,0,0,0,323,291,0,0,0,0
+initial,5.5Hz,belt,m6_scales_belt_a.wav,7dd7adef0f3335ceed5a8627d9a99c4c788441f877095168212edb746220f05e,벨팅 비브라토,694,0,483,585,587,0,172,669,0,585,172,170,172,0
+initial,5.5Hz,breathy,m6_scales_breathy_a.wav,39bf7d048997ae7996c4f7fda4352bd25fcff617bba32cdb4c3ed47e0460a23a,브레시 비브라토,643,0,96,287,635,0,0,0,336,576,0,0,0,0
+initial,5.5Hz,belt,m7_scales_belt_i.wav,965d127e4d5502cfc30e194d4b05c7a24d20c1355531d7a0fb795eec14a3ea9c,벨팅 비브라토,535,0,18,90,445,6,81,120,0,438,29,26,10,0
+initial,5.5Hz,breathy,m7_scales_breathy_i.wav,764b028a9a9428738dddcda20eb0769a96a59e512870a2c9f86f43c1e481ba58,브레시 비브라토,532,0,124,400,525,0,0,0,517,407,0,0,0,0
+initial,5.5Hz,belt,m8_scales_belt_u.wav,f5e0c1e85fff5158463994d674afe0b5456a83a11935650ab80b771058554d70,벨팅 비브라토,459,0,0,0,449,0,68,0,0,403,0,0,0,0
+initial,5.5Hz,breathy,m8_scales_breathy_u.wav,a6fa9601cc698a5c7991b540a1f59bba46aa048fb444122b0533efcf2785ca4d,브레시 비브라토,528,0,18,68,506,0,0,0,70,523,0,0,0,0
+initial,5.5Hz,belt,m9_scales_belt_e.wav,3d866c17ade15b68b41c4fbe5a52b43e3a01aba522794d26147fdb3452a163ed,벨팅 비브라토,625,0,168,253,493,1,318,312,0,504,269,215,194,0
+initial,5.5Hz,breathy,m9_scales_breathy_e.wav,1487b25a5e59e3ea099b7d5c871b0519eae48e9c0d9a029ffc4cea0fa645159b,브레시 비브라토,617,0,108,266,608,0,0,0,283,574,0,0,0,0
+initial,original,curbing,s1_curbing_ee_3A#_behringer_01.wav,538e7d74bf27f05e2bd67f7da15cbf1723cf09087a4417cbc1adcc7966a4f34c,트왱,61,0,0,0,59,0,0,59,0,55,0,0,0,0
+initial,original,curbing,s1_curbing_ee_3A_behringer_00.wav,78e47a40f8bd38a3534bb5cf9c56f0d900806a1f85ac4adb393bba297ea73f5e,트왱,67,0,0,0,65,0,0,42,0,58,0,0,0,0
+initial,original,curbing,s1_curbing_ee_3G#_behringer_01.wav,3110a3ba65a550c46eac8313640e3fdb541d7d2089bba3549c89fc9ebc9e68e4,트왱,69,0,0,0,63,0,0,12,0,6,0,0,0,0
+initial,original,curbing,s1_curbing_ee_4C_behringer_01.wav,3c3740b1cee793e0ecea31d48ca337e7ec9ca7db268feb61d761c1b3c73ea0e5,트왱,68,5,6,6,65,0,6,55,0,3,4,0,4,0
+initial,original,curbing,s1_curbing_ee_4D#_behringer_00.wav,26d27a9ed68554ec41fabbd49b6860ad555b8ef69f9f6d0b8c569283ac6458cc,트왱,68,7,7,7,65,0,7,55,0,62,7,7,1,0
+initial,original,curbing,s1_curbing_ee_4E_behringer_00.wav,37b917e3ed414b1e06753ac84791d544c549c52fd7d9023b1256a4b9ccae9c89,트왱,79,33,33,33,76,0,33,0,12,0,0,0,0,0
+initial,original,curbing,s1_curbing_ee_4F#_behringer_00.wav,a309e5e75a0d36c0092f8a09541d5c65b63fab813485d0f4f23761a01fd5d019,트왱,72,69,69,69,69,0,69,59,0,54,58,49,48,0
+initial,original,edge,s1_edge_ee_3A#_behringer_06.wav,4dca27d465df61bf1cae2d19acf1981033b3b1f21a248dbd077e661fc3f4eae1,트왱,97,1,7,12,89,0,12,93,12,55,12,11,12,0
+initial,original,edge,s1_edge_ee_3A_behringer_00.wav,2d09c265cb6d5fdd34ac9a359a0f3b38b77c40122a9a7bbda5e2fd7c81f9d5c7,트왱,107,3,14,15,93,0,15,104,0,0,15,0,15,0
+initial,original,edge,s1_edge_ee_3G#_behringer_03.wav,1bce3a154f6a0e8e355b76b2bd77f4b8418ee959491f71cb23079b7e9466d109,트왱,106,15,51,53,92,0,53,103,0,64,53,17,53,0
+initial,original,edge,s1_edge_ee_4C_behringer_05.wav,2f091d810c9e11f4cd487fcdbafe174c53097514cd294cd814d5f6e64aa77878,트왱,95,68,68,68,93,0,68,93,0,0,68,0,68,0
+initial,original,edge,s1_edge_ee_4D#_behringer_05.wav,527eb46d0e8de30cef82cf2a6e9ff977a445acf24a7f5a1af667a7ae08215cee,트왱,73,71,71,71,71,0,71,71,0,0,71,0,71,0
+initial,original,edge,s1_edge_ee_4E_behringer_03.wav,6e7a8d4fe0bf681c48defc51d377bb46b8fa2ca435eb17595c6d7e0091799546,트왱,74,72,72,72,72,0,72,72,0,0,72,0,72,0
+initial,original,edge,s1_edge_ee_4F#_behringer_05.wav,6fd524d50e644e2033c0a33047e409b11b3d404bf16e2eb5c0a0544d99d20823,트왱,63,61,61,61,61,0,61,61,0,0,61,0,61,0
+initial,original,curbing,s2_curbing_ae_3A#_behringer_03.wav,e5a664063863b65a5eb37e22439f3d379be248325c9d40db6d86d6d5adbbe034,트왱,89,0,4,22,87,0,22,87,0,0,22,0,22,0
+initial,original,curbing,s2_curbing_ae_3A_behringer_02.wav,ffb2f54b26a599142479aad87d0999da7a67cf25f75c9122549334274dfac127,트왱,87,0,0,9,85,0,9,85,0,0,9,0,9,0
+initial,original,curbing,s2_curbing_ae_4D#_behringer_02.wav,8a271535cd2a05f1b9c9385b846fcc252a083c0836e77e65895e38e9104884a9,트왱,85,0,0,8,83,0,8,83,0,0,8,0,8,0
+initial,original,curbing,s2_curbing_ae_4D_behringer_01.wav,a28fa762a4279656a1741b26f6acbed5638d6ee4a3544ecb451773058525d914,트왱,71,5,5,35,69,0,35,69,0,0,35,0,35,0
+initial,original,curbing,s2_curbing_ae_4E_behringer_03.wav,db0b6e5ea5d13cb3a9334da9899845a2a23c824314d1cc084886e925343c1a1e,트왱,82,0,0,15,80,0,15,80,0,0,15,0,15,0
+initial,original,curbing,s2_curbing_ee_3D#_behringer_06.wav,fbf4735c7e6bd8594917c19f0a1e8688f1cd5c77ab97a768dbc68fda6b954047,트왱,115,32,32,32,107,0,32,102,0,0,32,0,32,0
+initial,original,edge,s2_edge_ae_3A#_behringer_02.wav,7857d3d64af3928caba86921df365f7824ae785c9ec8b8d64064f7b8a0d90a20,트왱,93,14,80,91,91,0,91,91,0,0,91,0,91,0
+initial,original,edge,s2_edge_ae_3A_behringer_03.wav,fd6cacffe1e1224885aab42a15b8c15439ce1a0361634e1f9657bdd60aa62743,트왱,88,86,86,86,86,0,86,86,0,0,86,0,86,0
+initial,original,edge,s2_edge_ae_4D#_behringer_13.wav,cd13bf73694572b2dae87a6a72489846668d6381d06ad79ebe156641596082b9,트왱,100,87,96,96,95,0,96,98,0,0,96,0,96,0
+initial,original,edge,s2_edge_ae_4D_behringer_05.wav,c6ff47d2fac7d9a2580d1b83e1be924ea689d7e8dbcc83114bed0e195c2f695e,트왱,110,107,107,108,107,0,108,108,0,0,108,0,108,0
+initial,original,edge,s2_edge_ae_4E_behringer_06.wav,043b428bdcd6af2d798acf02f2d5c8251aa928db189a2324a592f5abe97746d0,트왱,105,103,103,103,103,0,103,103,0,0,103,0,103,0
+initial,original,edge,s2_edge_ee_3D#_behringer_03.wav,72130ce1b94b997fab0ff1c251c729dd4bcb1dadbb53524fca83bbcad98b0258,트왱,131,125,125,125,125,0,125,129,0,0,125,0,125,0
+initial,original,curbing,s3_curbing_ee_3F_behringer_06.wav,54eb8e9716a722534265a4c2e93bbb7996d0bf44bf1328f95765f70233ac32fe,트왱,81,53,65,65,71,0,65,68,0,0,65,0,42,0
+initial,original,edge,s3_edge_ee_3F_behringer_02.wav,7acbf0240f4319ada87a356459b3387bc621a9654a4a5f047401b5f70f18b3ac,트왱,73,11,29,29,28,0,29,71,0,70,29,28,29,0
+initial,original,curbing,s4_curbing_ae_4G#_behringer_00.wav,e5a8e8b0ef2617330a925052055e49aad7173e03201c12f1a94eceddadb86e77,트왱,92,13,18,5,89,0,5,0,0,37,0,0,0,0
+initial,original,edge,s4_edge_ae_4G#_behringer_01.wav,14d58ff4cb7febb7175f5fa3a8ebef822dcf8a3a1e383a52ecd6bc0e7867f195,트왱,62,60,60,60,60,0,60,60,0,0,60,0,60,0
+five-singers,original,belt,f2_arpeggios_belt_a.wav,ce87e1cd8b6fa906c34e8461b14d9a710bf35918e31f6b289c0f319bdcebc778,벨팅,338,,312,314,320,0,66,314,12,5,66,0,66,0
+five-singers,original,belt,f2_arpeggios_belt_e.wav,9df26f89b687059f185fac5004b254fae401ca61edc19d38fa7698c924eccb07,벨팅,343,,276,288,326,0,224,288,12,9,211,0,211,0
+five-singers,original,belt,f2_arpeggios_belt_i.wav,4bc9994c3df6946431c0d37774bc212fc5c9962baafc05e00c70ca8dacf6587e,벨팅,330,,216,230,319,0,108,230,0,0,108,0,99,0
+five-singers,original,belt,f2_arpeggios_belt_o.wav,e3877746950c4ae60414f47e76dbe391b18c44042e18bab3865306b07fc69719,벨팅,337,,228,252,322,0,10,252,0,49,10,0,10,0
+five-singers,original,belt,f2_arpeggios_belt_u.wav,17cd14bcbac96d787d6179a9530d4aaba20e97300128d19d2ec4d96aa6d2950b,벨팅,333,,72,108,328,0,0,108,0,9,0,0,0,0
+five-singers,original,breathy,f2_arpeggios_breathy_a.wav,eae0e06975df74f518918c39f7d11cf1e8f0c96bb970520eebda3c82e80a3ecc,브레시,345,,247,338,98,12,0,0,338,52,0,0,0,0
+five-singers,original,breathy,f2_arpeggios_breathy_i.wav,05398ebd3230340711cd65c0c15a9081be9b26010ed4a36def8212a8f2aa25e7,브레시,318,,250,298,208,3,0,0,298,31,0,0,0,0
+five-singers,original,breathy,f2_arpeggios_breathy_o.wav,e51d65030a7b2543fbbbe8b49a2a3cf064324b14fbe98dd8fe2d54d4d31d7998,브레시,316,,249,285,295,0,0,0,285,0,0,0,0,0
+five-singers,original,breathy,f2_arpeggios_breathy_u.wav,a6f2506cf185784148597561dd2f28cb67b7e06b63a19b80aceb3759bd391aa1,브레시,309,,307,299,287,0,0,0,299,9,0,0,0,0
+five-singers,original,straight,f2_arpeggios_straight_a.wav,766e1ca0adfc17b24670e346a31371c6d71c7a4ef80a09e128a864fcbe183fa2,비브라토,437,,15,40,404,0,0,0,170,40,0,0,0,0
+five-singers,original,straight,f2_arpeggios_straight_i.wav,182b5ca7a2a81d2dbd5bad03abfdce8e3fc0aa3c811b96142f056448cdb8b52d,비브라토,417,,12,12,413,0,0,0,141,12,0,0,0,0
+five-singers,original,straight,f2_arpeggios_straight_o.wav,f214ba164d5544accf027d479147b60f1d6759d8cf108bfaa192aac4a6e0dd01,비브라토,399,,0,0,396,0,0,0,31,0,0,0,0,0
+five-singers,original,straight,f2_arpeggios_straight_u.wav,eafae99b84d1638de0df87efd416a88325e87a8e0630f662b714572226365464,비브라토,371,,12,12,331,0,0,0,164,12,0,0,0,0
+five-singers,original,vibrato,f2_arpeggios_vibrato_a.wav,a4e09c77f2d83a9144a41ae5a676865e7d15a6c28c4815159af50aedccdd499d,비브라토,422,,331,416,403,0,0,0,24,416,0,0,0,0
+five-singers,original,vibrato,f2_arpeggios_vibrato_e.wav,78a7b8c4f9a7393cfd713eaf4ad1b9f3400e89ac7171d4d36ab2e7925e15470e,비브라토,419,,348,415,374,2,16,0,0,415,0,0,0,0
+five-singers,original,vibrato,f2_arpeggios_vibrato_i.wav,11161b060d2280130dd5d0a8dfe8798f99edd425960d6afb10432b246732c6e9,비브라토,423,,360,416,406,0,0,0,72,416,0,0,0,0
+five-singers,original,vibrato,f2_arpeggios_vibrato_o.wav,a256753f3c7d7d5c929eeeb12355533625cf63e8ca37c3a8c9ab27e55e6eddc0,비브라토,431,,398,423,401,1,0,0,7,423,0,0,0,0
+five-singers,original,vibrato,f2_arpeggios_vibrato_u.wav,8fab89015af73de61d2b093b1509fc5c5aea72b29a059851ca561276db47be4d,비브라토,429,,397,425,415,0,0,0,72,425,0,0,0,0
+five-singers,original,straight,f2_long_straight_a.wav,2ec3b7655fc7e9500d74fb21fc9c38c35153fd8bd548bfe654f10f2dd7b0ef2e,비브라토,657,,33,33,622,0,0,0,96,33,0,0,0,0
+five-singers,original,straight,f2_long_straight_i.wav,612cbb3f4be21177c9687d5cc8a33f9815141f3865cc3a88124ee241dabbd0d8,비브라토,591,,3,3,587,0,0,0,117,3,0,0,0,0
+five-singers,original,straight,f2_long_straight_o.wav,6994548c55d687cf5084c495456b37b0b57c602305f603d2cbdcc9425dc856e6,비브라토,603,,30,30,585,4,0,0,60,30,0,0,0,0
+five-singers,original,straight,f2_long_straight_u.wav,4824d66bfc3e0b618e40fd9fdbad4c3551ad4daec51daba84936a48982da2caa,비브라토,470,,0,0,468,0,0,0,168,0,0,0,0,0
+five-singers,original,belt,f2_scales_belt_a.wav,ec599ea66c0f4b47b8c6440bd0aea63d4a949394dc75d82cbf23d4abfb395c97,벨팅,427,,403,403,421,0,97,403,12,93,97,4,97,0
+five-singers,original,belt,f2_scales_belt_e.wav,0f88abdb1773926e40c9640bd8e2a426c36f90b394eeb1eb796bd6814fc7096c,벨팅,418,,393,393,411,0,318,393,0,61,318,55,318,0
+five-singers,original,belt,f2_scales_belt_i.wav,5e8f518a5b644125962a574967403af84a079c2ef2768650329e0a325ebf7712,벨팅,407,,292,316,400,0,232,316,0,53,213,37,204,0
+five-singers,original,belt,f2_scales_belt_o.wav,db1262f4d8805232d28525223dbd0cc40fa6f3f68d871c9f9d9f22bddb01d384,벨팅,399,,192,336,391,0,95,336,0,146,95,11,84,0
+five-singers,original,belt,f2_scales_belt_u.wav,bc435cb65dad83bff3bf15a1d985d5fbe58187bc6132843c4a61723b32c0c977,벨팅,403,,120,132,401,0,0,132,0,112,0,0,0,0
+five-singers,original,breathy,f2_scales_breathy_a.wav,3beb497444f036d36b43ea9a6124e5367831eb5bf5bbc56a09fb43f7589ea260,브레시,425,,255,387,375,3,0,0,387,153,0,0,0,0
+five-singers,original,breathy,f2_scales_breathy_e.wav,4640ec7e2bfa3fcd7ee7ee4e55a63732a720a7ba1b3ffbb16e447daacdc93ecb,브레시,460,,321,443,405,1,0,0,443,48,0,0,0,0
+five-singers,original,breathy,f2_scales_breathy_i.wav,a63cc3228941fc7cb848a806119fa7cceadc9a47c496695916760f3782412652,브레시,431,,252,324,350,9,0,0,324,134,0,0,0,0
+five-singers,original,breathy,f2_scales_breathy_o.wav,937de5649b441c4120cdc5643d80ed67ac6a42cb895799ba6ce68f6199731919,브레시,405,,318,354,366,0,0,0,354,95,0,0,0,0
+five-singers,original,breathy,f2_scales_breathy_u.wav,97206d73f4fceb623e30e5a2f204a951e2223b1dd12f35940ae2a86aba7e83b8,브레시,417,,319,309,403,0,0,0,309,86,0,0,0,0
+five-singers,original,straight,f2_scales_straight_a.wav,4c14ab18267636a64744ca45ba2de221b198ffb33c5dd22aaa225558015fe79f,비브라토,690,,18,18,675,0,0,12,138,18,0,0,0,0
+five-singers,original,straight,f2_scales_straight_i.wav,b26b6f0b6ca5d6932529dcb56ca07e36e2b390e398aec7c1c189a41a80599b9f,비브라토,717,,0,0,712,0,0,0,48,0,0,0,0,0
+five-singers,original,straight,f2_scales_straight_o.wav,f1eeaabd9dc7d187627b99325d91fd048db0e43921a697b993f516a516455c35,비브라토,680,,3,3,675,0,0,0,91,3,0,0,0,0
+five-singers,original,straight,f2_scales_straight_u.wav,3ea60e668c22f554e0711dfe7f436ca139510f68fe186fd1286f74cc60697f34,비브라토,619,,24,49,558,0,0,0,303,49,0,0,0,0
+five-singers,original,vibrato,f2_scales_vibrato_a.wav,a261df2163a59866e78dcad974c1a252ff605b98020e49a9d5e2175dd4faf842,비브라토,606,,525,599,600,0,8,0,9,599,0,0,0,0
+five-singers,original,vibrato,f2_scales_vibrato_i.wav,2997db86ca7b1a78bed08e0b5c0ae51c6a4e0111f13185e36d6191ec315081eb,비브라토,645,,605,642,630,0,10,0,12,642,0,0,0,0
+five-singers,original,vibrato,f2_scales_vibrato_o.wav,75030336e5c289f1cd92bd3e1a02d39b66da5df5830473207e3c4be59969fdfe,비브라토,668,,628,665,653,0,0,0,24,665,0,0,0,0
+five-singers,original,vibrato,f2_scales_vibrato_u.wav,e5b459eacf5d2abc80ed0cb5232f3b96f34f73754ac86251581a8653e0125b84,비브라토,695,,608,683,693,0,0,0,0,683,0,0,0,0
+five-singers,original,belt,f4_arpeggios_belt_a.wav,a4e24af8d0967cca1ed81f94b221b1ece6f85731d0dca3922c4cb798f57f1ac1,벨팅,305,,292,304,285,0,70,304,0,41,70,0,70,0
+five-singers,original,belt,f4_arpeggios_belt_e.wav,0c59f90dfd87553159102791292d29e841edd224cf795bfab379008b12b8747b,벨팅,287,,274,286,265,0,35,286,0,72,35,3,35,0
+five-singers,original,belt,f4_arpeggios_belt_i.wav,6bad40770b451dc0e4449ca692da283fe19c61af58702e24602d0a772df3ad0b,벨팅,291,,173,221,271,0,233,221,0,54,207,30,160,0
+five-singers,original,belt,f4_arpeggios_belt_o.wav,87a45f8a0debcc1c968ed3525a8f458a757afef8417170c394fd43fe054ae44b,벨팅,300,,192,270,295,0,0,270,0,49,0,0,0,0
+five-singers,original,belt,f4_arpeggios_belt_u.wav,779abba953c4e1c0fba7c9972c6411a4c5890f803b0d68ea7d2e35e12539f3b9,벨팅,287,,108,144,281,0,0,144,0,20,0,0,0,0
+five-singers,original,breathy,f4_arpeggios_breathy_a.wav,0f7240d8d11f32a142378a5742b4bdf05acdfda70462402d3f4c840eb340fb6e,브레시,184,,176,176,55,0,0,0,176,0,0,0,0,0
+five-singers,original,breathy,f4_arpeggios_breathy_e.wav,99513ebe6fcc40fef0b9d2fef7c5b45f2dd1147f86db2bdc33bf648ad068f4e4,브레시,219,,201,201,177,0,0,0,201,0,0,0,0,0
+five-singers,original,breathy,f4_arpeggios_breathy_i.wav,b8dfc1d9ee64faeed35c561a88006e6c471cf64c4a37f1196be6d46e1152fdba,브레시,296,,143,131,112,0,0,0,131,0,0,0,0,0
+five-singers,original,breathy,f4_arpeggios_breathy_o.wav,98a377217ce07bc57b87e20c3f326087c465fd710a4fbc6fa214f2da5b23e00f,브레시,242,,193,193,188,0,0,0,193,0,0,0,0,0
+five-singers,original,breathy,f4_arpeggios_breathy_u.wav,d96ee9a8cdce29554b236b12bb54b08518754d0154b6b38a8316ffec19fe092b,브레시,198,,25,25,25,0,0,0,25,0,0,0,0,0
+five-singers,original,vibrato,f4_arpeggios_vibrato_a.wav,282b403a8a951f473ca4956aabe2dd28a28eb9780bd4a34fffe8dd7941793c6c,비브라토,306,,128,230,272,0,0,12,0,230,0,0,0,0
+five-singers,original,vibrato,f4_arpeggios_vibrato_e.wav,4f01e708d2cd3aa6c8614d8bfdd8fedab2312bd227775550f1864cccc34d7e45,비브라토,313,,160,256,299,0,0,0,0,256,0,0,0,0
+five-singers,original,vibrato,f4_arpeggios_vibrato_i.wav,d9ae48c4b42f7d136f40e8dac32e0f69332de411d39f5c86995da074ae3d5a08,비브라토,335,,204,297,331,0,0,0,0,297,0,0,0,0
+five-singers,original,vibrato,f4_arpeggios_vibrato_o.wav,9dcb3d21f582d8a50c2b0e6d89c656a8ddc017c30098f6af0438fb40ff9f8c37,비브라토,322,,208,292,302,0,0,0,0,292,0,0,0,0
+five-singers,original,vibrato,f4_arpeggios_vibrato_u.wav,6f6155d8a42451a886963d8689ec1622c5c82470a250270b0fb5deb33d975a63,비브라토,352,,201,310,351,0,0,0,0,310,0,0,0,0
+five-singers,original,straight,f4_long_straight_a.wav,4491c79131c68b10ec77aacf015339c1fa8bb795d3810e4383adbf8aa2679e73,비브라토,438,,0,0,432,0,0,0,24,0,0,0,0,0
+five-singers,original,straight,f4_long_straight_e.wav,61dcc16f2a1e6d08cb0bd392358753f8c23f721381bf69ab9ad01bade5e9234f,비브라토,479,,0,0,476,0,0,0,12,0,0,0,0,0
+five-singers,original,straight,f4_long_straight_i.wav,f0ccb24a2fd2487616f565a8e999af041c1ea51254124c55adbf6498aa4f0274,비브라토,519,,0,0,514,0,0,0,7,0,0,0,0,0
+five-singers,original,straight,f4_long_straight_u.wav,233bd9345d28c272ef1cdd39a4c10c09c27caf196b012eb9e01a308a79791fd3,비브라토,549,,0,0,545,0,0,0,20,0,0,0,0,0
+five-singers,original,belt,f4_scales_belt_a.wav,1211da31d2466a9d99918519da96f21bddeb53e5b34785f2e9da56930cdf9263,벨팅,372,,319,346,361,0,108,346,0,283,108,105,108,0
+five-singers,original,belt,f4_scales_belt_e.wav,8015647c0102469c5eba5b91050bf9ff917da201f3c24dba2db2942b05b75a07,벨팅,380,,298,358,366,0,136,358,0,200,133,71,113,0
+five-singers,original,belt,f4_scales_belt_i.wav,ec9769f1e180c9ad5f546cd9fdcd6788f0ef7f22eaaf12cd3f7e0bd7d0502c3c,벨팅,380,,276,279,350,0,324,279,0,114,261,70,259,0
+five-singers,original,belt,f4_scales_belt_o.wav,a1d1ae93940f768c0d315a59e9e0e5fd36b45b02d2ab08faeb6cc07f6b79d61b,벨팅,394,,228,288,376,0,15,288,0,105,15,7,10,0
+five-singers,original,belt,f4_scales_belt_u.wav,c81f26c6eaa7594f9652faee183c66f7e589c2a1c46cc7800a4acf639ae92823,벨팅,386,,144,204,385,0,15,204,0,91,15,0,7,0
+five-singers,original,breathy,f4_scales_breathy_a.wav,46ea4ca7faad72f12b02ea8a8ff92384d3be8b8bde4f9d830aae4ccf980e4e3f,브레시,508,,478,502,431,0,0,0,502,12,0,0,0,0
+five-singers,original,breathy,f4_scales_breathy_e.wav,779eaccfd206a5bc181135ecc56b1ac6f5bc1c3b4aae5d3814af8411ccad6d93,브레시,504,,502,502,446,0,0,0,502,0,0,0,0,0
+five-singers,original,breathy,f4_scales_breathy_i.wav,d96f9f42fcca5b49be05f225646d692bb5d49bce4d10c255325b693e720423ed,브레시,525,,415,415,367,0,0,0,415,0,0,0,0,0
+five-singers,original,breathy,f4_scales_breathy_o.wav,ca19f98edb8d46c19cb5d45ed394cbf39c4c9fdebf5ace2787bd877d2a0a8532,브레시,469,,457,457,407,0,0,0,457,0,0,0,0,0
+five-singers,original,breathy,f4_scales_breathy_u.wav,e6e3a3866eeca66aa65016db800296e0e93864cc986f4d7bc34dd73e2c314ead,브레시,412,,151,151,151,0,0,0,151,0,0,0,0,0
+five-singers,original,vibrato,f4_scales_vibrato_a.wav,01efcfe4552d27d6e8cfc08ebb5d96755bbe8293f79a55cf385f0719ce698d87,비브라토,384,,297,368,367,0,0,12,0,368,0,0,0,0
+five-singers,original,vibrato,f4_scales_vibrato_e.wav,c63d1cab83c92c1e4bef6fb071abb4ff05fb575a0cde9911d8ef9e55993d0c59,비브라토,366,,262,300,348,0,3,0,0,300,0,0,0,0
+five-singers,original,vibrato,f4_scales_vibrato_i.wav,81d0ecf98b08ccacb7c1bc3898754ce55a91b441d050b1c78e75df6ee8d0bc3e,비브라토,365,,288,335,362,0,0,0,0,335,0,0,0,0
+five-singers,original,vibrato,f4_scales_vibrato_o.wav,55dd73902a6f03a2d7aed33600d89cc9f4a06b89d8dcb5c7feaa6e466f325f33,비브라토,359,,305,340,352,0,0,0,0,340,0,0,0,0
+five-singers,original,vibrato,f4_scales_vibrato_u.wav,88e0116aeb31afd6bf1d5a72a7cd544fae413e06868f062967839071f5bf8848,비브라토,362,,313,353,359,0,0,0,0,353,0,0,0,0
+five-singers,original,belt,m10_arpeggios_belt_a.wav,2e9290afca0a9a0fde6970d5cb91f11c6dc24272c4db0d07cbe0b94080be1380,벨팅,334,,209,233,60,135,82,233,0,190,82,49,80,0
+five-singers,original,belt,m10_arpeggios_belt_e.wav,8a6bab51252c804aca23b2dbb04fb7ed5f6f713bdf7d7b4c5d4622001f610d49,벨팅,333,,62,167,45,82,120,167,0,155,79,42,38,0
+five-singers,original,belt,m10_arpeggios_belt_i.wav,04b9aee593488abff89e9724ff04acf8ed0bc8248f36537fcd1a994adf8d2b50,벨팅,330,,0,36,53,142,115,36,0,82,25,1,0,0
+five-singers,original,belt,m10_arpeggios_belt_o.wav,9b804446717e90916d4016e1d20065345399376592c31209ada1d04173ce3ce6,벨팅,316,,12,66,60,95,67,66,0,255,23,23,6,0
+five-singers,original,belt,m10_arpeggios_belt_u.wav,370d8c2be94d1671149c09ab9e90daaad3142965f1bf30fbd9f22a451f436239,벨팅,343,,0,15,40,210,70,15,0,254,3,2,0,0
+five-singers,original,breathy,m10_arpeggios_breathy_a.wav,a3a31c4d390f9fbc4b7e7fa6e7448c34cd894ecf5aa9f6d552ea31725aa640c2,브레시,284,,159,279,269,0,0,0,279,88,0,0,0,0
+five-singers,original,breathy,m10_arpeggios_breathy_e.wav,b130d2e8a9915d6de15f5b6d18aac22f18c425f7787350274aff61be50a5dc23,브레시,274,,257,257,267,0,0,0,257,0,0,0,0,0
+five-singers,original,breathy,m10_arpeggios_breathy_i.wav,75d57e2457308984ad40442dfe009ad738afdf4e6720b565f556415386452555,브레시,275,,236,211,267,0,0,0,211,15,0,0,0,0
+five-singers,original,breathy,m10_arpeggios_breathy_o.wav,4b1009055a407f4b71ee5b8775c43f53d3beee122289597c00c91d01a8d2fc0c,브레시,271,,21,186,256,0,0,0,186,111,0,0,0,0
+five-singers,original,breathy,m10_arpeggios_breathy_u.wav,f62b9bc4760c1e0b17274e37305e583671ba7ef4a9c91ee8d303ecd56a0a98d9,브레시,284,,28,232,252,0,0,0,232,80,0,0,0,0
+five-singers,original,straight,m10_arpeggios_straight_a.wav,266208651fe64f871f4ddf501e3f40a096147dc80d7647b73085f57a7251b803,비브라토,437,,3,3,417,0,0,0,12,3,0,0,0,0
+five-singers,original,straight,m10_arpeggios_straight_e.wav,13d53c4891b91949aeaf36d44ed5867479fe624136abbe7e5f8a0c0928cf6d62,비브라토,438,,27,27,368,17,0,0,0,27,0,0,0,0
+five-singers,original,straight,m10_arpeggios_straight_i.wav,7c8cfa4870c63905211a4f92baa7ec8178b8d638110637aebca3cd0cb57eb3a1,비브라토,441,,134,209,334,0,9,0,5,209,0,0,0,0
+five-singers,original,straight,m10_arpeggios_straight_o.wav,389623cfaac17fdae5f02a93b698ecda6c3c218569d006c48d060b7aa27d02c5,비브라토,428,,87,137,376,0,0,0,0,137,0,0,0,0
+five-singers,original,straight,m10_arpeggios_straight_u.wav,6f84de55148fbafe33eefef75d350e12c8de580097f54be9c4ef38649641368e,비브라토,440,,27,52,431,0,0,0,12,52,0,0,0,0
+five-singers,original,vibrato,m10_arpeggios_vibrato_a.wav,985fb5e39c926285a9b95c85ba7b9d790d6f5b4ad7066d1b7a05d446a4b5d8df,비브라토,536,,155,245,39,305,32,0,0,245,0,0,0,0
+five-singers,original,vibrato,m10_arpeggios_vibrato_e.wav,a36b191efd06ab4add918523917a065a0c0489e67f06c71085f8f4d911d1a379,비브라토,526,,31,81,31,400,33,0,0,81,0,0,0,0
+five-singers,original,vibrato,m10_arpeggios_vibrato_i.wav,9f0dc12067a61b0c6dd4673aeacf4cdaea15ef8bac5ef69cdd20a12e3ffbc4b2,비브라토,535,,110,269,159,153,111,0,0,269,0,0,0,0
+five-singers,original,vibrato,m10_arpeggios_vibrato_o.wav,a87b3f9ea8322d764abca3b97661e8c323bb4768b69df8e6fec35bbd6b6c443e,비브라토,493,,221,352,18,400,41,0,0,352,0,0,0,0
+five-singers,original,vibrato,m10_arpeggios_vibrato_u.wav,7c702e52ae748761e1abdaf8c8871b11352f04378f7794d932e421615cf6ac12,비브라토,515,,317,413,42,390,41,0,0,413,0,0,0,0
+five-singers,original,straight,m10_long_straight_a.wav,ddbaa9da34a4b441c264d797571f5ce836316061985e624d3f5007b2d44e8594,비브라토,455,,96,112,425,0,12,0,0,112,0,0,0,0
+five-singers,original,straight,m10_long_straight_e.wav,c3f1d7660b5e452596a7976f1d1fa090d24d3ce271d71226ef04466d8ee14b65,비브라토,391,,75,125,328,0,0,0,0,125,0,0,0,0
+five-singers,original,straight,m10_long_straight_i.wav,b510289c7baff05dcea6c29cfdb01f3fd8f74222595efa571c507c14633cc658,비브라토,408,,1,1,348,0,0,0,0,1,0,0,0,0
+five-singers,original,straight,m10_long_straight_o.wav,ba22171555d0b0b00ba05f0c00d3580d9345c47e00c784248c7f2c8fae778935,비브라토,376,,72,97,333,4,90,0,0,97,0,0,0,0
+five-singers,original,straight,m10_long_straight_u.wav,84f2cd24972487cd4410b687c237063d48639192e794db0e978197cdb157cefd,비브라토,382,,33,33,360,0,13,0,0,33,0,0,0,0
+five-singers,original,belt,m10_scales_belt_a.wav,2b93637b51c7a551739775352c597dead8b2a29af3f356c429de50d9db0d1c43,벨팅,284,,108,157,115,20,37,157,0,263,29,23,18,0
+five-singers,original,belt,m10_scales_belt_e.wav,bb747d829bcab2221ebf69edd5b5651674b65c74e419851da99e1c06efb2b763,벨팅,301,,60,72,107,78,103,72,0,169,43,25,39,0
+five-singers,original,belt,m10_scales_belt_i.wav,6cfc9b5306afe63008e1c373b200ee2db0474d185824fdd307d699c6b3df7cef,벨팅,316,,84,84,150,28,130,84,0,268,53,39,53,0
+five-singers,original,belt,m10_scales_belt_o.wav,f2819b0e26ee3a9f622e97a953dce7bd3f6500d88e5c4ba8634e3cab620fb794,벨팅,326,,16,39,65,152,62,39,0,283,11,11,4,0
+five-singers,original,belt,m10_scales_belt_u.wav,206d72c34f8e27ae9f86ee81e61f10984a90267d33329b21f3be0e12aa8de8cd,벨팅,330,,0,38,86,141,65,38,0,322,16,16,0,0
+five-singers,original,breathy,m10_scales_breathy_a.wav,38376f9f7a47da534931264e6693e8010d78cc0a69671cf6c953276f989a912c,브레시,302,,31,163,284,0,0,0,163,246,0,0,0,0
+five-singers,original,breathy,m10_scales_breathy_e.wav,eadec2b5387c4ee37966c1f960bd0b2612b819d29acac9602172ce21167d8c78,브레시,310,,32,237,290,0,0,0,237,282,0,0,0,0
+five-singers,original,breathy,m10_scales_breathy_i.wav,08311d6f5a4c6c110d6a2b559fdec5529ff24ba51f15060f5119b1f4536e205c,브레시,306,,278,255,302,0,0,0,255,195,0,0,0,0
+five-singers,original,breathy,m10_scales_breathy_o.wav,17c72e17632e3be8c5c3dc11a74a4dd9e159c7923d5bdfbf983e298762cd300a,브레시,312,,59,216,311,0,0,0,216,272,0,0,0,0
+five-singers,original,breathy,m10_scales_breathy_u.wav,70a704d5bdaec5d1704755d534738872b4bbddab93077db2f799a13f64197ee1,브레시,310,,50,192,308,0,0,0,192,240,0,0,0,0
+five-singers,original,straight,m10_scales_straight_a.wav,15b0e4d548327be05a581b366c2b094ae5abcf2cd2af4b66b986de96fa42a5ca,비브라토,612,,12,12,574,7,0,0,60,12,0,0,0,0
+five-singers,original,straight,m10_scales_straight_e.wav,8a253490c2bdda015ef8ef71025d261e52b8007a31070936e545deae114e92c0,비브라토,571,,40,40,547,0,0,0,0,40,0,0,0,0
+five-singers,original,straight,m10_scales_straight_i.wav,9a37e4888f22b28234bd1f7e2de18370460584ec065b9c8ee2c37f3a9e2238d3,비브라토,562,,12,12,537,0,3,0,25,12,0,0,0,0
+five-singers,original,straight,m10_scales_straight_o.wav,ff85bdee09d613cc0040f48ad510d0b7f1725a9a03fb429caf57b9c409b273d1,비브라토,552,,63,141,524,0,0,0,0,141,0,0,0,0
+five-singers,original,straight,m10_scales_straight_u.wav,4e451bb62f6b93ae40025e7a483f521e2547c61cd5e76392c1b392c8fce07abb,비브라토,550,,18,18,542,0,0,0,144,18,0,0,0,0
+five-singers,original,vibrato,m10_scales_vibrato_a.wav,4ec3a054d12e92bc00b02e2b3d8d1e191b61abf5db807440b1edf8ce1b74dad1,비브라토,630,,230,329,88,328,23,0,0,329,0,0,0,0
+five-singers,original,vibrato,m10_scales_vibrato_e.wav,19ec3f36f5463d02a96a1dfa51e8dfd2c938cb3cbd3a75716c2fb0c57fa021e3,비브라토,636,,66,141,59,414,12,0,0,141,0,0,0,0
+five-singers,original,vibrato,m10_scales_vibrato_i.wav,f2671c22ab0360ac70a20e7c915cf8cccef2745da688b94ce75d81e6f3662d7b,비브라토,605,,215,343,176,153,81,0,0,343,0,0,0,0
+five-singers,original,vibrato,m10_scales_vibrato_o.wav,3f51ce1aa83b315b3aba34bd3c1979974aae509af1c85619c214fcd783e8379d,비브라토,628,,344,481,77,483,35,0,0,481,0,0,0,0
+five-singers,original,vibrato,m10_scales_vibrato_u.wav,ef8463b03f3e888777c833dbe75ee4a81d191c758e4ab6a45996659f3240d1ec,비브라토,650,,328,400,80,369,29,0,0,400,0,0,0,0
+five-singers,original,belt,m11_arpeggios_belt_a.wav,a45545b94ff3a735a1835f0c0fe96c2df0d803cb4b0db36eacf1647b5cab6605,벨팅,407,,384,400,311,0,205,400,0,93,205,43,205,0
+five-singers,original,belt,m11_arpeggios_belt_e.wav,ee8ee620378dec5e4fecc2b19a2c332a5e837a7c152ecc122bc59bc26c402339,벨팅,421,,405,405,239,0,258,405,0,364,257,226,257,0
+five-singers,original,belt,m11_arpeggios_belt_i.wav,5e1497dfe0ff868bbe1875b7938c07adb950ac289d1ea40a06598f2badc3175d,벨팅,423,,360,396,210,0,241,396,0,335,241,193,216,0
+five-singers,original,belt,m11_arpeggios_belt_o.wav,9ba9bc24ca0ebfcac0bd8008fa8eaf18b8d63b90454dafbbd806e1d094b491dd,벨팅,417,,168,276,282,0,170,276,0,383,153,151,118,0
+five-singers,original,belt,m11_arpeggios_belt_u.wav,ffaf3191f9ec52cebda2adb6485f9299e3688a591ebf8036d66af7a3f93378f4,벨팅,402,,60,312,327,0,172,312,0,365,141,131,42,0
+five-singers,original,breathy,m11_arpeggios_breathy_a.wav,a8e2dba86d99a82a3a22a074b288e9a18d721b5d25c823fdf08f75a2723a803d,브레시,428,,138,246,422,0,0,0,246,0,0,0,0,0
+five-singers,original,breathy,m11_arpeggios_breathy_e.wav,9bc5233d257b35741cd85802f14ca117aea9b1facc919a428656c534d9f494e9,브레시,435,,324,372,429,0,0,0,372,15,0,0,0,0
+five-singers,original,breathy,m11_arpeggios_breathy_i.wav,c795755a292005f5da48112bbaadd8a904016989929b1944f103813215d062d7,브레시,413,,170,314,410,0,0,0,314,0,0,0,0,0
+five-singers,original,breathy,m11_arpeggios_breathy_o.wav,630fb7462762d9fb444d467de972f0f3eb076234ba02dd37290aabd46d3fc6b5,브레시,412,,266,371,397,0,0,0,371,3,0,0,0,0
+five-singers,original,breathy,m11_arpeggios_breathy_u.wav,e8ededf63b1a76f33226fed9ce3a75f1339cb5bd7a00e58ec3d79817cf9a78ed,브레시,361,,242,350,350,0,0,0,350,0,0,0,0,0
+five-singers,original,straight,m11_arpeggios_straight_a.wav,36b3ee5b9d488256fac7fc200b7bf867716ebc8289f69911b43724f289f817ce,비브라토,443,,3,3,419,0,0,59,21,3,0,0,0,0
+five-singers,original,straight,m11_arpeggios_straight_e.wav,489464432b4f9b45a6274f499902df2a34230770cc3bbb0a4909716b72d82ec4,비브라토,464,,0,0,407,0,48,12,0,0,12,0,0,0
+five-singers,original,straight,m11_arpeggios_straight_i.wav,5318ee34d437cfaddcdcf80e73528879013db5b750ceadac8d7b3a5238ea2328,비브라토,479,,23,42,427,0,110,0,0,42,0,0,0,0
+five-singers,original,straight,m11_arpeggios_straight_o.wav,5e94050e40acc3466ef736824a51771a5bbc2298f0b837274a73f86d78189144,비브라토,457,,0,0,442,0,0,0,0,0,0,0,0,0
+five-singers,original,straight,m11_arpeggios_straight_u.wav,c071ffdcab54bb0eda9215f5e2ca48ec0cf2e923a57a9854d126c4b653544a59,비브라토,446,,0,0,439,0,0,0,24,0,0,0,0,0
+five-singers,original,vibrato,m11_arpeggios_vibrato_a.wav,823c05dcff3f45f38cbf6cc5a125f7bc82cdc11afd0ab82cec0d498419304a78,비브라토,510,,343,466,250,11,13,120,14,466,6,6,1,0
+five-singers,original,vibrato,m11_arpeggios_vibrato_e.wav,5816fc05b98493b363f45c8dfaa219331c0ac1731704f7ef19872f6cfdbe2ff8,비브라토,517,,428,465,180,79,5,0,1,465,0,0,0,0
+five-singers,original,vibrato,m11_arpeggios_vibrato_i.wav,e68e70ae222e6700111157506e17aa51e6249b6cceadcb0617dde07a7bd8e627,비브라토,548,,350,475,248,35,183,0,10,475,0,0,0,0
+five-singers,original,vibrato,m11_arpeggios_vibrato_o.wav,682217a9c2d382c3daa2cdc237897945eb6e7fbe2a84cfd891e1262433ff59d7,비브라토,556,,477,544,379,45,0,0,14,544,0,0,0,0
+five-singers,original,vibrato,m11_arpeggios_vibrato_u.wav,d4adae94f17e4dc79c4453105ce456b87ac4e03ffc23edac6abb0dd829e5c45b,비브라토,565,,376,500,537,0,0,0,12,500,0,0,0,0
+five-singers,original,straight,m11_long_straight_a.wav,e1c494a382118e10205cbe04cd2cb5d8ae08356e527d57d740d6e1d2eeefa9b9,비브라토,357,,45,45,350,0,88,81,0,45,54,6,18,0
+five-singers,original,straight,m11_long_straight_e.wav,6d64ad55b7a4214e2ae4199124fdaf254c90b21cdeb47b676984c5fcf518380c,비브라토,383,,117,124,346,0,134,96,0,124,96,36,0,0
+five-singers,original,straight,m11_long_straight_i.wav,5c0d16814a49c1f4bd7d246500dd68452fac72cd1078eefc492f435d7fc692c9,비브라토,380,,92,133,326,9,204,0,0,133,0,0,0,0
+five-singers,original,straight,m11_long_straight_o.wav,b00d13f011f9adf02ebd989dccb5cad4b0ce37ea3bbbb3f3d3b39753dfb89966,비브라토,363,,167,196,353,0,78,0,12,196,0,0,0,0
+five-singers,original,straight,m11_long_straight_u.wav,b42060e4ea8ee34d67e886b5368cc6790346529687cb3339f123fe0c73214b04,비브라토,367,,48,67,354,0,47,0,10,67,0,0,0,0
+five-singers,original,belt,m11_scales_belt_a.wav,991d929f620b33271d57b6ccb7fa5481cf65fcfd189f67537ad9ab35e0290ef2,벨팅,289,,180,252,208,0,44,252,0,254,44,42,38,0
+five-singers,original,belt,m11_scales_belt_e.wav,abfe892a458f8932bfbda483664af381b39226d59fdb22538f2bf93ce34c73c6,벨팅,291,,262,274,158,4,183,274,0,285,183,182,182,0
+five-singers,original,belt,m11_scales_belt_i.wav,cf7853f22447c20e7c64eb9829afda354bc18814c9aeffe51008dd3140c9c45b,벨팅,286,,169,229,175,12,170,229,0,247,155,141,115,0
+five-singers,original,belt,m11_scales_belt_o.wav,75b85ac0565c4b9908c57b999e6731b6030d5fc9243e852e82660c5c3b0ab287,벨팅,287,,144,216,196,18,127,216,0,254,124,124,104,0
+five-singers,original,belt,m11_scales_belt_u.wav,ebc02574a72252460d0c9f6018701b46b9d11a6a4dbb11b2dd3f5a8a32d8fc21,벨팅,300,,84,216,242,21,124,216,0,269,100,97,45,0
+five-singers,original,breathy,m11_scales_breathy_a.wav,af5e2c79b235b5e457e5ad59fef1eb242862d299381ea9a973fde46f8ecc9230,브레시,307,,99,183,301,0,0,0,183,165,0,0,0,0
+five-singers,original,breathy,m11_scales_breathy_e.wav,a787b0a096265cd5283e39bb76b5f9b64977c05273aeb27298cc5e7672598efe,브레시,293,,121,205,284,0,0,0,205,172,0,0,0,0
+five-singers,original,breathy,m11_scales_breathy_i.wav,877786dda977534ecaf8b3b15def4694220c322de3dded8067f0f1b3f2a229bf,브레시,316,,108,156,307,0,0,0,156,158,0,0,0,0
+five-singers,original,breathy,m11_scales_breathy_o.wav,0988b4571e3f452cfa6319bc14991da3f58c93e3d5729bf4adeef5f83aaa4970,브레시,313,,60,98,311,0,0,0,98,187,0,0,0,0
+five-singers,original,breathy,m11_scales_breathy_u.wav,d23129d7560c08249657b3948f6c85d79a5f0963bafad05bacdeee6800eb277e,브레시,316,,133,164,313,0,0,0,164,241,0,0,0,0
+five-singers,original,straight,m11_scales_straight_a.wav,d45dace57d9d22764c16bc2c9bed06f589644ab9600dd01a826b6643dbe764b5,비브라토,573,,13,13,537,10,3,72,0,13,0,0,0,0
+five-singers,original,straight,m11_scales_straight_e.wav,e539baf9f128fc4a501af50ac60a235760ea07fcec21bdf575fae7ca4f8796b1,비브라토,569,,32,57,502,0,76,24,24,57,20,0,0,0
+five-singers,original,straight,m11_scales_straight_i.wav,44c6f062423ec2e62a2cc8b5829e1ebdcedcb6182677389163b977f559947ca1,비브라토,581,,45,70,502,0,384,60,9,70,54,0,30,0
+five-singers,original,straight,m11_scales_straight_o.wav,5a59ea19a502887f2b0b7e101c051713be22514375a76c7ee864d3f22f1eb35a,비브라토,601,,42,67,547,16,33,0,0,67,0,0,0,0
+five-singers,original,straight,m11_scales_straight_u.wav,96d0120fabee52541f2d7fdac6eae6f6b7f197660acab8f5a4581d40bb523b20,비브라토,581,,15,15,576,0,0,0,12,15,0,0,0,0
+five-singers,original,vibrato,m11_scales_vibrato_a.wav,5afd999dacb8effa96f5f4bf895ff5c8fafd21dff1b940f49cb08861e0f7eebc,비브라토,593,,509,568,489,10,25,72,19,568,13,13,0,0
+five-singers,original,vibrato,m11_scales_vibrato_e.wav,c0926a094f7a460e22f679e89a57b78bbbbb6adaa922b0ea46e95aa480480689,비브라토,595,,397,528,342,46,40,0,1,528,0,0,0,0
+five-singers,original,vibrato,m11_scales_vibrato_i.wav,a93df57fb5c1ebec55bcf4b44cf454e160a563e997a375fd47da820414cc5678,비브라토,567,,389,508,394,0,285,12,8,508,8,8,0,0
+five-singers,original,vibrato,m11_scales_vibrato_o.wav,1e8fddb48ce2ac49f5232e226c1e511788b7aee509624662e01a04046b4142eb,비브라토,602,,483,568,432,44,5,0,0,568,0,0,0,0
+five-singers,original,vibrato,m11_scales_vibrato_u.wav,72f6dcefb778fb0ad5b1585f42d15bc31d34bbc1ac296a1a1aefb0c1110d1243,비브라토,568,,492,539,551,0,0,0,0,539,0,0,0,0
+five-singers,original,belt,m3_arpeggios_belt_a.wav,658daebc22f2167a6662005a6684016d97b27c7d1025847158bd1d3fd4b16e12,벨팅,549,,480,540,497,0,77,540,0,321,77,44,77,0
+five-singers,original,belt,m3_arpeggios_belt_e.wav,cce1d3f4b1487669124fd79ccd7e39d8328891dc8c4b2152953d03515ce6339c,벨팅,558,,492,516,489,0,199,516,0,219,197,82,197,0
+five-singers,original,belt,m3_arpeggios_belt_i.wav,40a2b03fde18483a6827ae2199bda6e6a5ac30b8ba4d8506bfc5c58bfdcee9c7,벨팅,534,,420,504,501,0,330,504,0,38,330,15,274,0
+five-singers,original,belt,m3_arpeggios_belt_o.wav,965bd4a4a437a4c234ebf4e68ab73d94cb6d0254ccf1581af53807aed4d842d4,벨팅,538,,276,396,510,0,55,396,0,6,55,0,55,0
+five-singers,original,belt,m3_arpeggios_belt_u.wav,362501af0316a14085ea04260ff743d0bfea19d89c939b1a4045bd02ee909949,벨팅,528,,120,204,521,0,0,204,0,0,0,0,0,0
+five-singers,original,breathy,m3_arpeggios_breathy_a.wav,ca209cdaf198c7d85b5ed475cba5db64ccabb4a043f44632aa54f2ac8e77b95f,브레시,471,,363,360,466,0,0,0,360,36,0,0,0,0
+five-singers,original,breathy,m3_arpeggios_breathy_e.wav,17d6be83aa1ea961aa62d7629547f15f310788c1f888adc35103d6d6c21e4f9d,브레시,467,,238,408,464,0,0,0,408,188,0,0,0,0
+five-singers,original,breathy,m3_arpeggios_breathy_i.wav,427d521ec092c81368335ef7823edd5967fa4325cdca681c1937ec8e96b63478,브레시,504,,192,346,499,0,0,0,346,196,0,0,0,0
+five-singers,original,breathy,m3_arpeggios_breathy_o.wav,ac44c941be54100198a4d9400db36d22a642006e7c334c0add6f6040b438ebf2,브레시,518,,218,290,511,0,0,0,290,274,0,0,0,0
+five-singers,original,breathy,m3_arpeggios_breathy_u.wav,98423b68b15964dd41dec48d1a101e1253aa1fad6376dbbd8abdfdfccd54e9c3,브레시,526,,172,376,471,0,0,0,376,375,0,0,0,0
+five-singers,original,straight,m3_arpeggios_straight_a.wav,03b983d87b9b1da0bd86ffc9d9b3d5cf6012dba29d0f9ddef241362ac8542d74,비브라토,493,,3,3,491,0,0,12,12,3,0,0,0,0
+five-singers,original,straight,m3_arpeggios_straight_e.wav,4ef9ce15ea95133b757975217a5c536514baaa59c39961deb76d48fe8e2db06e,비브라토,512,,0,0,502,0,0,0,0,0,0,0,0,0
+five-singers,original,straight,m3_arpeggios_straight_i.wav,7f1b2db14b98ae6f4c8fc3d05a9d5e2b3d8f0bb03a9cbbf420a5e69497e6e4d7,비브라토,531,,3,3,521,0,0,0,0,3,0,0,0,0
+five-singers,original,straight,m3_arpeggios_straight_o.wav,c3a82c10ed8b5dc4ccdbcaf5a55129b85df3b5d80571ddf84d69186429aa3338,비브라토,500,,37,37,498,0,0,0,0,37,0,0,0,0
+five-singers,original,straight,m3_arpeggios_straight_u.wav,874369dcccb6883c9689229281875a894ee63f743b7574527c7ce92026a1f49d,비브라토,531,,24,24,529,0,0,0,12,24,0,0,0,0
+five-singers,original,vibrato,m3_arpeggios_vibrato_a.wav,1bb1c3e1a6c33be4f9b7b5a1330565d9b057f849ffbc5c446e5e871dade932a8,비브라토,540,,337,489,375,10,40,386,0,489,29,24,20,0
+five-singers,original,vibrato,m3_arpeggios_vibrato_e.wav,4dc4623e7c14e24917c0c6bfb94b71e3cdeeaeb2221c2f7483be8a4e001cfd15,비브라토,560,,313,452,388,0,37,108,0,452,18,14,0,0
+five-singers,original,vibrato,m3_arpeggios_vibrato_i.wav,f43d425d47a02da7c979539999d391ea008eed9da6f0ad64c34837fad01f703e,비브라토,549,,319,482,305,0,116,240,0,482,90,79,0,0
+five-singers,original,vibrato,m3_arpeggios_vibrato_o.wav,0b98535758bafa0dd2e90231cfcf951969177ba0fb2923a112535853dd5f9aba,비브라토,572,,327,453,551,0,2,540,0,453,2,2,0,0
+five-singers,original,vibrato,m3_arpeggios_vibrato_u.wav,707cc593f94112de0baa0cda21bce49f30372f1ac583b55f7ed9b27b6dfdf707,비브라토,551,,290,425,548,0,0,216,0,425,0,0,0,0
+five-singers,original,straight,m3_long_straight_a.wav,0220658c4ac8b96392c2bbcc3348fa757ed6264185610d31daef87ec0399cf4f,비브라토,611,,48,48,607,0,0,0,3,48,0,0,0,0
+five-singers,original,straight,m3_long_straight_e.wav,071fcb0e0ee04c2bf3ba2b62b12636e12ce83227fc0df27135ff336e7f960fb8,비브라토,541,,21,21,536,0,0,0,24,21,0,0,0,0
+five-singers,original,straight,m3_long_straight_i.wav,906b95716b6d7859fe21c69aea74b2efaf30ff3b1e9a431eb0ab7f983903e4c1,비브라토,606,,0,0,599,0,0,0,0,0,0,0,0,0
+five-singers,original,straight,m3_long_straight_o.wav,45aaec927edaccd42d7d65c1c9d6b111787eed868e1d622f89ef21d21b3fa9d8,비브라토,620,,0,0,614,0,0,0,0,0,0,0,0,0
+five-singers,original,straight,m3_long_straight_u.wav,46ea405124a2763cc1acfa92a00878fc5ee8f1bb9b00f592b1ca2c2e4d053f7f,비브라토,661,,6,31,653,0,0,0,0,31,0,0,0,0
+five-singers,original,belt,m3_scales_belt_a.wav,add878ed1740799a1dff946327eb47c2d289595af02a564bd5107dea76be490b,벨팅,437,,288,408,400,0,25,408,0,70,25,3,24,0
+five-singers,original,belt,m3_scales_belt_e.wav,b63f026ef904b083b7b0a3e5b46f27335f76dd7460c1a6d5653a2af1f01e0dc6,벨팅,395,,240,348,362,0,39,348,0,37,39,5,39,0
+five-singers,original,belt,m3_scales_belt_i.wav,b42bd64e77c1b515ec0592380e067d3c793df01c02c6a3b077c202d1947e874a,벨팅,401,,252,348,360,0,167,348,0,60,167,0,133,0
+five-singers,original,belt,m3_scales_belt_o.wav,68a4e12598b4bc0774fdce8f9ec5435a504dd52f90e196c907bf3daa0a6be9a3,벨팅,403,,288,372,390,0,6,372,0,100,6,6,6,0
+five-singers,original,belt,m3_scales_belt_u.wav,25c591e2af761993ed3010b07121cd1e3e9e0bc4d0e8ef3937d445e13413788e,벨팅,387,,132,300,382,0,0,300,0,42,0,0,0,0
+five-singers,original,breathy,m3_scales_breathy_a.wav,26cd6927b48961bb89393eeba4955b2de333b03e275e725d41d50714e7207789,브레시,317,,111,209,312,0,0,12,209,194,0,0,0,0
+five-singers,original,breathy,m3_scales_breathy_e.wav,9d9c9736b2cfb012c781dc5f90802f5cb27b8d7640fa126714cbe73384eba616,브레시,308,,21,225,294,0,0,0,225,203,0,0,0,0
+five-singers,original,breathy,m3_scales_breathy_i.wav,4f7d9bd20b0a02466bdad278058a8f8a804cb5a01872a8de5a01c8bd204359de,브레시,333,,0,193,328,0,0,0,193,176,0,0,0,0
+five-singers,original,breathy,m3_scales_breathy_o.wav,ce878f675896ccccbb0e8443f6f2049d94cdd05ea6bc76467250e3c6f0a9b580,브레시,340,,16,84,328,0,0,0,84,235,0,0,0,0
+five-singers,original,breathy,m3_scales_breathy_u.wav,fb569c8b4c8f249c0860195054167544d6af608f1ce53b4bf9f14e7dd0651da0,브레시,360,,26,108,335,0,0,0,108,121,0,0,0,0
+five-singers,original,straight,m3_scales_straight_a.wav,f26165afe9d1589a3b08c20e615929d6ecee249850769a5b366ec9936bb9c2c3,비브라토,1064,,7,7,1045,3,3,528,0,7,3,0,0,0
+five-singers,original,straight,m3_scales_straight_e.wav,4df67eb8ec62f930bbfacfde415ed18d0915d1977b233ce30138e40e996db35e,비브라토,1126,,12,34,1100,12,0,0,0,34,0,0,0,0
+five-singers,original,straight,m3_scales_straight_i.wav,8a62c5365201dbc71eafcc515e3a9b7e8741222f1d50a5b8f556566bb1bea337,비브라토,1104,,0,0,1093,1,345,156,0,0,74,0,12,0
+five-singers,original,straight,m3_scales_straight_o.wav,3d20e3c584e7821b9f8a3de47fd94c6c773cdae558b29210670e7d61cf06616a,비브라토,1115,,27,27,1110,1,0,120,0,27,0,0,0,0
+five-singers,original,straight,m3_scales_straight_u.wav,c114f45180518f952a2d0431bd1311b19b968cb81a23d565a269606fe7d91ca0,비브라토,1143,,9,9,1136,0,0,12,0,9,0,0,0,0
+five-singers,original,vibrato,m3_scales_vibrato_a.wav,a9d0ca8c202b48aa9396eccff49797eed87ddfd134ff5629d42d06ec252b85ba,비브라토,1174,,810,1039,1047,33,10,460,0,1039,5,1,0,0
+five-singers,original,vibrato,m3_scales_vibrato_e.wav,bc813b501179fd83753467e922b66202dfb84cb586f3c26e0b6e1c6aa9e9ac60,비브라토,1174,,761,986,1014,24,5,0,0,986,0,0,0,0
+five-singers,original,vibrato,m3_scales_vibrato_i.wav,f3abe1f53470b8b9a3afe7200616220fa20a7d7edd200f6128433f315fd4e799,비브라토,1176,,744,973,960,13,448,252,0,973,146,102,35,0
+five-singers,original,vibrato,m3_scales_vibrato_o.wav,a158d2f040a776fdc2ec1d31b669e4384be8915fc591365a130ca46b0269cac9,비브라토,1156,,609,740,1122,12,1,468,0,740,0,0,0,0
+five-singers,original,vibrato,m3_scales_vibrato_u.wav,82e0febf8f175b4c387d2af3f31b52b69b48103058d89a58eb7bfbd4e440a010,비브라토,1187,,781,949,1050,4,6,468,0,949,0,0,0,0
+five-singers,5.5Hz,belt,f2_arpeggios_belt_a.wav,ce87e1cd8b6fa906c34e8461b14d9a710bf35918e31f6b289c0f319bdcebc778,벨팅 비브라토,338,,90,127,321,0,76,312,12,127,76,21,76,0
+five-singers,5.5Hz,belt,f2_arpeggios_belt_e.wav,9df26f89b687059f185fac5004b254fae401ca61edc19d38fa7698c924eccb07,벨팅 비브라토,343,,114,164,329,0,216,288,0,198,202,110,202,0
+five-singers,5.5Hz,belt,f2_arpeggios_belt_i.wav,4bc9994c3df6946431c0d37774bc212fc5c9962baafc05e00c70ca8dacf6587e,벨팅 비브라토,330,,77,146,319,0,107,218,0,187,98,96,90,0
+five-singers,5.5Hz,belt,f2_arpeggios_belt_o.wav,e3877746950c4ae60414f47e76dbe391b18c44042e18bab3865306b07fc69719,벨팅 비브라토,337,,87,168,320,0,6,228,0,233,6,6,6,0
+five-singers,5.5Hz,belt,f2_arpeggios_belt_u.wav,17cd14bcbac96d787d6179a9530d4aaba20e97300128d19d2ec4d96aa6d2950b,벨팅 비브라토,333,,36,106,328,0,0,120,0,233,0,0,0,0
+five-singers,5.5Hz,breathy,f2_arpeggios_breathy_a.wav,eae0e06975df74f518918c39f7d11cf1e8f0c96bb970520eebda3c82e80a3ecc,브레시 비브라토,345,,113,237,131,13,0,0,336,239,0,0,0,0
+five-singers,5.5Hz,breathy,f2_arpeggios_breathy_i.wav,05398ebd3230340711cd65c0c15a9081be9b26010ed4a36def8212a8f2aa25e7,브레시 비브라토,318,,84,144,221,3,0,0,300,144,0,0,0,0
+five-singers,5.5Hz,breathy,f2_arpeggios_breathy_o.wav,e51d65030a7b2543fbbbe8b49a2a3cf064324b14fbe98dd8fe2d54d4d31d7998,브레시 비브라토,316,,57,143,287,0,0,0,277,146,0,0,0,0
+five-singers,5.5Hz,breathy,f2_arpeggios_breathy_u.wav,a6f2506cf185784148597561dd2f28cb67b7e06b63a19b80aceb3759bd391aa1,브레시 비브라토,309,,51,126,295,0,0,0,299,126,0,0,0,0
+five-singers,5.5Hz,belt,f2_scales_belt_a.wav,ec599ea66c0f4b47b8c6440bd0aea63d4a949394dc75d82cbf23d4abfb395c97,벨팅 비브라토,427,,298,330,411,0,102,403,12,330,102,94,102,0
+five-singers,5.5Hz,belt,f2_scales_belt_e.wav,0f88abdb1773926e40c9640bd8e2a426c36f90b394eeb1eb796bd6814fc7096c,벨팅 비브라토,418,,210,296,408,0,312,393,0,315,312,229,312,0
+five-singers,5.5Hz,belt,f2_scales_belt_i.wav,5e8f518a5b644125962a574967403af84a079c2ef2768650329e0a325ebf7712,벨팅 비브라토,407,,231,266,394,0,223,304,0,352,195,181,194,0
+five-singers,5.5Hz,belt,f2_scales_belt_o.wav,db1262f4d8805232d28525223dbd0cc40fa6f3f68d871c9f9d9f22bddb01d384,벨팅 비브라토,399,,129,221,384,0,91,348,0,255,90,77,71,0
+five-singers,5.5Hz,belt,f2_scales_belt_u.wav,bc435cb65dad83bff3bf15a1d985d5fbe58187bc6132843c4a61723b32c0c977,벨팅 비브라토,403,,87,108,401,0,0,108,0,376,0,0,0,0
+five-singers,5.5Hz,breathy,f2_scales_breathy_a.wav,3beb497444f036d36b43ea9a6124e5367831eb5bf5bbc56a09fb43f7589ea260,브레시 비브라토,425,,148,343,338,0,0,0,398,367,0,0,0,0
+five-singers,5.5Hz,breathy,f2_scales_breathy_e.wav,4640ec7e2bfa3fcd7ee7ee4e55a63732a720a7ba1b3ffbb16e447daacdc93ecb,브레시 비브라토,459,,221,400,393,0,0,0,443,410,0,0,0,0
+five-singers,5.5Hz,breathy,f2_scales_breathy_i.wav,a63cc3228941fc7cb848a806119fa7cceadc9a47c496695916760f3782412652,브레시 비브라토,431,,110,218,360,4,0,0,304,327,0,0,0,0
+five-singers,5.5Hz,breathy,f2_scales_breathy_o.wav,937de5649b441c4120cdc5643d80ed67ac6a42cb895799ba6ce68f6199731919,브레시 비브라토,405,,291,352,366,0,0,0,354,400,0,0,0,0
+five-singers,5.5Hz,breathy,f2_scales_breathy_u.wav,97206d73f4fceb623e30e5a2f204a951e2223b1dd12f35940ae2a86aba7e83b8,브레시 비브라토,417,,232,244,404,0,0,0,310,299,0,0,0,0
+five-singers,5.5Hz,belt,f4_arpeggios_belt_a.wav,a4e24af8d0967cca1ed81f94b221b1ece6f85731d0dca3922c4cb798f57f1ac1,벨팅 비브라토,305,,124,183,272,0,60,304,0,183,60,47,60,0
+five-singers,5.5Hz,belt,f4_arpeggios_belt_e.wav,0c59f90dfd87553159102791292d29e841edd224cf795bfab379008b12b8747b,벨팅 비브라토,287,,140,190,273,0,39,286,0,190,39,34,39,0
+five-singers,5.5Hz,belt,f4_arpeggios_belt_i.wav,6bad40770b451dc0e4449ca692da283fe19c61af58702e24602d0a772df3ad0b,벨팅 비브라토,291,,56,72,276,0,235,209,0,96,199,67,163,0
+five-singers,5.5Hz,belt,f4_arpeggios_belt_o.wav,87a45f8a0debcc1c968ed3525a8f458a757afef8417170c394fd43fe054ae44b,벨팅 비브라토,300,,96,222,285,0,0,252,0,268,0,0,0,0
+five-singers,5.5Hz,belt,f4_arpeggios_belt_u.wav,779abba953c4e1c0fba7c9972c6411a4c5890f803b0d68ea7d2e35e12539f3b9,벨팅 비브라토,287,,66,107,281,0,0,156,0,181,0,0,0,0
+five-singers,5.5Hz,breathy,f4_arpeggios_breathy_a.wav,0f7240d8d11f32a142378a5742b4bdf05acdfda70462402d3f4c840eb340fb6e,브레시 비브라토,183,,22,47,68,2,0,0,164,48,0,0,0,0
+five-singers,5.5Hz,breathy,f4_arpeggios_breathy_e.wav,99513ebe6fcc40fef0b9d2fef7c5b45f2dd1147f86db2bdc33bf648ad068f4e4,브레시 비브라토,219,,25,75,115,2,0,0,193,75,0,0,0,0
+five-singers,5.5Hz,breathy,f4_arpeggios_breathy_i.wav,b8dfc1d9ee64faeed35c561a88006e6c471cf64c4a37f1196be6d46e1152fdba,브레시 비브라토,297,,12,6,79,0,0,0,113,12,0,0,0,0
+five-singers,5.5Hz,breathy,f4_arpeggios_breathy_o.wav,98a377217ce07bc57b87e20c3f326087c465fd710a4fbc6fa214f2da5b23e00f,브레시 비브라토,241,,45,64,184,0,0,0,188,64,0,0,0,0
+five-singers,5.5Hz,breathy,f4_arpeggios_breathy_u.wav,d96ee9a8cdce29554b236b12bb54b08518754d0154b6b38a8316ffec19fe092b,브레시 비브라토,199,,0,0,32,0,0,0,32,0,0,0,0,0
+five-singers,5.5Hz,belt,f4_scales_belt_a.wav,1211da31d2466a9d99918519da96f21bddeb53e5b34785f2e9da56930cdf9263,벨팅 비브라토,372,,159,265,355,0,101,357,0,277,101,82,101,0
+five-singers,5.5Hz,belt,f4_scales_belt_e.wav,8015647c0102469c5eba5b91050bf9ff917da201f3c24dba2db2942b05b75a07,벨팅 비브라토,380,,191,310,362,0,127,358,0,322,127,112,102,0
+five-singers,5.5Hz,belt,f4_scales_belt_i.wav,ec9769f1e180c9ad5f546cd9fdcd6788f0ef7f22eaaf12cd3f7e0bd7d0502c3c,벨팅 비브라토,379,,198,260,355,0,313,288,0,315,263,237,252,0
+five-singers,5.5Hz,belt,f4_scales_belt_o.wav,a1d1ae93940f768c0d315a59e9e0e5fd36b45b02d2ab08faeb6cc07f6b79d61b,벨팅 비브라토,394,,114,230,384,0,4,276,0,334,4,2,0,0
+five-singers,5.5Hz,belt,f4_scales_belt_u.wav,c81f26c6eaa7594f9652faee183c66f7e589c2a1c46cc7800a4acf639ae92823,벨팅 비브라토,386,,105,140,383,0,15,156,0,305,12,5,0,0
+five-singers,5.5Hz,breathy,f4_scales_breathy_a.wav,46ea4ca7faad72f12b02ea8a8ff92384d3be8b8bde4f9d830aae4ccf980e4e3f,브레시 비브라토,508,,356,431,440,0,0,0,500,431,0,0,0,0
+five-singers,5.5Hz,breathy,f4_scales_breathy_e.wav,779eaccfd206a5bc181135ecc56b1ac6f5bc1c3b4aae5d3814af8411ccad6d93,브레시 비브라토,506,,304,411,457,0,0,0,495,411,0,0,0,0
+five-singers,5.5Hz,breathy,f4_scales_breathy_i.wav,d96f9f42fcca5b49be05f225646d692bb5d49bce4d10c255325b693e720423ed,브레시 비브라토,525,,139,152,327,0,0,0,360,164,0,0,0,0
+five-singers,5.5Hz,breathy,f4_scales_breathy_o.wav,ca19f98edb8d46c19cb5d45ed394cbf39c4c9fdebf5ace2787bd877d2a0a8532,브레시 비브라토,466,,246,315,356,0,0,0,422,315,0,0,0,0
+five-singers,5.5Hz,breathy,f4_scales_breathy_u.wav,e6e3a3866eeca66aa65016db800296e0e93864cc986f4d7bc34dd73e2c314ead,브레시 비브라토,411,,65,100,218,0,0,0,220,100,0,0,0,0
+five-singers,5.5Hz,belt,m10_arpeggios_belt_a.wav,2e9290afca0a9a0fde6970d5cb91f11c6dc24272c4db0d07cbe0b94080be1380,벨팅 비브라토,334,,7,23,53,151,89,239,0,29,89,9,86,0
+five-singers,5.5Hz,belt,m10_arpeggios_belt_e.wav,8a6bab51252c804aca23b2dbb04fb7ed5f6f713bdf7d7b4c5d4622001f610d49,벨팅 비브라토,333,,24,72,72,100,126,143,0,134,75,42,43,0
+five-singers,5.5Hz,belt,m10_arpeggios_belt_i.wav,04b9aee593488abff89e9724ff04acf8ed0bc8248f36537fcd1a994adf8d2b50,벨팅 비브라토,330,,3,3,50,148,138,36,0,88,26,1,8,0
+five-singers,5.5Hz,belt,m10_arpeggios_belt_o.wav,9b804446717e90916d4016e1d20065345399376592c31209ada1d04173ce3ce6,벨팅 비브라토,316,,0,59,84,97,76,62,0,205,25,23,0,0
+five-singers,5.5Hz,belt,m10_arpeggios_belt_u.wav,370d8c2be94d1671149c09ab9e90daaad3142965f1bf30fbd9f22a451f436239,벨팅 비브라토,343,,0,7,26,231,59,7,0,210,3,3,0,0
+five-singers,5.5Hz,breathy,m10_arpeggios_breathy_a.wav,a3a31c4d390f9fbc4b7e7fa6e7448c34cd894ecf5aa9f6d552ea31725aa640c2,브레시 비브라토,284,,59,223,261,0,0,0,267,235,0,0,0,0
+five-singers,5.5Hz,breathy,m10_arpeggios_breathy_e.wav,b130d2e8a9915d6de15f5b6d18aac22f18c425f7787350274aff61be50a5dc23,브레시 비브라토,274,,42,97,268,0,0,0,270,97,0,0,0,0
+five-singers,5.5Hz,breathy,m10_arpeggios_breathy_i.wav,75d57e2457308984ad40442dfe009ad738afdf4e6720b565f556415386452555,브레시 비브라토,275,,47,57,269,0,0,0,211,93,0,0,0,0
+five-singers,5.5Hz,breathy,m10_arpeggios_breathy_o.wav,4b1009055a407f4b71ee5b8775c43f53d3beee122289597c00c91d01a8d2fc0c,브레시 비브라토,271,,9,49,253,0,0,0,174,104,0,0,0,0
+five-singers,5.5Hz,breathy,m10_arpeggios_breathy_u.wav,f62b9bc4760c1e0b17274e37305e583671ba7ef4a9c91ee8d303ecd56a0a98d9,브레시 비브라토,284,,4,88,278,0,0,0,204,114,0,0,0,0
+five-singers,5.5Hz,belt,m10_scales_belt_a.wav,2b93637b51c7a551739775352c597dead8b2a29af3f356c429de50d9db0d1c43,벨팅 비브라토,284,,58,161,119,31,35,169,0,231,31,27,18,0
+five-singers,5.5Hz,belt,m10_scales_belt_e.wav,bb747d829bcab2221ebf69edd5b5651674b65c74e419851da99e1c06efb2b763,벨팅 비브라토,301,,39,84,138,54,87,96,0,245,56,49,35,0
+five-singers,5.5Hz,belt,m10_scales_belt_i.wav,6cfc9b5306afe63008e1c373b200ee2db0474d185824fdd307d699c6b3df7cef,벨팅 비브라토,316,,43,83,169,17,127,83,0,306,59,59,44,0
+five-singers,5.5Hz,belt,m10_scales_belt_o.wav,f2819b0e26ee3a9f622e97a953dce7bd3f6500d88e5c4ba8634e3cab620fb794,벨팅 비브라토,326,,2,17,89,126,57,17,0,247,4,4,2,0
+five-singers,5.5Hz,belt,m10_scales_belt_u.wav,206d72c34f8e27ae9f86ee81e61f10984a90267d33329b21f3be0e12aa8de8cd,벨팅 비브라토,330,,0,24,45,169,45,24,0,254,11,11,0,0
+five-singers,5.5Hz,breathy,m10_scales_breathy_a.wav,38376f9f7a47da534931264e6693e8010d78cc0a69671cf6c953276f989a912c,브레시 비브라토,302,,6,136,270,5,0,0,139,281,0,0,0,0
+five-singers,5.5Hz,breathy,m10_scales_breathy_e.wav,eadec2b5387c4ee37966c1f960bd0b2612b819d29acac9602172ce21167d8c78,브레시 비브라토,310,,16,151,287,0,0,0,153,300,0,0,0,0
+five-singers,5.5Hz,breathy,m10_scales_breathy_i.wav,08311d6f5a4c6c110d6a2b559fdec5529ff24ba51f15060f5119b1f4536e205c,브레시 비브라토,306,,135,219,301,0,0,0,266,246,0,0,0,0
+five-singers,5.5Hz,breathy,m10_scales_breathy_o.wav,17c72e17632e3be8c5c3dc11a74a4dd9e159c7923d5bdfbf983e298762cd300a,브레시 비브라토,312,,29,173,309,0,0,0,216,262,0,0,0,0
+five-singers,5.5Hz,breathy,m10_scales_breathy_u.wav,70a704d5bdaec5d1704755d534738872b4bbddab93077db2f799a13f64197ee1,브레시 비브라토,310,,48,207,308,0,0,0,228,242,0,0,0,0
+five-singers,5.5Hz,belt,m11_arpeggios_belt_a.wav,a45545b94ff3a735a1835f0c0fe96c2df0d803cb4b0db36eacf1647b5cab6605,벨팅 비브라토,407,,226,340,263,11,184,382,0,355,184,159,180,0
+five-singers,5.5Hz,belt,m11_arpeggios_belt_e.wav,ee8ee620378dec5e4fecc2b19a2c332a5e837a7c152ecc122bc59bc26c402339,벨팅 비브라토,421,,132,175,296,0,304,405,0,188,304,104,304,0
+five-singers,5.5Hz,belt,m11_arpeggios_belt_i.wav,5e1497dfe0ff868bbe1875b7938c07adb950ac289d1ea40a06598f2badc3175d,벨팅 비브라토,423,,207,300,176,7,211,377,0,331,198,157,179,0
+five-singers,5.5Hz,belt,m11_arpeggios_belt_o.wav,9ba9bc24ca0ebfcac0bd8008fa8eaf18b8d63b90454dafbbd806e1d094b491dd,벨팅 비브라토,417,,102,166,256,18,171,257,0,320,156,83,143,0
+five-singers,5.5Hz,belt,m11_arpeggios_belt_u.wav,ffaf3191f9ec52cebda2adb6485f9299e3688a591ebf8036d66af7a3f93378f4,벨팅 비브라토,402,,38,266,257,0,128,298,0,358,96,93,28,0
+five-singers,5.5Hz,breathy,m11_arpeggios_breathy_a.wav,a8e2dba86d99a82a3a22a074b288e9a18d721b5d25c823fdf08f75a2723a803d,브레시 비브라토,428,,47,156,416,0,0,0,221,302,0,0,0,0
+five-singers,5.5Hz,breathy,m11_arpeggios_breathy_e.wav,9bc5233d257b35741cd85802f14ca117aea9b1facc919a428656c534d9f494e9,브레시 비브라토,435,,183,299,429,0,0,0,351,365,0,0,0,0
+five-singers,5.5Hz,breathy,m11_arpeggios_breathy_i.wav,c795755a292005f5da48112bbaadd8a904016989929b1944f103813215d062d7,브레시 비브라토,413,,110,238,406,0,0,0,301,320,0,0,0,0
+five-singers,5.5Hz,breathy,m11_arpeggios_breathy_o.wav,630fb7462762d9fb444d467de972f0f3eb076234ba02dd37290aabd46d3fc6b5,브레시 비브라토,412,,131,315,398,2,0,0,395,327,0,0,0,0
+five-singers,5.5Hz,breathy,m11_arpeggios_breathy_u.wav,e8ededf63b1a76f33226fed9ce3a75f1339cb5bd7a00e58ec3d79817cf9a78ed,브레시 비브라토,361,,169,324,345,0,0,0,333,330,0,0,0,0
+five-singers,5.5Hz,belt,m11_scales_belt_a.wav,991d929f620b33271d57b6ccb7fa5481cf65fcfd189f67537ad9ab35e0290ef2,벨팅 비브라토,289,,150,235,182,0,36,252,0,269,36,26,31,0
+five-singers,5.5Hz,belt,m11_scales_belt_e.wav,abfe892a458f8932bfbda483664af381b39226d59fdb22538f2bf93ce34c73c6,벨팅 비브라토,291,,150,169,160,0,174,276,0,170,174,95,169,0
+five-singers,5.5Hz,belt,m11_scales_belt_i.wav,cf7853f22447c20e7c64eb9829afda354bc18814c9aeffe51008dd3140c9c45b,벨팅 비브라토,285,,95,165,136,46,132,203,0,242,119,81,105,0
+five-singers,5.5Hz,belt,m11_scales_belt_o.wav,75b85ac0565c4b9908c57b999e6731b6030d5fc9243e852e82660c5c3b0ab287,벨팅 비브라토,286,,81,121,205,5,118,192,0,166,114,72,93,0
+five-singers,5.5Hz,belt,m11_scales_belt_u.wav,ebc02574a72252460d0c9f6018701b46b9d11a6a4dbb11b2dd3f5a8a32d8fc21,벨팅 비브라토,300,,63,191,216,16,110,223,0,241,108,106,43,0
+five-singers,5.5Hz,breathy,m11_scales_breathy_a.wav,af5e2c79b235b5e457e5ad59fef1eb242862d299381ea9a973fde46f8ecc9230,브레시 비브라토,307,,51,164,303,0,0,0,184,276,0,0,0,0
+five-singers,5.5Hz,breathy,m11_scales_breathy_e.wav,a787b0a096265cd5283e39bb76b5f9b64977c05273aeb27298cc5e7672598efe,브레시 비브라토,293,,48,102,283,0,0,0,183,202,0,0,0,0
+five-singers,5.5Hz,breathy,m11_scales_breathy_i.wav,877786dda977534ecaf8b3b15def4694220c322de3dded8067f0f1b3f2a229bf,브레시 비브라토,316,,33,86,309,0,0,0,133,248,0,0,0,0
+five-singers,5.5Hz,breathy,m11_scales_breathy_o.wav,0988b4571e3f452cfa6319bc14991da3f58c93e3d5729bf4adeef5f83aaa4970,브레시 비브라토,314,,24,85,311,0,0,0,87,286,0,0,0,0
+five-singers,5.5Hz,breathy,m11_scales_breathy_u.wav,d23129d7560c08249657b3948f6c85d79a5f0963bafad05bacdeee6800eb277e,브레시 비브라토,316,,49,99,312,0,0,0,115,258,0,0,0,0
+five-singers,5.5Hz,belt,m3_arpeggios_belt_a.wav,658daebc22f2167a6662005a6684016d97b27c7d1025847158bd1d3fd4b16e12,벨팅 비브라토,549,,294,406,471,0,56,540,0,411,56,50,56,0
+five-singers,5.5Hz,belt,m3_arpeggios_belt_e.wav,cce1d3f4b1487669124fd79ccd7e39d8328891dc8c4b2152953d03515ce6339c,벨팅 비브라토,558,,306,376,443,0,186,504,0,422,185,111,177,0
+five-singers,5.5Hz,belt,m3_arpeggios_belt_i.wav,40a2b03fde18483a6827ae2199bda6e6a5ac30b8ba4d8506bfc5c58bfdcee9c7,벨팅 비브라토,535,,291,402,376,0,236,492,0,432,218,177,182,0
+five-singers,5.5Hz,belt,m3_arpeggios_belt_o.wav,965bd4a4a437a4c234ebf4e68ab73d94cb6d0254ccf1581af53807aed4d842d4,벨팅 비브라토,538,,176,357,489,0,45,408,0,477,45,41,45,0
+five-singers,5.5Hz,belt,m3_arpeggios_belt_u.wav,362501af0316a14085ea04260ff743d0bfea19d89c939b1a4045bd02ee909949,벨팅 비브라토,528,,60,215,524,0,0,264,0,422,0,0,0,0
+five-singers,5.5Hz,breathy,m3_arpeggios_breathy_a.wav,ca209cdaf198c7d85b5ed475cba5db64ccabb4a043f44632aa54f2ac8e77b95f,브레시 비브라토,471,,200,273,467,0,0,0,329,319,0,0,0,0
+five-singers,5.5Hz,breathy,m3_arpeggios_breathy_e.wav,17d6be83aa1ea961aa62d7629547f15f310788c1f888adc35103d6d6c21e4f9d,브레시 비브라토,467,,132,285,464,0,0,0,384,333,0,0,0,0
+five-singers,5.5Hz,breathy,m3_arpeggios_breathy_i.wav,427d521ec092c81368335ef7823edd5967fa4325cdca681c1937ec8e96b63478,브레시 비브라토,504,,120,244,500,0,0,0,322,317,0,0,0,0
+five-singers,5.5Hz,breathy,m3_arpeggios_breathy_o.wav,ac44c941be54100198a4d9400db36d22a642006e7c334c0add6f6040b438ebf2,브레시 비브라토,518,,120,243,511,0,0,0,314,400,0,0,0,0
+five-singers,5.5Hz,breathy,m3_arpeggios_breathy_u.wav,98423b68b15964dd41dec48d1a101e1253aa1fad6376dbbd8abdfdfccd54e9c3,브레시 비브라토,526,,97,234,444,0,0,0,336,373,0,0,0,0
+five-singers,5.5Hz,belt,m3_scales_belt_a.wav,add878ed1740799a1dff946327eb47c2d289595af02a564bd5107dea76be490b,벨팅 비브라토,437,,180,344,376,0,36,408,0,364,36,36,36,0
+five-singers,5.5Hz,belt,m3_scales_belt_e.wav,b63f026ef904b083b7b0a3e5b46f27335f76dd7460c1a6d5653a2af1f01e0dc6,벨팅 비브라토,395,,237,326,326,0,34,348,0,368,34,34,34,0
+five-singers,5.5Hz,belt,m3_scales_belt_i.wav,b42bd64e77c1b515ec0592380e067d3c793df01c02c6a3b077c202d1947e874a,벨팅 비브라토,401,,165,313,344,0,153,324,0,371,143,143,119,0
+five-singers,5.5Hz,belt,m3_scales_belt_o.wav,68a4e12598b4bc0774fdce8f9ec5435a504dd52f90e196c907bf3daa0a6be9a3,벨팅 비브라토,403,,168,327,349,0,4,372,0,344,4,4,4,0
+five-singers,5.5Hz,belt,m3_scales_belt_u.wav,25c591e2af761993ed3010b07121cd1e3e9e0bc4d0e8ef3937d445e13413788e,벨팅 비브라토,387,,81,195,339,0,0,288,0,283,0,0,0,0
+five-singers,5.5Hz,breathy,m3_scales_breathy_a.wav,26cd6927b48961bb89393eeba4955b2de333b03e275e725d41d50714e7207789,브레시 비브라토,317,,47,203,312,0,0,12,233,285,0,0,0,0
+five-singers,5.5Hz,breathy,m3_scales_breathy_e.wav,9d9c9736b2cfb012c781dc5f90802f5cb27b8d7640fa126714cbe73384eba616,브레시 비브라토,308,,12,184,293,0,0,0,204,248,0,0,0,0
+five-singers,5.5Hz,breathy,m3_scales_breathy_i.wav,4f7d9bd20b0a02466bdad278058a8f8a804cb5a01872a8de5a01c8bd204359de,브레시 비브라토,333,,0,155,327,0,0,0,181,304,0,0,0,0
+five-singers,5.5Hz,breathy,m3_scales_breathy_o.wav,ce878f675896ccccbb0e8443f6f2049d94cdd05ea6bc76467250e3c6f0a9b580,브레시 비브라토,339,,8,115,328,0,0,0,120,283,0,0,0,0
+five-singers,5.5Hz,breathy,m3_scales_breathy_u.wav,fb569c8b4c8f249c0860195054167544d6af608f1ce53b4bf9f14e7dd0651da0,브레시 비브라토,360,,0,109,336,0,0,0,120,315,0,0,0,0
+five-singers,sweep,belt,f2_arpeggios_belt_a.wav,ce87e1cd8b6fa906c34e8461b14d9a710bf35918e31f6b289c0f319bdcebc778,벨팅 비브라토,338,,162,259,321,0,82,312,12,277,82,67,82,0
+five-singers,sweep,belt,f2_arpeggios_belt_u.wav,17cd14bcbac96d787d6179a9530d4aaba20e97300128d19d2ec4d96aa6d2950b,벨팅 비브라토,333,,54,99,327,0,0,108,0,184,0,0,0,0
+five-singers,sweep,breathy,f2_arpeggios_breathy_a.wav,eae0e06975df74f518918c39f7d11cf1e8f0c96bb970520eebda3c82e80a3ecc,브레시 비브라토,345,,73,221,145,31,0,0,337,225,0,0,0,0
+five-singers,sweep,breathy,f2_arpeggios_breathy_u.wav,a6f2506cf185784148597561dd2f28cb67b7e06b63a19b80aceb3759bd391aa1,브레시 비브라토,309,,74,124,276,0,0,0,299,131,0,0,0,0
+five-singers,sweep,belt,f2_scales_belt_a.wav,ec599ea66c0f4b47b8c6440bd0aea63d4a949394dc75d82cbf23d4abfb395c97,벨팅 비브라토,427,,268,308,414,0,93,403,0,327,93,81,93,0
+five-singers,sweep,belt,f2_scales_belt_u.wav,bc435cb65dad83bff3bf15a1d985d5fbe58187bc6132843c4a61723b32c0c977,벨팅 비브라토,403,,36,36,401,0,0,120,0,243,0,0,0,0
+five-singers,sweep,breathy,f2_scales_breathy_a.wav,3beb497444f036d36b43ea9a6124e5367831eb5bf5bbc56a09fb43f7589ea260,브레시 비브라토,425,,117,258,350,0,0,0,387,294,0,0,0,0
+five-singers,sweep,breathy,f2_scales_breathy_u.wav,97206d73f4fceb623e30e5a2f204a951e2223b1dd12f35940ae2a86aba7e83b8,브레시 비브라토,416,,213,242,394,0,0,0,297,340,0,0,0,0
+five-singers,sweep,belt,f4_arpeggios_belt_a.wav,a4e24af8d0967cca1ed81f94b221b1ece6f85731d0dca3922c4cb798f57f1ac1,벨팅 비브라토,305,,114,210,268,0,64,304,0,210,64,52,64,0
+five-singers,sweep,belt,f4_arpeggios_belt_u.wav,779abba953c4e1c0fba7c9972c6411a4c5890f803b0d68ea7d2e35e12539f3b9,벨팅 비브라토,287,,42,82,283,0,0,144,0,186,0,0,0,0
+five-singers,sweep,breathy,f4_arpeggios_breathy_a.wav,0f7240d8d11f32a142378a5742b4bdf05acdfda70462402d3f4c840eb340fb6e,브레시 비브라토,183,,12,62,67,0,0,0,168,62,0,0,0,0
+five-singers,sweep,breathy,f4_arpeggios_breathy_u.wav,d96ee9a8cdce29554b236b12bb54b08518754d0154b6b38a8316ffec19fe092b,브레시 비브라토,198,,0,0,35,0,0,0,41,0,0,0,0,0
+five-singers,sweep,belt,f4_scales_belt_a.wav,1211da31d2466a9d99918519da96f21bddeb53e5b34785f2e9da56930cdf9263,벨팅 비브라토,372,,142,244,361,0,103,358,0,256,103,76,103,0
+five-singers,sweep,belt,f4_scales_belt_u.wav,c81f26c6eaa7594f9652faee183c66f7e589c2a1c46cc7800a4acf639ae92823,벨팅 비브라토,386,,96,161,382,0,15,180,0,341,15,15,0,0
+five-singers,sweep,breathy,f4_scales_breathy_a.wav,46ea4ca7faad72f12b02ea8a8ff92384d3be8b8bde4f9d830aae4ccf980e4e3f,브레시 비브라토,508,,254,317,439,0,0,0,499,317,0,0,0,0
+five-singers,sweep,breathy,f4_scales_breathy_u.wav,e6e3a3866eeca66aa65016db800296e0e93864cc986f4d7bc34dd73e2c314ead,브레시 비브라토,411,,77,121,220,0,0,0,220,121,0,0,0,0
+five-singers,sweep,belt,m10_arpeggios_belt_a.wav,2e9290afca0a9a0fde6970d5cb91f11c6dc24272c4db0d07cbe0b94080be1380,벨팅 비브라토,334,,54,108,53,161,81,228,0,149,81,34,80,0
+five-singers,sweep,belt,m10_arpeggios_belt_u.wav,370d8c2be94d1671149c09ab9e90daaad3142965f1bf30fbd9f22a451f436239,벨팅 비브라토,343,,0,11,39,214,90,16,0,308,7,5,0,0
+five-singers,sweep,breathy,m10_arpeggios_breathy_a.wav,a3a31c4d390f9fbc4b7e7fa6e7448c34cd894ecf5aa9f6d552ea31725aa640c2,브레시 비브라토,284,,38,198,260,0,0,0,253,222,0,0,0,0
+five-singers,sweep,breathy,m10_arpeggios_breathy_u.wav,f62b9bc4760c1e0b17274e37305e583671ba7ef4a9c91ee8d303ecd56a0a98d9,브레시 비브라토,284,,4,122,276,0,0,0,192,193,0,0,0,0
+five-singers,sweep,belt,m10_scales_belt_a.wav,2b93637b51c7a551739775352c597dead8b2a29af3f356c429de50d9db0d1c43,벨팅 비브라토,284,,62,153,123,45,44,160,0,218,36,31,14,0
+five-singers,sweep,belt,m10_scales_belt_u.wav,206d72c34f8e27ae9f86ee81e61f10984a90267d33329b21f3be0e12aa8de8cd,벨팅 비브라토,330,,0,18,74,171,55,18,0,301,10,10,0,0
+five-singers,sweep,breathy,m10_scales_breathy_a.wav,38376f9f7a47da534931264e6693e8010d78cc0a69671cf6c953276f989a912c,브레시 비브라토,302,,0,115,275,0,0,0,127,284,0,0,0,0
+five-singers,sweep,breathy,m10_scales_breathy_u.wav,70a704d5bdaec5d1704755d534738872b4bbddab93077db2f799a13f64197ee1,브레시 비브라토,310,,50,195,308,0,0,0,204,278,0,0,0,0
+five-singers,sweep,belt,m11_arpeggios_belt_a.wav,a45545b94ff3a735a1835f0c0fe96c2df0d803cb4b0db36eacf1647b5cab6605,벨팅 비브라토,407,,247,359,246,0,176,400,0,359,176,162,176,0
+five-singers,sweep,belt,m11_arpeggios_belt_u.wav,ffaf3191f9ec52cebda2adb6485f9299e3688a591ebf8036d66af7a3f93378f4,벨팅 비브라토,402,,45,230,305,9,177,336,0,289,157,83,59,0
+five-singers,sweep,breathy,m11_arpeggios_breathy_a.wav,a8e2dba86d99a82a3a22a074b288e9a18d721b5d25c823fdf08f75a2723a803d,브레시 비브라토,427,,39,160,417,0,0,0,210,368,0,0,0,0
+five-singers,sweep,breathy,m11_arpeggios_breathy_u.wav,e8ededf63b1a76f33226fed9ce3a75f1339cb5bd7a00e58ec3d79817cf9a78ed,브레시 비브라토,361,,155,292,343,0,0,0,322,316,0,0,0,0
+five-singers,sweep,belt,m11_scales_belt_a.wav,991d929f620b33271d57b6ccb7fa5481cf65fcfd189f67537ad9ab35e0290ef2,벨팅 비브라토,289,,147,230,186,0,36,264,0,246,36,35,33,0
+five-singers,sweep,belt,m11_scales_belt_u.wav,ebc02574a72252460d0c9f6018701b46b9d11a6a4dbb11b2dd3f5a8a32d8fc21,벨팅 비브라토,300,,63,189,204,22,99,205,0,270,80,69,38,0
+five-singers,sweep,breathy,m11_scales_breathy_a.wav,af5e2c79b235b5e457e5ad59fef1eb242862d299381ea9a973fde46f8ecc9230,브레시 비브라토,307,,20,135,303,0,0,0,171,262,0,0,0,0
+five-singers,sweep,breathy,m11_scales_breathy_u.wav,d23129d7560c08249657b3948f6c85d79a5f0963bafad05bacdeee6800eb277e,브레시 비브라토,316,,50,85,313,0,0,0,128,256,0,0,0,0
+five-singers,sweep,belt,m3_arpeggios_belt_a.wav,658daebc22f2167a6662005a6684016d97b27c7d1025847158bd1d3fd4b16e12,벨팅 비브라토,549,,438,509,418,0,46,528,0,524,46,46,46,0
+five-singers,sweep,belt,m3_arpeggios_belt_u.wav,362501af0316a14085ea04260ff743d0bfea19d89c939b1a4045bd02ee909949,벨팅 비브라토,528,,120,227,521,0,0,252,0,466,0,0,0,0
+five-singers,sweep,breathy,m3_arpeggios_breathy_a.wav,ca209cdaf198c7d85b5ed475cba5db64ccabb4a043f44632aa54f2ac8e77b95f,브레시 비브라토,471,,195,306,465,0,0,0,377,365,0,0,0,0
+five-singers,sweep,breathy,m3_arpeggios_breathy_u.wav,98423b68b15964dd41dec48d1a101e1253aa1fad6376dbbd8abdfdfccd54e9c3,브레시 비브라토,526,,141,269,466,0,0,0,328,428,0,0,0,0
+five-singers,sweep,belt,m3_scales_belt_a.wav,add878ed1740799a1dff946327eb47c2d289595af02a564bd5107dea76be490b,벨팅 비브라토,437,,189,329,385,0,28,408,0,345,28,25,28,0
+five-singers,sweep,belt,m3_scales_belt_u.wav,25c591e2af761993ed3010b07121cd1e3e9e0bc4d0e8ef3937d445e13413788e,벨팅 비브라토,387,,93,295,367,0,0,300,0,363,0,0,0,0
+five-singers,sweep,breathy,m3_scales_breathy_a.wav,26cd6927b48961bb89393eeba4955b2de333b03e275e725d41d50714e7207789,브레시 비브라토,316,,39,201,311,0,0,12,243,273,0,0,0,0
+five-singers,sweep,breathy,m3_scales_breathy_u.wav,fb569c8b4c8f249c0860195054167544d6af608f1ce53b4bf9f14e7dd0651da0,브레시 비브라토,360,,0,91,331,0,0,0,108,260,0,0,0,0
+development,original,belt,f7_arpeggios_belt_a.wav,5900abc2c79bbc4b352722ce04c34aac5be7668f7fb4aad1d48c7cb4fa388126,벨팅,386,,372,380,368,0,47,380,0,77,47,13,47,0
+development,original,belt,f7_arpeggios_belt_i.wav,3a55e660a27654fefb59d48c6c0006066586935d72293ba3c51270dfa945119e,벨팅,386,,264,302,373,0,203,302,0,0,203,0,203,0
+development,original,belt,f7_arpeggios_belt_o.wav,3d2953f741c1245a068a86e04adf13f29a3c3385796bf0a33b0456821a978957,벨팅,407,,180,276,390,0,11,276,0,8,11,0,11,0
+development,original,belt,f7_arpeggios_belt_u.wav,4499a317183014bfed18e00696ffcefa6cc6e8cc491f587ab3ab7dddb82d6d25,벨팅,404,,168,216,401,0,0,216,0,0,0,0,0,0
+development,original,breathy,f7_arpeggios_breathy_a.wav,76f99791ffc1077b179d4db5435b4a3b159551e34673767d0ef2c73203ab26d2,브레시,409,,168,252,390,0,0,0,252,0,0,0,0,0
+development,original,breathy,f7_arpeggios_breathy_i.wav,2edb1452c4d9fc44783fc47ebd44c9aa11e43184d1f924ccb28f9f480258d8c6,브레시,407,,128,227,402,0,0,0,227,15,0,0,0,0
+development,original,breathy,f7_arpeggios_breathy_o.wav,6e6d0217e45cdcfe4e5d7fe450ecbcbd2e1be8c28643b83638a35b4a18baa17e,브레시,397,,119,0,393,0,0,0,0,0,0,0,0,0
+development,original,breathy,f7_arpeggios_breathy_u.wav,6d821d6b39a98adf568483f4fee41188bee44bb39393fa55592f6daa31fa4c0b,브레시,398,,266,243,394,0,0,0,243,0,0,0,0,0
+development,original,straight,f7_arpeggios_straight_a.wav,7bb27c61fad204101470d676590bf71491bd29a605d2f5f9a99a0ca5a1f40302,비브라토,463,,40,40,448,0,0,0,112,40,0,0,0,0
+development,original,straight,f7_arpeggios_straight_i.wav,4f31c3995b60f624433c48a977029621c549a10f46d01c265eba86c3d9983a86,비브라토,473,,0,0,469,0,0,0,31,0,0,0,0,0
+development,original,straight,f7_arpeggios_straight_o.wav,30f6f5256c01383b5b0e426c0f22b0534f8c966981a6cb1088c5f8cb2915e6c2,비브라토,467,,0,0,463,0,0,0,0,0,0,0,0,0
+development,original,straight,f7_arpeggios_straight_u.wav,0b0cdfd743aa225b66d09fd0f3669a0a3ee4bbdea108c69c80de46c06847714c,비브라토,461,,0,0,457,0,0,0,8,0,0,0,0,0
+development,original,vibrato,f7_arpeggios_vibrato_a.wav,3d10aa71b89c7764312f18904c20582a0bfb235ae7c0e3f1875499d52be3ddb2,비브라토,393,,268,357,368,0,0,12,29,357,0,0,0,0
+development,original,vibrato,f7_arpeggios_vibrato_i.wav,a153f21bb9e4cc2b8952e22f072e4e70cc72ded3090511cac051e63cc90a8043,비브라토,416,,328,395,411,0,1,12,0,395,1,1,0,0
+development,original,vibrato,f7_arpeggios_vibrato_o.wav,89c78f68d77e1e36f653a9a478abceb5175255797c1f0726d73b1f217961a1e7,비브라토,423,,288,399,415,0,3,0,0,399,0,0,0,0
+development,original,vibrato,f7_arpeggios_vibrato_u.wav,3343412a3b862e94db7b576535814c6f37124162a618745845ae273115400e79,비브라토,408,,282,396,404,0,0,36,0,396,0,0,0,0
+development,original,straight,f7_long_straight_a.wav,021213b137928620abd7bfe7f888421976ee0a411036768d334723ec955262df,비브라토,357,,59,72,347,0,0,0,0,72,0,0,0,0
+development,original,straight,f7_long_straight_e.wav,3c7a3edab1de9a8bf3146688e6a24d3f69ae773da4f940c21cc2001269e3edf8,비브라토,321,,0,0,312,0,0,0,24,0,0,0,0,0
+development,original,straight,f7_long_straight_i.wav,dbe72799396a7cf23c3b6d46a6ee83499caa6eba0c9c92240d02cde93bf2a035,비브라토,317,,0,0,310,0,0,0,0,0,0,0,0,0
+development,original,straight,f7_long_straight_o.wav,e214abe18b6f7c2d20da240693a2ad390403498a7f67ca007fc6b19e23a145e4,비브라토,307,,0,0,301,0,0,0,0,0,0,0,0,0
+development,original,straight,f7_long_straight_u.wav,80d997723b5dcdcb712df82b2fae663d4dfdba115c2b5bbcd014b5b8d8af152e,비브라토,276,,0,0,270,0,0,0,0,0,0,0,0,0
+development,original,belt,f7_scales_belt_a.wav,38635ff795c9a2df42f94a3e7368ae8cb22c8db28d8c028d7b741e013ad2cbe9,벨팅,541,,408,487,530,0,12,487,0,34,12,5,12,0
+development,original,belt,f7_scales_belt_e.wav,d5faef329bdda638548645dec444fb1d055f35f45f7adbbca393629aaba45472,벨팅,551,,372,456,544,5,298,456,0,9,287,0,249,0
+development,original,belt,f7_scales_belt_i.wav,856f3bc8193363842e627d2953f666bce8904f29a3615f34aaf4ca411e12c6ea,벨팅,519,,312,372,514,0,245,372,0,3,217,0,215,0
+development,original,belt,f7_scales_belt_o.wav,6a8a164b5945df53ada8856104424f932e278af9537543e8972a22dcff4dcf23,벨팅,515,,180,324,510,0,0,324,0,53,0,0,0,0
+development,original,belt,f7_scales_belt_u.wav,26f7baace4aa21371f3f65e846941d0d27ae4b8efd778b1489116f76871f0f70,벨팅,507,,132,192,504,0,0,192,0,0,0,0,0,0
+development,original,breathy,f7_scales_breathy_a.wav,5d1c1a458b055c6c4a7d1b18441cf7904b9535516e043120b56dd360daf9ed55,브레시,695,,287,321,685,4,0,0,321,0,0,0,0,0
+development,original,breathy,f7_scales_breathy_e.wav,cd07565cfb758a22544452569689f5a509552d52f14e84755c22c0d566624eb5,브레시,627,,142,154,622,0,4,0,154,0,0,0,0,0
+development,original,breathy,f7_scales_breathy_i.wav,529eb2d01cfe33bffea12d4ad545a2e57c4c75a290e35dab7dc310fab6bd03a9,브레시,614,,115,177,602,0,0,0,177,1,0,0,0,0
+development,original,breathy,f7_scales_breathy_o.wav,30f90a5a3808f7e39824b33520baf860537083917d79f62d78bc84a84dd20c71,브레시,626,,192,48,618,0,0,0,48,0,0,0,0,0
+development,original,breathy,f7_scales_breathy_u.wav,fbb04b24c81120193dd27e7ab5eb8ca26fffcf3e96fb5f2089a1b21b32603b1b,브레시,617,,228,55,597,0,0,0,55,3,0,0,0,0
+development,original,straight,f7_scales_straight_a.wav,d57e4019d4b998fa49b9ca04bb94de5845da323e8b5ee1ce656ae2ab5fdfb17e,비브라토,702,,0,0,696,0,0,24,34,0,0,0,0,0
+development,original,straight,f7_scales_straight_e.wav,73431b8afe49ecd36f1d50e049b383f8ab0bedc5a2175679fd43f4ea05807393,비브라토,712,,1,1,706,0,23,0,45,1,0,0,0,0
+development,original,straight,f7_scales_straight_i.wav,a5365e9b4f149474e3dfe42481752abdd487e147d759e06f4e15fa4d9740b123,비브라토,678,,0,0,670,0,0,0,24,0,0,0,0,0
+development,original,straight,f7_scales_straight_o.wav,eb7dfa50d79fd5d2145f0c55294ba4f432b8b222e2b3c6cce8903684b33ce60d,비브라토,687,,0,0,675,0,0,0,0,0,0,0,0,0
+development,original,straight,f7_scales_straight_u.wav,a81643157e9e5dd1353eb8cc5b78504fa42e132fcd47f9fa35bb7a041fa1c799,비브라토,671,,0,0,664,0,0,0,0,0,0,0,0,0
+development,original,vibrato,f7_scales_vibrato_a.wav,5cd6966cd3ff993e64704113b0bdaa11534e3630392cb23c09521cd1d2827e0b,비브라토,728,,637,706,706,6,0,48,12,706,0,0,0,0
+development,original,vibrato,f7_scales_vibrato_e.wav,c2da46dbbded1278ebc30207f591f39353b53cd88b937935de053a6ebe1b6522,비브라토,696,,630,686,686,0,172,84,0,686,62,62,58,0
+development,original,vibrato,f7_scales_vibrato_i.wav,e52258617dd736b7f19d6e69569e4cae1eda85364ec5d4aefb183bfdf6249aa1,비브라토,710,,574,680,704,0,35,0,0,680,0,0,0,0
+development,original,vibrato,f7_scales_vibrato_o.wav,a5f28933fad6822de80cd0b57c1e7f196476cda6acd15a7689d041443c620ac7,비브라토,748,,598,734,741,0,0,12,0,734,0,0,0,0
+development,original,vibrato,f7_scales_vibrato_u.wav,e874be26850ed430d653c8343c34c11602009d045e13f7ad5633ddef900c52ce,비브라토,727,,553,676,720,0,0,0,0,676,0,0,0,0
+development,original,belt,f8_arpeggios_belt_a.wav,acfec56168617529b4c26a9883fb60a4186fb488ba61da0d96e4dfd4bc12c2aa,벨팅,498,,420,487,478,0,434,487,0,0,434,0,390,0
+development,original,belt,f8_arpeggios_belt_e.wav,c7ecdcce8f58f9b87e6b086e31bb33e90172136b338148e4246fbb660d81f55a,벨팅,479,,468,477,450,0,429,477,0,0,429,0,427,0
+development,original,belt,f8_arpeggios_belt_i.wav,b451a7efdb510af78e87ee989705be914c7b817cc47cdc678bc987754905b557,벨팅,501,,372,471,476,0,475,471,0,36,458,31,360,0
+development,original,belt,f8_arpeggios_belt_u.wav,55d76a37cb2d7782d7e804af610ef52dcb5354e2f6e21ce709a03eda65277d3e,벨팅,504,,48,132,492,0,264,132,0,0,117,0,48,0
+development,original,breathy,f8_arpeggios_breathy_a.wav,00c189e856264f057c418ac17445f7dfcc173fc9af48188321e450f46695ae46,브레시,549,,524,548,482,0,0,0,548,0,0,0,0,0
+development,original,breathy,f8_arpeggios_breathy_e.wav,501110860d4e70e45c9528896d6b9f5f2ba88d427550000bddc244f6603095ab,브레시,522,,390,522,434,0,0,0,522,0,0,0,0,0
+development,original,breathy,f8_arpeggios_breathy_i.wav,77d7abbd41b4c1ee9a8df753f2dfa012f44a5ba1382c4a4bcd8e921444496c04,브레시,541,,426,534,424,0,0,0,534,0,0,0,0,0
+development,original,breathy,f8_arpeggios_breathy_u.wav,aad386c4aff118437367bcd839dae69f013955f33de3746688061b7bc2312f50,브레시,516,,482,506,495,0,0,0,506,0,0,0,0,0
+development,original,straight,f8_arpeggios_straight_a.wav,9cae980ea1ef9696268af1be84fbef633af282460fb0e25b9f28882d3ce6567a,비브라토,474,,0,0,465,0,0,0,221,0,0,0,0,0
+development,original,straight,f8_arpeggios_straight_e.wav,1362e93daaae06fc86a627029615bae003c0a54e19e2feb839e25bd24605292e,비브라토,458,,0,0,439,0,0,0,243,0,0,0,0,0
+development,original,straight,f8_arpeggios_straight_i.wav,e29d739da1cf0800c8c20c4d9db39bd5ca69ad0e37caba54b2fd445bf66d8179,비브라토,465,,0,0,464,0,0,0,12,0,0,0,0,0
+development,original,straight,f8_arpeggios_straight_u.wav,596844a67c76d6df29d276dbf114cd4b922b06d88546af9451bea84496813a4e,비브라토,493,,0,0,489,0,0,0,24,0,0,0,0,0
+development,original,vibrato,f8_arpeggios_vibrato_a.wav,44fb7744ccc271dd7a6251d6314fdd7b68d07bab95b7ac9e458556c9f3676a2f,비브라토,503,,332,456,444,0,179,72,0,456,53,53,0,0
+development,original,vibrato,f8_arpeggios_vibrato_e.wav,a511d382ebd427421fb0cab01b56b073f5e027da63f526681c3283a23e4c9cd7,비브라토,510,,339,464,479,0,175,24,0,464,21,13,12,0
+development,original,vibrato,f8_arpeggios_vibrato_i.wav,76143349e06ba8f76253ef0a3de75ebe2824e620e66f372c11eec447fba73a99,비브라토,507,,343,484,488,0,146,12,0,484,8,8,0,0
+development,original,vibrato,f8_arpeggios_vibrato_u.wav,1de2d0ccec9b6f0c5ee1653eb4a307b35fd572674700582bde4d153be78d0889,비브라토,519,,352,465,505,0,2,0,0,465,0,0,0,0
+development,original,straight,f8_long_straight_a.wav,4878a0446f28957dc908a096af6ffe44d6d7a5ab6680282992396f1afe9093d8,비브라토,786,,0,0,778,0,0,0,174,0,0,0,0,0
+development,original,straight,f8_long_straight_e.wav,056d735642effab7831b1968cb888dd76787af2b2c77144a37b8d6444461c294,비브라토,684,,0,0,672,0,0,0,0,0,0,0,0,0
+development,original,straight,f8_long_straight_i.wav,dcd0e354f2979a3230c8730c5e13226ef4abc1913f988fb9ecd838f2fa951b88,비브라토,702,,0,0,689,0,0,94,0,0,0,0,0,0
+development,original,straight,f8_long_straight_o.wav,b6d43196be34dcd31116c16f7a48e97808b37962c970d47d8099c2268331b0d7,비브라토,675,,0,0,671,0,0,0,60,0,0,0,0,0
+development,original,straight,f8_long_straight_u.wav,5d33137547b96a05e1a94755627782a087a1d48666f85db498c0040569b1ed58,비브라토,719,,0,0,713,0,0,0,177,0,0,0,0,0
+development,original,belt,f8_scales_belt_a.wav,a08d44b8067ace3c3a25cbe7d216fd16e842b9568a3698258bb0b44978649999,벨팅,600,,585,597,591,0,432,597,0,30,432,30,424,0
+development,original,belt,f8_scales_belt_e.wav,383946039f51c6bbf3a1cd211b903da7a48f471710d07db06d03bf1525b3fe45,벨팅,599,,574,598,593,0,456,598,0,4,456,3,456,0
+development,original,belt,f8_scales_belt_i.wav,61ac4bdd177438e174b9d816848b023536ac5ea4ef7ff68032f9a3cd6a208010,벨팅,599,,484,550,572,0,584,550,0,34,536,32,472,0
+development,original,belt,f8_scales_belt_o.wav,00bea350ef85e89a1084a5d38709bac746c4115e9b4a3c087ed83fa1336f119a,벨팅,588,,468,540,582,0,388,540,0,0,378,0,342,0
+development,original,belt,f8_scales_belt_u.wav,53dba36d85a3201ee6d81f6786610afa0e4725164fc9dcb8dcca95c76b8f83c5,벨팅,586,,204,492,581,0,181,492,0,0,178,0,96,0
+development,original,breathy,f8_scales_breathy_a.wav,818e55fecf5989e38cc74925c06af05f438a458038a2dab9ae815ff5ba1d011f,브레시,571,,559,571,451,7,0,0,571,3,0,0,0,0
+development,original,breathy,f8_scales_breathy_e.wav,0fc92b1ba9fe1bf1d5669d5e6ff799006807c015bb49f9a378d0229b5ffa848f,브레시,554,,477,549,275,68,0,0,549,0,0,0,0,0
+development,original,breathy,f8_scales_breathy_i.wav,3134723c742de050378dfefe00ee6886dd69afc743e09c51cc2a1aa33fdb11d1,브레시,594,,565,553,417,0,0,0,553,0,0,0,0,0
+development,original,breathy,f8_scales_breathy_o.wav,b0c3a344637607e766cec951f437c15fb9bef980677ab1d433bc3b3037fcc813,브레시,560,,546,558,319,4,0,0,558,0,0,0,0,0
+development,original,breathy,f8_scales_breathy_u.wav,e57d1c0db2ae7a1251c8530da91631c8cd8a428718de6a8a59ce2d3e68ec6f24,브레시,582,,539,551,490,0,0,0,551,0,0,0,0,0
+development,original,straight,f8_scales_straight_a.wav,c6893dbc9650557991de925d574925eda2eb997a789065ceef12d103eaab2e67,비브라토,528,,0,0,526,0,94,324,0,0,92,0,50,0
+development,original,straight,f8_scales_straight_e.wav,0d9ed76e0393bea6078f8cbe91d96a20d9ba46c59cbc01490528b667af790867,비브라토,527,,9,34,523,0,57,384,0,34,54,0,39,0
+development,original,straight,f8_scales_straight_i.wav,9ff075787cf9344ec22247fb085563c4550d0e67d9149f8611e5d28f3b81b2b9,비브라토,545,,9,9,542,0,80,60,0,9,32,9,32,0
+development,original,straight,f8_scales_straight_o.wav,5b5fb721cca5f94b2ebf350321c07667bf0ee9f1bea004bd8054e2f7984751be,비브라토,553,,0,0,550,0,21,36,12,0,0,0,0,0
+development,original,straight,f8_scales_straight_u.wav,edb9beaf9024ba3d680dce3b40fbfdc24b64246d2cdf863dc6e86221fd825f07,비브라토,554,,0,0,554,0,14,0,84,0,0,0,0,0
+development,original,vibrato,f8_scales_vibrato_a.wav,d8e51ceedc28220e307700353f0f48d2916fdd276253c28401e13f8e4da80dee,비브라토,636,,492,558,607,0,186,24,0,558,10,10,0,0
+development,original,vibrato,f8_scales_vibrato_e.wav,b0b11473a0b0e326b62e8f3ffc0fc78d39bb15d4756b4efd080bfc4d2ae4853d,비브라토,614,,382,457,595,0,148,24,0,457,24,12,0,0
+development,original,vibrato,f8_scales_vibrato_i.wav,3c1f2a96c3c9dec25a4d093f3978de59da154aadaeedc795e2b9d6a33209b511,비브라토,610,,487,574,601,0,221,84,0,574,51,42,24,0
+development,original,vibrato,f8_scales_vibrato_o.wav,bef2e3145eaa0db0ce764914180d15765a70e30e307d1809bbfa4b80981baf0a,비브라토,620,,517,598,606,0,70,0,0,598,0,0,0,0
+development,original,vibrato,f8_scales_vibrato_u.wav,6685b0d3955675d5a69568ca86c350182795cae9ee6d5ee8bb0eb6598948f2c1,비브라토,625,,475,513,623,0,0,0,0,513,0,0,0,0
+development,original,belt,m2_arpeggios_belt_a.wav,382e72b57f6ebc1793501c21d190d1f31f5cae4a1f4bf8655937df22a3a8b84d,벨팅,311,,260,260,237,0,159,260,0,179,157,122,157,0
+development,original,belt,m2_arpeggios_belt_e.wav,590e8d315a70c7215f6f3cc10ce289729e70da6fdc5ef83dbf8185df0893ce7a,벨팅,295,,264,276,226,0,232,276,0,128,230,93,218,0
+development,original,belt,m2_arpeggios_belt_i.wav,aa320baf52e282ef1de69b31d4c5bf529731d5e94325421ffd6fc02a26da6f65,벨팅,323,,216,240,259,0,271,240,0,98,213,29,193,0
+development,original,belt,m2_arpeggios_belt_o.wav,619fcca899c58ef30c9be653510a9c6335387a61de97f91e47b85579d8b7727c,벨팅,322,,48,84,282,0,157,84,0,68,41,16,31,0
+development,original,belt,m2_arpeggios_belt_u.wav,9b80f6e719ed4c6ae31c6e81f341c664c087c006d4216159b50b5dc2b1552476,벨팅,322,,36,36,300,0,15,36,0,55,0,0,0,0
+development,original,breathy,m2_arpeggios_breathy_a.wav,d500f6f5da69c7451ddc6c16659dcf8d5ac8505ab0f2c6494d91c6c4b8a7ee7a,브레시,487,,111,384,481,0,0,0,384,9,0,0,0,0
+development,original,breathy,m2_arpeggios_breathy_e.wav,66d96ed410af68011d0a914296e503f588cc1ccada8565b3b8efab27f22cd983,브레시,507,,181,409,504,0,0,0,409,30,0,0,0,0
+development,original,breathy,m2_arpeggios_breathy_o.wav,aa1bd60f44f9efcea780191c17bca3fd28c4f4213b63c787be5c71ac69a41f6f,브레시,489,,161,269,471,0,0,0,269,25,0,0,0,0
+development,original,breathy,m2_arpeggios_breathy_u.wav,be5d0d63d7b0d019e3920e8a293e2dcb5ce5fb02f6a487b5829108334275bfe9,브레시,509,,355,403,431,0,0,0,403,30,0,0,0,0
+development,original,straight,m2_arpeggios_straight_a.wav,6341651a562a04e0b301e4ecdede1081927aaa35472af7780dae3eea7ea63425,비브라토,551,,57,89,545,0,0,0,0,89,0,0,0,0
+development,original,straight,m2_arpeggios_straight_e.wav,b4415f2e880236559831386b9684646dec2e81f6f5a8d5738ba72bfce8109855,비브라토,562,,56,69,535,0,40,0,0,69,0,0,0,0
+development,original,straight,m2_arpeggios_straight_o.wav,c439598b9cd0ece7b1ccb12caa19f7869d33c5aaf4d3b9d11f30712a1e7bc320,비브라토,576,,0,0,575,0,0,0,12,0,0,0,0,0
+development,original,straight,m2_arpeggios_straight_u.wav,00f38eed652a5330ed209b26da32b960759321e16ab26bbc1f960a011e8c88c5,비브라토,584,,24,24,583,0,0,0,349,24,0,0,0,0
+development,original,vibrato,m2_arpeggios_vibrato_a.wav,0f90bb9522951a21bbf62ab42c0a84b793e74edd8fd8b2789f9e8afff1a97009,비브라토,525,,353,470,375,0,206,12,0,470,8,6,0,0
+development,original,vibrato,m2_arpeggios_vibrato_e.wav,18497dedbca34781af2c63bb9a34fdf5250c0de01bbb719ab45d0e513f2b4628,비브라토,508,,293,404,283,26,111,65,0,404,29,29,14,0
+development,original,vibrato,m2_arpeggios_vibrato_i.wav,17f3973f38f1509bc105d1dfa90fdbaff0eeb961a7e4d47d6c15e06dd9df7b3d,비브라토,531,,298,441,340,0,256,48,0,441,42,34,10,0
+development,original,vibrato,m2_arpeggios_vibrato_o.wav,4191cffb3656afc125204120510fe1cc828b35d2574f119ca9c445c44696c184,비브라토,522,,342,461,485,0,28,0,0,461,0,0,0,0
+development,original,vibrato,m2_arpeggios_vibrato_u.wav,33d1b39ef209075b443e6f390d707bf54f4e03570e76378b61a83c1b53ac0624,비브라토,543,,326,481,434,1,83,72,0,481,0,0,0,0
+development,original,straight,m2_long_straight_a.wav,d82342655730126bfe78d0f351714a0bab8438bb23a4a4dccd6426633eb3610e,비브라토,410,,119,138,396,0,0,0,0,138,0,0,0,0
+development,original,straight,m2_long_straight_e.wav,f872c5d81fb22f5644b7eed67eb060c15ec17671fd3e43c4c3cb25e925913db0,비브라토,448,,101,142,416,0,145,84,0,142,84,9,36,0
+development,original,straight,m2_long_straight_o.wav,a992349c744f67efd6f15ab1167a38df65fc4d6dc7ff38b3104014385b031118,비브라토,371,,29,29,363,0,0,0,0,29,0,0,0,0
+development,original,straight,m2_long_straight_u.wav,1da7e550015119636d15c09585fb59aae00471145e161e1c0da4b6273c22c3a7,비브라토,397,,11,11,392,0,0,0,5,11,0,0,0,0
+development,original,belt,m2_scales_belt_a.wav,bd4d3fd02c7b0e4e584feacf356d2cd2ea730fce91b35c5d2a419410ba4bf083,벨팅,509,,252,312,467,0,228,312,0,210,142,31,110,0
+development,original,belt,m2_scales_belt_e.wav,f2f3c72316a81562516ac7ceb6bc08390b9327b5c9e6acdb0638040bcc0b53fb,벨팅,524,,432,432,453,0,433,432,0,135,388,108,388,0
+development,original,belt,m2_scales_belt_i.wav,cb7738c23000f1ba20683a0a4de8c8e628d9262e91947a7a1a4c3685e393c7f3,벨팅,544,,264,420,474,0,482,420,0,24,399,20,250,0
+development,original,belt,m2_scales_belt_o.wav,fe107922bc667835face57ac5453806c1c6fd696d7466fb2788c86c8a9eb9892,벨팅,519,,36,84,491,4,244,84,0,110,33,0,24,0
+development,original,belt,m2_scales_belt_u.wav,42de9809f3780ad8ffe0becfed89c6d9f2db36f5acaa6b832c87321001971331,벨팅,518,,60,60,514,0,171,60,0,43,38,0,38,0
+development,original,breathy,m2_scales_breathy_a.wav,4c00aff5e82cd77ac93c460352c358b448e8ce312fcf9428195e4432d1eb0c81,브레시,677,,106,142,673,0,0,0,142,52,0,0,0,0
+development,original,breathy,m2_scales_breathy_e.wav,d13e9b828b403cd6bf6594f8a15a7eb763c1a0ae2c8b7200bca29623ccd8f0be,브레시,703,,24,252,701,0,0,0,252,3,0,0,0,0
+development,original,breathy,m2_scales_breathy_i.wav,439b630665196e60c30d96f83b5a21f17f900a1157e55aa1cac6a3a9f2758400,브레시,712,,0,218,670,0,0,0,218,85,0,0,0,0
+development,original,breathy,m2_scales_breathy_o.wav,afd1b339e2b5867ecc85c6abc7740aa3dce93cdcfd098070391763e4ed0e7cd2,브레시,669,,0,276,667,0,0,0,276,0,0,0,0,0
+development,original,breathy,m2_scales_breathy_u.wav,4d2ed4587bbbefb000bf9fdb36b93e3ea4422608624e19cb149d3052fb5f26f9,브레시,677,,348,408,669,0,0,0,408,0,0,0,0,0
+development,original,straight,m2_scales_straight_a.wav,c18627d88576898b6b3a4f54a57b87a51a466e0382fc3e58ba4ccc69f16aaf7e,비브라토,607,,44,44,599,0,0,24,0,44,0,0,0,0
+development,original,straight,m2_scales_straight_e.wav,6590892ae775a5068ac79939b0d6be7351e9e27290781bc6d016fa14615f2b1a,비브라토,626,,47,82,576,3,37,0,0,82,0,0,0,0
+development,original,straight,m2_scales_straight_o.wav,54aad5591ccd5426552e21628af4d6d8faed4f3d1dcfdff30e7cf63bde2e74d4,비브라토,609,,0,0,606,0,0,0,48,0,0,0,0,0
+development,original,straight,m2_scales_straight_u.wav,381d8bf5c0d2380e08a988b3bb371518bc314f9a5eea260d67cd13b2884a3f5a,비브라토,633,,3,3,630,0,0,0,289,3,0,0,0,0
+development,original,vibrato,m2_scales_vibrato_a.wav,91c5b7e45706d4d39e0a65414c20d5d3ea114ac05bc4559d18107c9568ce28b5,비브라토,635,,425,512,452,0,111,24,0,512,16,7,0,0
+development,original,vibrato,m2_scales_vibrato_e.wav,beaece9020eb954e34de67bcd38e4ceb2c40266b1406d3569a527c7bfd8ea3d9,비브라토,625,,552,619,441,6,145,24,0,619,21,21,21,0
+development,original,vibrato,m2_scales_vibrato_o.wav,80335df72aa3ef32361fce2f9d63df40426c6db7a50a477f368821ce2ec91937,비브라토,620,,474,555,505,0,118,12,0,555,0,0,0,0
+development,original,vibrato,m2_scales_vibrato_u.wav,fb184cfb8577297f886b532364f0a5bf34ae9996d8dab9c9d49c7b1558eb2f69,비브라토,606,,445,538,547,3,209,0,0,538,0,0,0,0
+development,original,belt,m7_arpeggios_belt_a.wav,1e4176f97fc62d16eb16afcb6a94558e0d21d957ced5391af928c2d7d93ddf28,벨팅,426,,192,288,360,0,5,288,12,338,5,5,5,0
+development,original,belt,m7_arpeggios_belt_e.wav,615bb69659637385eb761c0cc0b1c9cf551f661f90aecc6ed6d0a439799db6ff,벨팅,420,,308,380,241,20,130,380,0,371,129,117,114,0
+development,original,belt,m7_arpeggios_belt_i.wav,2da64239dfbc3e6c03a9dc1372869f358471e6da84fb291fe65ac04f346e09bc,벨팅,438,,36,96,338,8,62,96,0,278,43,32,31,0
+development,original,belt,m7_arpeggios_belt_o.wav,122835c00e103190fd92b40beda6e9174ae8da3234e8a210ed0b15b4d77e73e1,벨팅,470,,0,168,436,0,0,168,0,399,0,0,0,0
+development,original,belt,m7_arpeggios_belt_u.wav,62e98b2ca9332b0048719aca7af3d9e5c133518fe77812d9d4aad28b70dae9a2,벨팅,494,,48,204,463,0,0,204,0,381,0,0,0,0
+development,original,breathy,m7_arpeggios_breathy_a.wav,ffb78cb3673522d6fecea9daf70565969380c3d7d3791b8bc9bdd21b845ab37c,브레시,348,,160,316,335,0,0,24,316,258,0,0,0,0
+development,original,breathy,m7_arpeggios_breathy_e.wav,4455b7051c8b020301fa0fbaf61682fac4c1233bc0de51ccb79268098834734a,브레시,414,,330,391,398,0,0,0,391,383,0,0,0,0
+development,original,breathy,m7_arpeggios_breathy_i.wav,2e2e0ed05e85f056794a822a47948bbee51bc625e3b81ab48b015808a99410c0,브레시,434,,136,371,424,0,0,0,371,252,0,0,0,0
+development,original,breathy,m7_arpeggios_breathy_o.wav,37a0ef3eddeb133451f94874acdd8a7fd149669a70c6762fddb0218a86adafac,브레시,466,,99,358,460,0,0,0,358,373,0,0,0,0
+development,original,breathy,m7_arpeggios_breathy_u.wav,e8bc206187a1a8df3ed6de00f9bd78714fb85d99801d53b9947a937abebc7182,브레시,465,,119,216,458,0,0,0,216,372,0,0,0,0
+development,original,straight,m7_arpeggios_straight_a.wav,5e3a53f17850ea234d9a62b77cf9e86751a61f1c3e7972d9cd870d89cf220583,비브라토,519,,99,149,509,0,0,48,48,149,0,0,0,0
+development,original,straight,m7_arpeggios_straight_e.wav,68e770bc5969bde78bb92205713672d2d8ecba7e2d2571650d5caddfb4618045,비브라토,494,,63,63,480,0,0,0,227,63,0,0,0,0
+development,original,straight,m7_arpeggios_straight_i.wav,2f85a95f32084b832e3caca0ed3feaae61aac4799be506904068ab7e0e2fd0fd,비브라토,522,,3,3,519,0,0,0,96,3,0,0,0,0
+development,original,straight,m7_arpeggios_straight_o.wav,cb926af7e5952b2dddd8a2768942065956324a6d129b3e3becc8c6f67d7135f0,비브라토,534,,0,0,523,0,0,0,67,0,0,0,0,0
+development,original,straight,m7_arpeggios_straight_u.wav,8040180167e6c39a2522cee42e10bbb64f9cf6e639f2c35f731aa63757b767e0,비브라토,531,,12,12,488,0,0,0,140,12,0,0,0,0
+development,original,vibrato,m7_arpeggios_vibrato_a.wav,8c0ff34715e1e580499dc1cb87d61fdc383a39d59334a97bea610c6bf8228cb6,비브라토,524,,396,489,401,10,8,48,12,489,0,0,0,0
+development,original,vibrato,m7_arpeggios_vibrato_e.wav,484585d4b812500cb13ad221b207289dc95cda5c250baf2f75b79c44f658300b,비브라토,547,,420,482,413,0,18,72,0,482,10,10,0,0
+development,original,vibrato,m7_arpeggios_vibrato_i.wav,20b5ee163eeb3e07598eafeddb717ad9e3f6411a083d9bab72c0fce78604edba,비브라토,547,,373,491,423,0,42,96,24,491,12,11,2,0
+development,original,vibrato,m7_arpeggios_vibrato_o.wav,bce2118b1c51e0fb1d15cb34c00a0b34c143865a327c4a311954c0531152f82e,비브라토,560,,407,524,527,0,0,0,0,524,0,0,0,0
+development,original,vibrato,m7_arpeggios_vibrato_u.wav,a84feca9f07670ae3b32dff8b598d813161601268be2e5a90d2acb5d780ed21f,비브라토,560,,520,548,381,12,0,0,24,548,0,0,0,0
+development,original,straight,m7_long_straight_a.wav,819b8636a513565497f83302a2acd089adad9a3475e485478084498cf49f81ab,비브라토,428,,0,0,425,0,0,144,0,0,0,0,0,0
+development,original,straight,m7_long_straight_e.wav,302158bcee0faa5e2e1fbf7fca7352fa814f030e7d32697b75aa570a336c547c,비브라토,581,,0,0,566,0,0,0,12,0,0,0,0,0
+development,original,straight,m7_long_straight_i.wav,4eac7119203b39754ac03d0990b986cf87e7f0b38a6e7a4867f558c2350ca48e,비브라토,633,,3,3,623,0,4,0,72,3,0,0,0,0
+development,original,straight,m7_long_straight_o.wav,7b36eaa42dadd0228b6df8f32ff03ef8fe6ccce8d30f7c04a344dd29ccb00a50,비브라토,582,,0,0,558,10,0,0,2,0,0,0,0,0
+development,original,straight,m7_long_straight_u.wav,f3bcc0d68880771b165e9c520b0d2163144e6f901dc730ebbc17301c9785192d,비브라토,577,,0,0,571,0,0,0,144,0,0,0,0,0
+development,original,belt,m7_scales_belt_a.wav,b5fca83ad6cc4f785bc66d3b13ac1d4e62269ae75601edc745b7d7481c7c4d7d,벨팅,432,,84,180,365,0,1,180,0,327,1,0,1,0
+development,original,belt,m7_scales_belt_e.wav,755ff5a8c4aea41c2217dea2b0bd9ed94b50b5c998de0f275e42b526063cea33,벨팅,474,,108,168,406,23,47,168,0,462,42,42,36,0
+development,original,belt,m7_scales_belt_o.wav,be41d9ed00f0e85b2c4fd04c4ed3ec3ffa525753bf97930d875d49600226aef6,벨팅,560,,0,108,499,3,0,108,0,488,0,0,0,0
+development,original,belt,m7_scales_belt_u.wav,2a2b19508763bf9ddefcbeebdf4bd6cde58ff0ddf19b962f24b820d42620aacb,벨팅,584,,84,216,567,0,0,216,84,522,0,0,0,0
+development,original,breathy,m7_scales_breathy_a.wav,bdbd3d495a0342fba173c9fe81c11482ee136ede373325547b16de8bc89f4f64,브레시,666,,171,432,622,17,0,0,432,558,0,0,0,0
+development,original,breathy,m7_scales_breathy_e.wav,a6a553ab66497bd089c2291d00403f66b4086ecdf2ba24fa3ec2ce4ce70d04dc,브레시,502,,456,469,456,20,0,0,469,381,0,0,0,0
+development,original,breathy,m7_scales_breathy_o.wav,686a9ec289eb5b6920c1a5185b2e823b29ea7ba74c666283a5972bcb687d9fb5,브레시,547,,407,499,536,1,0,0,499,298,0,0,0,0
+development,original,breathy,m7_scales_breathy_u.wav,04953348568399704a8504f17546ba84a34bd7cfcbaf9344de082725d5bbdf7a,브레시,543,,359,475,533,0,0,0,475,347,0,0,0,0
+development,original,straight,m7_scales_straight_a.wav,b2e0b6f92b1acbdc3778387d23379b12d3b88cc168c5c519adc40326f0383aec,비브라토,657,,12,12,643,0,0,120,54,12,0,0,0,0
+development,original,straight,m7_scales_straight_e.wav,d2ae4819b7d42ae192e31437e66a4bcc3f3c9c4edcac11fba2e8b6d61b948247,비브라토,636,,27,52,609,8,0,0,120,52,0,0,0,0
+development,original,straight,m7_scales_straight_o.wav,58b15a6aaac393996a376342314b9db6e7f9e8b49effd223d4f6d0b4eb606811,비브라토,655,,9,9,637,0,0,0,0,9,0,0,0,0
+development,original,straight,m7_scales_straight_u.wav,d9096d96adeda95d62eb7e1bae6e53e35dc186df6130e88c25ae6149ac9eadf4,비브라토,637,,0,0,616,0,0,12,123,0,0,0,0,0
+development,original,vibrato,m7_scales_vibrato_a.wav,06e7ef4cf79b506ceef0688b1c38b0455b621978d1aaed95ab0871224d400e89,비브라토,555,,463,513,491,0,0,0,0,513,0,0,0,0
+development,original,vibrato,m7_scales_vibrato_e.wav,a2d1d13b377d7be74514f677d5863052ebc019518acd99eea461679aa7124fdf,비브라토,641,,543,618,502,4,0,0,0,618,0,0,0,0
+development,original,vibrato,m7_scales_vibrato_o.wav,8898550637dade84aed2a74909ecc566927b9239dbea919f7919b1fa1005c059,비브라토,744,,711,739,566,36,0,0,0,739,0,0,0,0
+development,original,vibrato,m7_scales_vibrato_u.wav,a49a78e335f821b4a05494010a86a737429cb9e68b87c89175adec79f5e852e3,비브라토,749,,715,743,651,5,0,0,12,743,0,0,0,0
+development,5.5Hz,belt,f7_arpeggios_belt_a.wav,5900abc2c79bbc4b352722ce04c34aac5be7668f7fb4aad1d48c7cb4fa388126,벨팅 비브라토,386,,168,273,366,0,36,380,0,273,36,30,36,0
+development,5.5Hz,belt,f7_arpeggios_belt_i.wav,3a55e660a27654fefb59d48c6c0006066586935d72293ba3c51270dfa945119e,벨팅 비브라토,386,,101,186,375,0,205,278,0,278,205,135,205,0
+development,5.5Hz,belt,f7_arpeggios_belt_o.wav,3d2953f741c1245a068a86e04adf13f29a3c3385796bf0a33b0456821a978957,벨팅 비브라토,407,,104,173,392,0,10,252,0,259,10,10,10,0
+development,5.5Hz,belt,f7_arpeggios_belt_u.wav,4499a317183014bfed18e00696ffcefa6cc6e8cc491f587ab3ab7dddb82d6d25,벨팅 비브라토,404,,108,147,401,0,0,204,0,266,0,0,0,0
+development,5.5Hz,breathy,f7_arpeggios_breathy_a.wav,76f99791ffc1077b179d4db5435b4a3b159551e34673767d0ef2c73203ab26d2,브레시 비브라토,409,,34,185,406,0,0,0,252,294,0,0,0,0
+development,5.5Hz,breathy,f7_arpeggios_breathy_i.wav,2edb1452c4d9fc44783fc47ebd44c9aa11e43184d1f924ccb28f9f480258d8c6,브레시 비브라토,407,,48,105,402,0,0,0,197,274,0,0,0,0
+development,5.5Hz,breathy,f7_arpeggios_breathy_o.wav,6e6d0217e45cdcfe4e5d7fe450ecbcbd2e1be8c28643b83638a35b4a18baa17e,브레시 비브라토,396,,83,0,391,0,0,0,0,264,0,0,0,0
+development,5.5Hz,breathy,f7_arpeggios_breathy_u.wav,6d821d6b39a98adf568483f4fee41188bee44bb39393fa55592f6daa31fa4c0b,브레시 비브라토,398,,115,151,394,0,0,0,207,254,0,0,0,0
+development,5.5Hz,belt,f7_scales_belt_a.wav,38635ff795c9a2df42f94a3e7368ae8cb22c8db28d8c028d7b741e013ad2cbe9,벨팅 비브라토,541,,330,461,527,0,12,499,0,495,12,11,12,0
+development,5.5Hz,belt,f7_scales_belt_e.wav,d5faef329bdda638548645dec444fb1d055f35f45f7adbbca393629aaba45472,벨팅 비브라토,552,,270,396,537,4,297,420,0,517,275,253,241,0
+development,5.5Hz,belt,f7_scales_belt_i.wav,856f3bc8193363842e627d2953f666bce8904f29a3615f34aaf4ca411e12c6ea,벨팅 비브라토,519,,243,331,513,0,243,348,0,460,218,203,213,0
+development,5.5Hz,belt,f7_scales_belt_o.wav,6a8a164b5945df53ada8856104424f932e278af9537543e8972a22dcff4dcf23,벨팅 비브라토,516,,120,221,508,0,0,240,0,430,0,0,0,0
+development,5.5Hz,belt,f7_scales_belt_u.wav,26f7baace4aa21371f3f65e846941d0d27ae4b8efd778b1489116f76871f0f70,벨팅 비브라토,507,,108,199,503,0,0,204,0,440,0,0,0,0
+development,5.5Hz,breathy,f7_scales_breathy_a.wav,5d1c1a458b055c6c4a7d1b18441cf7904b9535516e043120b56dd360daf9ed55,브레시 비브라토,693,,251,313,684,2,0,0,347,645,0,0,0,0
+development,5.5Hz,breathy,f7_scales_breathy_e.wav,cd07565cfb758a22544452569689f5a509552d52f14e84755c22c0d566624eb5,브레시 비브라토,627,,78,82,622,0,1,0,82,543,0,0,0,0
+development,5.5Hz,breathy,f7_scales_breathy_i.wav,529eb2d01cfe33bffea12d4ad545a2e57c4c75a290e35dab7dc310fab6bd03a9,브레시 비브라토,614,,56,118,605,0,0,0,142,491,0,0,0,0
+development,5.5Hz,breathy,f7_scales_breathy_o.wav,30f90a5a3808f7e39824b33520baf860537083917d79f62d78bc84a84dd20c71,브레시 비브라토,626,,135,12,615,0,0,0,12,539,0,0,0,0
+development,5.5Hz,breathy,f7_scales_breathy_u.wav,fbb04b24c81120193dd27e7ab5eb8ca26fffcf3e96fb5f2089a1b21b32603b1b,브레시 비브라토,617,,122,33,604,0,0,0,75,505,0,0,0,0
+development,5.5Hz,belt,f8_arpeggios_belt_a.wav,acfec56168617529b4c26a9883fb60a4186fb488ba61da0d96e4dfd4bc12c2aa,벨팅 비브라토,498,,234,386,474,0,428,487,0,394,428,333,360,0
+development,5.5Hz,belt,f8_arpeggios_belt_e.wav,c7ecdcce8f58f9b87e6b086e31bb33e90172136b338148e4246fbb660d81f55a,벨팅 비브라토,478,,284,411,460,0,422,467,0,411,418,373,418,0
+development,5.5Hz,belt,f8_arpeggios_belt_i.wav,b451a7efdb510af78e87ee989705be914c7b817cc47cdc678bc987754905b557,벨팅 비브라토,501,,282,436,467,0,467,459,0,459,441,418,373,0
+development,5.5Hz,belt,f8_arpeggios_belt_u.wav,55d76a37cb2d7782d7e804af610ef52dcb5354e2f6e21ce709a03eda65277d3e,벨팅 비브라토,504,,60,149,492,0,254,156,0,452,121,121,57,0
+development,5.5Hz,breathy,f8_arpeggios_breathy_a.wav,00c189e856264f057c418ac17445f7dfcc173fc9af48188321e450f46695ae46,브레시 비브라토,549,,283,409,480,0,0,0,547,409,0,0,0,0
+development,5.5Hz,breathy,f8_arpeggios_breathy_e.wav,501110860d4e70e45c9528896d6b9f5f2ba88d427550000bddc244f6603095ab,브레시 비브라토,522,,247,378,393,17,0,0,466,427,0,0,0,0
+development,5.5Hz,breathy,f8_arpeggios_breathy_i.wav,77d7abbd41b4c1ee9a8df753f2dfa012f44a5ba1382c4a4bcd8e921444496c04,브레시 비브라토,541,,226,373,408,0,0,0,531,373,0,0,0,0
+development,5.5Hz,breathy,f8_arpeggios_breathy_u.wav,aad386c4aff118437367bcd839dae69f013955f33de3746688061b7bc2312f50,브레시 비브라토,516,,261,316,461,0,0,0,461,328,0,0,0,0
+development,5.5Hz,belt,f8_scales_belt_a.wav,a08d44b8067ace3c3a25cbe7d216fd16e842b9568a3698258bb0b44978649999,벨팅 비브라토,600,,431,481,584,0,426,596,0,481,426,367,406,0
+development,5.5Hz,belt,f8_scales_belt_e.wav,383946039f51c6bbf3a1cd211b903da7a48f471710d07db06d03bf1525b3fe45,벨팅 비브라토,599,,474,526,581,0,453,585,0,538,453,423,445,0
+development,5.5Hz,belt,f8_scales_belt_i.wav,61ac4bdd177438e174b9d816848b023536ac5ea4ef7ff68032f9a3cd6a208010,벨팅 비브라토,599,,369,472,559,0,571,538,0,532,512,450,427,0
+development,5.5Hz,belt,f8_scales_belt_o.wav,00bea350ef85e89a1084a5d38709bac746c4115e9b4a3c087ed83fa1336f119a,벨팅 비브라토,588,,453,540,575,0,388,540,0,586,367,367,336,0
+development,5.5Hz,belt,f8_scales_belt_u.wav,53dba36d85a3201ee6d81f6786610afa0e4725164fc9dcb8dcca95c76b8f83c5,벨팅 비브라토,585,,144,450,575,0,173,468,0,543,158,149,81,0
+development,5.5Hz,breathy,f8_scales_breathy_a.wav,818e55fecf5989e38cc74925c06af05f438a458038a2dab9ae815ff5ba1d011f,브레시 비브라토,571,,448,540,450,19,0,0,570,540,0,0,0,0
+development,5.5Hz,breathy,f8_scales_breathy_e.wav,0fc92b1ba9fe1bf1d5669d5e6ff799006807c015bb49f9a378d0229b5ffa848f,브레시 비브라토,554,,356,525,270,87,0,0,548,525,0,0,0,0
+development,5.5Hz,breathy,f8_scales_breathy_i.wav,3134723c742de050378dfefe00ee6886dd69afc743e09c51cc2a1aa33fdb11d1,브레시 비브라토,594,,353,415,426,0,0,0,547,439,0,0,0,0
+development,5.5Hz,breathy,f8_scales_breathy_o.wav,b0c3a344637607e766cec951f437c15fb9bef980677ab1d433bc3b3037fcc813,브레시 비브라토,560,,407,460,314,5,0,0,553,460,0,0,0,0
+development,5.5Hz,breathy,f8_scales_breathy_u.wav,e57d1c0db2ae7a1251c8530da91631c8cd8a428718de6a8a59ce2d3e68ec6f24,브레시 비브라토,582,,445,479,501,0,0,0,549,479,0,0,0,0
+development,5.5Hz,belt,m2_arpeggios_belt_a.wav,382e72b57f6ebc1793501c21d190d1f31f5cae4a1f4bf8655937df22a3a8b84d,벨팅 비브라토,310,,118,239,195,0,132,272,0,273,132,112,132,0
+development,5.5Hz,belt,m2_arpeggios_belt_e.wav,590e8d315a70c7215f6f3cc10ce289729e70da6fdc5ef83dbf8185df0893ce7a,벨팅 비브라토,295,,121,224,210,0,230,264,0,249,209,175,209,0
+development,5.5Hz,belt,m2_arpeggios_belt_i.wav,aa320baf52e282ef1de69b31d4c5bf529731d5e94325421ffd6fc02a26da6f65,벨팅 비브라토,323,,84,194,219,0,222,252,0,257,180,138,156,0
+development,5.5Hz,belt,m2_arpeggios_belt_o.wav,619fcca899c58ef30c9be653510a9c6335387a61de97f91e47b85579d8b7727c,벨팅 비브라토,322,,36,67,249,0,132,96,0,196,33,25,33,0
+development,5.5Hz,belt,m2_arpeggios_belt_u.wav,9b80f6e719ed4c6ae31c6e81f341c664c087c006d4216159b50b5dc2b1552476,벨팅 비브라토,322,,3,12,304,0,12,12,0,140,0,0,0,0
+development,5.5Hz,breathy,m2_arpeggios_breathy_a.wav,d500f6f5da69c7451ddc6c16659dcf8d5ac8505ab0f2c6494d91c6c4b8a7ee7a,브레시 비브라토,487,,39,224,484,0,0,0,348,324,0,0,0,0
+development,5.5Hz,breathy,m2_arpeggios_breathy_e.wav,66d96ed410af68011d0a914296e503f588cc1ccada8565b3b8efab27f22cd983,브레시 비브라토,507,,149,309,503,0,0,0,371,414,0,0,0,0
+development,5.5Hz,breathy,m2_arpeggios_breathy_o.wav,aa1bd60f44f9efcea780191c17bca3fd28c4f4213b63c787be5c71ac69a41f6f,브레시 비브라토,489,,94,142,467,0,0,0,192,394,0,0,0,0
+development,5.5Hz,breathy,m2_arpeggios_breathy_u.wav,be5d0d63d7b0d019e3920e8a293e2dcb5ce5fb02f6a487b5829108334275bfe9,브레시 비브라토,509,,244,296,433,0,0,0,355,390,0,0,0,0
+development,5.5Hz,belt,m2_scales_belt_a.wav,bd4d3fd02c7b0e4e584feacf356d2cd2ea730fce91b35c5d2a419410ba4bf083,벨팅 비브라토,509,,171,268,440,0,224,300,0,413,106,99,103,0
+development,5.5Hz,belt,m2_scales_belt_e.wav,f2f3c72316a81562516ac7ceb6bc08390b9327b5c9e6acdb0638040bcc0b53fb,벨팅 비브라토,524,,366,415,383,0,376,441,0,494,368,343,358,0
+development,5.5Hz,belt,m2_scales_belt_i.wav,cb7738c23000f1ba20683a0a4de8c8e628d9262e91947a7a1a4c3685e393c7f3,벨팅 비브라토,544,,237,328,414,0,426,384,0,472,327,274,263,0
+development,5.5Hz,belt,m2_scales_belt_o.wav,fe107922bc667835face57ac5453806c1c6fd696d7466fb2788c86c8a9eb9892,벨팅 비브라토,519,,15,19,426,0,232,24,0,474,24,19,24,0
+development,5.5Hz,belt,m2_scales_belt_u.wav,42de9809f3780ad8ffe0becfed89c6d9f2db36f5acaa6b832c87321001971331,벨팅 비브라토,518,,39,39,499,0,154,60,0,459,33,25,33,0
+development,5.5Hz,breathy,m2_scales_breathy_a.wav,4c00aff5e82cd77ac93c460352c358b448e8ce312fcf9428195e4432d1eb0c81,브레시 비브라토,677,,82,139,673,0,0,0,142,625,0,0,0,0
+development,5.5Hz,breathy,m2_scales_breathy_e.wav,d13e9b828b403cd6bf6594f8a15a7eb763c1a0ae2c8b7200bca29623ccd8f0be,브레시 비브라토,703,,0,192,701,0,0,0,192,697,0,0,0,0
+development,5.5Hz,breathy,m2_scales_breathy_i.wav,439b630665196e60c30d96f83b5a21f17f900a1157e55aa1cac6a3a9f2758400,브레시 비브라토,711,,0,135,682,0,0,0,142,629,0,0,0,0
+development,5.5Hz,breathy,m2_scales_breathy_o.wav,afd1b339e2b5867ecc85c6abc7740aa3dce93cdcfd098070391763e4ed0e7cd2,브레시 비브라토,669,,0,88,667,0,0,0,96,653,0,0,0,0
+development,5.5Hz,breathy,m2_scales_breathy_u.wav,4d2ed4587bbbefb000bf9fdb36b93e3ea4422608624e19cb149d3052fb5f26f9,브레시 비브라토,677,,292,346,668,0,0,0,360,634,0,0,0,0
+development,5.5Hz,belt,m7_arpeggios_belt_a.wav,1e4176f97fc62d16eb16afcb6a94558e0d21d957ced5391af928c2d7d93ddf28,벨팅 비브라토,426,,78,247,338,7,4,305,0,334,4,4,4,0
+development,5.5Hz,belt,m7_arpeggios_belt_e.wav,615bb69659637385eb761c0cc0b1c9cf551f661f90aecc6ed6d0a439799db6ff,벨팅 비브라토,420,,166,277,263,12,143,349,0,297,125,84,117,0
+development,5.5Hz,belt,m7_arpeggios_belt_i.wav,2da64239dfbc3e6c03a9dc1372869f358471e6da84fb291fe65ac04f346e09bc,벨팅 비브라토,438,,12,83,290,0,52,84,0,403,39,39,10,0
+development,5.5Hz,belt,m7_arpeggios_belt_o.wav,122835c00e103190fd92b40beda6e9174ae8da3234e8a210ed0b15b4d77e73e1,벨팅 비브라토,470,,0,103,421,0,0,168,0,387,0,0,0,0
+development,5.5Hz,belt,m7_arpeggios_belt_u.wav,62e98b2ca9332b0048719aca7af3d9e5c133518fe77812d9d4aad28b70dae9a2,벨팅 비브라토,494,,36,181,428,0,0,192,0,431,0,0,0,0
+development,5.5Hz,breathy,m7_arpeggios_breathy_a.wav,ffb78cb3673522d6fecea9daf70565969380c3d7d3791b8bc9bdd21b845ab37c,브레시 비브라토,348,,110,301,330,0,0,36,304,335,0,0,0,0
+development,5.5Hz,breathy,m7_arpeggios_breathy_e.wav,4455b7051c8b020301fa0fbaf61682fac4c1233bc0de51ccb79268098834734a,브레시 비브라토,414,,197,306,397,0,0,0,362,352,0,0,0,0
+development,5.5Hz,breathy,m7_arpeggios_breathy_i.wav,2e2e0ed05e85f056794a822a47948bbee51bc625e3b81ab48b015808a99410c0,브레시 비브라토,434,,69,304,397,0,0,0,370,344,0,0,0,0
+development,5.5Hz,breathy,m7_arpeggios_breathy_o.wav,37a0ef3eddeb133451f94874acdd8a7fd149669a70c6762fddb0218a86adafac,브레시 비브라토,466,,69,323,457,0,0,0,336,444,0,0,0,0
+development,5.5Hz,breathy,m7_arpeggios_breathy_u.wav,e8bc206187a1a8df3ed6de00f9bd78714fb85d99801d53b9947a937abebc7182,브레시 비브라토,465,,80,204,459,0,0,0,276,363,0,0,0,0
+development,5.5Hz,belt,m7_scales_belt_a.wav,b5fca83ad6cc4f785bc66d3b13ac1d4e62269ae75601edc745b7d7481c7c4d7d,벨팅 비브라토,432,,51,118,345,0,1,132,0,359,1,1,1,0
+development,5.5Hz,belt,m7_scales_belt_e.wav,755ff5a8c4aea41c2217dea2b0bd9ed94b50b5c998de0f275e42b526063cea33,벨팅 비브라토,474,,33,149,379,0,49,168,12,418,39,29,27,0
+development,5.5Hz,belt,m7_scales_belt_o.wav,be41d9ed00f0e85b2c4fd04c4ed3ec3ffa525753bf97930d875d49600226aef6,벨팅 비브라토,560,,12,96,495,2,0,96,12,482,0,0,0,0
+development,5.5Hz,belt,m7_scales_belt_u.wav,2a2b19508763bf9ddefcbeebdf4bd6cde58ff0ddf19b962f24b820d42620aacb,벨팅 비브라토,584,,60,204,567,0,0,204,12,571,0,0,0,0
+development,5.5Hz,breathy,m7_scales_breathy_a.wav,bdbd3d495a0342fba173c9fe81c11482ee136ede373325547b16de8bc89f4f64,브레시 비브라토,666,,108,368,608,17,0,0,420,571,0,0,0,0
+development,5.5Hz,breathy,m7_scales_breathy_e.wav,a6a553ab66497bd089c2291d00403f66b4086ecdf2ba24fa3ec2ce4ce70d04dc,브레시 비브라토,501,,300,425,456,18,0,0,467,436,0,0,0,0
+development,5.5Hz,breathy,m7_scales_breathy_o.wav,686a9ec289eb5b6920c1a5185b2e823b29ea7ba74c666283a5972bcb687d9fb5,브레시 비브라토,547,,224,406,535,1,0,0,500,428,0,0,0,0
+development,5.5Hz,breathy,m7_scales_breathy_u.wav,04953348568399704a8504f17546ba84a34bd7cfcbaf9344de082725d5bbdf7a,브레시 비브라토,543,,223,284,533,0,0,0,439,348,0,0,0,0

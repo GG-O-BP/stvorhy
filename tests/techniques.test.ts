@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { markVibrato } from '../src/audio/vibrato.ts'
+import { LiveAnalysis } from '../src/audio/live.ts'
 import {
   describe,
   detectTechniques,
@@ -129,5 +131,119 @@ test('vibrato follows a moving pitch at live and file cadences and resets at gap
     ]) {
       assert.equal(vibrato(run(note)), undefined)
     }
+  }
+})
+
+test('independent scores can corroborate a weak belt and breath together without vetoing a strong belt', () => {
+  const f = voice()
+  Object.assign(f, { ring: 0.24, center: 1600, vibrato: 5.5 })
+  const ai = f.ai!
+  ai.timbre = { belt: 0.96, breathy: 0.95 }
+  assert.equal(fullLabel(f), '클린 · 트왱 · 브레시 · 비브라토')
+  Object.assign(ai, { straight: 0.35, belt: 0.22, breathy: 0.26 })
+  assert.equal(fullLabel(f), '클린 · 트왱 · 브레시 · 벨팅 · 비브라토')
+  ai.timbre.belt = 0
+  assert.equal(fullLabel(f), '클린 · 트왱 · 브레시 · 비브라토')
+  Object.assign(ai, { belt: 0.56, straight: 0.1 })
+  assert.equal(fullLabel(f), '클린 · 트왱 · 브레시 · 벨팅 · 비브라토')
+  ai.rough = 0.99
+  assert.equal(fullLabel(f), '언클린 · 트왱 · 벨팅 · 비브라토')
+  f.harmonic = true
+  assert.equal(fullLabel(f), '언클린 · 비브라토')
+  f.hz = 0
+  assert.equal(fullLabel(f), '언클린')
+})
+
+test('twang uses the middle band only with corroboration and rejects isolated vowel energy', () => {
+  const f = voice()
+  Object.assign(f, { ring: 0.07, midBand: 0.59, center: 1380 })
+  assert.equal(fullLabel(f), '클린')
+  Object.assign(f.ai!, { belt: 0.85, straight: 0.1, bright: 0.75 })
+  assert.equal(fullLabel(f), '클린 · 트왱 · 벨팅')
+  assert.match(describe(f), /1–2 kHz/)
+  f.midBand = undefined
+  assert.equal(fullLabel(f), '클린 · 벨팅')
+  Object.assign(f, { ring: 0.27, air: 0.003, ai: voice().ai })
+  assert.equal(fullLabel(f), '클린')
+  f.air = 0.04
+  assert.equal(fullLabel(f), '클린 · 트왱')
+})
+
+test('recorded vibrato can reach back inside a sustained note without crossing a break or changing pitches', () => {
+  for (const stop of [{ hz: 0 }, { level: -60 }, { boundary: 'start' as const }, { t: 0.38 }]) {
+    const frames = Array.from({ length: 73 }, (_, i) => {
+      const t = i * 0.016
+      return { ...voice(), t, hz: 220 * 2 ** ((0.56 * Math.sin(2 * Math.PI * 6.25 * t)) / 12) }
+    })
+    Object.assign(frames[20], stop)
+    const pitches = frames.map((f) => f.hz)
+    assert.equal(vibrato(frames.slice(0, 30), -55), undefined)
+    markVibrato(frames, -55)
+    assert.deepEqual(
+      frames.map((f) => f.hz),
+      pitches,
+    )
+    assert.ok(frames.slice(0, 20).every((f) => !f.vibrato))
+    assert.ok(Math.abs(frames[29].vibrato! - 6.25) <= 0.25)
+    frames.forEach((f) => {
+      f.hz = 220
+    })
+    markVibrato(frames, -55)
+    assert.ok(frames.every((f) => f.vibrato == null))
+  }
+})
+
+test('late live pitch corrections preserve timbre and live styles stop at rests and loop boundaries', () => {
+  const workers: Worker[] = []
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+  class MockWorker {
+    constructor() {
+      workers.push(this as unknown as Worker)
+    }
+    postMessage() {}
+    terminate() {}
+  }
+  Object.defineProperty(globalThis, 'Worker', { value: MockWorker, configurable: true })
+  try {
+    const live = new LiveAnalysis(assert.fail)
+    const frames: Frame[] = []
+    const track = { start: 0, samples: new Float32Array(44100), frames }
+    live.start(track, 1)
+    const [preview, pitch, style] = workers
+    const send = (worker: Worker, data: object) => worker.onmessage!(new MessageEvent('message', { data }))
+    const add = (t: number, level: number) => {
+      live.capture(Math.round(t * 44100), t, -55)
+      send(preview, { run: 1, frame: { ...voice(), ai: undefined, t, level }, gate: -55 })
+    }
+    add(0.03, -10)
+    add(0.06, -60)
+    send(style, { ready: true })
+    add(0.09, -10)
+    const stale = { ...frames[2], hz: 240, confidence: 0.9 }
+    send(style, { run: 1, end: 0.09, ai: voice().ai })
+    send(pitch, { run: 1, refined: [stale] })
+    assert.equal(frames[2].hz, 240)
+    assert.deepEqual(frames[2].ai, voice().ai)
+    assert.ok(frames.slice(0, 2).every((f) => !f.ai))
+    // A spare request covers an unclassified attack before the rest.
+    add(0.16, -10)
+    const onset = { ...voice().ai!, belt: 0.87, straight: 0.04 }
+    send(style, { run: 1, end: 0.155, ai: onset })
+    assert.deepEqual(frames[0].ai, onset)
+    assert.equal(frames[1].ai, undefined)
+    add(0.18, -10)
+    assert.deepEqual(frames.at(-1)?.ai, voice().ai)
+    add(0.3, -10)
+    add(0.32, -60)
+    send(style, { run: 1, end: 0.3, ai: voice().ai })
+    add(0.34, -10)
+    assert.equal(frames.at(-1)?.ai, undefined)
+    live.start(track, 2)
+    send(style, { run: 1, end: 0.34, ai: voice().ai })
+    assert.equal(frames.at(-1)?.ai, undefined)
+    live.terminate()
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'Worker', original)
+    else Reflect.deleteProperty(globalThis, 'Worker')
   }
 })

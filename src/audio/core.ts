@@ -37,6 +37,7 @@ export const seconds = (t: number, precise = false) => {
   )
 }
 export type AI = {
+  timbre?: { belt: number; breathy: number }
   rough: number
   straight: number
   belt: number
@@ -55,6 +56,7 @@ export type Frame = {
   peak: number
   clarity: number
   ring: number
+  midBand?: number
   air: number
   center: number
   ai?: AI
@@ -161,75 +163,7 @@ export function rms(x: Float32Array) {
   }
   return { level: db(Math.sqrt(power / Math.max(1, x.length))), peak: db(peak) }
 }
-export function vibrato(frames: Frame[]) {
-  const end = frames.at(-1)
-  if (!end?.hz) return
-  // Live packets and file frames have different cadences. Stay within the
-  // current run of voiced pitches and measure time in seconds.
-  let start = frames.length - 1
-  while (start > 0) {
-    const a = frames[start - 1],
-      b = frames[start]
-    if (!a.hz || b.boundary === 'start' || b.t <= a.t || b.t - a.t > 0.05 || end.t - a.t > 0.62) break
-    start--
-  }
-  const span = end.t - frames[start].t
-  if (span < 0.4 || frames.length - start < 16) return
-  // Pitch changes over ~64 ms preserve a vibrato cycle and suppress the
-  // slower melodic contour. A steady slide has constant velocity.
-  const notes = frames.slice(start).map((f) => midi(f.hz))
-  const lag = Math.round((0.064 * (notes.length - 1)) / span)
-  const changes: number[] = [],
-    times: number[] = []
-  let movement = 0,
-    jumps = 0,
-    jumpCount = 0
-  for (let i = 1; i < notes.length; i++) {
-    const d = Math.abs(notes[i] - notes[i - 1])
-    if (d > 1.6) return
-    movement += d * d
-    if (d >= 0.5) {
-      jumps += d * d
-      jumpCount++
-    }
-    if (i >= lag) {
-      const a = frames[start + i - lag].t,
-        b = frames[start + i].t
-      changes.push(((notes[i] - notes[i - lag]) * 0.064) / (b - a))
-      times.push((a + b) / 2 - end.t)
-    }
-  }
-  // Exclude alternating flat notes separated by a few abrupt jumps.
-  if (jumpCount <= notes.length / 4 && jumps > 0.85 * movement) return
-  const n = changes.length,
-    mean = changes.reduce((sum, v) => sum + v, 0) / n
-  let power = 0
-  for (let i = 0; i < n; i++) {
-    changes[i] -= mean
-    power += changes[i] ** 2 / n
-  }
-  if (power < 0.06 || power > 4) return
-  let best = 0,
-    rate = 0
-  // Search beyond the accepted band so a slow wobble can't win at its edge.
-  for (let hz = 3; hz <= 9.25; hz += 0.25) {
-    let a = 0,
-      b = 0
-    for (let i = 0; i < n; i++) {
-      const r = 2 * Math.PI * hz * times[i]
-      a += changes[i] * Math.sin(r)
-      b += changes[i] * Math.cos(r)
-    }
-    const strength = (2 * Math.hypot(a, b)) / n
-    if (strength > best) {
-      best = strength
-      rate = hz
-    }
-  }
-  // A shallow modulation needs stronger evidence of periodicity.
-  if (rate < 3.75 || rate > 8.5 || span * rate < 2 || best <= 0.4) return
-  if (best ** 2 > (best > 0.55 ? 1.15 : 1.8) * power) return rate
-}
+export { vibrato } from './vibrato.ts'
 export const techniques = ['클린', '언클린', '트왱', '브레시', '벨팅', '비브라토'] as const
 export type Technique = (typeof techniques)[number]
 export type Example = { label: string; features: number[] }
@@ -271,21 +205,43 @@ export function detectTechniques(x?: Frame, examples: Example[] = []): Detection
   if (x.hz) {
     // A recovered harmonic pitch alone is weak evidence for another timbre.
     const voiced = !x.harmonic && (!unclean || x.clarity > 0.74)
-    const brightRing =
-      (x.ring > 0.16 && x.air < 0.16) ||
-      (ai && ai.bright > 0.9 && ai.breath < 0.5 && x.ring > 0.12 && x.air < 0.5)
-    if (custom === '트왱' || (voiced && x.clarity > 0.74 && x.center > 1050 && brightRing))
-      labels.push('트왱')
+    // A tall, isolated vowel resonance can produce a large band ratio
+    // on its own. Check the upper spectrum and the model's brightness too.
+    const isolated = ai && x.air < 0.005 && ai.belt < 0.1 && ai.bright <= 0.85
+    const ring = !isolated && x.ring > 0.16 && x.air < 0.16 && x.clarity > 0.74
+    const bright = ai && ai.bright > 0.9 && ai.breath < 0.5 && x.ring > 0.1 && x.air < 0.6 && x.clarity > 0.7
+    const middle =
+      ai &&
+      (x.midBand ?? 0) > 0.55 &&
+      x.clarity > 0.74 &&
+      x.center > 1100 &&
+      ai.bright > 0.5 &&
+      ai.breath < 0.45 &&
+      ai.belt > 0.6
+    if (custom === '트왱' || (voiced && x.center > 1050 && (ring || bright || middle))) labels.push('트왱')
 
     // Belt and breathy share a softmax. Two scores above 0.55 are impossible.
     // Only accept a split vote with support from both quality estimates.
     const mixed =
       ai && Math.min(ai.belt, ai.breathy) > Math.max(0.3, ai.straight) && ai.bright > 0.6 && ai.breath > 0.55
+    // Supplement the single-style scores with two independent spectral
+    // estimates. Never let a competing label veto a strong belt score.
+    const support = !unclean && ai?.timbre
     const breathy =
       ai &&
-      (ai.breathy > 0.55 || (ai.breathy > Math.max(1 / 3, ai.belt, 0.6 * ai.straight) && ai.breath > 0.6))
+      (support
+        ? 0.65 * support.breathy + 0.35 * ai.breathy > 0.55
+        : ai.breathy > 0.55 || (ai.breathy > Math.max(1 / 3, ai.belt, 0.6 * ai.straight) && ai.breath > 0.6))
+    // A loud straight vowel can resemble a belt to the spectral model.
+    // Only use it to add a belt if the original model also offers evidence.
+    const additionalBelt =
+      support &&
+      ai.straight < 0.45 &&
+      (ai.belt > 0.15 || ai.bright > 0.7) &&
+      0.6 * support.belt + 0.4 * ai.belt > 0.45
+    const belt = ai && (ai.belt > 0.55 || additionalBelt)
     if (custom === '브레시' || (voiced && (breathy || mixed))) labels.push('브레시')
-    if (custom === '벨팅' || (voiced && ai && (ai.belt > 0.55 || mixed))) labels.push('벨팅')
+    if (custom === '벨팅' || (voiced && (belt || mixed))) labels.push('벨팅')
     if (custom === '비브라토' || x.vibrato) labels.push('비브라토')
     const clean = x.clarity > 0.78 && (labels.length ? ai && ai.rough < 0.3 : !ai || ai.rough < 0.55)
     if (custom === '클린' || (!unclean && clean)) labels.unshift('클린')
@@ -312,7 +268,7 @@ export function describe(x?: Frame, examples: Example[] = []) {
   const cues: Record<Technique, string> = {
     클린: '뚜렷한 주기성',
     언클린: '왜곡 패턴',
-    트왱: '2–4 kHz 집중',
+    트왱: (x?.ring ?? 0) > 0.1 ? '2–4 kHz 집중' : '1–2 kHz 집중과 밝은 음색',
     브레시: '숨소리가 섞인 음색',
     벨팅: '벨팅 예시와 유사',
     비브라토: '초당 ' + x?.vibrato?.toFixed(1) + '회 음높이 변동',

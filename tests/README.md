@@ -351,7 +351,7 @@ bash tests/keyboard_network.sh
 
 ## 발성 동시 검출
 
-`npm test`의 [techniques.test.ts](techniques.test.ts)는 클린·언클린·미정과 나머지 네 특징의 유무를 조합한 48가지 경우, 맞춤 예시, 무성음, 피치 변화와 입력 간격을 검사합니다. 실제 파일 분석은 `npm run dev`를 실행한 뒤 다른 터미널에서 수행합니다.
+`npm test`의 [techniques.test.ts](techniques.test.ts)는 클린·언클린·미정과 나머지 네 특징의 유무를 조합한 48가지 경우, 맞춤 예시, 무성음, 피치 변화와 입력 간격, 보조 모델과 기본 점수의 조합, 실시간 피치 보정과 음색 결과의 도착 순서를 검사합니다. 실제 파일 분석은 `npm run dev`를 실행한 뒤 다른 터미널에서 수행합니다.
 
 ```sh
 .venv-test/bin/python tests/techniques.py --target 브레시 public/vocalset/*breathy*.wav
@@ -359,4 +359,4 @@ bash tests/keyboard_network.sh
 .venv-test/bin/python tests/techniques.py --target 브레시 --modulate public/vocalset/*breathy*.wav
 ```
 
-로컬 WAV 또는 MP3 파일을 지정합니다. `--target 트왱 --target 벨팅`처럼 여러 번 지정하면 두 이름이 한 시점에 함께 표시돼야 합니다. `--modulate`는 메모리에서 5.5 Hz, 약 ±50센트 변조를 추가하고 비브라토도 요구합니다. 결과는 파일별 JSON 한 줄과 마지막 합계입니다. `frames`는 −55 dBFS 이상인 시점 수, `hits`는 요청한 이름이 모두 표시된 시점 수이고, `detected`는 그 비율이 절반 이상인지 나타냅니다. `overlap`은 트왱 표시와 벨팅 점수 55% 초과가 겹친 시점 수, `dropped`는 그중 벨팅이 빠진 횟수입니다. 파일별 과제와 해석은 [발성 검출 점검](../docs/technique-check.ko.md)에 정리했습니다.
+로컬 WAV 또는 MP3 파일을 지정합니다. `--target 트왱 --target 벨팅`처럼 여러 번 지정하면 두 이름이 한 시점에 함께 표시돼야 합니다. `--modulate`는 메모리에서 5.5 Hz, 약 ±50센트 변조를 추가하고 비브라토도 요구합니다. `--sweep`은 약 ±55센트로 속도를 4.5 Hz에서 6.5 Hz까지 올립니다. 둘 중 하나만 지정합니다. 보조 모델이나 기본 모델 결과가 없으면 검사가 실패합니다. 결과는 파일별 JSON 한 줄과 마지막 합계입니다. `frames`는 −55 dBFS 이상인 시점 수, `hits`는 요청한 이름이 모두 표시된 시점 수이고, `detected`는 그 비율이 절반 이상인지 나타냅니다. `overlap`은 트왱 표시와 벨팅 점수 55% 초과가 겹친 시점 수, `dropped`는 그중 벨팅이 빠진 횟수입니다. 파일별 과제와 해석은 [발성 검출 점검](../docs/technique-check.ko.md)에 정리했습니다.

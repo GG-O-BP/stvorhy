@@ -1,5 +1,6 @@
 import * as ort from 'onnxruntime-web/wasm'
 import type { AI } from './core.ts'
+import { transform } from './fft.ts'
 ort.env.wasm.numThreads = 1
 ort.env.wasm.proxy = false
 if (globalThis.location) ort.env.wasm.wasmPaths = new URL('/runtime/', globalThis.location.href).href
@@ -13,9 +14,25 @@ export async function loadModel(name: string) {
     graphOptimizationLevel: 'all',
   })
 }
+// Nine overlapping 64 ms Hann windows cover the same 250 ms as the
+// original classifier. Match tools/train_timbre.py without a second resample.
+function timbreSpectrum(pcm: Float32Array) {
+  const magnitude = new Float32Array(9 * 512)
+  const fft = transform(1024)
+  for (let i = 0; i < 9; i++) {
+    const bins = fft.forward(pcm, i * 372)
+    for (let j = 0; j < 512; j++) magnitude[i * 512 + j] = Math.sqrt(bins[j * 2] ** 2 + bins[j * 2 + 1] ** 2)
+  }
+  return magnitude
+}
 export async function classifier() {
   const clean = await loadModel('distortion'),
     sing = await loadModel('vibrato')
+  // Devices with a partial offline cache can still use the original models.
+  let support = await loadModel('timbre').catch((error) => {
+    console.warn(error)
+    return undefined
+  })
   return async (pcm: Float32Array): Promise<AI> => {
     const audio = new ort.Tensor('float32', pcm, [1, 4000])
     const { rough } = await clean.run({ audio })
@@ -24,7 +41,19 @@ export async function classifier() {
     const p = scores.map((n) => Math.exp(n - Math.max(...scores)))
     const sum = p.reduce((a, b) => a + b)
     const v = Array.from(vowel.data as Float32Array).slice(0, 5)
+    let timbre: AI['timbre']
+    if (support) {
+      try {
+        const magnitudes = new ort.Tensor('float32', timbreSpectrum(pcm), [1, 9, 512])
+        const { scores } = await support.run({ magnitudes })
+        timbre = { belt: Number(scores.data[0]), breathy: Number(scores.data[1]) }
+      } catch (error) {
+        console.warn(error)
+        support = undefined
+      }
+    }
     return {
+      timbre,
       rough: Number(rough.data[0]),
       belt: p[0] / sum,
       straight: p[2] / sum,

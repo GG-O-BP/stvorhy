@@ -35,6 +35,9 @@ export class LiveAnalysis {
   private track!: Track
   private pending: Frame[] = []
   private lastStyle?: AI
+  private voicedFrom = 0
+  private missingStyle: Frame[][] = []
+  private priorStyle?: Frame[]
   private pitchAt = -Infinity
   private styleAt = -Infinity
   private end = 0
@@ -49,16 +52,25 @@ export class LiveAnalysis {
       frames.push(point)
       if (point.level >= data.gate) {
         point.ai = this.lastStyle
+        // Keep only references to unclassified previews during model warm-up.
+        if (!point.ai) {
+          const last = this.missingStyle.at(-1)
+          if (!last || this.voicedFrom === frames.length - 1 || point.t - last[0].t > 0.192) {
+            this.missingStyle.push([point])
+            if (this.missingStyle.length > 32) this.missingStyle.shift()
+          } else last.push(point)
+        }
         this.pending.push(point)
         if (this.pending.length > 256) this.pending.shift()
         if (this.styleReady && this.end - this.styleAt >= 0.16) {
           this.styleReady = false
           this.styleAt = this.end
           this.request(this.style, this.end, 0.25)
-        }
+        } else if (this.styleReady && this.end - this.styleAt < 0.08) this.fillStyle()
       } else {
         this.lastStyle = undefined
         this.styleAt = -Infinity
+        this.voicedFrom = frames.length
       }
       this.correct()
     }
@@ -69,7 +81,12 @@ export class LiveAnalysis {
       if (data.run === this.run) {
         for (const point of data.refined) {
           const match = at(this.track.frames, point.t)
-          if (match && match.t === point.t) Object.assign(match, point)
+          // A newer timbre result may have arrived while pitch was running.
+          if (match && match.t === point.t) {
+            match.hz = point.hz
+            match.harmonic = point.harmonic
+            match.confidence = point.confidence
+          }
         }
       }
       this.correct()
@@ -78,7 +95,19 @@ export class LiveAnalysis {
     this.style.onmessage = ({ data }) => {
       if (data.error) return warn('음색 AI를 사용할 수 없어 음향 지표만 표시합니다.')
       this.styleReady = true
-      if (data.run === this.run && data.end === this.styleAt) this.lastStyle = data.ai
+      if (data.run !== this.run) return
+      if (this.priorStyle) {
+        for (const f of this.priorStyle) f.ai ??= data.ai
+        this.priorStyle = undefined
+        return
+      }
+      if (data.end !== this.styleAt) return
+      this.lastStyle = data.ai
+      // The 250 ms window is centred 125 ms before its end. Include
+      // previews already displayed since that centre, up to the last rest.
+      const { frames } = this.track
+      for (let i = frames.length - 1; i >= this.voicedFrom && frames[i].t >= data.end - 0.125; i--)
+        frames[i].ai = data.ai
     }
     this.pitch.postMessage({ init: 'pitch' })
     this.style.postMessage({ init: 'style' })
@@ -88,8 +117,11 @@ export class LiveAnalysis {
     // Invalidate results from the previous loop before the first new packet.
     this.run = run
     this.track = track
+    this.voicedFrom = track.frames.length
     this.end = track.start
     this.pending.length = 0
+    this.missingStyle.length = 0
+    this.priorStyle = undefined
     this.pitchAt = -Infinity
     this.lastStyle = undefined
     this.styleAt = -Infinity
@@ -105,6 +137,24 @@ export class LiveAnalysis {
     const head = Math.ceil((end - this.track.start) * SR)
     const pcm = this.track.samples.slice(Math.max(0, head - Math.ceil(duration * SR)), head)
     worker.postMessage({ pcm, end, frames, run: this.run }, [pcm.buffer])
+  }
+
+  // Use the first half of a refresh interval for one older window.
+  // Its result must never replace the current live prediction.
+  private fillStyle() {
+    while (this.missingStyle.length) {
+      const group = this.missingStyle[0]
+      if (group.every((f) => f.ai)) {
+        this.missingStyle.shift()
+        continue
+      }
+      const end = (group[0].t + group[group.length - 1].t) / 2 + 0.125
+      if (end > this.end) return
+      this.priorStyle = this.missingStyle.shift()
+      this.styleReady = false
+      this.request(this.style, end, 0.25)
+      return
+    }
   }
 
   private correct() {
