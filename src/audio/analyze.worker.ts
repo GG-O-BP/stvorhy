@@ -104,8 +104,12 @@ self.onmessage = async ({ data }) => {
         // selected model's predictions, including its unvoiced decisions.
         if (pitch) applyMelody(x, pitch, tempo, key)
         frames.push(x)
-        if (i % 6 === 0) x.vibrato = vibrato(frames)
-        else if (x.hz) x.vibrato = frames[i - 1]?.vibrato
+        if (x.hz && x.level >= gate) {
+          const previous = frames[i - 1]
+          if (i % 3 === 0) x.vibrato = vibrato(frames)
+          else if (previous?.hz && Math.abs(12 * Math.log2(x.hz / previous.hz)) <= 1.6)
+            x.vibrato = previous.vibrato
+        }
         if (i % 80 === 0) send({ stage, progress: completed + (i / count) * (1 - completed) })
       }
     }

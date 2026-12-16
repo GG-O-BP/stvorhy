@@ -659,6 +659,14 @@ main > .wrap {
 .tech button svg:last-child {
   width: 14px;
 }
+.tech b {
+  word-break: keep-all;
+  text-wrap: balance;
+  line-height: 1.35;
+}
+.tech small {
+  white-space: nowrap;
+}
 .tech p {
   width: 100%;
   font-size: 12px;

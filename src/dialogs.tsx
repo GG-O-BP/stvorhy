@@ -1101,7 +1101,9 @@ function Export({ s }: { s: Studio }) {
         x.ai?.rough ?? '',
         x.ring,
         x.center,
-        x.vibrato ?? '',
+        x.hz ? (x.vibrato ?? '') : '',
+        x.ai?.belt ?? '',
+        x.ai?.breathy ?? '',
       ].join(','),
     )
     const a = s.current?.conditions?.a4 ?? s.prefs.a4,
@@ -1118,7 +1120,7 @@ function Export({ s }: { s: Studio }) {
     )
     const out = csv
       ? [
-          'time_s,f0_Hz,rms_dBFS,peak_dBFS,guide_Hz,guide_dBFS,technique,pitch_confidence,distortion_score,ring_ratio,centroid_Hz,vibrato_Hz',
+          'time_s,f0_Hz,rms_dBFS,peak_dBFS,guide_Hz,guide_dBFS,technique,pitch_confidence,distortion_score,ring_ratio,centroid_Hz,vibrato_Hz,belt_score,breathy_score',
           ...rows,
         ]
       : [
@@ -1204,8 +1206,9 @@ function Help({ s }: { s: Studio }) {
       <p>스페이스바는 재생과 정지, 좌우 방향키는 2초 이동, Esc는 창 닫기와 꽉 찬 화면 해제입니다.</p>
       <h3>발성 테크닉은 추정입니다</h3>
       <p>
-        클린과 언클린은 EMVD의 가수 녹음으로 학습했습니다. 벨팅과 브레시는 Vibrato v2.2, 트왱은 스펙트럼과
-        주기성을 활용합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.
+        트왱과 벨팅, 비브라토처럼 한 목소리에서 함께 검출한 특징은 나란히 표시합니다. 클린·언클린은 EMVD,
+        벨팅·브레시는 Vibrato v2.2, 트왱은 주파수 분포와 주기성, 비브라토는 음높이 변화를 참고합니다.
+        잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.
       </p>
       <h3>레슨에 활용하기</h3>
       <p>

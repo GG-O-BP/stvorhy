@@ -3,7 +3,7 @@ import { Captions, CaptionsOff } from 'lucide-react'
 import { at, clamp, db, keyLabel, midi, seconds, SR, type Track } from './audio/core.ts'
 import { spectrum } from './audio/fft.ts'
 import { guideColor, priorColor, voiceColor } from './charts/pitch.ts'
-import { drawSpectro, frequency, spectrumSettings, type Config } from './charts/spectral.ts'
+import { drawSpectro, frequency, spectralHeight, spectrumSettings, type Config } from './charts/spectral.ts'
 import { drawWaveform, waveReader } from './charts/waveform.ts'
 import { canvas2d, left, right, PitchCanvas, pointer, useCanvas, Zoom } from './graphs.tsx'
 import { pitchReading } from './phrase.ts'
@@ -162,9 +162,10 @@ export function SignalTracks({ s, cfg, detailed = false }: Props) {
         if (x < left || x > rect.width - right) return setProbe(undefined)
         const [a, b] = s.bounds
         const h = rect.height
-        const hz = el.classList.contains('spectrogram')
-          ? frequency(clamp(1 - (e.clientY - rect.top) / (h >= 80 ? h - 4 : h), 0, 1), cfg)
-          : undefined
+        const hz =
+          el.classList.contains('spectrogram') && e.clientY - rect.top < spectralHeight(h)
+            ? frequency(clamp(1 - (e.clientY - rect.top) / spectralHeight(h), 0, 1), cfg)
+            : undefined
         setProbe({ x, hz, t: a + ((x - left) / (rect.width - left - right)) * (b - a) })
       }}
     >

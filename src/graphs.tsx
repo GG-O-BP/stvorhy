@@ -351,6 +351,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
     else if (!s.liveOn) recent.current = undefined
   })
   const event = s.liveOn && recent.current && s.time - recent.current.at < 0.7 ? recent.current.name : ''
+  const tone = fullLabel(f, s.shown)
   const hearingGuide = !vocal && !s.liveOn && reference
   const previous = at(s.comparison?.frames, s.time)
   const past = pitchReading(previous, s.song.guide?.frames, s.time, s.prefs.a4)
@@ -481,7 +482,9 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
             <Info />
           </button>
           <b>
-            {event || fullLabel(f, s.shown)} {f?.vibrato && <small>{f.vibrato.toFixed(1)} Hz</small>}
+            {tone}
+            {f?.hz && f.vibrato ? <small> {f.vibrato.toFixed(1)} Hz</small> : null}
+            {event && <small> · {event}</small>}
           </b>
           <p>{s.hasAudio ? describe(f, s.shown) : '모니터 또는 녹음으로 시작하세요.'}</p>
         </div>

@@ -1,4 +1,4 @@
-import { at, clamp, label, techniques, SR, type Track } from '../audio/core.ts'
+import { at, clamp, detectTechniques, techniques, SR, type Track } from '../audio/core.ts'
 import { drawTimeScale, priorColor } from './pitch.ts'
 import { spectrum } from '../audio/fft.ts'
 import type { Studio } from '../studio.ts'
@@ -95,6 +95,9 @@ function spectrogram(
   return img
 }
 export const colors = ['#48d8ba', '#ff9288', '#ffd664', '#b4c9ff', '#f0a3e0', '#b8a1f3']
+const lane = 2
+// Clean and distorted share the first lane. Other cues keep their own row.
+export const spectralHeight = (h: number) => h - (h >= 80 ? (techniques.length - 1) * lane : 0)
 
 export function spectrumSettings(): Config {
   try {
@@ -122,7 +125,7 @@ export function drawSpectro(
 ) {
   const [a, b] = s.bounds,
     gw = w - l - right,
-    gh = h - (h >= 80 ? 4 : 0)
+    gh = spectralHeight(h)
   if (gw <= 0 || gh <= 0) return
   const x = (sec: number) => l + (gw * (sec - a)) / (b - a)
   const y = (f: number) => gh * (1 - position(f, cfg))
@@ -199,15 +202,14 @@ export function drawSpectro(
   c.fillText('Hz', l / 2, 10)
   c.font = '600 11px "Manrope Variable", sans-serif'
   drawTimeScale(c, [a, b], w, gw, x, 0, gh, false)
-  // A short color strip tracks the same technique decision as the evidence panel.
   if (track && h > gh)
     for (let x = from; x < until; x += 3) {
       const point = at(track.frames, a + ((b - a) * (x - l)) / gw)
       if (!point) continue
-      const i = techniques.indexOf(label(point, s.shown).split(' · ')[0])
-      if (i >= 0) {
+      for (const name of detectTechniques(point, s.shown).labels) {
+        const i = techniques.indexOf(name)
         c.fillStyle = colors[i]
-        c.fillRect(x, gh, Math.min(3, until - x), 4)
+        c.fillRect(x, gh + Math.max(0, i - 1) * lane, Math.min(3, until - x), lane)
       }
     }
   if (s.loop) {

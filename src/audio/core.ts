@@ -162,34 +162,76 @@ export function rms(x: Float32Array) {
   return { level: db(Math.sqrt(power / Math.max(1, x.length))), peak: db(peak) }
 }
 export function vibrato(frames: Frame[]) {
-  const window = frames.slice(-64),
-    end = window.at(-1)
-  if (!end?.hz || window.length < 25 || end.t - window[0].t < 0.58) return
-  const f = window.filter((x) => x.hz > 0)
-  if (f.length < 0.9 * window.length) return
-  const m = f.map((x) => midi(x.hz)),
-    avg = m.reduce((a, b) => a + b, 0) / m.length
-  if (Math.max(...m) - Math.min(...m) > 2.8) return
+  const end = frames.at(-1)
+  if (!end?.hz) return
+  // Live packets and file frames have different cadences. Stay within the
+  // current run of voiced pitches and measure time in seconds.
+  let start = frames.length - 1
+  while (start > 0) {
+    const a = frames[start - 1],
+      b = frames[start]
+    if (!a.hz || b.boundary === 'start' || b.t <= a.t || b.t - a.t > 0.05 || end.t - a.t > 0.62) break
+    start--
+  }
+  const span = end.t - frames[start].t
+  if (span < 0.4 || frames.length - start < 16) return
+  // Pitch changes over ~64 ms preserve a vibrato cycle and suppress the
+  // slower melodic contour. A steady slide has constant velocity.
+  const notes = frames.slice(start).map((f) => midi(f.hz))
+  const lag = Math.round((0.064 * (notes.length - 1)) / span)
+  const changes: number[] = [],
+    times: number[] = []
+  let movement = 0,
+    jumps = 0,
+    jumpCount = 0
+  for (let i = 1; i < notes.length; i++) {
+    const d = Math.abs(notes[i] - notes[i - 1])
+    if (d > 1.6) return
+    movement += d * d
+    if (d >= 0.5) {
+      jumps += d * d
+      jumpCount++
+    }
+    if (i >= lag) {
+      const a = frames[start + i - lag].t,
+        b = frames[start + i].t
+      changes.push(((notes[i] - notes[i - lag]) * 0.064) / (b - a))
+      times.push((a + b) / 2 - end.t)
+    }
+  }
+  // Exclude alternating flat notes separated by a few abrupt jumps.
+  if (jumpCount <= notes.length / 4 && jumps > 0.85 * movement) return
+  const n = changes.length,
+    mean = changes.reduce((sum, v) => sum + v, 0) / n
+  let power = 0
+  for (let i = 0; i < n; i++) {
+    changes[i] -= mean
+    power += changes[i] ** 2 / n
+  }
+  if (power < 0.06 || power > 4) return
   let best = 0,
     rate = 0
-  for (let hz = 3.75; hz <= 8.5; hz += 0.25) {
+  // Search beyond the accepted band so a slow wobble can't win at its edge.
+  for (let hz = 3; hz <= 9.25; hz += 0.25) {
     let a = 0,
       b = 0
-    for (let j = 0; j < f.length; j++) {
-      const r = 2 * Math.PI * hz * (f[j].t - end.t)
-      a += (m[j] - avg) * Math.sin(r)
-      b += (m[j] - avg) * Math.cos(r)
+    for (let i = 0; i < n; i++) {
+      const r = 2 * Math.PI * hz * times[i]
+      a += changes[i] * Math.sin(r)
+      b += changes[i] * Math.cos(r)
     }
-    const strength = (2 * Math.hypot(a, b)) / f.length
+    const strength = (2 * Math.hypot(a, b)) / n
     if (strength > best) {
       best = strength
       rate = hz
     }
   }
-  const sd = Math.sqrt(m.reduce((s, n) => s + (n - avg) ** 2, 0) / m.length)
-  return best > 0.12 && best > sd ? rate : undefined
+  // A shallow modulation needs stronger evidence of periodicity.
+  if (rate < 3.75 || rate > 8.5 || span * rate < 2 || best <= 0.4) return
+  if (best ** 2 > (best > 0.55 ? 1.15 : 1.8) * power) return rate
 }
-export const techniques = ['클린', '언클린', '트왱', '브레시', '벨팅', '비브라토']
+export const techniques = ['클린', '언클린', '트왱', '브레시', '벨팅', '비브라토'] as const
+export type Technique = (typeof techniques)[number]
 export type Example = { label: string; features: number[] }
 export function features(x: Frame) {
   return [
@@ -202,56 +244,80 @@ export function features(x: Frame) {
     x.ai?.bright ?? 0,
   ]
 }
-export function label(x?: Frame, examples: Example[] = []) {
-  if (!x || x.level < -65 || (!x.hz && !x.ai)) return '—'
-  if (examples.length >= 2 && new Set(examples.map((e) => e.label)).size > 1) {
-    const f = features(x)
-    const ranked = examples
-      .map((e) => ({ label: e.label, d: Math.sqrt(e.features.reduce((s, n, i) => s + (n - f[i]) ** 2, 0)) }))
-      .sort((a, b) => a.d - b.d)
-    if (ranked[0].d < 0.28 && ranked.find((r) => r.label !== ranked[0].label)!.d > ranked[0].d + 0.05)
-      return ranked[0].label + ' · 맞춤'
+
+function matchExample(x: Frame, examples: Example[]) {
+  if (examples.length < 2) return
+  const f = features(x)
+  const ranked = examples
+    .map((e) => ({ label: e.label, d: Math.sqrt(e.features.reduce((s, n, i) => s + (n - f[i]) ** 2, 0)) }))
+    .sort((a, b) => a.d - b.d)
+  const first = ranked[0],
+    next = ranked.find((r) => r.label !== first.label)
+  if (first.d < 0.28 && next && next.d > first.d + 0.05)
+    return techniques.find((name) => name === first.label)
+}
+
+type Detection = { labels: Technique[]; custom?: Technique; fallback: '—' | '불확실' }
+
+export function detectTechniques(x?: Frame, examples: Example[] = []): Detection {
+  if (!x || x.level < -65 || (!x.hz && !x.ai)) return { labels: [], fallback: '—' }
+  const labels: Technique[] = []
+  const ai = x.ai
+  const match = matchExample(x, examples)
+  const custom = x.hz || match === '언클린' ? match : undefined
+  const rough = ai && ai.rough > 0.7 && x.clarity < (ai.rough > 0.95 ? 0.96 : 0.88)
+  const unclean = custom === '언클린' || (custom !== '클린' && rough)
+  if (unclean) labels.push('언클린')
+  if (x.hz) {
+    // A recovered harmonic pitch alone is weak evidence for another timbre.
+    const voiced = !x.harmonic && (!unclean || x.clarity > 0.74)
+    const brightRing =
+      (x.ring > 0.16 && x.air < 0.16) ||
+      (ai && ai.bright > 0.9 && ai.breath < 0.5 && x.ring > 0.12 && x.air < 0.5)
+    if (custom === '트왱' || (voiced && x.clarity > 0.74 && x.center > 1050 && brightRing))
+      labels.push('트왱')
+
+    // Belt and breathy share a softmax. Two scores above 0.55 are impossible.
+    // Only accept a split vote with support from both quality estimates.
+    const mixed =
+      ai && Math.min(ai.belt, ai.breathy) > Math.max(0.3, ai.straight) && ai.bright > 0.6 && ai.breath > 0.55
+    const breathy =
+      ai &&
+      (ai.breathy > 0.55 || (ai.breathy > Math.max(1 / 3, ai.belt, 0.6 * ai.straight) && ai.breath > 0.6))
+    if (custom === '브레시' || (voiced && (breathy || mixed))) labels.push('브레시')
+    if (custom === '벨팅' || (voiced && ai && (ai.belt > 0.55 || mixed))) labels.push('벨팅')
+    if (custom === '비브라토' || x.vibrato) labels.push('비브라토')
+    const clean = x.clarity > 0.78 && (labels.length ? ai && ai.rough < 0.3 : !ai || ai.rough < 0.55)
+    if (custom === '클린' || (!unclean && clean)) labels.unshift('클린')
   }
-  if (x.ai && x.ai.rough > 0.7 && x.clarity < 0.88) return '언클린'
-  if (!x.hz) return '불확실'
-  if (x.vibrato) return '비브라토'
-  if (x.ring > 0.16 && x.air < 0.16 && x.clarity > 0.74 && x.center > 1050) return '트왱'
-  if (x.ai && x.ai.breathy > 0.55) return '브레시'
-  if (x.ai && x.ai.belt > 0.55) return '벨팅'
-  if (x.clarity > 0.78 && (!x.ai || x.ai.rough < 0.55)) return '클린'
-  return '불확실'
+  return { labels, custom, fallback: '불확실' }
+}
+
+// Preserve the scalar decision for callers that need a single representative.
+export function label(x?: Frame, examples: Example[] = []) {
+  const { labels, custom, fallback } = detectTechniques(x, examples)
+  if (custom) return custom + ' · 맞춤'
+  return (
+    (['언클린', '비브라토', '트왱', '브레시', '벨팅', '클린'] as const).find((t) => labels.includes(t)) ??
+    fallback
+  )
 }
 export function fullLabel(x?: Frame, examples: Example[] = []) {
-  const main = label(x, examples)
-  if (
-    x?.ai &&
-    x.hz &&
-    x.clarity > 0.78 &&
-    x.ai.rough < 0.3 &&
-    ['트왱', '브레시', '벨팅', '비브라토'].includes(main)
-  )
-    return '클린 · ' + main
-  return main
+  const { labels, custom, fallback } = detectTechniques(x, examples)
+  return labels.map((t) => (t === custom ? t + '(맞춤)' : t)).join(' · ') || fallback
 }
 export function describe(x?: Frame, examples: Example[] = []) {
-  const t = label(x, examples)
-  if (t.endsWith('맞춤')) return '저장한 발성의 주기성·주파수 분포와 유사합니다.'
-  switch (t) {
-    case '클린':
-      return '주기성이 높고 음높이가 뚜렷해요.'
-    case '언클린':
-      return '비주기적 성분과 왜곡 패턴이 관찰돼요.'
-    case '트왱':
-      return '2–4 kHz에 에너지가 집중된 밝은 소리예요.'
-    case '브레시':
-      return '숨소리가 섞인 음색과 유사해요.'
-    case '벨팅':
-      return '벨팅 학습 샘플과 유사한 음색이에요.'
-    case '비브라토':
-      return '음높이가 초당 ' + x?.vibrato?.toFixed(1) + '회 변해요.'
-    default:
-      return '일정한 소리를 조금 더 길게 내 보세요.'
+  const { labels, custom } = detectTechniques(x, examples)
+  if (!labels.length) return '일정한 소리를 조금 더 길게 내 보세요.'
+  const cues: Record<Technique, string> = {
+    클린: '뚜렷한 주기성',
+    언클린: '왜곡 패턴',
+    트왱: '2–4 kHz 집중',
+    브레시: '숨소리가 섞인 음색',
+    벨팅: '벨팅 예시와 유사',
+    비브라토: '초당 ' + x?.vibrato?.toFixed(1) + '회 음높이 변동',
   }
+  return labels.map((t) => (t === custom ? '저장한 ' + t + ' 예시와 유사' : cues[t])).join(' · ')
 }
 export function youtubeId(source: string) {
   let url: URL

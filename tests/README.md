@@ -348,3 +348,15 @@ bash tests/keyboard_network.sh
 ```
 
 [실행 스크립트](keyboard_network.sh)는 별도 사용자·PID·네트워크 공간을 만들고 가상 선 한 쌍으로 연결한 두 네트워크에 각각 루프백 서버와 새 브라우저를 엽니다. 호스트의 통신 인터페이스와 기본 경로는 사용하지 않습니다. [브라우저 시나리오](keyboard_network.py)는 양쪽에 각각 45ms 지연과 4ms 변동을 추가합니다. 화상이나 음성 캡처 없이 악보를 전달하고, 교대 연습을 수락·중지하고, 한쪽의 모든 패킷을 차단해 눌려 있는 음이 해제되는지 봅니다. 연결 복구, 새 초대와 교재 저장까지 진행합니다. 실제 교실의 방화벽·공유기와 공용 인터넷을 거치지 않습니다.
+
+## 발성 동시 검출
+
+`npm test`의 [techniques.test.ts](techniques.test.ts)는 클린·언클린·미정과 나머지 네 특징의 유무를 조합한 48가지 경우, 맞춤 예시, 무성음, 피치 변화와 입력 간격을 검사합니다. 실제 파일 분석은 `npm run dev`를 실행한 뒤 다른 터미널에서 수행합니다.
+
+```sh
+.venv-test/bin/python tests/techniques.py --target 브레시 public/vocalset/*breathy*.wav
+.venv-test/bin/python tests/techniques.py --target 비브라토 public/vocalset/*vibrato*.wav
+.venv-test/bin/python tests/techniques.py --target 브레시 --modulate public/vocalset/*breathy*.wav
+```
+
+로컬 WAV 또는 MP3 파일을 지정합니다. `--target 트왱 --target 벨팅`처럼 여러 번 지정하면 두 이름이 한 시점에 함께 표시돼야 합니다. `--modulate`는 메모리에서 5.5 Hz, 약 ±50센트 변조를 추가하고 비브라토도 요구합니다. 결과는 파일별 JSON 한 줄과 마지막 합계입니다. `frames`는 −55 dBFS 이상인 시점 수, `hits`는 요청한 이름이 모두 표시된 시점 수이고, `detected`는 그 비율이 절반 이상인지 나타냅니다. `overlap`은 트왱 표시와 벨팅 점수 55% 초과가 겹친 시점 수, `dropped`는 그중 벨팅이 빠진 횟수입니다. 파일별 과제와 해석은 [발성 검출 점검](../docs/technique-check.ko.md)에 정리했습니다.
