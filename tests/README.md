@@ -357,6 +357,9 @@ bash tests/keyboard_network.sh
 .venv-test/bin/python tests/techniques.py --target 브레시 public/vocalset/*breathy*.wav
 .venv-test/bin/python tests/techniques.py --target 비브라토 public/vocalset/*vibrato*.wav
 .venv-test/bin/python tests/techniques.py --target 브레시 --modulate public/vocalset/*breathy*.wav
+.venv-test/bin/python tests/techniques.py --check public/vocalset/*.wav
 ```
 
-로컬 WAV 또는 MP3 파일을 지정합니다. `--target 트왱 --target 벨팅`처럼 여러 번 지정하면 두 이름이 한 시점에 함께 표시돼야 합니다. `--modulate`는 메모리에서 5.5 Hz, 약 ±50센트 변조를 추가하고 비브라토도 요구합니다. `--sweep`은 약 ±55센트로 속도를 4.5 Hz에서 6.5 Hz까지 올립니다. 둘 중 하나만 지정합니다. 보조 모델이나 기본 모델 결과가 없으면 검사가 실패합니다. 결과는 파일별 JSON 한 줄과 마지막 합계입니다. `frames`는 −55 dBFS 이상인 시점 수, `hits`는 요청한 이름이 모두 표시된 시점 수이고, `detected`는 그 비율이 절반 이상인지 나타냅니다. `overlap`은 트왱 표시와 벨팅 점수 55% 초과가 겹친 시점 수, `dropped`는 그중 벨팅이 빠진 횟수입니다. 파일별 과제와 해석은 [발성 검출 점검](../docs/technique-check.ko.md)에 정리했습니다.
+로컬 WAV, MP3 또는 오디오가 있는 MP4 파일을 지정합니다. `--target 트왱 --target 벨팅`처럼 여러 번 지정하면 두 이름이 한 시점에 함께 표시돼야 합니다. `--modulate`는 메모리에서 5.5 Hz, 약 ±50센트 변조를 추가하고 비브라토도 요구합니다. `--sweep`은 약 ±55센트로 속도를 4.5 Hz에서 6.5 Hz까지 올립니다. `--resonance`는 2.8 kHz에 +6 dB 피킹 필터(Q 1.4)를 적용하고 원래 채널 RMS로 맞춥니다. 이 경우에도 지정한 발성만 요구합니다. 세 가지 변형 중 하나만 지정합니다. 보조 모델이나 기본 모델 결과가 없으면 검사가 실패합니다. 결과는 파일별 JSON 한 줄과 마지막 합계입니다. `frames`는 −55 dBFS 이상인 시점 수, `hits`는 요청한 이름이 모두 표시된 시점 수이고, `detected`는 그 비율이 절반 이상인지 나타냅니다. `overlap`은 트왱 표시와 벨팅 점수 55% 초과가 겹친 시점 수, `dropped`는 그중 벨팅이 빠진 횟수입니다. `counts`에는 개별 이름 외에 트왱·벨팅, 트왱·벨팅·비브라토를 함께 표시한 시점 수도 포함됩니다.
+
+`--target` 대신 `--check`를 사용하면 [기준표](../docs/technique-results.csv)에서 같은 SHA-256과 변조 조건을 찾아 비교합니다. 원본, `--modulate`, `--sweep`, `--resonance`는 각각 따로 실행합니다. 유효 시점 수, 목표가 있는 경우의 검출 시점 수, 각 이름과 두 가지 조합의 시점 수, 트왱이 뜨면서 벨팅 점수가 높은 시점과 그중 벨팅이 빠진 시점 수를 대조합니다. `differences`에는 차이가 있는 항목만 [기준값, 측정값] 순서로 기록합니다. 차이가 있으면 종료 코드 1, 기준표에 입력이 없으면 2입니다. 브라우저와 디코더에 따라 시점 수가 달라질 수 있습니다. 파일별 과제와 해석은 [발성 검출 점검](../docs/technique-check.ko.md)에 정리했습니다.

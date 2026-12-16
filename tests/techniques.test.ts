@@ -247,3 +247,102 @@ test('late live pitch corrections preserve timbre and live styles stop at rests 
     else Reflect.deleteProperty(globalThis, 'Worker')
   }
 })
+
+test('low resonance twang needs independent upper-band evidence and preserves a concurrent belt', () => {
+  const f = voice()
+  Object.assign(f, { midBand: 0.08, ring: 0.025, air: 0.008, center: 620, clarity: 0.98 })
+  Object.assign(f.ai!, { bright: 0.74, breath: 0.33, belt: 0.02 })
+  assert.equal(fullLabel(f), '클린 · 트왱')
+  assert.match(describe(f), /1 kHz 아래/)
+  for (const changes of [
+    { midBand: undefined },
+    { midBand: 0.002 },
+    { air: 0.001 },
+    { ring: 0.005 },
+    { clarity: 0.88 },
+    { harmonic: true },
+    { ai: { ...f.ai!, breath: 0.7 } },
+    { ai: { ...f.ai!, bright: 0.5 } },
+    { ai: undefined },
+  ]) {
+    assert.ok(!detectTechniques({ ...f, ...changes }).labels.includes('트왱'))
+  }
+  f.vibrato = 5
+  Object.assign(f.ai!, { belt: 0.85, straight: 0.08 })
+  assert.equal(fullLabel(f), '클린 · 트왱 · 벨팅 · 비브라토')
+  Object.assign(f.ai!, { belt: 0.36, straight: 0.38, timbre: { belt: 0.42, breathy: 0.05 } })
+  assert.equal(fullLabel(f), '클린 · 트왱 · 벨팅 · 비브라토')
+  f.ai!.straight = 0.55
+  assert.equal(fullLabel(f), '클린 · 트왱 · 비브라토')
+})
+
+test('strong upper resonance can retain a supported belt under a roughness cue', () => {
+  const f = voice()
+  Object.assign(f, { ring: 0.31, center: 1500, clarity: 0.84, vibrato: 5.5 })
+  const ai = {
+    ...f.ai!,
+    belt: 0.38,
+    straight: 0.27,
+    rough: 0.91,
+    timbre: { belt: 0.79, breathy: 0.04 },
+  }
+  f.ai = ai
+  assert.equal(fullLabel(f), '언클린 · 트왱 · 벨팅 · 비브라토')
+  for (const changes of [
+    { belt: 0.12 },
+    { straight: 0.56 },
+    { timbre: undefined },
+    { timbre: { belt: 0.35, breathy: 0.1 } },
+  ]) {
+    assert.equal(fullLabel({ ...f, ai: { ...ai, ...changes } }), '언클린 · 트왱 · 비브라토')
+  }
+  f.clarity = 0.65
+  assert.equal(fullLabel(f), '언클린 · 비브라토')
+})
+
+test('a breathy vowel can retain its timbre through pitch abstention without filling the pitch gap', () => {
+  const f = voice()
+  Object.assign(f, { hz: 0, confidence: 0.23, vibrato: 5.25 })
+  const ai = { ...f.ai!, straight: 0.1, breathy: 0.78, breath: 0.72, timbre: { belt: 0.05, breathy: 0.9 } }
+  f.ai = ai
+  assert.equal(fullLabel(f), '브레시')
+  assert.equal(f.hz, 0)
+  for (const changes of [
+    { harmonic: true },
+    { clarity: 0.4 },
+    { level: -70 },
+    { ai: { ...ai, rough: 0.99 } },
+    { ai: { ...ai, breathy: 0.5 } },
+    { ai: { ...ai, breath: 0.4 } },
+    { ai: { ...ai, timbre: undefined } },
+    { ai: { ...ai, timbre: { belt: 0.1, breathy: 0.5 } } },
+  ]) {
+    assert.ok(!detectTechniques({ ...f, ...changes }).labels.includes('브레시'))
+  }
+})
+
+test('file vibrato follows rate changes and short sustained notes without spilling across a pitch jump', () => {
+  const run = (n: number, note: (t: number) => number) =>
+    Array.from({ length: n }, (_, i) => {
+      const t = i * 0.016
+      return { ...voice(), t, hz: 220 * 2 ** (note(t) / 12) }
+    })
+  const sweep = run(125, (t) => 3 * t + 0.55 * Math.sin(2 * Math.PI * (4.5 + 0.5 * t) * t))
+  markVibrato(sweep, -55)
+  assert.ok(sweep.filter((f) => f.vibrato && Math.abs(f.vibrato - (4.5 + f.t)) < 0.75).length > 110)
+  const short = run(60, (t) => (t < 0.48 ? 0 : 7 + 0.52 * Math.sin(2 * Math.PI * 6.25 * t)))
+  markVibrato(short, -55)
+  assert.ok(short.slice(0, 30).every((f) => !f.vibrato))
+  assert.ok(short.slice(30).every((f) => f.vibrato && Math.abs(f.vibrato - 6.25) <= 0.25))
+  for (const note of [
+    (t: number) => 7 * t,
+    (t: number) => 0.5 * Math.sin(2 * Math.PI * 3 * t),
+    (t: number) => 0.5 * Math.sin(2 * Math.PI * 9 * t),
+    (t: number) => Math.floor(t * 10) % 2,
+    (t: number) => (t < 0.32 ? 0.5 * Math.sin(2 * Math.PI * 6 * t) : 7),
+  ]) {
+    const frames = run(75, note)
+    markVibrato(frames, -55)
+    assert.ok(frames.every((f) => f.vibrato == null))
+  }
+})

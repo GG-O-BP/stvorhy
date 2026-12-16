@@ -1,6 +1,6 @@
 import type { Frame } from './core.ts'
 
-function estimate(frames: Frame[], last: number, gate: number, lookBack: boolean) {
+function estimate(frames: Frame[], last: number, gate: number, fileWindow?: number) {
   const end = frames[last]
   if (!end?.hz || end.level < gate) return
   // Live packets and file frames have different cadences. Stay within the
@@ -11,17 +11,18 @@ function estimate(frames: Frame[], last: number, gate: number, lookBack: boolean
       b = frames[start]
     if (
       !a.hz ||
+      (fileWindow && Math.abs(12 * Math.log2(b.hz / a.hz)) > 1.6) ||
       a.level < gate ||
       b.boundary === 'start' ||
       b.t <= a.t ||
       b.t - a.t > 0.05 ||
-      end.t - a.t > 0.62
+      end.t - a.t > (fileWindow ?? 0.62)
     )
       break
     start--
   }
   const span = end.t - frames[start].t
-  if (span < 0.4 || last - start < 15) return
+  if (span < (fileWindow ? 0.35 : 0.4) || last - start < 15) return
   // Pitch changes over ~64 ms preserve a vibrato cycle and suppress the
   // slower melodic contour. A steady slide has constant velocity.
   const notes = frames.slice(start, last + 1).map((f) => 12 * Math.log2(f.hz))
@@ -33,7 +34,7 @@ function estimate(frames: Frame[], last: number, gate: number, lookBack: boolean
     jumpCount = 0
   for (let i = 1; i < notes.length; i++) {
     const d = Math.abs(notes[i] - notes[i - 1])
-    if (d > 1.6) return
+    if (!fileWindow && d > 1.6) return
     movement += d * d
     if (d >= 0.5) {
       jumps += d * d
@@ -76,10 +77,10 @@ function estimate(frames: Frame[], last: number, gate: number, lookBack: boolean
   // A shallow modulation needs stronger evidence of periodicity.
   if (rate < 3.75 || rate > 8.5 || span * rate < 2 || best <= 0.4) return
   const fit = best ** 2 / power
-  if (fit <= (best > 0.55 ? 1.15 : 1.8)) return
+  if (!fileWindow) return fit > (best > 0.55 ? 1.15 : 1.8) ? { rate, start } : undefined
+  // On a recording require a sustained swing of about 38 cents or more.
   // Differencing scales the amplitude of a sine by 2 sin(π f Δt).
-  // Extending the detection backwards needs a stronger swing (~42 cents).
-  if (!lookBack || best <= 0.84 * Math.sin(Math.PI * rate * 0.064)) return { rate, start, sustained: false }
+  if (fit < 1.35 || best <= 0.76 * Math.sin(Math.PI * rate * 0.064)) return
   // A single attack can dominate the fit. Require both halves to oscillate
   // with a consistent phase before attributing any earlier time to this fit.
   let first = 0,
@@ -100,43 +101,31 @@ function estimate(frames: Frame[], last: number, gate: number, lookBack: boolean
   }
   const a = Math.hypot(first, firstCos),
     b = Math.hypot(second, secondCos)
-  const sustained = (4 * Math.min(a, b)) / n > 0.5 && first * second + firstCos * secondCos > 0.7 * a * b
-  return { rate, start, sustained }
+  if ((4 * Math.min(a, b)) / n < 0.5 || first * second + firstCos * secondCos < 0.7 * a * b) return
+  return { rate, start }
 }
 
 // Causal preview. Never wait for another microphone packet.
 export function vibrato(frames: Frame[], gate = -Infinity) {
-  return estimate(frames, frames.length - 1, gate, false)?.rate
+  return estimate(frames, frames.length - 1, gate)?.rate
 }
 
-// Only use the look-back on recorded files. A second overlapping estimate
-// must agree before extending the label into the measured part of a cycle.
 export function markVibrato(frames: Frame[], gate: number) {
-  let prior: ReturnType<typeof estimate>
-  for (let i = 0; i < frames.length; i++) {
-    const point = frames[i]
-    if (i % 3 !== 0) {
-      point.vibrato = undefined
-      const previous = frames[i - 1]
-      if (
-        point.hz &&
-        point.level >= gate &&
-        previous?.hz &&
-        point.boundary !== 'start' &&
-        point.t > previous.t &&
-        point.t - previous.t <= 0.05 &&
-        Math.abs(12 * Math.log2(point.hz / previous.hz)) <= 1.6
-      )
-        point.vibrato = previous.vibrato
-      continue
-    }
-    const fit = estimate(frames, i, gate, true)
-    point.vibrato = fit?.rate
-    if (fit?.sustained && prior?.sustained && Math.abs(fit.rate - prior.rate) <= 0.75) {
-      for (let j = i - 1; j >= fit.start && point.t - frames[j].t <= 0.45; j--) {
-        if (frames[j].vibrato == null) frames[j].vibrato = fit.rate
+  for (const point of frames) point.vibrato = undefined
+  // Prefer a longer fit for steady notes. A shorter one can still establish
+  // two cycles between changes in the melody. Each needs its own confirmation.
+  for (const fileWindow of [0.62, 0.45]) {
+    let prior: ReturnType<typeof estimate>
+    for (let i = 0; i < frames.length; i++) {
+      // Sample every 48 ms and also check the last voiced frame before a rest.
+      const next = frames[i + 1]
+      if (i % 3 && next?.hz && next.level >= gate && next.boundary !== 'start') continue
+      const fit = estimate(frames, i, gate, fileWindow)
+      if (fit && prior && Math.abs(fit.rate - prior.rate) <= 0.75) {
+        // Only label the measured run. Do not extrapolate into the next note.
+        for (let j = prior.start; j <= i; j++) frames[j].vibrato ??= j < fit.start ? prior.rate : fit.rate
       }
+      prior = fit
     }
-    prior = fit
   }
 }

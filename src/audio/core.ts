@@ -193,6 +193,44 @@ function matchExample(x: Frame, examples: Example[]) {
 
 type Detection = { labels: Technique[]; custom?: Technique; fallback: '—' | '불확실' }
 
+// Return the evidence that actually triggered the label, so the readout
+// cannot attribute a low resonance to a different band.
+function twangCue(x: Frame, unclean = false) {
+  const { ai, midBand, ring, air, clarity } = x
+  if (x.center > 1050) {
+    // An isolated vowel resonance can produce a large band ratio on its own.
+    const isolated = ai && air < 0.005 && ai.belt < 0.1 && ai.bright <= 0.85
+    const strong = !isolated && ring > 0.16 && air < 0.16 && clarity > 0.74
+    const bright = ai && ai.bright > 0.9 && ai.breath < 0.5 && ring > 0.1 && air < 0.6 && clarity > 0.7
+    if (strong || bright) return '2–4 kHz 집중'
+    if (
+      ai &&
+      (midBand ?? 0) > 0.55 &&
+      clarity > 0.74 &&
+      x.center > 1100 &&
+      ai.bright > 0.5 &&
+      ai.breath < 0.45 &&
+      ai.belt > 0.6
+    )
+      return '1–2 kHz 집중과 밝은 음색'
+  }
+  // Rounded vowels can concentrate most power below 1 kHz. Check for
+  // energy across the upper bands without requiring a belt score.
+  if (
+    !unclean &&
+    ai &&
+    midBand != null &&
+    clarity > 0.9 &&
+    ai.bright > 0.6 &&
+    ai.breath < 0.5 &&
+    midBand + ring + air < 0.25 &&
+    ring + air > 0.018 &&
+    air > 0.003 &&
+    (midBand > 0.01 || air > ring)
+  )
+    return '1 kHz 아래 공명과 밝은 고역'
+}
+
 export function detectTechniques(x?: Frame, examples: Example[] = []): Detection {
   if (!x || x.level < -65 || (!x.hz && !x.ai)) return { labels: [], fallback: '—' }
   const labels: Technique[] = []
@@ -205,20 +243,7 @@ export function detectTechniques(x?: Frame, examples: Example[] = []): Detection
   if (x.hz) {
     // A recovered harmonic pitch alone is weak evidence for another timbre.
     const voiced = !x.harmonic && (!unclean || x.clarity > 0.74)
-    // A tall, isolated vowel resonance can produce a large band ratio
-    // on its own. Check the upper spectrum and the model's brightness too.
-    const isolated = ai && x.air < 0.005 && ai.belt < 0.1 && ai.bright <= 0.85
-    const ring = !isolated && x.ring > 0.16 && x.air < 0.16 && x.clarity > 0.74
-    const bright = ai && ai.bright > 0.9 && ai.breath < 0.5 && x.ring > 0.1 && x.air < 0.6 && x.clarity > 0.7
-    const middle =
-      ai &&
-      (x.midBand ?? 0) > 0.55 &&
-      x.clarity > 0.74 &&
-      x.center > 1100 &&
-      ai.bright > 0.5 &&
-      ai.breath < 0.45 &&
-      ai.belt > 0.6
-    if (custom === '트왱' || (voiced && x.center > 1050 && (ring || bright || middle))) labels.push('트왱')
+    if (custom === '트왱' || (voiced && twangCue(x, unclean))) labels.push('트왱')
 
     // Belt and breathy share a softmax. Two scores above 0.55 are impossible.
     // Only accept a split vote with support from both quality estimates.
@@ -238,13 +263,29 @@ export function detectTechniques(x?: Frame, examples: Example[] = []): Detection
       support &&
       ai.straight < 0.45 &&
       (ai.belt > 0.15 || ai.bright > 0.7) &&
-      0.6 * support.belt + 0.4 * ai.belt > 0.45
-    const belt = ai && (ai.belt > 0.55 || additionalBelt)
+      0.6 * support.belt + 0.4 * ai.belt > (ai.belt > 0.3 ? 0.35 : 0.45)
+    // A strong upper resonance can also raise the roughness score. In that
+    // case require support from both belt models, even for an unclean note.
+    const resonantBelt =
+      ai?.timbre && x.ring > 0.16 && ai.straight < 0.5 && ai.belt > 0.2 && ai.timbre.belt > 0.65
+    const belt = ai && (ai.belt > 0.55 || additionalBelt || resonantBelt)
     if (custom === '브레시' || (voiced && (breathy || mixed))) labels.push('브레시')
     if (custom === '벨팅' || (voiced && (belt || mixed))) labels.push('벨팅')
     if (custom === '비브라토' || x.vibrato) labels.push('비브라토')
     const clean = x.clarity > 0.78 && (labels.length ? ai && ai.rough < 0.3 : !ai || ai.rough < 0.55)
     if (custom === '클린' || (!unclean && clean)) labels.unshift('클린')
+  } else if (
+    !unclean &&
+    !x.harmonic &&
+    x.clarity > 0.8 &&
+    ai?.timbre &&
+    ai.breathy > 0.6 &&
+    ai.timbre.breathy > 0.8 &&
+    ai.breath > 0.6
+  ) {
+    // Both timbre models can agree on a breathy vowel even when the pitch
+    // tracker abstains. Keep the pitch gap and all pitch-dependent labels off.
+    labels.push('브레시')
   }
   return { labels, custom, fallback: '불확실' }
 }
@@ -268,7 +309,7 @@ export function describe(x?: Frame, examples: Example[] = []) {
   const cues: Record<Technique, string> = {
     클린: '뚜렷한 주기성',
     언클린: '왜곡 패턴',
-    트왱: (x?.ring ?? 0) > 0.1 ? '2–4 kHz 집중' : '1–2 kHz 집중과 밝은 음색',
+    트왱: (x && twangCue(x, labels.includes('언클린'))) ?? '',
     브레시: '숨소리가 섞인 음색',
     벨팅: '벨팅 예시와 유사',
     비브라토: '초당 ' + x?.vibrato?.toFixed(1) + '회 음높이 변동',
