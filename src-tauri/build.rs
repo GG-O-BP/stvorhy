@@ -30,12 +30,18 @@ fn main() -> io::Result<()> {
     if env::var("PROFILE").as_deref() == Ok("release") {
         check_asset_cache()?;
     }
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
+    if target_os == "android" {
         // NDK r27 defaults to 4 KiB. APK zip alignment cannot realign ELF segments.
         println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
         println!("cargo:rustc-link-arg-cdylib=-Wl,-z,common-page-size=16384");
     }
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+    if target_os == "windows" && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+        // The desktop executable uses the rlib. Auto-exporting the cdylib's
+        // Rust symbols can exceed the PE export ordinal limit in MinGW.
+        println!("cargo:rustc-link-arg-cdylib=-Wl,--exclude-all-symbols");
+    }
+    if target_os == "linux" {
         println!("cargo:rerun-if-changed=src/keyboard.c");
         cc::Build::new().file("src/keyboard.c").compile("stvkeys");
     }

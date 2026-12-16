@@ -15,7 +15,7 @@ import {
   canEncodeAudio,
 } from 'mediabunny'
 import { SR } from '../audio/core.ts'
-import { saveFile } from '../audio/io.ts'
+import { exportFilename, saveFile } from '../audio/io.ts'
 import { takeMix, wave } from '../audio/mix.ts'
 import type { Studio } from '../studio.ts'
 import { fps, height, width, moviePainter, movieSettings, type Packet, type Sources } from './movie.ts'
@@ -213,7 +213,7 @@ export async function downloadTake(s: Studio, choices: Choice[], signal: AbortSi
   const { student, guide, lyrics, name } = s.song
   if (!student?.samples.length || !choices.length) throw Error('저장할 녹음과 형식을 선택하세요.')
   const pcm = takeMix(s.song, s.mix, s.offset)
-  const base = (name.replace(/[\\/:*?"<>|]/g, '_') || '녹음') + (s.demo ? '-합성예시' : '')
+  const base = (name || '녹음') + (s.demo ? '-합성예시' : '')
   const files: Record<string, Uint8Array> = {}
   for (const [index, id] of choices.entries()) {
     signal.throwIfAborted()
@@ -233,7 +233,7 @@ export async function downloadTake(s: Studio, choices: Choice[], signal: AbortSi
       await s.prepareDownload(signal)
       return saveFile(filename, file.data, file.mime)
     }
-    files[filename] = file.data
+    files[exportFilename(filename)] = file.data
   }
   s.progress({ stage: 'ZIP 파일로 묶는 중', progress: 1 })
   const { zipSync } = await import('fflate')

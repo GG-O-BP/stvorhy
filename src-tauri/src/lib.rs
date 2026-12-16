@@ -3,6 +3,8 @@ mod keyboard;
 #[cfg(target_os = "linux")]
 mod peer;
 #[cfg(desktop)]
+mod youtube;
+#[cfg(desktop)]
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{
     Manager,
@@ -25,6 +27,9 @@ async fn youtube_audio(
     }
     let app = webview.app_handle().clone();
     let progress = progress.map(|channel| channel.channel_on(webview));
+    #[cfg(desktop)]
+    let (audio, name) = youtube::download(app, id, progress).await?;
+    #[cfg(mobile)]
     let (audio, name) = tauri::async_runtime::spawn_blocking(move || download(app, id, progress))
         .await
         .map_err(|e| e.to_string())??;
@@ -33,63 +38,7 @@ async fn youtube_audio(
     title.send(name).map_err(|e| e.to_string())?;
     Ok(tauri::ipc::Response::new(audio))
 }
-#[cfg(desktop)]
-fn download(
-    _app: tauri::AppHandle,
-    id: String,
-    _progress: Option<Channel>,
-) -> Result<(Vec<u8>, String), String> {
-    let mut command = if let Some(exe) = std::env::var_os("YT_DLP") {
-        std::process::Command::new(exe)
-    } else {
-        // The guide and backing may both be the first download after an update.
-        static INSTALL: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = INSTALL.lock().unwrap_or_else(|e| e.into_inner());
-        let cache = _app.path().app_cache_dir().map_err(|e| e.to_string())?;
-        std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
-        let path = cache.join("yt-dlp-2026.12.12.pyz");
-        let zip = include_bytes!("../../vendor/yt-dlp");
-        if !std::fs::read(&path).is_ok_and(|b| b == zip) {
-            std::fs::write(&path, zip).map_err(|e| e.to_string())?;
-        }
-        let mut cmd = std::process::Command::new(if cfg!(windows) { "python" } else { "python3" });
-        cmd.arg("-I").arg(path);
-        cmd
-    };
-    let output = command
-        .args([
-            "--ignore-config",
-            "--no-playlist",
-            "--no-progress",
-            "--no-simulate",
-            "--print",
-            "STVORHY_TITLE=%(title)j",
-            "--no-cache-dir",
-            "--max-filesize",
-            "90M",
-            "--js-runtimes",
-            "node",
-            "-f",
-            "bestaudio[ext=webm]/bestaudio/best",
-            "-o",
-            "-",
-            &format!("https://www.youtube.com/watch?v={id}"),
-        ])
-        .output()
-        .map_err(|_| "Python 3 또는 YT_DLP 실행 경로를 확인하세요.")?;
-    if !output.status.success() || output.stdout.is_empty() {
-        return Err(
-            "공개 영상인지 확인하세요. YouTube에서 접근을 제한한 경우 원본 파일을 사용하세요."
-                .into(),
-        );
-    }
-    // With -o -, yt-dlp sends --print to stderr, alongside warnings.
-    let title = String::from_utf8_lossy(&output.stderr)
-        .lines()
-        .find_map(|line| serde_json::from_str::<String>(line.strip_prefix("STVORHY_TITLE=")?).ok())
-        .unwrap_or_default();
-    Ok((output.stdout, title))
-}
+
 #[cfg(target_os = "android")]
 fn download(
     app: tauri::AppHandle,
@@ -135,7 +84,9 @@ async fn cancel_youtube(app: tauri::AppHandle, token: u32) -> Result<(), String>
         )
         .await
         .map_err(|e| e.to_string())?;
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
+    app.state::<youtube::Downloads>().cancel(token);
+    #[cfg(target_os = "ios")]
     let _ = (app, token);
     Ok(())
 }
@@ -244,6 +195,8 @@ pub fn run() {
                 view.state::<peer::Connections>().clear();
             }
         });
+    #[cfg(desktop)]
+    let builder = builder.manage(youtube::Downloads::default());
     // Wry Android handles OS permissions itself. Reading WebView.url()
     // synchronously inside its Java permission callback deadlocks the UI thread.
     #[cfg(desktop)]
@@ -346,4 +299,20 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("Stvorhy startup");
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_uses_html_file_drop_in_the_secure_main_window() {
+    let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    let main = context
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .unwrap();
+    // Tauri's native handler would intercept drops before WebView2's FilePick.
+    assert!(!main.drag_drop_enabled);
+    assert!(main.use_https_scheme);
 }

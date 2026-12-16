@@ -11,13 +11,24 @@ export async function readYoutube(
   update: (state: Download) => void,
 ): Promise<{ data: ArrayBuffer; title: string }> {
   if (isTauri()) {
-    const progress = new Channel<Download>(update)
+    signal.throwIfAborted()
+    const progress = new Channel<Download>()
     const title = new Channel<string>()
     const metadata = new Promise<string>((resolve) => (title.onmessage = resolve))
     return new Promise((resolve, reject) => {
       const cancel = () => {
         void invoke('cancel_youtube', { token: progress.id }).catch(console.warn)
         reject(signal.reason)
+      }
+      // An immediate abort can reach the native side before the job is registered.
+      // The first progress message confirms that its token is now active.
+      progress.onmessage = (state) => {
+        if (signal.aborted) {
+          progress.onmessage = () => {}
+          return cancel()
+        }
+        progress.onmessage = update
+        update(state)
       }
       signal.addEventListener('abort', cancel, { once: true })
       Promise.all([invoke<ArrayBuffer>('youtube_audio', { id, progress, title }), metadata])
@@ -254,8 +265,14 @@ function runWorker<T>(
     send(worker, 0)
   })
 }
+// Windows reserves device names even before an extension (e.g. AUX.take.wav).
+// Apply the same rules to suggested save names and entries inside a ZIP.
+export function exportFilename(name: string) {
+  const clean = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/[ .]+$/, '') || '녹음'
+  return /^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(clean) ? '_' + clean : clean
+}
 export async function saveFile(name: string, data: Uint8Array, mime: string) {
-  name = name.replace(/[\\/:*?"<>|]/g, '_')
+  name = exportFilename(name)
   if (isTauri()) {
     const { save } = await import('@tauri-apps/plugin-dialog')
     const { writeFile } = await import('@tauri-apps/plugin-fs')
