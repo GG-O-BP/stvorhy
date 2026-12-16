@@ -38,12 +38,12 @@
 ### 한 소절을 따라가는 두 화면
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4?raw=true"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux 앱에서 후렴을 따라 세 탭을 거쳐 꽉 찬 화면으로"></a>
-  <a href="docs/showcase/android.mp4?raw=true"><img src="docs/showcase/android.gif" width="21%" alt="Android 앱에서 같은 구절을 따라가는 무음 시연"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux 앱에서 후렴을 따라 세 탭을 거쳐 꽉 찬 화면으로"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img src="docs/showcase/android.gif" width="21%" alt="Android 앱에서 같은 구절을 따라가는 무음 시연"></a>
 </p>
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4?raw=true"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="docs/showcase/android.mp4?raw=true"><b>↓&nbsp;Android&nbsp;MP4</b></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
 Linux 앱과 Android 15 에뮬레이터에서 재생 위치를 옮겨 가며 캡처한 화면을 천천히 이어 붙였습니다. 미리보기를 누르면 무음 MP4를 내려받습니다. 곡은 [공식 음원](https://www.youtube.com/watch?v=81f_GjSAT2w)에서 들을 수 있습니다.

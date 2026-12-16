@@ -38,12 +38,12 @@ From left to right, the tabs show **pitch and volume**, **spectrogram and wavefo
 ### Follow the phrase on both devices
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4?raw=true"><img src="docs/showcase/desktop.gif" width="72%" alt="Moving through the chorus and switching views on Linux"></a>
-  <a href="docs/showcase/android.mp4?raw=true"><img src="docs/showcase/android.gif" width="21%" alt="Following the same phrase on Android and entering full screen"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Moving through the chorus and switching views on Linux"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img src="docs/showcase/android.gif" width="21%" alt="Following the same phrase on Android and entering full screen"></a>
 </p>
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4?raw=true"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="docs/showcase/android.mp4?raw=true"><b>↓&nbsp;Android&nbsp;MP4</b></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
 These silent clips step through screen captures from the Linux app and an Android 15 emulator at a slower pace. Select either preview to download the MP4. Listen to the [official recording](https://www.youtube.com/watch?v=81f_GjSAT2w) separately.

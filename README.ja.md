@@ -38,12 +38,12 @@
 ### 二つの画面でフレーズをたどる
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4?raw=true"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux アプリでサビをたどりながら三つのタブを切り替え、全画面表示にする様子"></a>
-  <a href="docs/showcase/android.mp4?raw=true"><img src="docs/showcase/android.gif" width="21%" alt="Android アプリで同じフレーズをたどる無音のデモ"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux アプリでサビをたどりながら三つのタブを切り替え、全画面表示にする様子"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img src="docs/showcase/android.gif" width="21%" alt="Android アプリで同じフレーズをたどる無音のデモ"></a>
 </p>
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4?raw=true"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="docs/showcase/android.mp4?raw=true"><b>↓&nbsp;Android&nbsp;MP4</b></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
 Linux アプリと Android 15 エミュレーターで再生位置を少しずつ動かし、撮影した画面をゆっくりつないだ無音の動画です。プレビューを選ぶと MP4 をダウンロードできます。曲は[公式音源](https://www.youtube.com/watch?v=81f_GjSAT2w)でお聴きください。
