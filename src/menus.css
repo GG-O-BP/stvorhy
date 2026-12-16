@@ -428,6 +428,36 @@ textarea::placeholder {
   margin-left: auto;
   color: var(--alert);
 }
+.song-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-block: 12px 4px;
+}
+.song-editor label {
+  font-size: 14px;
+  font-weight: 750;
+}
+.song-editor > small {
+  color: var(--alert);
+}
+.song-editor summary {
+  padding-block: 11px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #354c44;
+}
+.song-editor .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  margin-block: 4px 12px;
+}
+.song-editor-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+}
 .record .take,
 .current-song {
   display: inline-block;

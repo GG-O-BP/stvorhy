@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-
+import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 const local = fileURLToPath(new URL('../vendor/yt-dlp', import.meta.url))
 export function youtube(req, res) {
@@ -25,6 +25,9 @@ export function youtube(req, res) {
       'node:' + process.execPath,
       '--no-playlist',
       '--no-progress',
+      '--no-simulate',
+      '--print',
+      'STVORHY_TITLE=%(title)j',
       '--no-cache-dir',
       '--max-filesize',
       '90M',
@@ -34,8 +37,20 @@ export function youtube(req, res) {
       '-',
       'https://www.youtube.com/watch?v=' + id,
     ],
-    { timeout: 150000, stdio: ['ignore', 'pipe', 'ignore'] },
+    { timeout: 150000, stdio: ['ignore', 'pipe', 'pipe'] },
   )
+  // With -o -, yt-dlp writes the JSON title and warnings to stderr.
+  const marker = 'STVORHY_TITLE='
+  let title = ''
+  createInterface({ input: child.stderr }).on('line', (line) => {
+    if (!line.startsWith(marker)) return
+    try {
+      const value = JSON.parse(line.slice(marker.length))
+      if (typeof value === 'string' && value.length <= 256) title = encodeURIComponent(value)
+    } catch {
+      // Missing metadata must not block a valid audio download.
+    }
+  })
   const chunks = []
   let length = 0
   res.on('close', () => {
@@ -54,6 +69,7 @@ export function youtube(req, res) {
         '공개 여부와 길이를 확인해 주세요. YouTube에서 접근을 제한한 경우 원본 파일을 사용하세요.',
         422,
       )
+    if (title) res.setHeader('X-Video-Title', title)
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' })
     res.end(Buffer.concat(chunks))
   })

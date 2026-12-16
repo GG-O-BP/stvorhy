@@ -56,9 +56,6 @@ export type Modal =
 type Audition = 'filter' | 'model' | 'reference' | 'student' | 'original' | 'bed'
 type Mode = 'play' | 'listen' | 'record'
 type Mix = 'guide' | 'backing' | 'student'
-function backingName(source: AudioSource) {
-  return source instanceof File ? source.name : 'YouTube 반주'
-}
 function preference<T>(name: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(name) ?? 'null') ?? fallback
@@ -447,7 +444,10 @@ export class Studio {
       async (signal) => {
         const downloads: (Download & { name: string })[] = []
         const fetchTrack = async (input: AudioSource, name: string) => {
-          if (input instanceof File) return input
+          if (input instanceof File) {
+            const title = input.name.replace(/\.[^.]+$/, '').trim() || input.name.trim() || '내 파일'
+            return { data: input, title }
+          }
           const item = { name, stage: '연결 중', percent: 0 }
           downloads.push(item)
           const update = (state: Download) => {
@@ -457,14 +457,14 @@ export class Studio {
           }
           update(item)
           try {
-            const bytes = await readYoutube(input.videoId, signal, update)
+            const { data, title } = await readYoutube(input.videoId, signal, update)
             update({ stage: '완료', percent: 100 })
-            return bytes
+            return { data, title: title.trim().replace(/[\r\n]+/g, ' ') || 'YouTube · ' + input.videoId }
           } catch (e) {
             throw Error(name + ' · ' + (e instanceof Error ? e.message : String(e)))
           }
         }
-        const [data, bedData] = await Promise.all([
+        const [{ data, title }, bedTrack] = await Promise.all([
           fetchTrack(source, mode === 'bed' ? '반주' : mode === 'student' ? '수강생' : '원곡'),
           bed && fetchTrack(bed, '반주'),
         ])
@@ -473,24 +473,24 @@ export class Studio {
         if (mode === 'bed') {
           const backing = await mono(data, signal)
           if (signal.aborted) return
-          const name = backingName(source)
+          const bedName = file?.name || title
           if (this.song.guide && !this.demo) {
             const adjusted =
               this.raw && (await adjustBacking(backing, this.tempo, this.key, signal, this.progress))
             signal.throwIfAborted()
             this.coach.structure = undefined
             this.song.backing = adjusted?.backing ?? backing
-            this.song.bedName = name
+            this.song.bedName = bedName
             this.song.separated = false
             if (this.raw) this.raw.backing = backing
             this.offset = 0
           } else
             this.reset({
-              name,
+              name: title,
               kind: '반주',
               duration: backing.length / SR,
               backing,
-              bedName: name,
+              bedName,
             })
           await this.keepSong(true)
           return
@@ -523,8 +523,8 @@ export class Studio {
           this.notify('수강생 음성을 비교 트랙에 추가했습니다.')
           return
         }
-        if (bedData) this.progress({ stage: '반주 준비', progress: 0 })
-        const backing = bedData ? await mono(bedData, signal) : result.backing
+        if (bedTrack) this.progress({ stage: '반주 준비', progress: 0 })
+        const backing = bedTrack ? await mono(bedTrack.data, signal) : result.backing
         let lyrics: Song['lyrics']
         let warning = ''
         if (language) {
@@ -536,14 +536,15 @@ export class Studio {
         }
         if (signal.aborted) return
         this.reset({
-          name: file?.name.replace(/\.[^.]+$/, '') ?? 'YouTube 보컬',
+          name: title,
           kind: file ? '내 파일' : 'YouTube',
           duration: result.guide.length / SR,
           guide: track,
           lyrics,
           backing,
           separated: (mode === 'split' || mode === 'rmvpe') && !bed,
-          bedName: bed ? backingName(bed) : backing ? '분리한 반주' : undefined,
+          bedName:
+            bed instanceof File ? bed.name : (bedTrack?.title ?? (backing ? '분리한 반주' : undefined)),
         })
         if (backing) {
           this.mix.guide = 0

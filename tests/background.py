@@ -1,4 +1,5 @@
 """Android task lifecycle with a controlled bridge, real WAV decoding and IndexedDB."""
+import base64
 import math
 import os
 import shutil
@@ -19,6 +20,12 @@ window.__TAURI_INTERNALS__ = {
     unregisterCallback: id => delete callbacks[id],
     invoke: async (command, args) => {
         if (command === 'android_microphone') return []
+        if (command === 'youtube_audio') {
+            // The binary response can arrive before the title on its own channel.
+            const title = args.id === 'a1234567890' ? '나의 첫 노래 🎵\\n' : ''
+            setTimeout(() => callbacks[args.title.id]({index:0, message:title}), 50)
+            return Uint8Array.from(atob(window.audio), c => c.charCodeAt(0)).buffer
+        }
         if (command === 'plugin:dialog|save') {
             window.saves.push(document.hidden)
             return null
@@ -165,8 +172,23 @@ def verify(page, path):
     expect(title).to_have_text(path.stem)
     expect(page.locator("dialog")).to_contain_text("오디오를 해석할 수 없습니다")
     expect(button("불러오기")).to_be_enabled()
+    page.reload()
+    page.evaluate("data => window.audio = data", base64.b64encode(path.read_bytes()).decode())
+    for video, expected in [("a1234567890", "나의 첫 노래 🎵"), ("b1234567890", "YouTube · b1234567890")]:
+        button("곡 불러오기").click()
+        button("YouTube").click()
+        page.get_by_label("곡 YouTube 주소").fill("https://youtu.be/" + video)
+        page.locator("dialog select").select_option("bed")
+        button("불러오기").click()
+        page.wait_for_function("!!window.proceed")
+        release()
+        expect(title).to_have_text(expected)
+        button("곡 보관함").click()
+        expect(page.locator(".saved-song strong").first).to_have_text(expected)
+        page.get_by_title("닫기", exact=True).click()
+        assert expected not in page.evaluate("JSON.stringify(calls)")
     assert not errors, errors
-    print("background import, cancel/retry, restore once, profile, save picker, fallback and decode error OK")
+    print("background import, cancel/retry, restore once, profile, save picker, decode error and YouTube titles OK")
 
 
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:

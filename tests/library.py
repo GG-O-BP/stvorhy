@@ -86,13 +86,14 @@ with sync_playwright() as pw:
             folder = Path(tmp)
             errors = []
             for filename, hz in [
-                ("guide.wav", 330),
+                ("여름밤.live.2.wav", 330),
                 ("bed.wav", 107),
                 ("new.wav", 160),
             ]:
                 tone(folder / filename, hz)
             browser, page = launch(pw, folder, width)
-            load("solo", "guide.wav", "bed.wav")
+            load("solo", "여름밤.live.2.wav", "bed.wav")
+            expect(page.locator(".now strong")).to_have_text("여름밤.live.2")
             expect(page.locator(".now small")).to_contain_text("보관됨")
             button("한글 발음 추가").click()
             page.locator("dialog button").filter(has_text="에 추가").click()
@@ -110,10 +111,31 @@ with sync_playwright() as pw:
             button("완료").click()
             button("곡 보관함").click()
             expect(page.locator(".saved-song")).to_have_count(1)
+            expect(page.locator(".saved-song strong")).to_have_text("여름밤.live.2")
             button("이름 변경").click()
-            page.get_by_label("곡 이름", exact=True).fill("다시 부를 곡")
-            button("이름 저장").click()
+            name = page.get_by_label("곡 이름", exact=True)
+            expect(name).to_be_focused()
+            expect(name).to_have_value("여름밤.live.2")
+            # A collapsed input can still pass Playwright's fill().
+            assert name.evaluate("el => el.offsetWidth >= el.closest('article').clientWidth * 0.9")
+            page.keyboard.insert_text("   ")
+            expect(button("이름 저장")).to_be_disabled()
+            name.press("Escape")
+            expect(button("이름 변경")).to_be_focused()
+            button("이름 변경").click()
+            expect(name).to_have_value("여름밤.live.2")
+            if width == 390:
+                page.set_viewport_size({"width": width, "height": 420})
+                expect(name).to_be_in_viewport(ratio=1)
+                expect(button("이름 저장")).to_be_in_viewport(ratio=1)
+            page.keyboard.insert_text("  다시 부를 곡  ")
+            if width == 390:
+                button("이름 저장").tap()
+                page.set_viewport_size({"width": width, "height": 844})
+            else:
+                name.press("Enter")
             expect(page.locator(".saved-song strong")).to_have_text("다시 부를 곡")
+            expect(button("이름 변경")).to_be_focused()
             close()
             page.get_by_title("속도와 키").click()
             page.locator("dialog input").first.fill("0.75")
@@ -236,6 +258,7 @@ with sync_playwright() as pw:
         tone(folder / "instrumental.wav", 220)
         browser, page = launch(pw, folder, 390)
         load("bed", "instrumental.wav")
+        expect(page.locator(".now strong")).to_have_text("instrumental")
         original = waves(["반주"])[0]
         page.get_by_title("속도와 키").click()
         page.locator("dialog input").first.fill("1.25")

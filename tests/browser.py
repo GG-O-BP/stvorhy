@@ -2,6 +2,7 @@
 
 import re, math, os, shutil, struct, tempfile, wave
 from pathlib import Path
+from urllib.parse import quote
 from playwright.sync_api import sync_playwright, expect
 
 
@@ -175,6 +176,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     # Serve distinct tones for the two IDs so a swapped or ignored source is audible.
     p.set_viewport_size({"width": 390, "height": 844})
     videos = {"aqz-KE-bpKQ": "guide.wav", "ac7KhViaVqc": "piano.wav"}
+    titles = {"aqz-KE-bpKQ": '원곡 "새벽" · Live 100% 🎤', "ac7KhViaVqc": "다른 영상 반주"}
     requests = []
     pending = []
 
@@ -184,7 +186,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             pending.append(route)
             return
         requests.append(video_id)
-        route.fulfill(path=d / videos[video_id], content_type="application/octet-stream")
+        route.fulfill(
+            path=d / videos[video_id],
+            content_type="application/octet-stream",
+            headers={"x-video-title": quote(titles[video_id])},
+        )
 
     p.route("**/api/youtube", youtube)
     song = p.get_by_role("group", name="곡", exact=True)
@@ -240,14 +246,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         button("불러오기").click()
         expect(p.locator(".overlay")).to_have_count(0, timeout=180000)
         assert sorted(requests) == (["ac7KhViaVqc"] if mode == "solo" else sorted(videos))
+        expected = "guide" if mode == "solo" else titles["aqz-KE-bpKQ"]
+        expect(p.locator(".now strong")).to_have_text(expected)
         # Reopen the most recent import without fetching either video again.
         p.reload()
         button("곡 보관함").click()
+        expect(p.locator(".saved-song strong").first).to_have_text(expected)
         p.locator(".saved-song").first.get_by_role("button", name="열기").click()
         expect(p.locator(".now small")).to_contain_text("보관됨")
+        expect(p.locator(".now strong")).to_have_text(expected)
         assert sorted(requests) == (["ac7KhViaVqc"] if mode == "solo" else sorted(videos))
         title("트랙 믹서").click()
-        expect(p.locator("dialog")).to_contain_text("YouTube 반주")
+        expect(p.locator("dialog")).to_contain_text(titles["ac7KhViaVqc"])
         title("닫기").click()
         title("내보내기").click()
         with p.expect_download() as dl:

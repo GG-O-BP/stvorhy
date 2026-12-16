@@ -1,5 +1,5 @@
 import { ClipPlayer } from './ClipPlayer.tsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FolderOpen, Music2, Pencil, Save, Trash2, Users } from 'lucide-react'
 import { noteName, seconds, songFields, type Catalog } from './audio/core.ts'
 import { aims, chooseSong, type Choice } from './coach/repertoire.ts'
@@ -38,6 +38,8 @@ export function SongLibrary({ s }: { s: Studio }) {
   const [query, search] = useState('')
   const [preview, audition] = useState('')
   const [editing, edit] = useState('')
+  const nameInput = useRef<HTMLInputElement>(null)
+  const previousEdit = useRef('')
   const [deleting, confirm] = useState('')
   const [catalog, describe] = useState<Catalog>({})
   const [rank, order] = useState<Map<string, Choice>>()
@@ -48,6 +50,29 @@ export function SongLibrary({ s }: { s: Studio }) {
   const [busy, setBusy] = useState(false)
   const profile = s.prefs.profile
   const saving = s.library?.state === 'saving'
+  useLayoutEffect(() => {
+    const input = nameInput.current
+    if (!input && previousEdit.current && document.activeElement === document.body) {
+      document.getElementById('rename-' + previousEdit.current)?.focus()
+    }
+    previousEdit.current = editing
+    if (!input) return
+    input.focus({ preventScroll: true })
+    input.select()
+    // Android shrinks the WebView after the keyboard opens.
+    const reveal = () => {
+      if (document.activeElement !== input) return
+      input.form?.scrollIntoView({ block: 'nearest' })
+      input.scrollIntoView({ block: 'nearest' })
+    }
+    reveal()
+    window.addEventListener('resize', reveal)
+    window.visualViewport?.addEventListener('resize', reveal)
+    return () => {
+      window.removeEventListener('resize', reveal)
+      window.visualViewport?.removeEventListener('resize', reveal)
+    }
+  }, [editing])
   useEffect(() => {
     let active = true
     if (!saving)
@@ -363,19 +388,37 @@ export function SongLibrary({ s }: { s: Studio }) {
 
               {editing === item.id ? (
                 <form
-                  className="row"
+                  className="song-editor"
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return
+                    if (e.key === 'Escape') {
+                      e.preventDefault()
+                      if (!busy) edit('')
+                    }
+                  }}
                   onSubmit={(e) => {
                     e.preventDefault()
+                    if (busy || saving || !title.trim()) return
                     void update(() => s.renameSong(item, title.trim(), catalog))
                   }}
                 >
-                  <input
-                    aria-label="곡 이름"
-                    value={title}
-                    onChange={(e) => rename(e.target.value)}
-                    maxLength={180}
-                  />
-                  <details style={{ width: '100%' }}>
+                  <label>
+                    곡 이름
+                    <input
+                      ref={nameInput}
+                      type="text"
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      aria-invalid={!title.trim()}
+                      value={title}
+                      onChange={(e) => rename(e.target.value)}
+                      maxLength={180}
+                      readOnly={busy}
+                      required
+                    />
+                  </label>
+                  {!title.trim() && <small role="alert">곡 이름을 입력해 주세요.</small>}
+                  <details>
                     <summary>레퍼토리 정보</summary>
                     <div className="fields">
                       {songFields.map((k) => (
@@ -383,6 +426,7 @@ export function SongLibrary({ s }: { s: Studio }) {
                           {k}
                           <input
                             maxLength={180}
+                            readOnly={busy}
                             value={catalog[k] ?? ''}
                             onChange={(e) => describe({ ...catalog, [k]: e.target.value })}
                           />
@@ -390,12 +434,15 @@ export function SongLibrary({ s }: { s: Studio }) {
                       ))}
                     </div>
                   </details>
-                  <button className="mini active" disabled={busy || !title.trim()}>
-                    이름 저장
-                  </button>
-                  <button type="button" className="mini" disabled={busy} onClick={() => edit('')}>
-                    취소
-                  </button>
+                  <div className="song-editor-actions">
+                    <button type="button" className="plain" disabled={busy} onClick={() => edit('')}>
+                      취소
+                    </button>
+                    <button type="submit" className="primary" disabled={busy || saving || !title.trim()}>
+                      <Save />
+                      이름 저장
+                    </button>
+                  </div>
                 </form>
               ) : deleting === item.id ? (
                 <>
@@ -429,6 +476,7 @@ export function SongLibrary({ s }: { s: Studio }) {
                     열기
                   </button>
                   <button
+                    id={'rename-' + item.id}
                     className="mini"
                     disabled={saving || busy}
                     onClick={() => {

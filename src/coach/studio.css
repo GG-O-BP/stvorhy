@@ -2243,8 +2243,7 @@ dialog .sheet .coach .coach-index button {
   padding: 0.35em 0.7em;
   margin: 0.7em 0;
 }
-.repertoire .row,
-article.saved-song form.row {
+.repertoire .row {
   flex-wrap: wrap;
 }
 .score-zoom {

@@ -5,17 +5,23 @@ export type AudioSource = File | { videoId: string }
 
 export type Download = { stage: string; percent: number }
 
-export async function readYoutube(id: string, signal: AbortSignal, update: (state: Download) => void) {
+export async function readYoutube(
+  id: string,
+  signal: AbortSignal,
+  update: (state: Download) => void,
+): Promise<{ data: ArrayBuffer; title: string }> {
   if (isTauri()) {
     const progress = new Channel<Download>(update)
-    return new Promise<ArrayBuffer>((resolve, reject) => {
+    const title = new Channel<string>()
+    const metadata = new Promise<string>((resolve) => (title.onmessage = resolve))
+    return new Promise((resolve, reject) => {
       const cancel = () => {
         void invoke('cancel_youtube', { token: progress.id }).catch(console.warn)
         reject(signal.reason)
       }
       signal.addEventListener('abort', cancel, { once: true })
-      invoke<ArrayBuffer>('youtube_audio', { id, progress })
-        .then(resolve, reject)
+      Promise.all([invoke<ArrayBuffer>('youtube_audio', { id, progress, title }), metadata])
+        .then(([data, title]) => resolve({ data, title }), reject)
         .finally(() => {
           // Late native progress must not put the UI back in the download stage.
           progress.onmessage = () => {}
@@ -27,7 +33,13 @@ export async function readYoutube(id: string, signal: AbortSignal, update: (stat
   if (!response.ok) throw Error((await response.text()).slice(0, 150) || 'YouTube 연결을 확인하세요.')
   if (response.headers.get('content-type')?.includes('text/html'))
     throw Error('앱 또는 로컬 서버에서 연결하세요.')
-  return response.arrayBuffer()
+  let title = ''
+  try {
+    title = decodeURIComponent(response.headers.get('x-video-title') ?? '')
+  } catch {
+    // Use the video ID when an older or custom server has no usable title.
+  }
+  return { data: await response.arrayBuffer(), title }
 }
 export async function decode(data: ArrayBuffer | File, signal?: AbortSignal) {
   let buffer: AudioBuffer | undefined

@@ -14,6 +14,7 @@ async fn youtube_audio(
     webview: tauri::Webview,
     id: String,
     progress: Option<JavaScriptChannelId>,
+    title: Channel<String>,
 ) -> Result<tauri::ipc::Response, String> {
     if id.len() != 11
         || !id
@@ -24,17 +25,20 @@ async fn youtube_audio(
     }
     let app = webview.app_handle().clone();
     let progress = progress.map(|channel| channel.channel_on(webview));
-    tauri::async_runtime::spawn_blocking(move || download(app, id, progress))
+    let (audio, name) = tauri::async_runtime::spawn_blocking(move || download(app, id, progress))
         .await
-        .map_err(|e| e.to_string())?
-        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())??;
+    // Keep the large audio response binary. Send even a missing title so
+    // the caller can use its fallback regardless of IPC delivery order.
+    title.send(name).map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(audio))
 }
 #[cfg(desktop)]
 fn download(
     _app: tauri::AppHandle,
     id: String,
     _progress: Option<Channel>,
-) -> Result<Vec<u8>, String> {
+) -> Result<(Vec<u8>, String), String> {
     let mut command = if let Some(exe) = std::env::var_os("YT_DLP") {
         std::process::Command::new(exe)
     } else {
@@ -57,6 +61,9 @@ fn download(
             "--ignore-config",
             "--no-playlist",
             "--no-progress",
+            "--no-simulate",
+            "--print",
+            "STVORHY_TITLE=%(title)j",
             "--no-cache-dir",
             "--max-filesize",
             "90M",
@@ -76,14 +83,19 @@ fn download(
                 .into(),
         );
     }
-    Ok(output.stdout)
+    // With -o -, yt-dlp sends --print to stderr, alongside warnings.
+    let title = String::from_utf8_lossy(&output.stderr)
+        .lines()
+        .find_map(|line| serde_json::from_str::<String>(line.strip_prefix("STVORHY_TITLE=")?).ok())
+        .unwrap_or_default();
+    Ok((output.stdout, title))
 }
 #[cfg(target_os = "android")]
 fn download(
     app: tauri::AppHandle,
     id: String,
     progress: Option<Channel>,
-) -> Result<Vec<u8>, String> {
+) -> Result<(Vec<u8>, String), String> {
     let token = progress
         .as_ref()
         .map_or_else(|| id.clone(), |channel| channel.id().to_string());
@@ -100,11 +112,16 @@ fn download(
         .map_err(|e| e.to_string())?
         .join(format!("yt-{token}"));
     let data = std::fs::read(path.join("track"));
+    let title = std::fs::read_to_string(path.join("title")).unwrap_or_default();
     let _ = std::fs::remove_dir_all(path);
-    data.map_err(|e| e.to_string())
+    data.map(|bytes| (bytes, title)).map_err(|e| e.to_string())
 }
 #[cfg(target_os = "ios")]
-fn download(_: tauri::AppHandle, _: String, _: Option<Channel>) -> Result<Vec<u8>, String> {
+fn download(
+    _: tauri::AppHandle,
+    _: String,
+    _: Option<Channel>,
+) -> Result<(Vec<u8>, String), String> {
     Err("YouTube는 웹 버전에서 열어 주세요.".into())
 }
 

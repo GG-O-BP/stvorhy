@@ -75,6 +75,8 @@ class VideoPlugin(private val activity: Activity) : Plugin(activity) {
                 req.addOption("--max-filesize", "90M")
                 req.addOption("-f", "bestaudio[ext=webm]/bestaudio/best")
                 req.addOption("-o", track.path)
+                // Keep the title with this download, separate from progress and the other track.
+                req.addCommands(listOf("--print-to-file", "%(title)s", File(folder, "title").path))
                 update("영상 확인 중")
                 var previous = -1
                 YoutubeDL.execute(req, token) { percent, _, line ->
