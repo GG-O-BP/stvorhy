@@ -45,6 +45,8 @@ import {
 import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
+import { layouts, layoutNames } from './charts/layout.ts'
+import { ViewIcon } from './views.tsx'
 import type { Choice } from './charts/download.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { comparison, corrected } from './coach/analysis.ts'
@@ -343,6 +345,10 @@ function Training({ s }: { s: Studio }) {
         ))}
       </div>
       <p className="instruction">{drills[drill].guide}</p>
+      <button className="list-row" onClick={() => s.reset(exercise(0, 60, 84, 1, true, s.prefs.a4))}>
+        <FileMusic />
+        합성 예시 열기
+      </button>
       <button className="list-row" onClick={() => s.coach.show('훈련')}>
         <AudioLines />
         교대 녹음 · 건반 제작 · 청음
@@ -377,8 +383,7 @@ function Profiles({ s }: { s: Studio }) {
   const select = (profile: string) => {
     if (profile !== s.prefs.profile) {
       s.set({ profile, profiles: [...new Set([...s.prefs.profiles, profile])] })
-      s.reset(exercise(0, 60, 84, 1, true))
-      s.time = 7.25
+      s.reset()
     }
     s.open(null)
   }
@@ -763,6 +768,32 @@ function OfflineStorage() {
   )
 }
 
+function Licenses() {
+  const [text, setText] = useState('')
+  async function read() {
+    const files = ['NOTICE.txt', 'THIRD-PARTY.txt', 'licenses/MPL-2.0', 'licenses/GPL-3']
+    const parts = await Promise.all(
+      files.map(async (file) => {
+        const res = await fetch('/' + file)
+        if (!res.ok) throw new Error(file)
+        return res.text()
+      }),
+    )
+    setText(parts.join('\n\n'))
+  }
+  return (
+    <details
+      className="legal"
+      onToggle={(e) => {
+        if (e.currentTarget.open && !text) void read().catch(() => setText('고지 파일을 열지 못했습니다.'))
+      }}
+    >
+      <summary>스토보리 · 오픈소스 라이선스</summary>
+      <p>자체 소스 MPL 2.0 · 결합 빌드 GPLv3</p>
+      <pre tabIndex={0}>{text || '불러오는 중…'}</pre>
+    </details>
+  )
+}
 function Settings({ s }: { s: Studio }) {
   const [devices, set] = useState<InputDevice[]>([])
   useEffect(() => {
@@ -867,6 +898,7 @@ function Settings({ s }: { s: Studio }) {
         연습 중 화면 켜짐 유지
       </label>
       {canInstall && <OfflineStorage />}
+      <Licenses />
       <button className="primary full" onClick={() => s.open(null)}>
         완료
       </button>
@@ -950,28 +982,27 @@ function TakeExport({ s }: { s: Studio }) {
       </details>
       {active.every(([id]) => !s.mix[id]) && <p role="alert">모든 트랙이 음소거되어 무음으로 저장됩니다.</p>}
       <div role="group" aria-label="다운로드 형식">
-        {(
-          [
-            ['audio', '오디오', 'WAV'],
-            ['normal', '일반 모드 영상', '960 × 540'],
-            ['expert', '전문가 모드 영상', '960 × 540'],
-            ['combined', '일반 + 전문가 통합 영상', '960 × 1080'],
-          ] as const
-        ).map(([id, label, format]) => (
-          <label key={id}>
-            <input
-              type="checkbox"
-              checked={choices.includes(id)}
-              aria-label={label}
-              onChange={(e) =>
-                setChoices(e.target.checked ? [...choices, id] : choices.filter((i) => i !== id))
-              }
-            />
-            <span>{label}</span>
-            <small>{format}</small>
-          </label>
-        ))}
+        {(['audio', ...layouts] as const).map((id) => {
+          const label = id === 'audio' ? '오디오' : layoutNames[id] + ' 영상'
+          const format = id === 'audio' ? 'WAV' : id === 'combined' ? '960 × 1080' : '960 × 540'
+          return (
+            <label key={id}>
+              <input
+                type="checkbox"
+                checked={choices.includes(id)}
+                aria-label={label}
+                onChange={(e) =>
+                  setChoices(e.target.checked ? [...choices, id] : choices.filter((i) => i !== id))
+                }
+              />
+              {id === 'audio' ? <AudioLines aria-hidden /> : <ViewIcon layout={id} />}
+              <span>{label}</span>
+              <small>{format}</small>
+            </label>
+          )
+        })}
       </div>
+      {s.song.lyrics && <p className="export-words">영상 아래에 발음과 음절별 진행이 표시됩니다.</p>}
       <button className="primary full" disabled={!choices.length} onClick={download}>
         <Download />
         {choices.length ? choices.length + '개 다운로드' : '형식을 선택하세요'}
@@ -1084,13 +1115,22 @@ function Help({ s }: { s: Studio }) {
         마이크를 켜면 음높이를 가는 연두색 실선으로 바로 표시합니다. 보정이 끝난 부분은 같은 자리에서 선이
         굵어집니다. ≈는 배음 간격으로 추정한 음높이입니다. 음높이가 뚜렷하지 않으면 선을 비워 둡니다.
       </p>
+      <h3>그래프 선택</h3>
+      <p>
+        위쪽 아이콘은 왼쪽부터 피치-볼륨, 스펙트로그램-파형, 통합입니다. 통합에서 재생선을 따라 한 음의 높이와
+        크기, 배음과 파형을 함께 읽을 수 있어요. 모서리 네 개가 있는 버튼으로 꽉 찬 화면을 여세요.
+      </p>
+      <p>
+        파형에서 짧게 튀는 소리를 찾고 드래그해 구간을 지정하세요. dB는 작은 소리도 크게 보여 주고 ±1은 표본의
+        원래 진폭을 보여 줍니다. 확대하면 표본을 잇는 선까지 볼 수 있습니다.
+      </p>
       <h3>같은 대목 다시 부르기</h3>
       <p>
         한글 발음이나 음명을 눌러 그 시작점으로 이동하세요. 반복할 음절을 고르면 재생은 계속 반복하고 녹음은
         한 번만 합니다. 구간 반복 메뉴에서 초 단위로 조절할 수 있어요. 모니터링은 레슨 기록에 자동 저장되지
         않습니다.
       </p>
-      <p>스페이스바는 재생과 정지, 좌우 방향키는 2초 이동, Esc는 창 닫기와 집중 화면 해제입니다.</p>
+      <p>스페이스바는 재생과 정지, 좌우 방향키는 2초 이동, Esc는 창 닫기와 꽉 찬 화면 해제입니다.</p>
       <h3>발성 테크닉은 추정입니다</h3>
       <p>
         클린과 언클린은 EMVD의 가수 녹음으로 학습했습니다. 벨팅과 브레시는 Vibrato v2.2, 트왱은 스펙트럼과
@@ -1098,18 +1138,18 @@ function Help({ s }: { s: Studio }) {
       </p>
       <h3>레슨에 활용하기</h3>
       <p>
-        프로필을 만들고 녹음하세요. 그래프 위에서 드래그하면 반복 구간이 됩니다. 전문가 화면에서 배음과 음색을
-        비교하고 레슨 노트에 현재 위치를 표시하세요.
+        프로필을 만들고 녹음하세요. 그래프 위에서 드래그하면 반복 구간이 됩니다. 스펙트로그램-파형 탭에서
+        배음과 음색을 비교하고 레슨 노트에 현재 위치를 표시하세요.
       </p>
       <p>처리는 기기에서 이루어집니다. 기기 데이터를 지우기 전에 중요한 녹음과 기록은 내보내세요.</p>
       <button
         className="primary full"
         onClick={() => {
-          s.expert = true
+          s.layout = 'spectrum'
           s.open(null)
         }}
       >
-        전문가 모드 열기
+        스펙트로그램-파형 열기
       </button>
     </>
   )

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+Name[ko]=스토보리
+Name[ja]=すとぼり
+Comment=Practice singing with live pitch, volume, spectra and waveforms
+Comment[ko]=피치와 볼륨, 스펙트로그램과 파형을 보며 보컬을 연습하세요
+Comment[ja]=音程、音量、スペクトログラム、波形を見ながら歌を練習できます
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Categories=AudioVideo;Audio;Education;
+Terminal=false

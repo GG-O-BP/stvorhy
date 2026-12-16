@@ -103,9 +103,13 @@ with sync_playwright() as pw:
     assert abs(float(t.input_value()) - time / 0.75) < 0.012
     page.get_by_title("닫기").click()
     page.evaluate("syllables.clear()")
-    button("전문가").click()
+    page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
+    expect(page.locator(".waveform").first).to_be_visible()
+    expect(phrase).to_have_count(0)
+    assert not page.evaluate("syllables.has('연습')")
+    page.get_by_role("tab", name="통합", exact=True).click()
     page.wait_for_function("syllables.has('연습')")
-    button("일반").click()
+    page.get_by_role("tab", name="피치-볼륨", exact=True).click()
     # Reopen the song before recording. Check all pages of recognition
     # results including edited syllables and the adjusted playback times.
     button("발음 편집").click()
@@ -129,9 +133,9 @@ with sync_playwright() as pw:
     button("레슨 기록").click()
     button("열기").click()
     expect(phrase).to_contain_text("연습")
-    button("전문가").click()
+    page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
     expect(page.locator(".evidence").first).to_contain_text("분리 없이 · SwiftF0")
-    button("일반").click()
+    page.get_by_role("tab", name="피치-볼륨", exact=True).click()
     # A failed replacement must keep the edited cues and audio usable.
     for model, label in [("romaji", "RomajiASR"), ("zipa", "ZIPA")]:
         if model == "zipa":

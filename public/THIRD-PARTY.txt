@@ -1,4 +1,5 @@
-Stvorhy — open source and model acknowledgments (2026-12-15)
+Stvorhy — open source and model acknowledgments (2026-12-16)
+See NOTICE.txt for the Stvorhy license and combined GPLv3 builds.
 See MODELS.md, Cargo.lock, package-lock.json and the Android Gradle project in the accompanying source tree.
 License texts are in licenses/. The app runs the audio models locally. No contributor endorses this app.
 
@@ -58,8 +59,19 @@ Tauri and plugins (MIT OR Apache-2.0) https://github.com/tauri-apps
 Lucide (ISC and MIT) https://lucide.dev/
 Pretendard and Manrope via Fontsource (OFL-1.1) https://fontsource.org
 yt-dlp (Unlicense, with bundled ISC and MIT code) https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
-youtubedl-android (GPL-3.0) https://github.com/yausername/youtubedl-android
+yt-dlp-ejs embeds astring (MIT) and meriyah (ISC). See licenses/yt-dlp-ejs.txt.
+Gradle wrapper (Apache-2.0) https://github.com/gradle/gradle
+
+Android builds
+youtubedl-android library and common 0.18.1 (GPL-3.0)
+https://github.com/yausername/youtubedl-android
 Python https://docs.python.org/3/license.html
+Included in the Android Python payload (including optional modules)
+Mutagen 1.47.0 (GPL-2.0-or-later, GPLv3 for this combination)
+https://github.com/quodlibet/mutagen/tree/release-1.47.0
+GNU Readline and History 8.3 (GPLv3) https://www.gnu.org/software/readline/
+GNU GDBM and compatibility library 1.26 (GPLv3) https://www.gnu.org/software/gdbm/
+See licenses/GPL-3 and DISTRIBUTION.md in the source repository.
 
 Additions, 2026-12-15
 VocalSet 1.2 (CC BY 4.0), Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo.

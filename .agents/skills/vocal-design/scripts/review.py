@@ -116,7 +116,7 @@ def capture(page, folder, name, report, settle=True):
         report["errors"].append(f"{name} overflow {result['overflow']}px")
     if result["viewport"][0] > page.viewport_size["width"] + 1:
         report["errors"].append(f"{name} viewport wider than device")
-    if name in ("ready", "expert", "recording", "compare", "saved", "permission-denied"):
+    if name in ("ready", "spectrum", "combined", "focus-combined", "recording", "compare", "saved", "permission-denied"):
         action = "녹음 중지" if name == "recording" else "녹음 시작"
         targets = [c for c in result["controls"] if c["name"] == action]
         if not targets:
@@ -166,6 +166,10 @@ def walkthrough(page, shot, audio):
         ("내보내기", "export"),
         ("레슨 노트", "notes"),
     ]:
+        if key == "tempo":
+            button(page, "트레이닝").click()
+            button(page, "합성 예시 열기").click()
+            shot("example")
         if key == "help" and not button(page, name).is_visible():
             name = "음색 분석 도움말"
         button(page, name).click()
@@ -173,9 +177,9 @@ def walkthrough(page, shot, audio):
         shot(key)
         page.keyboard.press("Escape")
         button(page, "닫기").wait_for(state="hidden")
-    button(page, "집중 화면").click()
+    button(page, "꽉 찬 화면").click()
     shot("focus")
-    button(page, "집중 화면").click()
+    button(page, "꽉 찬 화면 닫기").click()
     button(page, "트레이닝").click()
     button(page, "롱톤").click()
     button(page, "연습 시작").click()
@@ -184,7 +188,7 @@ def walkthrough(page, shot, audio):
     button(page, "일시 정지").click()
     button(page, "구간 반복").click()
     page.get_by_role("spinbutton").first.fill("0.25")
-    page.get_by_role("spinbutton").last.fill("4.75")
+    page.get_by_role("spinbutton").last.fill("12.75")
     button(page, "반복 재생").click()
     button(page, "구간 확대").wait_for()
     shot("loop-active")
@@ -206,12 +210,12 @@ def walkthrough(page, shot, audio):
     takes.nth(1).wait_for()
     shot("history")
     takes.nth(1).click()
-    button(page, "전문가").click()
+    page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
     button(page, "이전 녹음 듣기").wait_for()
     shot("compare")
     button(page, "FFT 설정").click()
     shot("fft")
-    button(page, "일반").click()
+    page.get_by_role("tab", name="피치-볼륨", exact=True).click()
     button(page, "곡 불러오기").click()
     page.locator("input[type=file]").first.set_input_files(audio)
     page.locator("dialog select").first.select_option("solo")
@@ -310,15 +314,19 @@ def render(
                 training_transition(page, shot, report, started)
             if reduced:
                 # Empty permission set simulates a denied device in an isolated context.
-                button(page, "자유 연습").click()
+                page.get_by_role("button", name="자유 연습", exact=True).click()
                 page.get_by_text("마이크 권한", exact=False).first.wait_for()
                 shot("permission-denied")
             elif full:
                 walkthrough(page, shot, audio)
             else:
-                button(page, "전문가").click()
+                page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
                 button(page, "FFT 설정").wait_for()
-                shot("expert")
+                shot("spectrum")
+                page.get_by_role("tab", name="통합", exact=True).click()
+                shot("combined")
+                button(page, "꽉 찬 화면").click()
+                shot("focus-combined")
     except PlaywrightError as e:
         errors.append(str(e)[:600])
         if not page.is_closed():

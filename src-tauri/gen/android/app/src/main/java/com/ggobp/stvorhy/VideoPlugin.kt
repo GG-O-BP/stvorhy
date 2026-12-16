@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// For GPLv3 builds see public/NOTICE.txt and MPL 2.0 section 3.3.
 package com.ggobp.stvorhy
 
 import android.app.Activity

@@ -134,7 +134,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     title("녹음 시작").click()
     expect(p.locator(".note")).to_have_text("A4")
     p.wait_for_timeout(1800)
-    button("전문가").click()
+    p.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
     p.wait_for_timeout(600)
     print("Live", p.locator(".evidence").last.inner_text().replace("\n", " "))
     expect(

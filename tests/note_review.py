@@ -97,6 +97,8 @@ with sync_playwright() as w:
         expect(p.locator("dialog")).to_be_hidden()
 
     expect(btn("테이크 복습")).to_be_visible()
+    btn("트레이닝").click()
+    btn("합성 예시 열기").click()
     caption = p.locator(".note-caption")
     trace = p.get_by_role("slider", name="시간순 음표 탐색")
     btn("테이크 복습").click()

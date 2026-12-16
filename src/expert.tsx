@@ -1,12 +1,11 @@
 import { VowelMap } from './coach/VowelMap.tsx'
 import { Region } from './coach/Region.tsx'
-import { useEffect, useState, useRef, useMemo } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { AudioLines, SlidersHorizontal, ScanLine, Headphones, X, BookMarked, Trash2 } from 'lucide-react'
 import { type Studio } from './studio'
 import {
   guideMethods,
   type Frame,
-  type Track,
   SR,
   at,
   seconds,
@@ -16,87 +15,10 @@ import {
   techniques,
   describe,
 } from './audio/core.ts'
-import { spectrum } from './audio/fft.ts'
 import type { Acoustics } from './audio/acoustics.ts'
-import { Monitor, pointer, useCanvas, canvas2d, Zoom } from './graphs'
-import { LyricBar } from './lyrics'
-import {
-  colors,
-  palettes,
-  position,
-  frequency,
-  drawSpectro,
-  spectrumSettings,
-  type Config,
-} from './charts/spectral.ts'
-function Spectro({
-  s,
-  track,
-  name,
-  cfg,
-  live = false,
-}: {
-  s: Studio
-  track?: Track
-  name: string
-  cfg: Config
-  live?: boolean
-}) {
-  const events = pointer(s, 51, 10)
-  const cache = useMemo(() => new Map<number, Uint8ClampedArray>(), [cfg, track, s.zoom])
-  const buffer = useMemo(() => document.createElement('canvas'), [])
-  const [cursor, inspect] = useState('')
-  const ref = useCanvas((el) => {
-    const { ctx: c, w, h } = canvas2d(el)
-    drawSpectro(
-      c,
-      s,
-      track,
-      cfg,
-      w,
-      h,
-      51,
-      10,
-      live ? s.head : (track?.samples.length ?? 0),
-      { cache, buffer },
-      { name },
-    )
-  })
-  const f = at(track?.frames, s.time)
-  return (
-    <div className="sonogram" data-live={live}>
-      <div className="row spread">
-        <strong>{name}</strong>
-        <span>
-          {cursor || (f?.hz ? f.hz.toFixed(1) + ' Hz' : '—') + '　' + (f ? f.level.toFixed(1) + ' dBFS' : '')}
-        </span>
-      </div>
-      <canvas
-        ref={ref}
-        aria-label={name + ' 스펙트로그램'}
-        {...events}
-        onPointerLeave={() => inspect('')}
-        onPointerMove={(e) => {
-          events.onPointerMove(e)
-          if (s.mode || !track) return
-          const box = e.currentTarget.getBoundingClientRect(),
-            [a, b] = s.bounds
-          const t = a + clamp((e.clientX - box.left - 51) / (box.width - 61), 0, 1) * (b - a)
-          const hz = frequency(clamp(1 - (e.clientY - box.top) / (box.height - 24), 0, 1), cfg)
-          const bins = spectrum(track.samples, (t - track.start) * SR, cfg.n)
-          inspect(
-            seconds(t, true) +
-              ' · ' +
-              Math.round(hz) +
-              ' Hz · ' +
-              bins[Math.min(bins.length - 1, Math.round((hz * cfg.n) / SR))].toFixed(1) +
-              ' dB',
-          )
-        }}
-      />
-    </div>
-  )
-}
+import { Monitor, useCanvas, canvas2d, Zoom } from './graphs'
+import { SignalTracks, WaveScale } from './signals.tsx'
+import { colors, palettes, position, frequency, spectrumSettings, type Config } from './charts/spectral.ts'
 function Spectrum({ cfg, a, b }: { cfg: Config; a?: Acoustics; b?: Acoustics }) {
   const ref = useCanvas((el) => {
     const { ctx: c, w, h } = canvas2d(el)
@@ -411,16 +333,11 @@ export function Expert({ s }: { s: Studio }) {
   }
   return (
     <section className="lab" aria-label="음향 분석실">
-      {s.liveOn ? (
-        <Monitor s={s} />
-      ) : (
-        !s.comparison &&
-        (s.song.lyrics || s.song.kind === '내 파일' || s.song.kind === 'YouTube') && <LyricBar s={s} />
-      )}
+      {s.liveOn && <Monitor s={s} />}
       <div className="chart-head row">
         <h2>
           <ScanLine />
-          스펙트로그램
+          스펙트로그램 · 파형
         </h2>
         <button
           className={'mini ' + (config ? 'active' : '')}
@@ -430,6 +347,7 @@ export function Expert({ s }: { s: Studio }) {
           <SlidersHorizontal />
           FFT 설정
         </button>
+        <WaveScale s={s} />
         <Zoom s={s} />
       </div>
       {config && (
@@ -516,8 +434,7 @@ export function Expert({ s }: { s: Studio }) {
       </div>
       <div className="lab-grid">
         <div className="field">
-          <Spectro s={s} track={a} name={s.comparison ? '이전 녹음' : '가이드'} cfg={cfg} />
-          <Spectro s={s} track={b} name={s.demo ? '예시 보컬' : '수강생'} cfg={cfg} live={s.liveOn} />
+          <SignalTracks s={s} cfg={cfg} detailed />
           <div className="strip-key row">
             {techniques.map((label, i) => (
               <span key={label}>
@@ -627,8 +544,13 @@ export function Expert({ s }: { s: Studio }) {
       <details className="more">
         <summary>분석 방법과 해석</summary>
         <p>
-          그래프 아래 색 띠는 시점별 대표 음색 추정입니다. 클린과 다른 특징이 함께 검출되면 상세 패널에 둘 다
-          표시합니다. 색이 없는 구간은 소리가 없거나 판정이 불확실합니다.
+          파형의 바깥쪽은 표본의 최솟값과 최댓값, 안쪽은 실효값(RMS) 범위입니다. 빨간 끝은 최대 진폭에 도달한
+          표본입니다. 파형의 세로축은 두 트랙에 같은 배율을 적용합니다. 넓은 화면의 작은 파형은 재생선이나
+          마우스 직전 12 ms를 함께 확대한 모습입니다.
+        </p>
+        <p>
+          스펙트로그램 아래 색 띠는 시점별 대표 음색 추정입니다. 클린과 다른 특징이 함께 검출되면 상세 패널에
+          둘 다 표시합니다. 색이 없는 구간은 소리가 없거나 판정이 불확실합니다.
         </p>
         <p>
           같은 색상·감도·주파수 축을 두 트랙에 사용합니다. 재생 위치 전후 100 ms 구간에서{' '}

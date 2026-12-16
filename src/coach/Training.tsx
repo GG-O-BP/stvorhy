@@ -98,7 +98,7 @@ export function Today({ s }: Props) {
           {latest && <button onClick={() => s.recall(latest, false, true)}>지난 녹음 열기</button>}
           <button
             onClick={() => {
-              s.reset({ kind: '자유 연습', name: '자유 연습', duration: 0 })
+              s.reset()
               s.goal = b.target
               s.play('record')
             }}

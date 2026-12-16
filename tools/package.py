@@ -8,7 +8,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output", type=Path, default=Path("release"))
 output = parser.parse_args().output
 output.mkdir(parents=True, exist_ok=True)
-common = "launch.cmd launch.sh README.md MODELS.md MODELS.sha256 docs vendor/yt-dlp"
+common = "launch.cmd launch.sh LICENSE DISTRIBUTION.md README.md README.ja.md README.en.md MODELS.md MODELS.sha256 docs vendor/yt-dlp"
 web = common + " dist tools/server.mjs tools/youtube.mjs tools/byte-range.mjs"
 source = (
     common

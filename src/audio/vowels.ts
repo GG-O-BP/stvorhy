@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// For GPLv3 builds see public/NOTICE.txt and MPL 2.0 section 3.3.
 import type { Engine } from './acoustics.ts'
 import { SR, at, type Frame } from './core.ts'
 import { wave } from './mix.ts'

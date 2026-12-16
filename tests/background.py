@@ -90,7 +90,7 @@ def verify(page, path):
     page.evaluate("setHidden(true); interrupt(0)")
     release()
     page.evaluate("setHidden(false)")
-    expect(title).to_have_text("멜로디 워밍업")
+    expect(title).to_have_text("자유 연습")
     assert not page.evaluate(pending)
     assert page.evaluate("calls.at(-1).status.result") == ""
 
@@ -113,7 +113,7 @@ def verify(page, path):
     page.wait_for_function("!" + pending)
     assert not page.evaluate("calls.length")
     page.reload()
-    expect(title).to_have_text("멜로디 워밍업")
+    expect(title).to_have_text("자유 연습")
 
     # Return to the existing activity instead. A later relaunch must not replay it.
     start()
@@ -138,8 +138,10 @@ def verify(page, path):
     }""", first)
     page.reload()
     page.wait_for_function("!" + pending)
-    expect(title).to_have_text("멜로디 워밍업")
+    expect(title).to_have_text("자유 연습")
 
+    button("트레이닝").click()
+    button("합성 예시 열기").click()
     # Finish preparing a WAV in the background, then open the Android picker once.
     page.get_by_title("내보내기", exact=True).click()
     page.evaluate("window.saves = []; setHidden(true)")

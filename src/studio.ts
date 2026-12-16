@@ -12,7 +12,6 @@ import {
   type LyricLanguage,
   type ImportMode,
 } from './audio/core.ts'
-import { exercise } from './audio/exercises.ts'
 import {
   adjustBacking,
   alignDiction,
@@ -30,6 +29,7 @@ import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { Processing, waitUntilVisible } from './audio/processing.ts'
 import { watchAudioPorts } from './audio/routes.ts'
 import { mix, wave } from './audio/mix.ts'
+import type { Layout } from './charts/layout.ts'
 import { recordMovies } from './charts/recording.ts'
 import { readSong, removeSong, saveSong, songDuration, type Original, type SongInfo } from './library.ts'
 import { list, read, putAsset, persist, annotate, remove, type Note, type Summary } from './history.ts'
@@ -63,6 +63,9 @@ function preference<T>(name: string, fallback: T): T {
     return fallback
   }
 }
+function emptyPractice(): Song {
+  return { uid: crypto.randomUUID(), kind: '자유 연습', name: '자유 연습', duration: 0 }
+}
 const pendingSong = 'stvorhy-pending-song'
 const defaults = {
   a4: 440,
@@ -92,24 +95,27 @@ export class Studio {
   }
   modal: Modal = null
   parentMenu: Modal = null
-  song: Song = exercise(0, 60, 84, 1, true)
+  song = emptyPractice()
   raw?: Original
   library?: { id: string; state: 'saving' | 'saved' | 'failed' }
   mode?: Mode
   audition?: Audition
   filtered?: { samples: Float32Array; range: Segment }
-  time = 7.25
+  time = 0
   zoom = window.innerWidth < 600 ? 7 : 14
   lensOpen = false
   focus = false
   showLyrics = true
-  expert = false
+  pitchGuide = true
+  pitchVoice = true
+  layout: Layout = 'pitch'
+  waveDecibels = true
   // A stored manual offset survives a reload. Verification belongs to this
   // session, since hardware could have changed while the app was closed.
   prefs: typeof defaults = { ...defaults, ...preference('studio-v1', defaults), checked: false }
   timingHint = this.prefs.latency ? '저장한 보정값입니다. 현재 연결에서 다시 확인하세요.' : ''
   private refreshPorts?: () => Promise<void>
-  mix: Record<Mix, number> = { guide: 0.55, backing: 0.85, student: 1 }
+  mix: Record<Mix, number> = { guide: 0, backing: 0.85, student: 1 }
   comparison?: Track
   loop?: Segment
   activeLoop = false
@@ -342,7 +348,10 @@ export class Studio {
     )
     return [left, left + width]
   }
-  reset(song: Song) {
+  get hasAudio() {
+    return !!(this.song.guide || this.song.backing || this.song.student)
+  }
+  reset(song: Song = emptyPractice()) {
     this.stop()
     this.current = undefined
     this.notes = []
@@ -364,6 +373,7 @@ export class Studio {
     this.song = song
     this.library = undefined
     this.showLyrics = true
+    this.pitchGuide = this.pitchVoice = true
     this.time = 0
     this.zoom =
       this.coach.book.sweep ??
@@ -713,7 +723,7 @@ export class Studio {
     if (play) void this.begin('play')
   }
   seek(t: number) {
-    if (this.liveOn) return
+    if (this.liveOn || !this.hasAudio) return
     const play = this.mode === 'play'
     if (play) this.stop()
     this.time = clamp(t, 0, this.duration)
@@ -741,7 +751,7 @@ export class Studio {
       this.stop()
       if (stop) return
     }
-    if (mode === 'play' && !this.song.backing && !this.song.student && !this.song.guide) {
+    if (mode === 'play' && !this.hasAudio) {
       this.notify('마이크나 녹음 버튼으로 자유 연습을 시작하세요.')
       return
     }
@@ -866,12 +876,7 @@ export class Studio {
         this.stop()
         return
       }
-      if (
-        !this.filtered &&
-        (this.time >= this.duration - 0.03 ||
-          (!this.current && this.song.kind === '예시' && this.time === 7.25))
-      )
-        this.time = 0
+      if (!this.filtered && this.time >= this.duration - 0.03) this.time = 0
       if (this.free && mode !== 'play') {
         this.time = 0
         this.song.duration = 0

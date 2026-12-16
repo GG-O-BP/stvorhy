@@ -35,6 +35,8 @@ with sync_playwright() as pw:
     def review():
         expect(btn("같은 단계 다시")).to_be_visible(timeout=18000)
 
+    click("트레이닝")
+    click("합성 예시 열기")
     click("구간·반복")
     field("시작", 0.22)
     field("끝", 1.58)

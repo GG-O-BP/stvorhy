@@ -61,7 +61,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
 
     click("트레이닝")
     shot("training")
-    close()
+    click("합성 예시 열기")
     click("오늘")
     fill("한 가지 바꿔 볼 소리", "후렴 첫 모음")
     fill("연습 시간 (분)", "15")

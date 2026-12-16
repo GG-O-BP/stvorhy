@@ -181,7 +181,7 @@ class ProcessingService : Service() {
     @SuppressLint("MissingPermission")
     private fun publish(state: ProcessingArgs) {
         val builder = notification()
-            .setContentTitle("Stvorhy · 오디오 처리 중")
+            .setContentTitle(getString(R.string.app_name) + " · 오디오 처리 중")
             .setContentText(state.stage.take(100))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
@@ -249,7 +249,7 @@ class ProcessingService : Service() {
         try {
             if (manager.canShowProgress()) {
                 manager.notify(RESULT, notification().setContentTitle(title)
-                    .setContentText("눌러서 Stvorhy로 돌아가기").setAutoCancel(true).build())
+                    .setContentText("눌러서 앱으로 돌아가기").setAutoCancel(true).build())
             }
         } catch (_: SecurityException) {
             // The result is also shown in the app.

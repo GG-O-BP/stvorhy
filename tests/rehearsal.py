@@ -60,6 +60,11 @@ with sync_playwright() as pw:
             p.wait_for_timeout(150)
             p.screenshot(path=Path(shots) / (n + ".png"))
 
+    click("트레이닝")
+    click("합성 예시 열기")
+    p.get_by_title("트랙 믹서", exact=True).click()
+    click("가이드 보컬 켜기")
+    click("완료")
     click("구간·반복")
     field("시작", 0.22)
     field("끝", 1.72)

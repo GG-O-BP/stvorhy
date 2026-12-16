@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     page.wait_for_timeout(800)
     assert float(page.locator(".timeline input").input_value()) > 0
     page.get_by_title("일시 정지", exact=True).click()
-    page.get_by_role("button", name="전문가", exact=True).click()
+    page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
     expect(page.locator(".auditions")).to_contain_text("분리 전 듣기")
     print("YouTube loaded, split, analyzed, played")
     browser.close()

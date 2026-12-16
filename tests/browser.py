@@ -115,8 +115,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.locator(".summary button").click()
     expect(p.get_by_text("모음 비교", exact=False)).to_be_visible()
     title("닫기").click()
-    button("전문가").click()
-    p.locator(".sonogram canvas").last.click(position={"x": 190, "y": 65})
+    p.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
+    p.locator(".sonogram .spectrogram").last.click(position={"x": 190, "y": 65})
     student_pitch = p.locator("table tbody tr").first.locator("td").last
     a4 = re.compile(r"^(439[.]\d|440[.]\d)$")
     expect(student_pitch).to_have_text(a4)
@@ -154,7 +154,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         p.set_viewport_size({"width": width, "height": 812})
         p.wait_for_timeout(90)
         assert p.evaluate("document.body.scrollWidth<=innerWidth"), width
-    button("일반").click()
+    p.get_by_role("tab", name="피치-볼륨", exact=True).click()
     button("트레이닝").click()
     button("롱톤").click()
     button("연습 시작").click()

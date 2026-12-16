@@ -63,7 +63,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         p.get_by_title("닫기", exact=True).click()
 
     try:
-        click("전문가")
+        click("트레이닝")
+        click("합성 예시 열기")
+        p.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
         p.get_by_text("구간 스펙트럼 · 배음 추적과 필터 청취", exact=True).click()
         click("배음 궤적")
         click("H2 따라가기")
@@ -75,7 +77,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         shot("spectrum")
         assert dl("분석 CSV", "csv").stat().st_size > 4000
         assert dl("예시 필터 WAV", "wav").stat().st_size > 4000
-        click("일반")
+        p.get_by_role("tab", name="피치-볼륨", exact=True).click()
         click("구간·반복")
         fixture = browser.new_page()
         fixture.set_content(
@@ -196,7 +198,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         expect(p.locator("dialog")).to_be_hidden()
         if b("일시정지").is_visible():
             click("일시정지")
-        click("전문가")
+        p.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
         p.get_by_text("모음 궤적 · F1과 F2", exact=True).click()
         expect(b("포먼트 CSV")).to_be_visible(timeout=25000)
         p.locator(".vowel-map").evaluate('el=>el.scrollIntoView({block:"center"})')

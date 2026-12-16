@@ -1,0 +1,43 @@
+# 스토보리 배포 안내
+
+[한국어](README.md) · [日本語](README.ja.md) · [English](README.en.md)
+
+## 저장소와 결합 빌드
+
+저작권자가 별도로 표시한 경우를 제외하고 스토보리 기여자가 만든 코드와 문서, 아이콘, 자체 합성 시연 자료에는 [MPL 2.0](LICENSE)을 적용합니다. 적용 범위와 원문 고지는 [NOTICE.txt](public/NOTICE.txt)에 있습니다. 이 저장소는 소스 배포용입니다. 앱에서 쓰는 GPL 분석 엔진과 Android 라이브러리는 각각 npm과 Gradle로 가져옵니다.
+
+| 구분 | 적용 조건 |
+| --- | --- |
+| 자체 작성 파일 | MPL 2.0. 해당 파일을 수정해 배포할 때도 소스와 고지를 제공합니다. |
+| 웹에서 브라우저로 전달하는 JS·WASM, Linux 앱, Android 앱 | GPL 구성요소와 결합해 배포할 때에는 프로그램 전체에 [GPLv3](public/licenses/GPL-3)를 적용합니다. 해당 MPL 파일은 MPL 제3.3조에 따라 MPL과 GPLv3 양쪽 조건으로 함께 제공합니다. 원래 고지를 보존하고 수령자가 해당 파일을 어느 쪽으로든 재배포할 수 있게 합니다. |
+| 외부 코드, 모델, 글꼴, 악보, 녹음, 영상 | 저작물별 표시와 조건을 유지합니다. [THIRD-PARTY.txt](public/THIRD-PARTY.txt)와 [라이선스 원문](public/licenses/), [VocalSet 출처](public/vocalset/NOTICE.txt)를 확인하세요. |
+
+MPL의 2차 라이선스와의 호환을 막는 별도 선언을 적용하지 않습니다. MPL 전문에 실린 Exhibit B는 선언 양식입니다. GPL 전용 코드에는 MPL로 재배포할 권리를 부여하지 않습니다. [Mozilla의 결합 안내](https://www.mozilla.org/en-US/MPL/2.0/combining-mpl-and-gpl/)와 [MPL 제3조](https://www.mozilla.org/en-US/MPL/2.0/)도 참조하세요.
+
+## 구성요소별 소스 위치
+
+아래 리비전은 프로젝트가 고정한 패키지의 소스 확인을 위한 출발점입니다. 바이너리를 배포할 때는 실제 포함 버전과 빌드 옵션, 원본과의 차이를 확인하세요.
+
+| 구성요소 | 소스와 용도 |
+| --- | --- |
+| @wrinh/ngan 0.3.0 | [분석 엔진과 JS 바인딩](https://github.com/wrinh/ngan/tree/2c0e79e2125a9391aabd5e0d13af1ab471c8a9ef) · GPL-3.0-or-later |
+| praat-wasm 6.4.6200 | [Praat과 WASM 빌드](https://github.com/reynoldsnlp/praat.github.io/tree/f2da7c33e1ae99cb134251cbd90b5e5fecf2e4cc) · GPL-3.0-or-later |
+| Mediabunny 1.66.7 | [미디어 처리](https://github.com/Vanilagy/mediabunny/tree/58f25e184a75d9a83406c5d2e5c20d385aee325f) · MPL-2.0 |
+| Android 다운로드 | [youtubedl-android 0.18.1](https://github.com/yausername/youtubedl-android/tree/0.18.1) library 및 common · GPL-3.0 |
+| Android의 Python 패키지 | [CPython](https://github.com/python/cpython), [Mutagen](https://github.com/quodlibet/mutagen/tree/release-1.47.0), [GNU Readline 및 History](https://ftp.gnu.org/gnu/readline/), [GDBM](https://ftp.gnu.org/gnu/gdbm/)과 해당 Android 빌드 스크립트 및 패치 확인 |
+| 저장소에 포함한 도구 | [yt-dlp Unix zipimport](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) 및 [EJS 라이선스](public/licenses/yt-dlp-ejs.txt), [Gradle Wrapper](https://github.com/gradle/gradle) |
+| 추가 의존성 | [npm 잠금 파일](package-lock.json), [Rust 잠금 파일](Cargo.lock), [Android 의존성](src-tauri/gen/android/app/build.gradle.kts) |
+
+## 실행 파일과 웹 앱을 외부에 배포할 때
+
+1. 배포본에 해당하는 커밋과 빌드에 실제 사용한 의존성 버전을 기록합니다. [빌드 절차](README.md#빌드와-검증), 설정, 패치, 원본 소스, 빌드·설치에 필요한 스크립트를 보존합니다.
+2. 배포본의 내용물을 확인합니다. 웹과 Linux에는 두 분석 엔진과 JS 바인딩이 들어갑니다. Android는 APK 안의 Python 압축 파일과 네이티브 라이브러리까지 확인합니다. 사용하지 않는 선택 모듈도 동봉했다면 재배포 조건을 적용합니다.
+3. 온라인 배포에서는 [GPLv3 제6조 (d)](https://opensource.org/license/gpl-3.0)에 따라 바이너리 옆에 해당 버전의 완전한 대응 소스를 추가 비용 없이 내려받는 경로를 명시합니다. 다른 서버에 두는 경우에도 같은 수준의 접근성을 유지합니다. MPL 제3.2조에 따른 소스 접근 방법과 제3자 저작권 표시, 변경 사항 및 적용되는 경우 설치 정보도 제공합니다.
+4. [패키징 도구](tools/package.py)는 앱 자체의 소스와 웹 파일을 묶습니다. 생성된 Source ZIP과 이 문서의 링크만으로 외부 엔진의 완전한 대응 소스 제공을 갈음할 수 없습니다. 별도 소스 묶음과 다시 빌드하는 절차를 확인한 뒤 실행 파일을 공개하세요. 서명용 개인 키와 수강생 데이터는 소스 묶음에 넣지 않습니다.
+
+## 모델과 수업 자료
+
+- README의 [시연 자료](docs/showcase/)는 すとぷり의 [「スキスキ星人」](https://www.youtube.com/watch?v=81f_GjSAT2w) 일부를 분석한 화면입니다. 작사·작곡은 ナユタン星人입니다. 원곡 음원이나 뮤직비디오는 동봉하지 않습니다. 이 프로젝트의 라이선스는 곡·가사·원음에 대한 이용 허락을 포함하지 않습니다.
+- [모델 검증 목록](MODELS.sha256)과 [변환 기록](MODELS.md)을 대조하세요. SC-Former의 [원본 가중치](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24)는 MIT로 표시되어 있습니다. [사용한 ONNX 변환본](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/tree/1316cb80ce97ca715805a8566919b5b98da0db9f)에는 별도 라이선스가 표시되지 않아 변환 과정과 추가 권리를 독립적으로 확인할 필요가 있습니다.
+- [M0TET과 VESPA](docs/ensemble-models.md)의 선택형 비상업용 가중치는 포함하지 않습니다. 외부 모델을 추가할 때는 해당 가중치의 조건을 별도로 검토하세요.
+- CC BY 녹음은 출처와 변경 내역을 보존합니다. 프랑스어 낭독과 노래 발췌본은 각각 CC BY-SA 4.0과 3.0으로 유지합니다. 음원과 영상을 새롭게 결합할 때는 해당 개작 조건을 확인하세요. 미국 해군 교육 영상에 표시된 [미국 내 퍼블릭 도메인](https://commons.wikimedia.org/wiki/File:Vocal_Warm-Up_-_United_States_Navy_Band.webm)의 적용 범위는 배포 지역에 따라 확인하세요.

@@ -1,6 +1,6 @@
 import { at, clamp, midi, seconds, keyLabel, type Frame, type Track, type Segment } from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
-import { drawLyrics, type Pen, type Cursor } from './cues.ts'
+import { drawLyrics, type CueBox, type Pen, type Cursor } from './cues.ts'
 
 export type PitchView = Cursor &
   Pick<Studio, 'student' | 'frame' | 'conditions' | 'comparison' | 'demo' | 'notes' | 'loop' | 'liveOn'> & {
@@ -36,9 +36,12 @@ export function dataIn(track: Track | undefined, start: number, end: number) {
   return data.slice(begin, lo + 1)
 }
 // Pointer hit testing and the chart share exactly the same vertical scale.
-export function plotSize(h: number) {
-  const bottom = h - 24
-  return { top: 11, bottom, cut: bottom - clamp(0.18 * h, 34, 96) }
+export function plotSize(h: number, ruler = true, words = false) {
+  const bottom = h - (ruler ? 24 : 4)
+  const cut = bottom - clamp(0.21 * h, Math.min(34, h * 0.28), 96)
+  const top = h < 130 ? 5 : 11
+  const pitchTop = top + (words ? Math.min(22, (cut - top) * 0.42) : 0)
+  return { top, pitchTop, bottom, cut }
 }
 
 export function drawTimeScale(
@@ -49,13 +52,20 @@ export function drawTimeScale(
   x: (t: number) => number,
   top: number,
   bottom: number,
+  labels = true,
 ) {
+  const stamp = (t: number, precise: boolean) =>
+    end - start < 0.15
+      ? seconds(Math.floor(Math.round(t * 1000) / 1000)) +
+        '.' +
+        String(Math.round(t * 1000) % 1000).padStart(3, '0')
+      : seconds(t, precise)
   const timeWidth = (precise: boolean) =>
-    c.measureText(seconds(Math.max(0, end), precise).replace(/[0-9]/g, '8')).width
+    c.measureText(stamp(Math.max(0, end), precise).replace(/[0-9]/g, '8')).width
   const preciseWidth = timeWidth(true),
     secondWidth = timeWidth(false)
   const spacing =
-    [0.01, 0.025, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300].find(
+    [0.001, 0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300].find(
       (n) => (gw * n) / (end - start) >= 13 + (n < 1 ? preciseWidth : secondWidth),
     ) ?? 600
   const tick = Math.ceil(start / spacing - 0.0001) * spacing
@@ -63,11 +73,11 @@ export function drawTimeScale(
   for (let t = tick; t < end + 0.0001; t += spacing) {
     const xx = x(t)
     c.fillStyle = '#bbc6d5'
-    const text = seconds(t, spacing < 1),
+    const text = stamp(t, spacing < 1),
       half = c.measureText(text).width / 2
     const center = clamp(xx, 32 + half, w - half - 3)
-    if (center - half >= textEnd + 8) {
-      c.fillText(text, center, bottom + 15)
+    if (labels && center - half >= textEnd + 8) {
+      c.fillText(text, center, bottom + 11)
       textEnd = center + half
     }
     c.setLineDash([2, 4])
@@ -85,8 +95,10 @@ export function drawPitch(
   right: number,
   showGuide = true,
   showVoice = true,
-): Segment | undefined {
-  if (w <= left + right || h < 100) return
+  ruler = true,
+  alternate = false,
+): { range: Segment; boxes: CueBox[] } | undefined {
+  if (w <= left + right || h < 38) return
   const [start, end] = s.bounds
   const gw = w - left - right
   const x = (t: number) => left + ((t - start) * gw) / (end - start)
@@ -113,10 +125,11 @@ export function drawPitch(
     : s.coach.book.pitchWindow
   const low = fixed?.[0] ?? Math.floor(middle - size / 2),
     high = fixed?.[1] ?? low + size
-  const { top, bottom, cut } = plotSize(h)
-  const unit = (cut - top) / (high - low + 1)
+  const words = showGuide && s.showLyrics && s.song.lyrics?.cues.length
+  const { top, pitchTop, bottom, cut } = plotSize(h, ruler, !!words)
+  const unit = (cut - pitchTop) / (high - low + 1)
   const y = (n: number) => cut - unit * (n - low + 0.5)
-  const levelY = (n: number) => bottom - clamp((n + 60) / 60, 0, 1) * (bottom - cut - 10)
+  const levelY = (n: number) => bottom - clamp((n + 60) / 60, 0, 1) * (bottom - cut - Math.min(10, h * 0.05))
   c.font = '600 11px "Manrope Variable", sans-serif'
   c.textBaseline = 'middle'
   c.textAlign = 'center'
@@ -142,14 +155,15 @@ export function drawPitch(
     c.fillStyle = name.includes('♯') ? '#637279' : '#a8b1b3'
     c.fillRect(left - (name.includes('♯') ? 5 : 9), y0 - 0.5, name.includes('♯') ? 5 : 9, 1)
   }
-  for (const level of bottom - cut >= 60 ? [0, -20, -40, -60] : [0, -60]) {
+  for (const level of bottom - cut >= 60 ? [0, -20, -40, -60] : bottom - cut >= 42 || ruler ? [0, -60] : []) {
     const p = levelY(level)
     line(c, left, p, w - right, p, '#ffffff1a')
     c.fillStyle = '#b6c1d3'
     c.fillText(String(level), 18, p)
   }
-  c.fillText('dB', 12, bottom + 15)
-  drawTimeScale(c, s.bounds, w, gw, x, top, bottom)
+  if (ruler) c.fillText('dB', 12, bottom + 11)
+  else if (bottom - cut < 42) c.fillText('dB', 18, (bottom + cut) / 2 + 2)
+  drawTimeScale(c, s.bounds, w, gw, x, top, bottom, ruler)
   c.save()
   c.beginPath()
   c.rect(left, top, gw, bottom - top)
@@ -324,7 +338,7 @@ export function drawPitch(
     c.lineTo(px, top + 8)
     c.fill()
     const current = s.student ? (showVoice ? s.student : undefined) : showGuide ? s.frame : undefined
-    if (current?.hz) {
+    if (current?.hz && y(midi(current.hz, tune)) >= top && y(midi(current.hz, tune)) < cut) {
       c.fillStyle = ink
       c.strokeStyle = '#121c2d'
       c.lineWidth = 2.5
@@ -334,7 +348,7 @@ export function drawPitch(
       c.stroke()
     }
   }
-  if (showGuide) drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, true)
+  const boxes = words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate)
   c.restore()
-  return [low, high]
+  return { range: [low, high], boxes: boxes || [] }
 }

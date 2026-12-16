@@ -28,6 +28,8 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     def summary(n):
         p.locator("summary").filter(has_text=n).click()
 
+    btn("트레이닝").click()
+    btn("합성 예시 열기").click()
     btn("구간·반복").click()
     btn("반주 지휘").click()
     expect(p.locator(".director")).to_be_visible()

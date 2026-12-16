@@ -13,7 +13,7 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "Stvorhy",
+        "title": "스토보리 · Stvorhy",
         "width": 1380,
         "height": 910,
         "minWidth": 370,
@@ -28,6 +28,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "linux": {
+      "deb": { "desktopTemplate": "stvorhy.desktop" },
+      "rpm": { "desktopTemplate": "stvorhy.desktop" }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

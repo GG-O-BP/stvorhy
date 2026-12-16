@@ -81,6 +81,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server, sync_playwright() 
     # The activate event only completes after cache cleanup and clients.claim().
     new.wait_for_function("navigator.serviceWorker.controller?.state === 'activated'")
     assert new.evaluate("caches.keys()") == [next_version]
+    new.get_by_role("tab", name="통합", exact=True).click()
+    expect(new.locator(".plot canvas")).to_be_visible()
+    expect(new.locator(".spectrogram").last).to_be_visible()
+    expect(new.locator(".waveform").last).to_be_visible()
+    new.get_by_role("tab", name="피치-볼륨", exact=True).click()
     new.get_by_role("button", name="음형·청음", exact=True).click()
     expect(new.get_by_role("heading", name="전문 가수 시범실")).to_be_visible()
     new.locator(".coach-tabs").get_by_role("button", name="오늘", exact=True).click()

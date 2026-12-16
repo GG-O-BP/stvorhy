@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { ChevronLeft, ChevronRight, LocateFixed, Mic, Repeat2, Undo2 } from 'lucide-react'
-import { at, clamp, seconds, step, type Segment, type Frame } from '../audio/core.ts'
+import { at, clamp, keyLabel, midi, seconds, step, type Segment, type Frame } from '../audio/core.ts'
 import { currentCue, guideNotes } from '../phrase.ts'
 import { voiced, percentile } from './analysis.ts'
 import { canvas2d, useCanvas } from '../graphs.tsx'
@@ -11,11 +11,17 @@ export function Lens({ s }: Props) {
   const g = s.song.guide?.frames,
     v = s.conditions?.mixed ? undefined : s.song.student?.frames,
     prev = s.comparison?.frames
-  const cues = s.song.lyrics?.cues
+  const cues = s.showLyrics ? s.song.lyrics?.cues : undefined
   const notes = useMemo(() => guideNotes(g, s.prefs.a4), [g, s.prefs.a4])
   const items = cues?.length ? cues : notes
   const idx = Math.max(0, currentCue(items, s.time))
   const cue = items[idx]
+  const noteAt = (pos: number) => {
+    if (!cues?.length) return items[pos]?.text ?? '—'
+    const cue = cues[pos]
+    const t = cue.t + Math.min(0.08, ((cues[pos + 1]?.t ?? s.duration) - cue.t) / 2)
+    return keyLabel(midi(at(g, t)?.hz ?? 0, s.prefs.a4), s.coach.naming)
+  }
   const a = cue?.t ?? Math.max(0, s.time - 1.5),
     b = cue
       ? cues?.length
@@ -112,7 +118,7 @@ export function Lens({ s }: Props) {
         <button disabled={busy || !idx} title="앞 음으로" onClick={() => jump(idx - 1)}>
           <ChevronLeft />
         </button>
-        <strong title={cue?.text}>{cue?.text ?? '—'}</strong>
+        <strong>{noteAt(idx)}</strong>
         <button disabled={busy || idx >= items.length - 1} title="뒤 음으로" onClick={() => jump(idx + 1)}>
           <ChevronRight />
         </button>
@@ -120,7 +126,7 @@ export function Lens({ s }: Props) {
       <div className="lens-axis">
         <span>{seconds(a, true)}</span>
         <span>±{extent} ct</span>
-        <span>{seconds(b, true)}</span>
+        <span>{seconds(s.hasAudio ? b : 0, true)}</span>
       </div>
       <canvas
         ref={ref}
@@ -156,7 +162,7 @@ export function Lens({ s }: Props) {
               onClick={() => jump(pos)}
             >
               <span>{seconds(item.t, true)}</span>
-              <b>{item.text}</b>
+              <b>{noteAt(pos)}</b>
               <i style={{ width: clamp(((items[pos + 1]?.t ?? s.duration) - item.t) * 48, 4, 70) + 'px' }} />
             </button>
           )

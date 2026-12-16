@@ -1,4 +1,5 @@
-import { fps, width, height, moviePainter, type Block, type Layout, type Packet } from './movie.ts'
+import type { Layout } from './layout.ts'
+import { fps, width, height, moviePainter, type Block, type Packet } from './movie.ts'
 
 function stream(layout: Layout) {
   const paint = moviePainter(layout)

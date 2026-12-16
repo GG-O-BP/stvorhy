@@ -1,0 +1,271 @@
+import { useMemo, useState } from 'react'
+import { Captions, CaptionsOff } from 'lucide-react'
+import { at, clamp, db, keyLabel, midi, seconds, SR, type Track } from './audio/core.ts'
+import { spectrum } from './audio/fft.ts'
+import { guideColor, priorColor, voiceColor } from './charts/pitch.ts'
+import { drawSpectro, frequency, spectrumSettings, type Config } from './charts/spectral.ts'
+import { drawWaveform, waveReader } from './charts/waveform.ts'
+import { canvas2d, left, right, PitchCanvas, pointer, useCanvas, Zoom } from './graphs.tsx'
+import { pitchReading } from './phrase.ts'
+import type { Studio } from './studio.ts'
+
+export function WaveScale({ s }: { s: Studio }) {
+  const title = s.waveDecibels ? '파형을 선형 진폭으로 보기' : '파형을 데시벨로 보기'
+  return (
+    <button
+      className="wave-scale"
+      title={title}
+      aria-label={title}
+      onClick={() => {
+        s.waveDecibels = !s.waveDecibels
+        s.emit()
+      }}
+    >
+      <span>파형</span> {s.waveDecibels ? 'dB' : '±1'}
+    </button>
+  )
+}
+
+// Compare cycles at the cursor without losing the surrounding phrase. Both
+// insets use the same linear gain, even when one track is much quieter.
+const scopeSamples = Math.round(0.012 * SR)
+type Scope = { end: number; gain: number }
+function scopeAt(end: number, reference?: Track, voice?: Track) {
+  let peak = 0.01
+  for (const track of [reference, voice]) {
+    if (!track) continue
+    const last = Math.round((end - track.start) * SR)
+    for (let i = Math.max(0, last - scopeSamples); i < Math.min(last, track.samples.length); i++)
+      peak = Math.max(peak, Math.abs(track.samples[i]))
+  }
+  return { end, gain: 1 / peak }
+}
+
+function Cycles({ track, ink, scope }: { track?: Track; ink: string; scope: Scope }) {
+  const ref = useCanvas((el) => {
+    const { ctx, w, h } = canvas2d(el)
+    if (!w || !h) return
+    ctx.fillStyle = ink + '40'
+    ctx.fillRect(0, Math.floor(h / 2), w, 1)
+    if (!track) return
+    const last = Math.round((scope.end - track.start) * SR)
+    ctx.beginPath()
+    for (let i = Math.max(0, last - scopeSamples); i < Math.min(last, track.samples.length); i++)
+      ctx.lineTo(w * (1 + (i - last) / scopeSamples), h / 2 - track.samples[i] * scope.gain * (h / 2 - 2))
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.1
+    ctx.stroke()
+  })
+  return (
+    <div className="cycles" title="표시 위치 직전 12 ms · 두 파형을 같은 배율로 확대">
+      <canvas ref={ref} aria-hidden="true" />
+      12 ms
+    </div>
+  )
+}
+
+type Probe = { x: number; t: number; hz?: number }
+type Props = { s: Studio; cfg: Config; detailed?: boolean }
+function SignalPair({
+  s,
+  cfg,
+  track,
+  vocal,
+  ruler,
+  detailed,
+  scope,
+  probe,
+}: Props & {
+  probe?: Probe
+  scope?: Scope
+  track?: Track
+  vocal: boolean
+  ruler: boolean
+}) {
+  const live = vocal && s.liveOn
+  const name = vocal ? (s.demo ? '예시 보컬' : '내 보컬') : s.comparison ? '이전 녹음' : '가이드'
+  const ink = vocal ? voiceColor : s.comparison ? priorColor : guideColor
+  const events = pointer(s, left, right)
+  const cache = useMemo(() => new Map<number, Uint8ClampedArray>(), [cfg, track, track?.frames, s.zoom])
+  const buffer = useMemo(() => document.createElement('canvas'), [])
+  const read = useMemo(() => track && waveReader(track.samples), [track?.samples, track?.frames])
+  const available = live ? s.head : (track?.samples.length ?? 0)
+  // Pointer inspection only changes the readouts and the small traces.
+  // Reuse both large bitmaps until the transport or chart settings change.
+  const changes = [s.revision, cfg, track, ruler]
+  const spectro = useCanvas((el) => {
+    const { ctx, w, h } = canvas2d(el)
+    drawSpectro(ctx, s, track, cfg, w, h, left, right, available, { cache, buffer }, ink)
+  }, changes)
+  const wave = useCanvas((el) => {
+    const { ctx, w, h } = canvas2d(el)
+    drawWaveform(ctx, s, track, read, w, h, left, right, available, {
+      ink,
+      name: vocal ? (s.demo ? '예시' : '보컬') : s.comparison ? '이전' : name,
+      ruler,
+      decibels: s.waveDecibels,
+    })
+  }, changes)
+  function reading({ t, hz }: Probe) {
+    const time = seconds(t, true)
+    if (!track || !read) return '—'
+    const center = Math.round((t - track.start) * SR)
+    if (center < 0 || center >= available) return time + ' · —'
+    if (hz != null) {
+      const bins = spectrum(track.samples, center, cfg.n)
+      const value = bins[Math.min(bins.length - 1, Math.round((hz * cfg.n) / SR))]
+      return `${time} · ${Math.round(hz)} Hz · ${value.toFixed(1)} dB`
+    }
+    const half = Math.round(0.01 * SR)
+    const start = Math.max(0, center - half),
+      stop = Math.min(available, center + half)
+    const m = read(start, stop, available)!
+    const peak = db(Math.max(-m.low, m.high))
+    const rms = db(Math.sqrt(m.power / (stop - start)))
+    return `${time} · 피크 ${peak.toFixed(1)} · RMS ${rms.toFixed(1)} dBFS`
+  }
+  const f = live ? s.student : at(track?.frames, s.time)
+  const data = f ? `${f.hz ? f.hz.toFixed(1) + ' Hz' : '—'}　${f.level.toFixed(1)} dBFS` : '—'
+  return (
+    <div className="sonogram" data-live={live} data-ruler={ruler}>
+      {detailed && (
+        <div className="row spread">
+          <strong style={{ color: ink }}>{name}</strong>
+          {scope && <Cycles scope={scope} ink={ink} track={track} />}
+          <span>{probe ? reading(probe) : data}</span>
+        </div>
+      )}
+      <canvas ref={spectro} className="spectrogram" aria-label={name + ' 스펙트로그램'} {...events} />
+      <canvas ref={wave} className="waveform" aria-label={name + ' 파형'} {...events} />
+    </div>
+  )
+}
+
+export function SignalTracks({ s, cfg, detailed = false }: Props) {
+  const reference = s.comparison ?? s.song.guide
+  const voice = detailed || !reference || !!s.song.student
+  const [probe, setProbe] = useState<Probe>()
+  const head = s.liveOn && s.song.student ? s.song.student.start + s.head / SR : s.time
+  const inspect = detailed && !s.mode ? probe : undefined
+  const scope = detailed ? scopeAt(inspect?.t ?? head, reference, s.song.student) : undefined
+  return (
+    <div
+      className="signals"
+      onPointerDown={() => setProbe(undefined)}
+      onPointerLeave={() => setProbe(undefined)}
+      onPointerMove={(e) => {
+        if (!detailed || s.mode || e.pointerType === 'touch' || e.buttons) return setProbe(undefined)
+        const el = e.target
+        if (!(el instanceof HTMLCanvasElement)) return setProbe(undefined)
+        const rect = el.getBoundingClientRect(),
+          x = e.clientX - rect.left
+        if (x < left || x > rect.width - right) return setProbe(undefined)
+        const [a, b] = s.bounds
+        const h = rect.height
+        const hz = el.classList.contains('spectrogram')
+          ? frequency(clamp(1 - (e.clientY - rect.top) / (h >= 80 ? h - 4 : h), 0, 1), cfg)
+          : undefined
+        setProbe({ x, hz, t: a + ((x - left) / (rect.width - left - right)) * (b - a) })
+      }}
+    >
+      {inspect && <i className="signal-probe" style={{ left: inspect.x }} />}
+      {reference && (
+        <SignalPair
+          s={s}
+          cfg={cfg}
+          track={reference}
+          vocal={false}
+          detailed={detailed}
+          scope={scope}
+          probe={inspect}
+          ruler={!voice}
+        />
+      )}
+      {voice && (
+        <SignalPair
+          s={s}
+          cfg={cfg}
+          track={s.song.student}
+          vocal
+          detailed={detailed}
+          scope={scope}
+          probe={inspect}
+          ruler
+        />
+      )}
+    </div>
+  )
+}
+
+function Readings({ s }: { s: Studio }) {
+  const { target, delta, nearest } = pitchReading(s.student, s.song.guide?.frames, s.time, s.prefs.a4)
+  const note = (hz?: number) => keyLabel(midi(hz ?? 0, s.prefs.a4), s.coach.naming)
+  const f = s.frame
+  const diff = s.song.guide ? delta : nearest
+  const status =
+    !s.student && !s.liveOn && s.song.guide
+      ? '가이드'
+      : s.demo
+        ? '예시'
+        : !f?.hz
+          ? f && f.level >= s.prefs.gate
+            ? '불명확'
+            : '대기'
+          : s.student?.confidence == null
+            ? '추정'
+            : '보정'
+  return (
+    <div className="readings">
+      <span>{status}</span>
+      <strong>
+        {f?.harmonic ? '≈' : ''}
+        {note(f?.hz)}
+      </strong>
+      {s.song.guide && <b>목표 {note(target?.hz)}</b>}
+      <em>{diff == null ? '—' : (diff > 0 ? '↑ ' : diff < 0 ? '↓ ' : '') + Math.abs(diff) + ' ct'}</em>
+      <span className="level" data-hot={(f?.peak ?? -120) > -1}>
+        {f && f.level > -100 ? f.level.toFixed(1) : '−∞'} dBFS
+      </span>
+    </div>
+  )
+}
+
+// In the combined and edge-to-edge views the bottom waveform owns the only
+// time ruler. Everything else uses exactly the same horizontal margins.
+export function Analysis({ s }: { s: Studio }) {
+  const cfg = useMemo(spectrumSettings, [])
+  const pitch = s.layout !== 'spectrum'
+  const spectrum = s.layout !== 'pitch'
+  return (
+    <section className="analysis-stack" aria-label="시간축을 공유하는 그래프">
+      {!s.focus && (
+        <div className="analysis-tools">
+          <Readings s={s} />
+          {s.song.lyrics && (
+            <button
+              className="captions"
+              title="발음"
+              aria-pressed={s.showLyrics}
+              onClick={() => {
+                s.showLyrics = !s.showLyrics
+                s.emit()
+              }}
+            >
+              {s.showLyrics ? <Captions /> : <CaptionsOff />}
+            </button>
+          )}
+          <WaveScale s={s} />
+          <Zoom s={s} />
+        </div>
+      )}
+      <div className="synchronized">
+        {pitch && (
+          <div className="plot">
+            <PitchCanvas s={s} ruler={!spectrum} />
+          </div>
+        )}
+        {spectrum && <SignalTracks s={s} cfg={cfg} />}
+      </div>
+    </section>
+  )
+}

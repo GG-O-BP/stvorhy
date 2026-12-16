@@ -54,6 +54,26 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(url)
+    expect(page.locator(".brand")).to_have_text("스토보리")
+    expect(page.locator(".now strong")).to_have_text("자유 연습")
+    expect(page.locator(".note")).to_have_text("—")
+    for control in ("재생", "5초 뒤로", "5초 앞으로", "구간 반복", "내보내기"):
+        expect(title(control)).to_be_disabled()
+    expect(title("녹음 시작")).to_be_enabled()
+    expect(title("마이크 모니터링")).to_be_enabled()
+    title("환경 설정").click()
+    page.locator(".legal summary").click()
+    for notice in ("SPDX-License-Identifier: MPL-2.0", "open source and model acknowledgments",
+                   "Mozilla Public License Version 2.0", "GNU GENERAL PUBLIC LICENSE"):
+        expect(page.locator(".legal pre")).to_contain_text(notice)
+    page.keyboard.press("Escape")
+    button("트레이닝").click()
+    button("합성 예시 열기").click()
+    expect(page.locator(".now")).to_contain_text("합성 가이드와 보컬")
+    expect(title("재생")).to_be_enabled()
+    page.reload()
+    expect(page.locator(".now strong")).to_have_text("자유 연습")
+    expect(title("내보내기")).to_be_disabled()
     button("트레이닝").focus()
     page.keyboard.press("Space")
     page.keyboard.press("Tab")
@@ -64,7 +84,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         button("트레이닝").press("Enter")
         page.keyboard.press("Escape")
         expect(button("트레이닝")).to_be_focused()
-    title("집중 화면").click()
+    title("꽉 찬 화면").click()
     page.keyboard.press("Escape")
     expect(button("트레이닝")).to_be_visible()
     button("곡 보관함").click()
@@ -86,9 +106,9 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     expect(page.locator(".pitch-info")).to_contain_text("목표 C4")
     reachable(title("녹음 중지"))
     shot("g4-c4")
-    button("전문가").tap()
+    page.get_by_role("tab", name="스펙트로그램-파형", exact=True).tap()
     reachable(title("녹음 중지"))
-    button("일반").tap()
+    page.get_by_role("tab", name="피치-볼륨", exact=True).tap()
     title("녹음 중지").tap()
     expect(page.locator(".toast")).to_contain_text("레슨 기록에 저장")
     reachable(title("녹음 시작"))
@@ -138,8 +158,8 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         assert page.evaluate("""()=>{
             const main=document.querySelector('main')
             const cue=document.querySelector('.phrase [aria-current]')
-            return main.scrollWidth<=main.clientWidth && cue.getBoundingClientRect().bottom <
-                document.querySelector('.plot').getBoundingClientRect().top
+            return main.scrollWidth<=main.clientWidth && !!cue.closest('.plot') &&
+                cue.getBoundingClientRect().bottom <= document.querySelector('.plot').getBoundingClientRect().bottom
         }""")
         shot(f"long-{width}")
     page.set_viewport_size(dict(width=390,height=844))

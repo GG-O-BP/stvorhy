@@ -71,8 +71,11 @@ def read_output(page, path):
             }
             return {green,lavender,light}
         }
+        const both=c.height===1080
         return {...result, height:c.height, width:c.width, videoTime:v.duration,
-            pitch:colors(10,370), upper:colors(c.height-540,230), lower:colors(c.height-270,230)}
+            pitch:colors(10,370),
+            guideSpectrum:colors(both?480:5,170), guideWave:colors(both?688:190,60),
+            voiceSpectrum:colors(both?777:265,170), voiceWave:colors(both?980:448,60)}
     }""")
 
 
@@ -88,7 +91,7 @@ def run(browser, folder):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: print(m.type, m.text[:200], flush=True) if "재시도" in m.text or m.type == "warning" else None)
-    page.add_init_script("""window.encoded = {normal:0,expert:0,combined:0}
+    page.add_init_script("""window.encoded = {pitch:0,spectrum:0,combined:0}
         window.Worker = class extends Worker {
             constructor(...args) {
                 super(...args)
@@ -127,15 +130,15 @@ def run(browser, folder):
     page.wait_for_timeout(1900)
     expect(page.locator(".plot canvas")).to_be_visible()
     expect(page.locator(".sonogram,video")).to_have_count(0)
-    page.wait_for_function("encoded.normal > 0 && encoded.expert > 0", timeout=5000)
+    page.wait_for_function("encoded.pitch > 0 && encoded.spectrum > 0", timeout=5000)
     expect(title("녹음 중지")).to_be_visible()
     print("Recording", page.evaluate("encoded"), flush=True)
     assert page.evaluate("!encoded.combined")
-    button("전문가").click()
-    expect(page.locator(".sonogram canvas").last).to_be_visible()
+    page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
+    expect(page.locator(".sonogram .spectrogram").last).to_be_visible()
     expect(page.locator(".plot,video")).to_have_count(0)
     title("녹음 중지").click()
-    button("일반").click()
+    page.get_by_role("tab", name="피치-볼륨", exact=True).click()
     title("트랙 믹서").click()
     expect(page.get_by_role("slider", name="가이드 보컬 음량")).to_have_value("0.7")
     level(page, "내 보컬", 0.5)
@@ -161,17 +164,18 @@ def run(browser, folder):
     print("WAV", wav, flush=True)
     a, g, b = wav["levels"]
     assert a > 0.04 and abs(g - 0.1) < 0.006 and abs(b - 0.03) < 0.006
-    for mode in ("일반", "전문가", "통합"):
+    for mode in ("피치-볼륨", "스펙트로그램-파형", "통합"):
         video = read_output(decoder, folder / f"guide-{mode}.webm")
         print(mode, video, flush=True)
         assert video["width"] == 960 and video["height"] == (1080 if mode == "통합" else 540)
         assert abs(video["duration"] - wav["duration"]) < 0.06
         assert abs(video["videoTime"] - wav["duration"]) < 0.06
         assert all(abs(x - y) < 0.015 for x, y in zip(video["levels"], wav["levels"]))
-        if mode != "전문가":
+        if mode != "스펙트로그램-파형":
             assert min(video["pitch"]["green"], video["pitch"]["lavender"]) > 100
-        if mode != "일반":
-            assert min(video["upper"]["light"], video["lower"]["light"]) > 100
+        if mode != "피치-볼륨":
+            assert min(video["guideSpectrum"]["light"], video["voiceSpectrum"]["light"]) > 100
+            assert min(video["guideWave"]["lavender"], video["voiceWave"]["green"]) > 100
     frames = math.ceil(wav["duration"] * 24 - 1e-8)
     assert page.evaluate("Object.values(encoded)") == [frames] * 3
 
@@ -188,7 +192,7 @@ def run(browser, folder):
     print("Muted", muted, flush=True)
     assert muted["pitch"]["lavender"] > 100
     assert muted["levels"][0] > 0.04 and max(muted["levels"][1:]) < 0.006
-    assert page.evaluate("encoded.normal") == frames
+    assert page.evaluate("encoded.pitch") == frames
 
     # Reopening a saved lesson must work with no worker cache. Cancel a
     # combined render, then export a different selection without a stale download.

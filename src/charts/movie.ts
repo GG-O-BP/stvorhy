@@ -3,7 +3,9 @@ import type { Studio } from '../studio.ts'
 import { dataIn, drawPitch, guideColor, voiceColor, type PitchView } from './pitch.ts'
 import { drawSpectro, spectrumSettings, type SpectralCache } from './spectral.ts'
 
-export type Layout = 'normal' | 'expert' | 'combined'
+import type { Layout } from './layout.ts'
+import { drawCaption } from './cues.ts'
+import { drawWaveform, waveReader, type WaveReader } from './waveform.ts'
 export const fps = 24
 export const width = 960
 export const height = (layout: Layout) => (layout === 'combined' ? 1080 : 540)
@@ -17,7 +19,7 @@ export function movieSettings(s: Studio) {
     a4: s.conditions?.a4 ?? s.prefs.a4,
     naming: s.coach.naming,
     pitchWindow: s.coach.book.pitchWindow,
-    showLyrics: s.showLyrics,
+    decibels: s.waveDecibels,
   }
 }
 type Settings = ReturnType<typeof movieSettings>
@@ -57,15 +59,14 @@ export function windowSources(
   return {
     student: portion(student, to, head),
     guide: guide && portion(guide, to + settings.span, guide.samples.length),
-    lyrics:
-      settings.showLyrics && lyrics
-        ? {
-            language: lyrics.language,
-            cues: lyrics.cues
-              .filter((c) => c.t >= from - 1 && c.t <= to + settings.span + 1)
-              .map(({ t, text }) => ({ t, text })),
-          }
-        : undefined,
+    lyrics: lyrics
+      ? {
+          language: lyrics.language,
+          cues: lyrics.cues
+            .filter((c) => c.t >= from - 1 && c.t <= to + settings.span + 1)
+            .map(({ t, text }) => ({ t, text })),
+        }
+      : undefined,
   }
 }
 
@@ -81,6 +82,7 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
   const c = surface.getContext('2d', { alpha: false })!
   const guideCache = cache(),
     voiceCache = cache()
+  const readers = new WeakMap<Float32Array, WaveReader>()
   const w = 800,
     h = 450,
     left = 50,
@@ -102,7 +104,7 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
       liveOn: false,
       conditions: undefined,
       demo: settings.demo,
-      showLyrics: settings.showLyrics,
+      showLyrics: false,
       shown: [],
       notes: [],
       prefs: { a4: settings.a4 },
@@ -123,23 +125,50 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
       draw()
       c.restore()
     }
-    if (layout !== 'expert') panel(0, h, () => drawPitch(c, s, w, h, left, right))
-    if (layout !== 'normal') {
-      const y = layout === 'combined' ? h : 0
-      const row = guide ? h / 2 : h
-      if (guide)
-        panel(y, row, () =>
-          drawSpectro(c, s, guide, settings.spectrum, w, row, left, right, guide.samples.length, guideCache, {
-            ink: guideColor,
+    const total = height(layout) / scale
+    // Keep the drawing area stable throughout a take, including rests between cues.
+    const band = lyrics ? 64 : 0
+    const charts = total - band
+    const pitchHeight = layout === 'combined' ? Math.floor(charts * 0.44) : layout === 'pitch' ? charts : 0
+    if (pitchHeight)
+      panel(0, pitchHeight, () =>
+        drawPitch(c, s, w, pitchHeight, left, right, true, true, layout === 'pitch'),
+      )
+    if (layout !== 'pitch') {
+      const row = (charts - pitchHeight - 20) / (guide ? 2 : 1)
+      const waveHeight = Math.round(row * 0.29)
+      const specHeight = row - waveHeight
+      function pair(
+        y: number,
+        track: Track,
+        ink: string,
+        available: number,
+        cache: SpectralCache,
+        vocal: boolean,
+      ) {
+        let read = readers.get(track.samples)
+        if (!read) {
+          read = waveReader(track.samples)
+          readers.set(track.samples, read)
+        }
+        panel(y, specHeight, () =>
+          drawSpectro(c, s, track, settings.spectrum, w, specHeight, left, right, available, cache, ink),
+        )
+        const size = waveHeight + (vocal ? 20 : 0)
+        panel(y + specHeight, size, () =>
+          drawWaveform(c, s, track, read, w, size, left, right, available, {
+            name: vocal ? (settings.demo ? '예시' : '보컬') : '가이드',
+            ink,
+            ruler: vocal,
+            decibels: settings.decibels,
           }),
         )
+      }
+      if (guide) pair(pitchHeight, guide, guideColor, guide.samples.length, guideCache, false)
       const available = Math.min(voice.samples.length, Math.round((time - voice.start) * SR))
-      panel(y + h - row, row, () =>
-        drawSpectro(c, s, voice, settings.spectrum, w, row, left, right, available, voiceCache, {
-          ink: voiceColor,
-        }),
-      )
+      pair(pitchHeight + (guide ? row : 0), voice, voiceColor, available, voiceCache, true)
     }
+    if (lyrics) panel(charts, band, () => drawCaption(c, lyrics.cues, time, w, band))
     return surface
   }
   return paint

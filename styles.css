@@ -281,29 +281,6 @@ nav button:after {
 nav button[aria-current]:after {
   transform: none;
 }
-.switch.row {
-  margin-left: auto;
-  gap: 1px;
-  background: #edf0f3;
-  padding: 4px;
-  border-radius: 12px;
-}
-.switch button {
-  color: var(--sub);
-  min-height: 33px;
-  border-radius: 9px;
-  padding: 5px 13px;
-  font-size: 14px;
-}
-.switch svg {
-  width: 16px;
-  height: 16px;
-}
-.switch [aria-pressed='true'] {
-  background: white;
-  box-shadow: 0 1px 5px #1521321c;
-  color: var(--ink);
-}
 .profile {
   max-width: 145px;
   padding: 0 3px;
@@ -526,7 +503,6 @@ main > .wrap {
   min-width: 0;
   align-self: center;
 }
-.phrase,
 .note-sequence {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.34fr) repeat(3, minmax(0, 1fr));
@@ -534,10 +510,6 @@ main > .wrap {
   max-width: 460px;
   margin: auto;
 }
-.phrase {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
-}
-.phrase button,
 .note-sequence button {
   color: #b1bdd1;
   font-weight: 700;
@@ -1035,7 +1007,7 @@ canvas {
 }
 
 @container (max-width:355px) {
-  .cue-strip :is(.phrase, .note-sequence) {
+  .cue-strip .note-sequence {
     grid-template-columns: 0 repeat(2, minmax(0, 1fr)) minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)) 0;
   }
   .cue-strip :is([data-offset='-3'], [data-offset='3']) {
@@ -1098,15 +1070,11 @@ canvas {
     gap: 6px;
     height: 64px;
   }
-  .switch button {
-    padding-inline: 9px;
-  }
   .actions .plain,
   .actions .primary {
     padding-inline: 13px;
   }
   nav button svg,
-  .switch svg,
   .outputs span {
     display: none;
   }
@@ -1150,13 +1118,6 @@ canvas {
     flex-wrap: wrap;
     gap: 0 6px;
     padding-top: 8px;
-  }
-  .switch {
-    margin-left: auto;
-  }
-  .switch button {
-    font-size: 13px;
-    min-height: 29px;
   }
   .profile {
     min-width: 34px;
@@ -1256,8 +1217,7 @@ canvas {
   .note {
     font-size: 42px;
   }
-  .note-sequence button,
-  .phrase button {
+  .note-sequence button {
     height: 38px;
   }
   .tuning b {
@@ -1521,9 +1481,6 @@ canvas {
     width: 29px;
     height: 29px;
   }
-  .switch button {
-    padding-inline: 7px;
-  }
   nav button svg,
   .cover {
     display: none;
@@ -1665,8 +1622,7 @@ canvas {
   .note {
     font-size: 32px;
   }
-  .note-sequence button,
-  .phrase button {
+  .note-sequence button {
     height: 34px;
   }
   .mix-controls button,
@@ -1782,8 +1738,7 @@ canvas {
   .cent {
     font-size: 16px;
   }
-  .note-sequence button,
-  .phrase button {
+  .note-sequence button {
     min-height: 30px;
     height: 30px;
     padding: 0;
@@ -1838,9 +1793,6 @@ canvas {
   .brand {
     font-size: 0;
     gap: 0;
-  }
-  .switch button {
-    padding: 4px 6px;
   }
   .monitor {
     grid-template-columns: minmax(157px, 1fr) minmax(180px, 1.45fr) minmax(119px, 0.77fr);
@@ -1955,23 +1907,6 @@ canvas {
   text-align: center;
   font-size: 14px;
 }
-.phrase[data-long='true'] {
-  grid-template-columns: 0 0 0 minmax(0, 1fr) minmax(0, 1fr) 0 0;
-  gap: 0;
-}
-.phrase[data-long='true'] button:not([data-offset='0'], [data-offset='1']) {
-  display: none;
-}
-.phrase[data-long='true'] button {
-  font-size: clamp(13px, 5cqi, 22px);
-}
-.phrase[data-long='true'] button[data-offset='0']:only-child {
-  grid-column: 1/-1 !important;
-  max-width: 100%;
-  justify-self: center;
-  width: auto;
-  padding-inline: 16px;
-}
 .pitch .tuning span {
   font-variant-numeric: tabular-nums;
 }
@@ -2014,9 +1949,6 @@ header,
   }
   nav button {
     padding-inline: 2px;
-  }
-  .switch.row {
-    padding: 2px;
   }
 }
 @container (max-width: 262px) {

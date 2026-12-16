@@ -98,11 +98,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
             mode != "solo"
         )
         assert result["split"] == (mode != "solo")
-        button("전문가").click()
+        p.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
         evidence = p.locator(".evidence").first
         expect(evidence).to_contain_text(label)
         evidence.screenshot(path=shots / f"evidence-{mode}.png", animations="disabled")
-        button("일반").click()
+        p.get_by_role("tab", name="피치-볼륨", exact=True).click()
         if mode == "rmvpe":
             assert result["rate"] == 100
             p.reload()

@@ -69,6 +69,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         page.locator("dialog .list-row").filter(has_text=name).first.click()
         click("과제·레슨")
 
+    click("트레이닝")
+    click("합성 예시 열기")
     click("과제·레슨")
     fill("목표", "후렴 끝의 모음")
     click("현재 조건으로 과제 저장")
@@ -208,10 +210,12 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         page.locator(".submission-desk").evaluate(
             "e=>e.scrollIntoView({block:'center'})"
         )
+        # Let the responsive layout settle even when screenshots are disabled.
+        page.wait_for_function(
+            """[...document.querySelectorAll("dialog,.sheet,.submission-copy,.submission-desk,.delivery-archive")].every(el=>el.scrollWidth<=el.clientWidth+1)""",
+            timeout=2000,
+        )
         shot("delivery-" + str(width))
-        assert page.evaluate(
-            """[...document.querySelectorAll("dialog,.sheet,.submission-copy,.submission-desk,.delivery-archive")].every(el=>el.scrollWidth<=el.clientWidth+1)"""
-        ), width
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator("summary").filter(has_text="녹음 선택").click()
     page.get_by_role("checkbox", name="비공개별명0", exact=False).check()

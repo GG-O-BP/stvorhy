@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         btn("테이크 복습").click()
         summary("TextGrid ·")
 
+    btn("트레이닝").click()
+    btn("합성 예시 열기").click()
     grid()
     field("주석 층").select_option(index=4)
     field("표지 내용").fill('같이 듣기 "아"')

@@ -22,13 +22,14 @@ import {
   RotateCcw,
   RotateCw,
   X,
-  ScanLine,
   ListMusic,
   Headphones,
 } from 'lucide-react'
 import { Studio } from './studio'
 import { SR, seconds, noteName } from './audio/core'
-import { PitchGraph } from './graphs'
+import { ViewTabs } from './views.tsx'
+import { Analysis } from './signals.tsx'
+import { PitchGraph, Zoom } from './graphs'
 import { Expert } from './expert'
 import { Dialog } from './dialogs'
 import '@fontsource-variable/pretendard/dynamic-subset.css'
@@ -38,19 +39,18 @@ import { Lens, Overview } from './coach/Lens.tsx'
 import { corrected, comparison } from './coach/analysis.ts'
 import '../styles.css'
 import './coach/studio.css'
+import './charts.css'
 
 const s = new Studio()
+const brand = navigator.language.startsWith('ja') ? 'すとぼり' : '스토보리'
+document.title = brand + ' · Stvorhy'
 function Header() {
-  const switchMode = (expert: boolean) => {
-    s.expert = expert
-    s.emit()
-  }
   return (
     <header>
       <div className="wrap row">
-        <div className="brand">
+        <div className="brand" title="Stvorhy">
           <img src="/mark.svg" alt="" />
-          Stvorhy
+          {brand}
         </div>
         <nav className="row" aria-label="연습 메뉴">
           <button disabled={s.liveOn || s.waiting} onClick={() => s.coach.show()}>
@@ -69,15 +69,7 @@ function Header() {
             레슨 기록
           </button>
         </nav>
-        <div className="switch row" role="group" aria-label="모드">
-          <button aria-pressed={!s.expert} onClick={() => switchMode(false)}>
-            일반
-          </button>
-          <button aria-pressed={s.expert} onClick={() => switchMode(true)}>
-            <ScanLine />
-            전문가
-          </button>
-        </div>
+        <ViewTabs s={s} />
         <button className="settings" title="환경 설정" onClick={() => s.open('settings')}>
           <Settings />
         </button>
@@ -141,7 +133,7 @@ function Heading() {
             title="자유 연습"
             disabled={s.waiting}
             onClick={() => {
-              s.reset({ kind: '자유 연습', name: '자유 연습', duration: 0 })
+              s.reset()
               s.play('listen')
             }}
           >
@@ -181,8 +173,7 @@ function LoopBar() {
 }
 
 function Transport() {
-  const song = s.song,
-    has = !!(song.backing || song.guide || song.student)
+  const has = s.hasAudio
   const recording = s.mode === 'record',
     monitoring = s.mode === 'listen'
   const recordLabel = recording ? '녹음 중지' : '녹음 시작'
@@ -195,7 +186,7 @@ function Transport() {
             {s.waiting ? '오디오 준비 중…' : s.toast}
           </div>
         )}
-        <LoopBar />
+        {!s.focus && <LoopBar />}
         <div className="timeline row">
           <time>{seconds(s.time, true)}</time>
           <div className="track-overview">
@@ -204,7 +195,7 @@ function Transport() {
               type="range"
               aria-label="재생 위치"
               aria-valuetext={seconds(s.time, true)}
-              disabled={s.liveOn || s.waiting}
+              disabled={!has || s.liveOn || s.waiting}
               step=".005"
               min="0"
               max={s.duration}
@@ -219,6 +210,21 @@ function Transport() {
           <time>{seconds(s.duration)}</time>
         </div>
         <div className="dock">
+          {s.focus &&
+            (s.loop && !s.liveOn ? (
+              <button
+                className="release-loop"
+                disabled={s.waiting}
+                title="반복 해제"
+                aria-label="반복 해제"
+                onClick={() => s.setLoop()}
+              >
+                <time className="focus-time">{seconds(s.time, true)}</time>
+                <X />
+              </button>
+            ) : (
+              <time className="focus-time">{seconds(s.time, true)}</time>
+            ))}
           <div className="mix-controls row">
             <button
               title="마이크 모니터링"
@@ -252,7 +258,7 @@ function Transport() {
               className="speed"
               title="속도와 키"
               aria-label={`속도와 키 ${s.tempo}배 ${s.key ? s.key + '반음' : '원키'}`}
-              disabled={(!song.guide && !song.backing) || s.liveOn || s.waiting}
+              disabled={(!s.song.guide && !s.song.backing) || s.liveOn || s.waiting}
               onClick={() => s.open('tempo')}
             >
               {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
@@ -268,7 +274,7 @@ function Transport() {
               <button
                 title="5초 뒤로"
                 aria-label="5초 뒤로"
-                disabled={s.liveOn || s.waiting}
+                disabled={!has || s.liveOn || s.waiting}
                 onClick={() => s.seek(s.time - 5)}
                 className="skip"
               >
@@ -280,7 +286,7 @@ function Transport() {
               className="play"
               title={playLabel}
               aria-label={playLabel}
-              disabled={s.waiting}
+              disabled={!has || s.waiting}
               onClick={() => s.play()}
             >
               {s.mode ? <Pause /> : <Play />}
@@ -288,7 +294,7 @@ function Transport() {
             <button
               title="5초 앞으로"
               aria-label="5초 앞으로"
-              disabled={s.liveOn || s.waiting}
+              disabled={!has || s.liveOn || s.waiting}
               onClick={() => s.seek(s.time + 5)}
               className="skip"
             >
@@ -316,6 +322,7 @@ function Transport() {
               )}
             </button>
           </div>
+          {s.focus && <Zoom s={s} />}
           <div className="outputs row">
             <button title="트랙 믹서" onClick={() => s.open('mixer')}>
               <SlidersVertical />
@@ -352,7 +359,7 @@ function Summary() {
   }, [f, s.current, s.song.guide, s.prefs.a4, s.liveOn ? Math.floor(s.time * 3) : 0])
   return (
     <>
-      {s.comparison && !s.expert && (
+      {s.comparison && s.layout === 'pitch' && (
         <div className="compare row">
           <Headphones />
           같은 구간 비교
@@ -487,9 +494,17 @@ function Loading() {
 function App() {
   useSyncExternalStore(s.subscribe, () => s.revision)
   const main = useRef<HTMLElement>(null)
+  const previousFocus = useRef(false)
+  useEffect(() => {
+    if (previousFocus.current === s.focus) return
+    previousFocus.current = s.focus
+    if (!s.focus && document.fullscreenElement === document.documentElement)
+      void document.exitFullscreen().catch(() => {})
+    document.querySelector<HTMLButtonElement>('.expand')?.focus({ preventScroll: true })
+  }, [s.focus])
   useEffect(() => {
     main.current?.scrollTo(0, 0)
-  }, [s.song, s.focus, s.expert])
+  }, [s.song, s.focus, s.layout])
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
       if (s.modal || s.stage || e.isComposing || e.defaultPrevented) return
@@ -502,7 +517,7 @@ function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (s.coach.run || s.mode) s.stop()
+        if (!s.focus && (s.coach.run || s.mode)) s.stop()
         s.lensOpen = false
         s.focus = false
         s.emit()
@@ -535,25 +550,33 @@ function App() {
       if (e.key === 'ArrowRight') s.seek(s.time + 2)
       if (e.key === 'ArrowLeft') s.seek(s.time - 2)
     }
+    function fullscreenChanged() {
+      if (!document.fullscreenElement && s.focus) {
+        s.focus = false
+        s.emit()
+      }
+    }
     window.addEventListener('keydown', keyboard)
-    return () => window.removeEventListener('keydown', keyboard)
+    document.addEventListener('fullscreenchange', fullscreenChanged)
+    return () => {
+      window.removeEventListener('keydown', keyboard)
+      document.removeEventListener('fullscreenchange', fullscreenChanged)
+    }
   }, [])
   return (
     <>
       <div
         className={'studio' + (s.focus ? ' focused' : '') + (s.coach.book.big ? ' large' : '')}
+        data-view={s.layout}
         inert={!!s.stage || !!s.coach.run?.stage || !!s.coach.recital}
       >
         <Header />
-        <main
-          ref={main}
-          tabIndex={0}
-          className={s.expert ? 'expert' : ''}
-          aria-label={s.expert ? '음향 분석실' : '보컬 연습실'}
-        >
+        <main ref={main} tabIndex={0} id="analysis" role="tabpanel" aria-labelledby={'view-' + s.layout}>
           <div className="wrap">
-            <Heading />
-            {s.expert ? (
+            {!s.focus && <Heading />}
+            {s.focus || s.layout === 'combined' ? (
+              <Analysis s={s} />
+            ) : s.layout === 'spectrum' ? (
               <Expert s={s} />
             ) : (
               <div className={s.lensOpen ? 'desk lens-on' : 'desk'}>
@@ -561,7 +584,7 @@ function App() {
                 <Lens s={s} />
               </div>
             )}
-            <Summary />
+            {!s.focus && s.layout !== 'combined' && <Summary />}
           </div>
         </main>
         <Transport />

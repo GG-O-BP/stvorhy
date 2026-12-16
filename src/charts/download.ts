@@ -1,3 +1,4 @@
+import { layoutNames, type Layout } from './layout.ts'
 import {
   ALL_FORMATS,
   BlobSource,
@@ -17,21 +18,12 @@ import { SR } from '../audio/core.ts'
 import { saveFile } from '../audio/io.ts'
 import { takeMix, wave } from '../audio/mix.ts'
 import type { Studio } from '../studio.ts'
-import {
-  fps,
-  height,
-  width,
-  moviePainter,
-  movieSettings,
-  type Layout,
-  type Packet,
-  type Sources,
-} from './movie.ts'
+import { fps, height, width, moviePainter, movieSettings, type Packet, type Sources } from './movie.ts'
 import { moviePackets } from './recording.ts'
 
 type Progress = (fraction: number) => void
 type FileData = { data: Uint8Array; ext: string; mime: string }
-const titles = { audio: '오디오', normal: '일반', expert: '전문가', combined: '통합' }
+const titles = { audio: '오디오', ...layoutNames }
 export type Choice = keyof typeof titles
 
 async function mux(

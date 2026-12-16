@@ -1,8 +1,8 @@
-import { at, clamp, seconds, label, techniques, SR, type Track } from '../audio/core.ts'
-import { drawTimeScale } from './pitch.ts'
+import { at, clamp, label, techniques, SR, type Track } from '../audio/core.ts'
+import { drawTimeScale, priorColor } from './pitch.ts'
 import { spectrum } from '../audio/fft.ts'
 import type { Studio } from '../studio.ts'
-import { drawLyrics, type Pen, type Cursor } from './cues.ts'
+import type { Pen, Cursor } from './cues.ts'
 
 export const palettes = {
   선셋: ['080e24', '241a51', '6e267c', 'c34268', 'f77f4a', 'ffd578', 'ffffec'],
@@ -31,6 +31,7 @@ function palette(name: keyof typeof palettes) {
     return colors[a].map((v, j) => v + (colors[b][j] - v) * (p - a))
   })
 }
+const scales = { 선셋: palette('선셋'), 오션: palette('오션'), 흑백: palette('흑백') }
 export function position(f: number, c: Config) {
   return c.log
     ? Math.log(Math.max(f, 1) / Math.max(1, c.min)) / Math.log(c.max / Math.max(1, c.min))
@@ -51,10 +52,11 @@ function spectrogram(
   cache: Map<number, Uint8ClampedArray>,
 ) {
   const img = new ImageData(width, height)
-  const colors = palette(cfg.palette)
-  const hop = Math.max(16, Math.round(((end - start) * SR) / width))
+  const colors = scales[cfg.palette]
+  const samples = track.samples.subarray(0, available)
+  const hop = Math.max(1, Math.round(((end - start) * SR) / width))
   const ys = Array.from({ length: height }, (_, i) =>
-    clamp(Math.round((frequency(1 - i / (height - 1), cfg) * cfg.n) / SR), 1, cfg.n / 2 - 1),
+    clamp(Math.round((frequency(1 - i / Math.max(1, height - 1), cfg) * cfg.n) / SR), 1, cfg.n / 2 - 1),
   )
   if (cache.size > width * 3) cache.clear()
   // A movie renderer slides the PCM window along this same timeline.
@@ -62,10 +64,10 @@ function spectrogram(
   for (let x = 0; x < width; x++) {
     const center = Math.round(((start + ((end - start) * x) / width) * SR) / hop) * hop
     const mid = center - origin
-    if (mid < 0 || mid > available) continue
+    if (mid < 0 || mid >= available) continue
     let column = cache.get(center)
     if (!column) {
-      const bins = spectrum(track.samples, mid, cfg.n)
+      const bins = spectrum(samples, mid, cfg.n)
       column = new Uint8ClampedArray(height * 4)
       for (let y = 0; y < height; y++) {
         const i = ys[y],
@@ -116,18 +118,20 @@ export function drawSpectro(
   right: number,
   available: number,
   { cache, buffer }: SpectralCache,
-  { name, ink }: { name?: string; ink?: string },
+  ink: string,
 ) {
   const [a, b] = s.bounds,
     gw = w - l - right,
-    gh = h - 24
+    gh = h - (h >= 80 ? 4 : 0)
   if (gw <= 0 || gh <= 0) return
   const x = (sec: number) => l + (gw * (sec - a)) / (b - a)
   const y = (f: number) => gh * (1 - position(f, cfg))
-  c.fillStyle = '#131d2b'
+  c.fillStyle = '#10171c'
   c.fillRect(0, 0, w, h)
+  const from = track ? clamp(x(track.start), l, w - right) : l
+  const until = track ? clamp(x(track.start + available / SR), l, w - right) : l
   if (track) {
-    const width = Math.min(Math.ceil(gw), Math.ceil((b - a) * 96)),
+    const width = Math.min(Math.ceil(gw), Math.max(4, Math.ceil((b - a) * 96))),
       height = Math.round(gh)
     if (buffer.width !== width || buffer.height !== height) {
       cache.clear()
@@ -137,11 +141,11 @@ export function drawSpectro(
     const ctx = buffer.getContext('2d')!
     const img = spectrogram(track, cfg, available, a, b, height, width, cache)
     ctx.putImageData(img, 0, 0)
-    c.drawImage(buffer, l, 0, gw, gh)
     c.save()
     c.beginPath()
-    c.rect(l, 0, gw, gh)
+    c.rect(from, 0, until - from, gh)
     c.clip()
+    c.drawImage(buffer, l, 0, gw, gh)
     for (const k of [
       ...(cfg.partials ? [1, 2, 3, 4, 5, 6, 7, 8] : []),
       ...(cfg.sub ? [0.5, 1 / 3, 0.25] : []),
@@ -150,7 +154,7 @@ export function drawSpectro(
       let connected = false
       c.setLineDash(k < 1 ? [4, 4] : [])
       c.lineWidth = k === 1 ? 1.6 : 1
-      c.strokeStyle = k < 1 ? '#fda3d5' : k === 1 ? (ink ?? '#c3ff72') : '#76f8e493'
+      c.strokeStyle = k < 1 ? '#fda3d5' : k === 1 ? ink : '#76f8e493'
       for (let i = 0; i <= gw; i += 3) {
         const hz = cfg.f0 || at(track.frames, a + (i / gw) * (b - a))?.hz
         if (!hz) {
@@ -168,14 +172,11 @@ export function drawSpectro(
     c.fillStyle = '#9ba8c3'
     c.font = '13px "Pretendard Variable"'
     c.textAlign = 'center'
-    c.fillText(
-      name === '가이드' ? '이 연습에는 가이드가 없습니다.' : '녹음하거나 비교 파일을 불러오세요.',
-      w / 2,
-      gh / 2,
-    )
+    c.fillText('녹음하거나 비교 파일을 불러오세요.', w / 2, gh / 2)
   }
   c.fillStyle = '#c4cce1'
   c.font = '11px "Manrope Variable"'
+  c.textBaseline = 'alphabetic'
   c.textAlign = 'right'
   const marks = cfg.log
     ? [10, 20, 40, 80, 100, 200, 300, 500, 800, 1000, 2000, 3000, 5000, 8000, 10000, 16000, 20000]
@@ -183,7 +184,7 @@ export function drawSpectro(
   let prev = h + 40
   for (const f of marks) {
     const py = y(f)
-    if (py < 0 || py > gh || prev - py < 19) continue
+    if (py < 19 || py > gh || prev - py < 19) continue
     prev = py
     c.fillText(String(f), l - 8, clamp(py + 4, 11, gh - 2))
     c.fillStyle = '#9fb2d22a'
@@ -191,38 +192,35 @@ export function drawSpectro(
     c.fillStyle = '#c4cce1'
   }
   c.textAlign = 'center'
-  c.fillText('Hz', 24, h - 7)
-  if (ink) {
-    c.fillStyle = ink
-    c.fillRect(0, 0, 3, gh)
-    c.font = '600 11px "Manrope Variable", sans-serif'
-    c.textBaseline = 'middle'
-    drawTimeScale(c, [a, b], w, gw, x, 0, gh)
-  } else {
-    const count = Math.max(2, Math.floor(gw / 100))
-    for (let i = 0; i < count; i++) {
-      const t = a + ((b - a) * i) / count
-      c.fillText(seconds(t, true), x(t) + 16, h - 7)
-    }
-  }
+  c.fillStyle = ink
+  c.fillRect(0, 0, 2.5, gh)
+  c.font = '600 11px "Manrope Variable", sans-serif'
+  c.textBaseline = 'middle'
+  c.fillText('Hz', l / 2, 10)
+  c.font = '600 11px "Manrope Variable", sans-serif'
+  drawTimeScale(c, [a, b], w, gw, x, 0, gh, false)
   // A short color strip tracks the same technique decision as the evidence panel.
-  if (track)
-    for (let x = 0; x < gw; x += 3) {
-      const point = at(track.frames, a + ((b - a) * x) / gw)
+  if (track && h > gh)
+    for (let x = from; x < until; x += 3) {
+      const point = at(track.frames, a + ((b - a) * (x - l)) / gw)
       if (!point) continue
       const i = techniques.indexOf(label(point, s.shown).split(' · ')[0])
       if (i >= 0) {
         c.fillStyle = colors[i]
-        c.fillRect(x + l, gh, 3, 5)
+        c.fillRect(x, gh, Math.min(3, until - x), 4)
       }
     }
   if (s.loop) {
-    c.fillStyle = '#ffda6040'
-    c.fillRect(clamp(x(s.loop[0]), l, w), 0, clamp(x(s.loop[1]), l, w) - clamp(x(s.loop[0]), l, w), gh)
+    const [from, to] = s.loop.map((t) => clamp(x(t), l, w - right))
+    c.fillStyle = '#b2bdff1a'
+    c.fillRect(from, 0, to - from, gh)
+    c.fillStyle = priorColor
+    for (const t of s.loop) if (t >= a && t <= b) c.fillRect(x(t) - 0.75, 0, 1.5, gh)
   }
-  if (x(s.time) >= l && x(s.time) < w) {
+  if (s.time >= a && s.time <= b) {
+    c.fillStyle = '#0c1117ac'
+    c.fillRect(x(s.time) - 2, 0, 4, h)
     c.fillStyle = '#fff'
-    c.fillRect(x(s.time), 0, 1.5, gh)
+    c.fillRect(x(s.time) - 0.75, 0, 1.5, h)
   }
-  if (track && track === s.song.guide) drawLyrics(c, s, x, y, 0, gh, true)
 }

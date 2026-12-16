@@ -1,14 +1,7 @@
+import type { Layout } from './layout.ts'
 import { SR, type Track } from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
-import {
-  fps,
-  movieSettings,
-  windowSources,
-  type Block,
-  type Layout,
-  type Packet,
-  type Sources,
-} from './movie.ts'
+import { fps, movieSettings, windowSources, type Block, type Packet, type Sources } from './movie.ts'
 
 type Movies = Partial<Record<Layout, Packet[]>>
 type Capture = {
@@ -113,7 +106,7 @@ export function recordMovies(s: Studio) {
   const result = render(
     { student, guide, lyrics },
     settings,
-    ['normal', 'expert'],
+    ['pitch', 'spectrum'],
     cancel.signal,
     undefined,
     s,

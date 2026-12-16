@@ -2,7 +2,15 @@ import { contour, inside } from './coach/acoustics.ts'
 import { PulseBar } from './coach/Pulse.tsx'
 import { Reading, KeyMonitor } from './coach/Sight.tsx'
 import { keyLabel } from './coach/keys.ts'
-import { useState, useRef, useLayoutEffect, type PointerEvent } from 'react'
+import {
+  useState,
+  useRef,
+  useLayoutEffect,
+  useImperativeHandle,
+  type Ref,
+  type DependencyList,
+  type PointerEvent,
+} from 'react'
 import {
   LocateFixed,
   ZoomIn,
@@ -16,10 +24,11 @@ import {
   AudioLines,
   X,
 } from 'lucide-react'
-import { at, clamp, midi, describe, fullLabel, freq } from './audio/core.ts'
+import { at, clamp, midi, describe, fullLabel, freq, seconds } from './audio/core.ts'
 import type { Studio } from './studio'
 import { LyricBar } from './lyrics'
 import { drawPitch, plotSize, voiceColor } from './charts/pitch.ts'
+import type { CueBox } from './charts/cues.ts'
 import { pitchReading } from './phrase'
 export function canvas2d(el: HTMLCanvasElement) {
   const w = el.clientWidth,
@@ -34,13 +43,13 @@ export function canvas2d(el: HTMLCanvasElement) {
   ctx.clearRect(0, 0, w, h)
   return { ctx, w, h }
 }
-export function useCanvas(draw: (el: HTMLCanvasElement) => void) {
+export function useCanvas(draw: (el: HTMLCanvasElement) => void, changes?: DependencyList) {
   const ref = useRef<HTMLCanvasElement>(null),
     latest = useRef(draw)
   useLayoutEffect(() => {
     latest.current = draw
     if (ref.current) draw(ref.current)
-  })
+  }, changes)
   useLayoutEffect(() => {
     const el = ref.current!,
       observer = new ResizeObserver(() => latest.current(el))
@@ -58,7 +67,7 @@ export function pointer(s: Studio, left: number, right: number) {
   }
   return {
     onPointerDown: (e: PointerEvent<HTMLCanvasElement>) => {
-      if (!e.isPrimary || s.liveOn || s.waiting) return
+      if (!e.isPrimary || !s.hasAudio || s.liveOn || s.waiting) return
       e.currentTarget.setPointerCapture(e.pointerId)
       if (s.mode) s.stop()
       start.current = { x: e.clientX, t: pos(e), loop: s.loop, active: s.activeLoop }
@@ -113,9 +122,9 @@ export function Zoom({ s }: { s: Studio }) {
       </button>
       <button
         title="확대"
-        disabled={s.zoom < 0.2}
+        disabled={s.zoom <= 0.008}
         onClick={() => {
-          s.zoom /= 1.55
+          s.zoom = Math.max(0.008, (s.bounds[1] - s.bounds[0]) / 1.55)
           s.viewStart = undefined
           s.emit()
         }}
@@ -124,10 +133,15 @@ export function Zoom({ s }: { s: Studio }) {
       </button>
       <span className="vline" />
       <button
-        title="집중 화면"
+        className="expand"
+        title={s.focus ? '꽉 찬 화면 닫기' : '꽉 찬 화면'}
         aria-pressed={s.focus}
         onClick={() => {
           s.focus = !s.focus
+          if (s.focus && document.fullscreenEnabled && !document.fullscreenElement)
+            void document.documentElement.requestFullscreen().catch(() => {
+              // The in-app view still fills a WebView that declines fullscreen.
+            })
           s.emit()
         }}
       >
@@ -150,34 +164,71 @@ async function playReference(s: Studio, n: number) {
   osc.stop(ctx.currentTime + 0.8)
 }
 
-export function PitchGraph({ s }: { s: Studio }) {
-  const [showGuide, g] = useState(true),
-    [showVoice, v] = useState(true)
-  const view =
-    s.coach.book.liveView === '건반'
-      ? '건반'
-      : s.song.sheet && s.coach.book.liveView !== '그래프'
-        ? '악보'
-        : '그래프'
+// Overlay accessible hit targets on the actual canvas labels. Layout, collision
+// handling and hit testing all use the same CSS-pixel coordinates.
+function CueTargets({ s, ref }: { s: Studio; ref: Ref<(boxes: CueBox[]) => void> }) {
+  const [boxes, place] = useState<CueBox[]>([])
+  useImperativeHandle(ref, () => place, [])
+  return (
+    <div className="phrase" role="group" aria-label="가이드 발음">
+      {boxes.map(({ x, y, half, cue, current }) => (
+        <button
+          key={cue.t}
+          type="button"
+          aria-current={current ? 'true' : undefined}
+          disabled={s.waiting || s.liveOn}
+          title={cue.text + ' · ' + seconds(cue.t, true) + ' 이동'}
+          style={{ left: x - half, top: y - 12, width: half * 2 }}
+          onClick={() => s.seek(cue.t)}
+        >
+          {cue.text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export const left = 48,
+  right = 10
+export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean }) {
+  const showGuide = s.layout !== 'pitch' || s.pitchGuide
+  const showVoice = s.layout !== 'pitch' || s.pitchVoice
+  const labels = useRef<((boxes: CueBox[]) => void) | null>(null)
+  const withWords = !!(showGuide && s.showLyrics && s.song.lyrics?.cues.length)
   const pitchRange = useRef<[number, number]>([57, 72])
-  const left = 43,
-    right = 20
   const events = pointer(s, left, right)
   const ref = useCanvas((el) => {
     const { ctx: c, w, h } = canvas2d(el)
-    const range = drawPitch(c, s, w, h, left, right, showGuide, showVoice)
-    if (range) pitchRange.current = range
+    const plot = drawPitch(c, s, w, h, left, right, showGuide, showVoice, ruler, s.coach.planB)
+    labels.current?.(plot?.boxes ?? [])
+    if (plot) pitchRange.current = plot.range
   })
   const tone = (e: PointerEvent<HTMLCanvasElement>) => {
     const el = e.currentTarget,
       rect = el.getBoundingClientRect()
     if (e.clientX - rect.left > left) return events.onPointerDown(e)
     const [lo, hi] = pitchRange.current
-    const { top, cut } = plotSize(rect.height)
+    const { pitchTop: top, cut } = plotSize(rect.height, ruler, withWords)
     const n = hi - Math.floor(((e.clientY - rect.top - top) / (cut - top)) * (hi - lo + 1))
     if (n < lo || n > hi) return
     void playReference(s, n).catch(s.error)
   }
+  return (
+    <>
+      <canvas aria-label="음정과 볼륨 시간 그래프" ref={ref} {...events} onPointerDown={tone} />
+      {withWords && <CueTargets ref={labels} s={s} />}
+    </>
+  )
+}
+
+export function PitchGraph({ s }: { s: Studio }) {
+  const { pitchGuide: showGuide, pitchVoice: showVoice } = s
+  const view =
+    s.coach.book.liveView === '건반'
+      ? '건반'
+      : s.song.sheet && s.coach.book.liveView !== '그래프'
+        ? '악보'
+        : '그래프'
   return (
     <section className="pitch" aria-label="피치와 볼륨">
       {s.song.pulse ? <PulseBar s={s} /> : <Monitor s={s} showGuide={showGuide} />}
@@ -218,18 +269,28 @@ export function PitchGraph({ s }: { s: Studio }) {
         </div>
       )}
       <div className="plot" hidden={!!s.song.pulse && !s.liveOn && !s.current}>
-        <canvas aria-label="음정과 볼륨 시간 그래프" ref={ref} {...events} onPointerDown={tone} />
+        <PitchCanvas s={s} />
       </div>
       {(!s.song.pulse || s.liveOn || s.current) && (
         <div className="chart-head row">
           <div className="legend row">
-            <button aria-pressed={showGuide} disabled={!s.song.guide} onClick={() => g(!showGuide)}>
+            <button
+              aria-pressed={showGuide}
+              disabled={!s.song.guide}
+              onClick={() => {
+                s.pitchGuide = !showGuide
+                s.emit()
+              }}
+            >
               <i className="guide-key" />
               가이드
             </button>
             <button
               aria-pressed={showVoice}
-              onClick={() => v(!showVoice)}
+              onClick={() => {
+                s.pitchVoice = !showVoice
+                s.emit()
+              }}
               title={s.demo ? undefined : '가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.'}
             >
               <i className="voice-key" />
@@ -312,7 +373,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
         ? '피치 불명확'
         : hearingGuide
           ? '가이드 쉼'
-          : s.liveOn
+          : s.liveOn || !s.hasAudio
             ? '입력 대기'
             : '음성 없음'
   return (
@@ -367,7 +428,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
           </span>
         </div>
       </div>
-      {reference ? (
+      {reference && s.layout === 'spectrum' ? null : reference ? (
         showGuide ? (
           <LyricBar s={s} />
         ) : (
@@ -392,7 +453,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
             </span>
             <strong className={alert ? 'red' : ''}>
               {alert ? '입력 과다　' : ''}
-              {dB <= -100 ? '−∞' : dB.toFixed(1)} <small>dBFS</small>
+              {!f ? '—' : dB <= -100 ? '−∞' : dB.toFixed(1)} <small>dBFS</small>
             </strong>
           </div>
           <div className="segments" aria-hidden="true">
@@ -422,7 +483,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
           <b>
             {event || fullLabel(f, s.shown)} {f?.vibrato && <small>{f.vibrato.toFixed(1)} Hz</small>}
           </b>
-          <p>{describe(f, s.shown)}</p>
+          <p>{s.hasAudio ? describe(f, s.shown) : '모니터 또는 녹음으로 시작하세요.'}</p>
         </div>
       </div>
     </div>

@@ -1,6 +1,21 @@
-<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-  <rect width="48" height="48" rx="14" fill="#161e2d"/>
-  <g stroke-linecap="round" stroke-width="4.5" fill="none" transform="skewX(-10) translate(4)">
-    <path d="M10 22v7m7-13v19m7-26v30m7-26v19m7-13v7" stroke="#c3ff72"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>스토보리 · すとぼり · Stvorhy</title>
+  <defs>
+    <linearGradient id="night" x2=".4" y2="1">
+      <stop stop-color="#273237"/>
+      <stop offset="1" stop-color="#111517"/>
+    </linearGradient>
+    <linearGradient id="fruit" x1=".2" y1="0" x2=".76" y2="1">
+      <stop stop-color="#ff907b"/>
+      <stop offset=".45" stop-color="#ff5b73"/>
+      <stop offset="1" stop-color="#ed345e"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="31" fill="url(#night)"/>
+  <g id="berry">
+    <path fill="#c3ff72" d="M64 35C55 33 45 37 32 30Q27 27 25 20C39 17 48 19 56 25Q56 16 64 9Q73 17 72 25C81 18 93 17 103 20C99 34 82 35 73 34Z"/>
+    <path fill="url(#fruit)" d="M64 43C43 32 19 40 19 63C19 82 46 115 64 115S109 82 109 63C109 40 85 32 64 43Z"/>
+    <path fill="none" stroke="#fff9ea" stroke-width="7.5" stroke-linecap="round" d="M37 65v5M50.5 58v20M64 62v27M77.5 54v23M91 63v7"/>
+    <path fill="#ffe3a2" d="M46 86a3 3 0 0 1 4-1l3 4a3 3 0 0 1-5 3l-2-3q-1-2 0-3M82 86a3 3 0 0 0-4-1l-3 4a3 3 0 0 0 5 3l2-3q1-2 0-3M61 99a3 3 0 0 1 6 0v2a3 3 0 0 1-6 0Z"/>
   </g>
 </svg>

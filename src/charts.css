@@ -1,0 +1,517 @@
+/* The tabs double as a key to the drawings in the download sheet. */
+.view-tabs {
+  display: flex;
+  margin-left: auto;
+  align-items: stretch;
+  border: 1px solid #40494c;
+  background: #121719;
+}
+.view-tabs button {
+  position: relative;
+  min-width: 0;
+  height: 38px;
+  min-height: 0;
+  width: clamp(44px, 4.2vw, 62px);
+  padding: 4px;
+  color: #abb7ba;
+}
+.view-tabs button + button {
+  border-left: 1px solid #364044;
+}
+.view-tabs .view-icon {
+  width: 32px;
+  height: 24px;
+}
+.view-icon .view-detail {
+  opacity: 0.75;
+}
+.studio .view-tabs [aria-selected='true'] {
+  color: var(--green);
+  background: #2a392c;
+  box-shadow: inset 0 -2px currentColor;
+}
+.view-tabs [aria-selected='true'] .view-detail {
+  color: #d2dbff;
+  opacity: 1;
+}
+.studio .expand {
+  color: #f1f7fc;
+}
+.studio .wave-scale {
+  gap: 5px;
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+  color: #d9e3e6;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.studio .wave-scale span {
+  color: var(--muted);
+}
+.studio .lab .wave-scale {
+  border-left: 1px solid var(--seam);
+}
+.studio .lab .sonogram {
+  background: #141d23;
+}
+.studio .lab .sonogram + .sonogram {
+  margin-top: 8px;
+}
+.studio .sonogram canvas {
+  cursor: crosshair;
+}
+.lab .sonogram .spectrogram {
+  height: clamp(122px, 17dvh, 298px);
+}
+.lab .sonogram .waveform {
+  height: clamp(62px, 8dvh, 124px);
+}
+.lab .sonogram[data-ruler='true'] .waveform {
+  height: calc(clamp(62px, 8dvh, 124px) + 20px);
+}
+.lab .signals {
+  position: relative;
+  container-type: inline-size;
+}
+.signal-probe {
+  position: absolute;
+  top: 31px;
+  bottom: 20px;
+  width: 0;
+  border-left: 1px dashed #f5fbff80;
+  pointer-events: none;
+  z-index: 1;
+}
+.studio .lab .sonogram > .row {
+  padding: 3px 12px;
+  min-height: 31px;
+  position: relative;
+  z-index: 2;
+  background: #141d23;
+}
+.studio .lab .sonogram strong {
+  width: 70px;
+}
+.cycles {
+  font-size: 11px;
+  color: #b8c6cc;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-right: auto;
+}
+.studio .lab .cycles canvas {
+  height: 24px;
+  width: clamp(120px, 24cqw, 260px);
+  pointer-events: none;
+}
+@container (max-width:560px) {
+  .cycles {
+    display: none;
+  }
+  .studio .lab .sonogram strong {
+    width: auto;
+  }
+}
+.studio .lab .sonogram span {
+  font-variant-numeric: tabular-nums;
+}
+.studio .lab .sonogram strong {
+  font-size: 13px;
+}
+
+.studio:is(.focused, [data-view='combined']) main {
+  overflow: hidden;
+}
+.studio:is(.focused, [data-view='combined']) main > .wrap {
+  height: 100%;
+  min-height: 0;
+}
+.analysis-stack,
+.synchronized,
+.synchronized .signals,
+.synchronized .sonogram {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 0;
+  background: #141b1e;
+}
+.analysis-tools,
+.readings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.analysis-tools {
+  flex: none;
+  border-block: 1px solid #354044;
+  min-height: 46px;
+  padding-inline: 10px 4px;
+}
+.readings {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  color: #bdcbd0;
+  font-size: 13px;
+}
+.readings strong {
+  font-size: 23px;
+  color: #f7faf9;
+  letter-spacing: -0.04em;
+}
+.readings b {
+  color: var(--iris);
+}
+.readings em {
+  color: var(--green);
+  font: inherit;
+  font-weight: 750;
+  font-size: 16px;
+}
+.readings .level {
+  margin-left: 6px;
+  padding-left: 16px;
+  border-left: 1px solid #455053;
+}
+.readings .level[data-hot='true'] {
+  color: #ff9286;
+}
+.analysis-tools .captions[aria-pressed='true'] {
+  color: var(--green);
+}
+.analysis-tools .zoom {
+  margin: 0;
+}
+.synchronized {
+  container-type: size;
+  position: relative;
+}
+.synchronized .plot {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+}
+.synchronized .signals {
+  flex: 1.42 1 20px;
+}
+.synchronized .sonogram {
+  border: 0;
+  margin: 0;
+  border-top: 1px solid #354145;
+}
+.synchronized .sonogram[data-ruler='true'] {
+  flex-basis: 20px;
+}
+.synchronized .sonogram canvas {
+  height: 0;
+  min-height: 0;
+  flex: 2.35 1 0;
+  width: 100%;
+}
+.synchronized .sonogram .waveform {
+  flex: 1 1 0;
+}
+.synchronized .sonogram[data-ruler='true'] .waveform {
+  flex-basis: 20px;
+}
+.synchronized canvas {
+  touch-action: none;
+}
+
+.studio.focused {
+  background: #141b1e;
+}
+.studio.focused .wrap {
+  width: 100%;
+  max-width: none;
+}
+.studio.focused .transport {
+  padding: 2px max(6px, env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom));
+}
+.focused :is(.timeline, .mix-controls, .outputs, .skip, .zoom .vline) {
+  display: none;
+}
+.studio.focused .dock {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+  gap: clamp(12px, 3vw, 50px);
+}
+.studio.focused .playback {
+  gap: 10px;
+  order: 0;
+}
+.studio.focused .zoom {
+  margin: 0;
+}
+.studio .release-loop {
+  padding: 2px;
+  gap: 3px;
+}
+.studio .release-loop .focus-time,
+.studio .release-loop svg {
+  color: #ffbd8d;
+}
+.studio .release-loop svg {
+  width: 15px;
+}
+.focus-time {
+  color: var(--green);
+  font:
+    600 14px ui-monospace,
+    monospace;
+}
+
+@media (max-width: 960px) {
+  .view-tabs button {
+    width: 42px;
+    height: 36px;
+  }
+  .view-tabs .view-icon {
+    width: 27px;
+    height: 22px;
+  }
+}
+@media (max-width: 767px) {
+  .studio .analysis-tools {
+    gap: 2px;
+    padding: 0;
+    min-height: 38px;
+  }
+  .readings {
+    font-size: 12px;
+    gap: 7px;
+  }
+  .readings strong {
+    font-size: 18px;
+  }
+  .readings em {
+    font-size: 13px;
+  }
+  .readings .level,
+  .studio .wave-scale span {
+    display: none;
+  }
+  .studio :is(.analysis-tools, .lab .chart-head) button:not(.mini) {
+    min-width: 32px;
+    min-height: 34px;
+    padding: 4px;
+    font-size: 12px;
+  }
+  .studio .lab .chart-head h2 {
+    font-size: 14px;
+    letter-spacing: -0.04em;
+  }
+  .studio .lab .chart-head .zoom {
+    gap: 0;
+  }
+  .analysis-tools .zoom .vline,
+  .lab .chart-head .zoom .vline {
+    display: none;
+  }
+  .lab .sonogram .spectrogram {
+    height: clamp(106px, 16dvh, 202px);
+  }
+  .lab .sonogram .waveform {
+    height: clamp(53px, 7.5dvh, 100px);
+  }
+  .lab .sonogram[data-ruler='true'] .waveform {
+    height: calc(clamp(53px, 7.5dvh, 100px) + 20px);
+  }
+  .studio .lab .sonogram > .row {
+    padding: 5px 7px;
+  }
+  .studio .lab .sonogram span {
+    font-size: 11px;
+  }
+  .studio .lab .monitor {
+    display: flex;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 480px) {
+  .studio .view-tabs button {
+    width: 40px;
+  }
+  .studio.focused .dock {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .studio.focused .playback,
+  .studio.focused .zoom {
+    gap: 0;
+  }
+  .studio.focused .zoom button {
+    min-width: 32px;
+    padding: 5px;
+  }
+  .studio.focused .playback .record-btn {
+    min-width: 74px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  .focus-time {
+    font-size: 12px;
+  }
+  .studio .lab .chart-head {
+    gap: 3px;
+  }
+  .studio .lab .chart-head .mini {
+    padding-inline: 6px;
+  }
+  .studio.large .readings span:first-child {
+    display: none;
+  }
+}
+@media (max-width: 379px) {
+  .studio .view-tabs button {
+    width: 36px;
+  }
+  .studio .readings {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .studio .readings strong {
+    font-size: 15px;
+  }
+  .studio .readings em {
+    font-size: 12px;
+  }
+  .studio .lab .chart-head h2 {
+    font-size: 12px;
+  }
+  .studio .lab .chart-head .mini {
+    font-size: 12px;
+    min-width: 0;
+  }
+  .studio .analysis-tools:has(.captions) .readings span:first-child {
+    display: none;
+  }
+}
+@media (max-width: 354px) {
+  .studio .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .studio .lab .chart-head h2 {
+    display: none;
+  }
+  .studio .lab .chart-head .mini svg {
+    display: block;
+  }
+  .studio.focused .count {
+    width: 28px;
+  }
+}
+@media (max-height: 540px) {
+  .studio[data-view='combined'] .heading {
+    display: none;
+  }
+  .studio[data-view='combined'] header > .row {
+    height: 42px;
+    padding-top: 0;
+  }
+  .studio[data-view='combined'] .analysis-tools {
+    min-height: 0;
+    border-top: 0;
+  }
+  .studio[data-view='combined'] .analysis-tools button {
+    min-height: 32px;
+    padding: 3px 6px;
+  }
+  .studio[data-view='combined'] .readings strong {
+    font-size: 18px;
+  }
+  .studio[data-view='combined'] .transport {
+    padding-block: 1px calc(1px + env(safe-area-inset-bottom));
+  }
+  .studio[data-view='combined'] .dock {
+    margin-top: 0;
+  }
+  .studio[data-view='combined'] .timeline {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (max-width: 559px) {
+  .studio[data-view='combined'] header > .row {
+    height: auto;
+  }
+  .studio[data-view='combined'] nav.row {
+    display: none;
+  }
+}
+@media (max-height: 440px), (max-width: 767px) and (max-height: 680px) {
+  .studio[data-view='combined'] .coach-quick {
+    display: none;
+  }
+  .studio[data-view='combined'] .toast {
+    max-height: 32px;
+    font-size: 12px;
+    padding-block: 4px;
+    margin: 0;
+  }
+}
+@container (max-height:280px) {
+  .synchronized .signals {
+    flex-grow: 1.6;
+  }
+  .synchronized .sonogram .spectrogram {
+    flex-grow: 1.9;
+  }
+}
+/* The words themselves are painted with the pitch, with one keyboard and
+   touch target laid precisely over each label. */
+.plot .phrase {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.studio .plot .phrase button {
+  position: absolute;
+  min-width: 0;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  pointer-events: auto;
+  color: transparent;
+  overflow: hidden;
+  white-space: nowrap;
+  background: transparent;
+}
+.studio .plot .phrase button:disabled {
+  pointer-events: none;
+}
+.studio .plot .phrase button:not(:disabled):hover {
+  box-shadow: inset 0 -2px var(--iris);
+}
+.studio .view-tabs [aria-selected='true']:not(:disabled):hover {
+  color: var(--green);
+  background: #344632;
+}
+@media (max-width: 767px) and (min-width: 560px) and (max-height: 540px) {
+  .studio .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .studio header > .row {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .studio nav.row {
+    order: 0;
+    width: auto;
+  }
+  .studio nav button {
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+  .studio nav button svg {
+    display: none;
+  }
+  .studio .view-tabs button {
+    width: 36px;
+  }
+}

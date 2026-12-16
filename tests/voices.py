@@ -59,6 +59,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         dl.value.save_as(path)
         return path
 
+    click("트레이닝")
+    click("합성 예시 열기")
     click("구간·반복")
     fill("시작", "0.25")
     fill("끝", "1.75")

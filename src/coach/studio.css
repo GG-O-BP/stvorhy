@@ -41,19 +41,6 @@
   width: 31px;
   height: 31px;
 }
-.studio .switch {
-  background: #0e1113;
-  border: 1px solid #353c40;
-}
-.studio .switch button {
-  font-size: 13px;
-  min-height: 29px;
-}
-.studio .switch [aria-pressed='true'] {
-  background: #384043;
-  box-shadow: none;
-  color: white;
-}
 .studio .profile b {
   width: 30px;
 }
@@ -1102,7 +1089,6 @@ dialog[data-menu='coach'] .dialog-body {
 .studio .actions .plain,
 .studio .summary button,
 .studio .mix-controls button.speed,
-.studio .switch,
 .studio .lab .mini,
 .studio .compare button,
 .studio .lens-nav button,
@@ -1125,17 +1111,6 @@ dialog[data-menu='coach'] .dialog-body {
   font-size: 12px;
   border-left: 1px solid #455053;
   padding-left: 10px;
-}
-.studio .switch button[aria-pressed='true'] {
-  color: var(--green);
-  background: transparent;
-  box-shadow: none;
-}
-.studio .switch button:first-child {
-  border-right: 1px solid #40474b;
-}
-.studio .switch button {
-  padding-inline: 11px;
 }
 .studio .lens .lens-tools {
   border-block: 1px solid #3a4042;
@@ -1257,7 +1232,6 @@ dialog[data-menu='coach'] .dialog-body {
     .profile b,
     .now small b,
     .toast,
-    .switch,
     .loopbar,
     .mini,
     .readout,
@@ -1297,9 +1271,6 @@ dialog .sheet,
 }
 .studio .profile b {
   font-weight: 750;
-}
-.studio .switch {
-  padding: 0;
 }
 .studio .summary button {
   padding-right: 2px;

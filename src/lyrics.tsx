@@ -173,7 +173,6 @@ export function LyricBar({ s }: { s: Studio }) {
     : 0
   const active = cue && s.time < end
   const center = active ? index : Math.min(index + 1, items.length - 1)
-  const long = words && items.slice(center, center + 2).some((item) => item.text.length > 2)
   const editable = cues || ['내 파일', 'YouTube'].includes(s.song.kind)
   const busy = s.liveOn || s.waiting
   const repeat = () => {
@@ -183,13 +182,8 @@ export function LyricBar({ s }: { s: Studio }) {
   }
   return (
     <div className="cue-strip">
-      {items.length > 0 && (
-        <div
-          className={words ? 'phrase' : 'note-sequence'}
-          data-long={long}
-          role="group"
-          aria-label={words ? '가이드 발음' : '가이드 음 진행'}
-        >
+      {!words && items.length > 0 && (
+        <div className="note-sequence" role="group" aria-label="가이드 음 진행">
           {items.slice(Math.max(0, center - 3), center + 4).map((item, i) => {
             const pos = Math.max(0, center - 3) + i
             return (
@@ -208,7 +202,6 @@ export function LyricBar({ s }: { s: Studio }) {
                 }
                 onClick={() => s.seek(item.t)}
               >
-                {words && (s.coach.planB ? cues[pos].alternate : cues[pos].breath) ? '↟ ' : ''}
                 {item.text}
               </button>
             )

@@ -858,3 +858,47 @@ dialog[data-menu='import'] .dialog-body > .import-order {
     margin-top: 12px;
   }
 }
+.take-export [role='group'] label:has(:checked) {
+  background: #e2eedf;
+  color: #173d27;
+}
+.take-export [role='group'] svg {
+  width: 30px;
+  height: 22px;
+  color: #436455;
+}
+.take-export .export-words {
+  font-size: 13px;
+  margin-top: 8px;
+}
+@media (max-width: 400px), (max-height: 510px) {
+  .take-export [role='group'] label {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .take-export [role='group'] svg {
+    width: 25px;
+  }
+  .dialog-body .take-export [role='group'] label small {
+    font-size: 11px;
+  }
+}
+
+.legal {
+  margin: 16px 0;
+  font-size: 14px;
+}
+.legal summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: 10px;
+}
+.legal pre {
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+}

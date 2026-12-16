@@ -38,8 +38,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.locator("dialog select").select_option(mode)
         button("불러오기").click()
         expect(page.locator(".overlay")).to_have_count(0, timeout=120000)
-    button("전문가").click()
-    page.locator(".sonogram canvas").first.tap(position={"x": 125, "y": 64})
+    page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
+    page.locator(".sonogram .spectrogram").first.tap(position={"x": 125, "y": 64})
     row = page.locator(".values tbody tr").first
     expect(row.locator("td").first).to_contain_text("220.")
     expect(row.locator("td").last).to_contain_text("330.")

@@ -716,7 +716,7 @@ export function Review({ s }: Props) {
           <button
             onClick={() => {
               s.stop()
-              s.expert = true
+              s.layout = 'spectrum'
               s.setLoop(section, true)
             }}
           >

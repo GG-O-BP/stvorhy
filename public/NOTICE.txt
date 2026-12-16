@@ -1,0 +1,39 @@
+Stvorhy · 스토보리 · すとぼり
+https://github.com/GG-O-BP/stvorhy
+
+Copyright (c) 2026 Stvorhy contributors
+
+Unless otherwise indicated, this notice covers original Stvorhy source
+files, including the application, native integrations, tools, tests,
+documentation, original icons and synthetic demonstrations.
+
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+SPDX-License-Identifier: MPL-2.0
+
+Combined builds
+---------------
+Stvorhy uses Ngan and praat-wasm (GPL-3.0-or-later). The Android build
+also uses youtubedl-android (GPL-3.0). For distribution in combination
+with these GPL components, the covered Stvorhy files are additionally
+made available under the GNU General Public License version 3, pursuant
+to MPL 2.0 section 3.3. Recipients may use the covered Stvorhy files
+under either license. The combined program is distributed under GPLv3.
+Redistributors must preserve the notices and supply corresponding source.
+This does not grant MPL rights to GPL-only components.
+
+Third-party code, fonts, model weights, lesson materials, recordings
+and other third-party works retain their own terms. See THIRD-PARTY.txt
+and licenses/ (including MPL-2.0 and GPL-3). This software is provided
+without warranty. See the license texts for details.
+
+README demonstrations
+---------------------
+The practice views in docs/showcase illustrate a short passage of
+“スキスキ星人” by すとぷり (music and lyrics by ナユタン星人).
+The reference graphs show measurements. The practice take is synthetic.
+No license to the song, lyrics or original recording is granted here.
+Stvorhy is an independent fan project with no endorsement implied.
+https://www.youtube.com/watch?v=81f_GjSAT2w
