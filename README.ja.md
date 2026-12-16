@@ -13,7 +13,7 @@
   <a href="#初めての録音">録音</a> · <a href="#ビルドとテスト">起動</a> · <a href="docs/guide.ko.md">使い方（韓）</a> · <a href="#ライセンス">ライセンス</a>
 </p>
 
-## スキスキ星人 · すとぷり
+## [スキスキ星人](https://www.youtube.com/watch?v=FmG1Sbb2n0A) · すとぷり
 
 サビの二つ目の「ス」にカーソルを合わせました。白い線を上からたどると、**F4** に届いた瞬間の音量、倍音、波形を順に確認できます。
 
@@ -23,7 +23,7 @@
   <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">音程</a> · <a href="docs/showcase/desktop-spectrum.png">波形</a> · <a href="docs/showcase/desktop-download.png">書き出し</a>
 </p>
 
-薄紫は[試聴音源](https://music.apple.com/jp/song/1517740836)からボーカルを分離して解析したお手本、黄緑は比較用の合成音声です。画面の操作項目は韓国語です。日本語の発音をハングルで表記し、一部の音節とタイミングを手動で調整しました。
+薄紫は試聴音源からボーカルを分離して解析したお手本、黄緑は比較用の合成音声です。画面の操作項目は韓国語です。日本語の発音をハングルで表記し、一部の音節とタイミングを手動で調整しました。
 
 ### Android で同じ瞬間を見る
 
@@ -46,7 +46,7 @@
   <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
-Linux アプリと Android 15 エミュレーターで再生位置を少しずつ動かし、撮影した画面をゆっくりつないだ無音の動画です。プレビューを選ぶと MP4 をダウンロードできます。曲は[公式音源](https://www.youtube.com/watch?v=81f_GjSAT2w)でお聴きください。
+Linux アプリと Android 15 エミュレーターで再生位置を少しずつ動かし、撮影した画面をゆっくりつないだ無音の動画です。プレビューを選ぶと MP4 をダウンロードできます。原曲は[すとぷりの公式MV](https://www.youtube.com/watch?v=FmG1Sbb2n0A)でお楽しみください。
 
 ## 初めての録音
 
@@ -95,7 +95,7 @@ npm run audit:references
 
 制作者は **すとぷり（스토푸리）** のファンです。グループ名から着想を得て Stvorhy と名付けました。日本語では **すとぼり**、韓国語では **스토보리** と書きます。ファンが独自に制作したプロジェクトです。
 
-デモ曲[「スキスキ星人」](https://www.youtube.com/watch?v=81f_GjSAT2w)は、歌がすとぷり、作詞・作曲がナユタン星人です。原曲の音源やミュージックビデオはリポジトリに含まれません。
+デモ曲[「スキスキ星人」](https://www.youtube.com/watch?v=FmG1Sbb2n0A)は、歌がすとぷり、作詞・作曲がナユタン星人です。原曲の音源やミュージックビデオはリポジトリに含まれません。
 
 ## ライセンス
 

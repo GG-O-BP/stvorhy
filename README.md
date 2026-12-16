@@ -13,7 +13,7 @@
   <a href="#첫-녹음">첫&nbsp;녹음</a> · <a href="#빌드와-검증">실행</a> · <a href="docs/guide.ko.md">사용법</a> · <a href="#라이선스">라이선스</a>
 </p>
 
-## スキスキ星人 · すとぷり
+## [スキスキ星人](https://www.youtube.com/watch?v=FmG1Sbb2n0A) · すとぷり
 
 「**좋아좋아성인**」의 후렴에서 두 번째 ‘스’를 짚었습니다. 흰색 재생선을 따라 내려가면 **F4**에 닿은 순간의 음량과 배음, 파형을 차례로 볼 수 있습니다.
 
@@ -23,7 +23,7 @@
   <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">피치</a> · <a href="docs/showcase/desktop-spectrum.png">파형</a> · <a href="docs/showcase/desktop-download.png">내보내기</a>
 </p>
 
-연보라색은 [공개 미리듣기](https://music.apple.com/jp/song/1517740836)에서 분리해 분석한 가이드이고, 연두색은 비교용 합성 보컬입니다. 일본어 발음은 한글로 적고 일부 음절과 시작 시점을 보정했습니다.
+연보라색은 공개 미리듣기에서 분리해 분석한 가이드이고, 연두색은 비교용 합성 보컬입니다. 일본어 발음은 한글로 적고 일부 음절과 시작 시점을 보정했습니다.
 
 ### Android에서 같은 순간 보기
 
@@ -46,7 +46,7 @@
   <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
-Linux 앱과 Android 15 에뮬레이터에서 재생 위치를 옮겨 가며 캡처한 화면을 천천히 이어 붙였습니다. 미리보기를 누르면 무음 MP4를 내려받습니다. 곡은 [공식 음원](https://www.youtube.com/watch?v=81f_GjSAT2w)에서 들을 수 있습니다.
+Linux 앱과 Android 15 에뮬레이터에서 재생 위치를 옮겨 가며 캡처한 화면을 천천히 이어 붙였습니다. 미리보기를 누르면 무음 MP4를 내려받습니다. 원곡은 [すとぷり 공식 뮤직비디오](https://www.youtube.com/watch?v=FmG1Sbb2n0A)에서 감상하세요.
 
 ## 첫 녹음
 
@@ -95,7 +95,7 @@ npm run audit:references
 
 제작자는 **すとぷり(스토푸리)** 팬입니다. 그룹 이름에서 영감을 받아 Stvorhy라는 이름을 지었습니다. 한국어로는 **스토보리**, 일본어로는 **すとぼり**라고 씁니다. 팬이 독립적으로 만든 프로젝트입니다.
 
-시연곡 [「スキスキ星人」](https://www.youtube.com/watch?v=81f_GjSAT2w)은 すとぷり가 부르고 ナユタン星人이 작사·작곡했습니다. 원곡 음원과 뮤직비디오는 저장소에 포함하지 않습니다.
+시연곡 [「スキスキ星人」](https://www.youtube.com/watch?v=FmG1Sbb2n0A)은 すとぷり가 부르고 ナユタン星人이 작사·작곡했습니다. 원곡 음원과 뮤직비디오는 저장소에 포함하지 않습니다.
 
 ## 라이선스
 

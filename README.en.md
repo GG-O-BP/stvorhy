@@ -13,7 +13,7 @@
   <a href="#first-take">First&nbsp;take</a> · <a href="#build-and-test">Run</a> · <a href="docs/guide.ko.md">Guide&nbsp;(KO)</a> · <a href="#license">License</a>
 </p>
 
-## スキスキ星人 · すとぷり
+## [スキスキ星人](https://www.youtube.com/watch?v=FmG1Sbb2n0A) · すとぷり
 
 Find the second “su” in the chorus of Strawberry Prince’s **Suki Suki Seijin**. Follow the white playhead down to see the volume, harmonics, and waveform at the moment the voice reaches **F4**.
 
@@ -23,7 +23,7 @@ Find the second “su” in the chorus of Strawberry Prince’s **Suki Suki Seij
   <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">Pitch</a> · <a href="docs/showcase/desktop-spectrum.png">Waveform</a> · <a href="docs/showcase/desktop-download.png">Export</a>
 </p>
 
-Lavender shows the guide vocal isolated from the [song preview](https://music.apple.com/jp/song/1517740836). Lime shows a synthetic practice take. The controls are in Korean. Japanese syllables appear in Hangul, with a few pronunciation and timing corrections made by hand.
+Lavender shows the guide vocal isolated from the song preview. Lime shows a synthetic practice take. The controls are in Korean. Japanese syllables appear in Hangul, with a few pronunciation and timing corrections made by hand.
 
 ### The same moment on Android
 
@@ -46,7 +46,7 @@ From left to right, the tabs show **pitch and volume**, **spectrogram and wavefo
   <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
-These silent clips step through screen captures from the Linux app and an Android 15 emulator at a slower pace. Select either preview to download the MP4. Listen to the [official recording](https://www.youtube.com/watch?v=81f_GjSAT2w) separately.
+These silent clips step through screen captures from the Linux app and an Android 15 emulator at a slower pace. Select either preview to download the MP4. Watch the [official music video](https://www.youtube.com/watch?v=FmG1Sbb2n0A) to hear the song.
 
 ## First take
 
@@ -95,7 +95,7 @@ Further reading in Korean　 [Models and limitations](MODELS.md) · [Test instru
 
 The creator is a fan of **すとぷり (Strawberry Prince, 스토푸리)**. The group’s name inspired Stvorhy, written **스토보리** in Korean and **すとぼり** in Japanese. This is an independent fan project.
 
-[“スキスキ星人”](https://www.youtube.com/watch?v=81f_GjSAT2w) is performed by すとぷり and written and composed by ナユタン星人. The repository includes neither the original audio nor the music video.
+[“スキスキ星人”](https://www.youtube.com/watch?v=FmG1Sbb2n0A) is performed by すとぷり and written and composed by ナユタン星人. The repository includes neither the original audio nor the music video.
 
 ## License
 
