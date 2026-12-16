@@ -1,7 +1,7 @@
 import { ClipPlayer } from './ClipPlayer.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FolderOpen, Music2, Pencil, Save, Trash2, Users } from 'lucide-react'
-import { noteName, seconds, songFields, type Catalog } from './audio/core.ts'
+import { keyShift, noteName, seconds, songFields, type Catalog } from './audio/core.ts'
 import { aims, chooseSong, type Choice } from './coach/repertoire.ts'
 import { wave } from './audio/mix.ts'
 import { previewSong, songGuide, songList, type SongInfo } from './library.ts'
@@ -359,7 +359,7 @@ export function SongLibrary({ s }: { s: Studio }) {
                   item.hasBacking && '반주',
                   item.lyrics && '한글 발음',
                   item.tempo !== 1 && item.tempo + '×',
-                  item.key && (item.key > 0 ? '+' : '') + item.key + '키',
+                  (item.key || item.backingKey) && keyShift(item.key, item.backingKey),
                 ]
                   .filter(Boolean)
                   .join(' · ')}

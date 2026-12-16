@@ -80,7 +80,10 @@ export type Status = {
 export function analyze(
   left: Float32Array,
   right: Float32Array | undefined,
-  mode: GuideMethod | 'student' | { tempo: number; key: number; bed?: Float32Array; pitch?: GuidePitch },
+  mode:
+    | GuideMethod
+    | 'student'
+    | { tempo: number; key: number; backingKey: number; bed?: Float32Array; pitch?: GuidePitch },
   gate: number,
   signal: AbortSignal,
   progress: (s: Status) => void,

@@ -26,7 +26,7 @@ import {
   Headphones,
 } from 'lucide-react'
 import { Studio } from './studio'
-import { SR, seconds, noteName } from './audio/core'
+import { SR, seconds, noteName, keyShift } from './audio/core'
 import { ViewTabs } from './views.tsx'
 import { Analysis } from './signals.tsx'
 import { PitchGraph, Zoom } from './graphs'
@@ -113,7 +113,7 @@ function Heading() {
               {s.current ? ' · 레슨 녹음' : song.bedName ? ' · 반주 포함' : ''}
             </>
           )}
-          {s.key ? ' · ' + (s.key > 0 ? '+' : '') + s.key + '키' : ''}
+          {s.key || s.backingKey ? ' · ' + keyShift(s.key, s.backingKey) : ''}
         </small>
       </div>
       <button title="사용 안내" className="help" onClick={() => s.open('help')}>
@@ -257,12 +257,12 @@ function Transport() {
             <button
               className="speed"
               title="속도와 키"
-              aria-label={`속도와 키 ${s.tempo}배 ${s.key ? s.key + '반음' : '원키'}`}
+              aria-label={`속도와 키 ${s.tempo}배 ${keyShift(s.key, s.backingKey)}`}
               disabled={(!s.song.guide && !s.song.backing) || s.liveOn || s.waiting}
               onClick={() => s.open('tempo')}
             >
               {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
-              <small>{s.key ? (s.key > 0 ? '+' : '') + s.key + '키' : '원키'}</small>
+              <small>{keyShift(s.key, s.backingKey, true)}</small>
             </button>
           </div>
           <div className="playback row">

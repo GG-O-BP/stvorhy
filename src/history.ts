@@ -24,6 +24,7 @@ export interface Summary {
   role?: '강사 시범' | '낭독' | '실전' | '수강생' | '화음' | '더블링'
   conditions?: {
     key: number
+    backingKey?: number
     tempo: number
     gate: number
     latency: number

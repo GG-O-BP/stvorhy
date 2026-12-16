@@ -168,6 +168,9 @@ export class Session {
   get key() {
     return this.s.baseKey + this.s.key
   }
+  get backingKey() {
+    return this.s.baseBackingKey + this.s.backingKey
+  }
   get setting(): Setting {
     const s = this.s
     return {
@@ -176,6 +179,7 @@ export class Session {
       range: this.range,
       tempo: this.tempo,
       key: this.key,
+      backingKey: this.backingKey,
       offset: s.offset,
       mix: { ...s.mix },
       count: s.prefs.count,
@@ -185,9 +189,13 @@ export class Session {
   async loadSetting(item: Setting, lead = 0, tail = 0) {
     const s = this.s
     if (s.song.uid !== item.source) return
-    if (item.tempo !== this.tempo || item.key !== this.key)
-      await s.change(item.tempo / s.baseTempo, item.key - s.baseKey)
-    if (Math.abs(this.tempo - item.tempo) > 0.001 || this.key !== item.key) return
+    const backingKey = item.backingKey ?? item.key
+    if (item.tempo !== this.tempo || item.key !== this.key || backingKey !== this.backingKey)
+      await s.change(item.tempo / s.baseTempo, item.key - s.baseKey, {
+        backingKey: backingKey - s.baseBackingKey,
+      })
+    if (Math.abs(this.tempo - item.tempo) > 0.001 || this.key !== item.key || this.backingKey !== backingKey)
+      return
     s.mix = { ...item.mix }
     s.offset = item.offset
     s.set({ bpm: item.bpm, count: item.count })
@@ -204,7 +212,9 @@ export class Session {
         time,
         tempo,
         key,
+        backingKey,
         baseKey,
+        baseBackingKey,
         baseTempo,
         mix,
         current,
@@ -228,7 +238,9 @@ export class Session {
           time,
           tempo,
           key,
+          backingKey,
           baseKey,
+          baseBackingKey,
           baseTempo,
           mix,
           current,
@@ -340,9 +352,11 @@ export class Session {
     s.raw = material.raw
     if (s.raw) {
       s.key = item.key
+      s.backingKey = item.backingKey ?? item.key
       s.tempo = item.tempo
     } else {
       s.baseKey = item.key
+      s.baseBackingKey = item.backingKey ?? item.key
       s.baseTempo = item.tempo
     }
     s.goal = item.goal
@@ -414,9 +428,11 @@ export class Session {
       const follow = new Accompanist(s.song, this.range, s.offset, plan)
       const mix = { ...s.mix }
       const key = this.key,
+        backingKey = this.backingKey,
         tempo = this.tempo
       this.practice(follow.song, s.prefs.bpm, true)
       s.baseKey = key
+      s.baseBackingKey = backingKey
       s.baseTempo = tempo
       s.mix = {
         ...mix,
@@ -571,7 +587,7 @@ export class Session {
     }
     const { tempo, key } = run.plan[run.round]
     if (tempo !== s.tempo || key !== s.key) {
-      await s.change(tempo, key, true)
+      await s.change(tempo, key, { advance: true })
       if (this.run !== run) return
       if (s.tempo !== tempo || s.key !== key) {
         this.cancel()

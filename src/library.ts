@@ -27,6 +27,7 @@ export type SongInfo = Pick<
   offset: number
   tempo: number
   key: number
+  backingKey?: number
 }
 
 type Audio = {

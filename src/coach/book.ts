@@ -19,6 +19,7 @@ export type Setting = {
   range: Segment
   tempo: number
   key: number
+  backingKey?: number
   offset: number
   mix: Record<'guide' | 'backing' | 'student', number>
   count: number

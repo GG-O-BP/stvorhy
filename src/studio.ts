@@ -121,6 +121,7 @@ export class Studio {
   activeLoop = false
   baseTempo = 1
   baseKey = 0
+  baseBackingKey = 0
   coach = new Session(this)
   private requestId = 0
   private captured?: Summary['conditions']
@@ -128,6 +129,7 @@ export class Studio {
   private role?: Summary['role']
   tempo = 1
   key = 0
+  backingKey = 0
   offset = 0
   viewStart?: number
   stage?: Status
@@ -296,6 +298,7 @@ export class Studio {
   private importedConditions(track: Track): NonNullable<Summary['conditions']> {
     return {
       key: this.coach.key,
+      backingKey: this.coach.backingKey,
       tempo: this.coach.tempo,
       gate: this.prefs.gate,
       latency: 0,
@@ -361,6 +364,7 @@ export class Studio {
     this.loop = undefined
     this.tempo = 1
     this.key = 0
+    this.backingKey = 0
     this.offset = 0
     this.viewStart = undefined
     this.captured = undefined
@@ -368,6 +372,7 @@ export class Studio {
     this.role = undefined
     this.coach.reset()
     this.baseKey = 0
+    this.baseBackingKey = 0
     this.baseTempo = 1
     song.uid ??= crypto.randomUUID()
     this.song = song
@@ -492,6 +497,9 @@ export class Studio {
             this.song.backing = adjusted?.backing ?? backing
             this.song.bedName = bedName
             this.song.separated = false
+            // A correction for the previous file does not belong to a new backing.
+            this.backingKey = this.key
+            this.baseBackingKey = this.baseKey
             if (this.raw) this.raw.backing = backing
             this.offset = 0
           } else
@@ -643,34 +651,53 @@ export class Studio {
       if (this.current) await this.save(true)
     }, '녹음 정밀 분석')
   }
-  async change(tempo: number, key: number, advance = false) {
+  async change(tempo: number, key: number, options: { backingKey?: number; advance?: boolean } = {}) {
     const guide = this.song.guide
     if (!guide && !this.song.backing) return
+    // Recommendations and rehearsal rounds move both tracks by the same interval.
+    const backingKey =
+      guide && this.song.backing ? (options.backingKey ?? this.backingKey + key - this.key) : key
+    if (Math.abs(backingKey) > 12) {
+      this.notify('반주 키가 조절 범위(±12반음)를 벗어납니다. 속도와 키에서 두 트랙을 확인하세요.')
+      return
+    }
     await this.task(
       async (signal) => {
         const raw = this.raw ?? { guide: guide?.samples, backing: this.song.backing }
-        let track: Track | undefined, backing: Float32Array | undefined
-        if (guide && raw.guide) {
+        const backingOnly =
+          !!guide && tempo === this.tempo && key === this.key && backingKey !== this.backingKey
+        const guideOnly = tempo === this.tempo && backingKey === this.backingKey && key !== this.key
+        let track = guide,
+          backing = this.song.backing
+        if (!backingOnly && guide && raw.guide) {
           const pitch = guide.pitch ?? pitchFromFrames(guide.frames, this.tempo, this.key)
           const result = await analyze(
             raw.guide.slice(),
             undefined,
-            { tempo, key, bed: raw.backing, pitch },
+            { tempo, key, backingKey, bed: guideOnly ? undefined : raw.backing, pitch },
             this.prefs.gate,
             signal,
             this.progress,
             this.notify,
           )
           track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
-          backing = result.backing
-        } else if (!guide && raw.backing) {
-          backing = (await adjustBacking(raw.backing, tempo, key, signal, this.progress)).backing
+          if (!guideOnly) backing = result.backing
+        } else if ((!guide || backingOnly) && raw.backing) {
+          backing = (await adjustBacking(raw.backing, tempo, backingKey, signal, this.progress)).backing
         } else throw Error('곡의 원본 오디오를 찾을 수 없습니다.')
+        signal.throwIfAborted()
+        this.coach.structure = undefined
+        this.raw = tempo === 1 && key === 0 && backingKey === 0 ? undefined : raw
+        this.backingKey = backingKey
+        if (backingOnly) {
+          // The guide, its alignment and any current take still match the same clock.
+          this.song = { ...this.song, backing }
+          if (this.library) await this.keepSong(true)
+          return
+        }
         const factor = this.tempo / tempo
         this.notes = this.notes.map((note) => ({ ...note, t: note.t * factor }))
         this.offset *= factor
-        this.coach.structure = undefined
-        this.raw = tempo === 1 && key === 0 ? undefined : raw
         this.song = {
           ...this.song,
           student: undefined,
@@ -704,7 +731,7 @@ export class Studio {
         if (this.library) await this.keepSong(true)
       },
       '재생 준비',
-      { advance },
+      { advance: options.advance },
     )
   }
   setLoop(pair?: Segment, zoom = false) {
@@ -922,6 +949,7 @@ export class Studio {
           mixLevel: c.layer && !c.run?.stage ? c.layerGain : undefined,
           tempo: c.tempo,
           key: c.key,
+          backingKey: c.backingKey,
           device: p.device,
           gate: p.gate,
           latency: p.latency,
@@ -1334,6 +1362,7 @@ export class Studio {
           offset: this.offset,
           tempo: this.tempo,
           key: this.key,
+          backingKey: this.backingKey,
         },
         audio || previous?.state !== 'saved' ? song : undefined,
         this.raw,
@@ -1361,6 +1390,7 @@ export class Studio {
         this.offset = info.offset
         this.tempo = info.tempo
         this.key = info.key
+        this.backingKey = info.backingKey ?? info.key
       },
       '저장한 곡 열기',
       { foregroundOnly: true },
@@ -1517,6 +1547,7 @@ export class Studio {
       }
       this.reset(song)
       this.baseKey = summary.conditions?.key ?? 0
+      this.baseBackingKey = summary.conditions?.backingKey ?? this.baseKey
       this.baseTempo = summary.conditions?.tempo ?? 1
       this.coach.taskId = summary.taskId
       this.current = summary

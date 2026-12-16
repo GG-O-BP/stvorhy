@@ -3,6 +3,10 @@ import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import {
   FileAudio,
   Link,
+  Link2,
+  Unlink2,
+  Minus,
+  RotateCcw,
   Check,
   Download,
   Clock,
@@ -906,46 +910,113 @@ function Settings({ s }: { s: Studio }) {
   )
 }
 function Tempo({ s }: { s: Studio }) {
-  const [t, set] = useState(s.tempo),
-    [k, shift] = useState(s.key)
+  const [tempo, setTempo] = useState(s.tempo)
+  const [key, setKey] = useState(s.key)
+  const [backingKey, setBackingKey] = useState(s.backingKey)
+  const [linked, setLinked] = useState(true)
+  const pair = !!s.song.guide && !!s.song.backing
+  const original = () => {
+    setKey(0)
+    setBackingKey(0)
+  }
+  function control(name: string, backing = false) {
+    const value = backing ? backingKey : key
+    // Clamp the movement, not the tracks, so linking never undoes a correction.
+    const low = -12 - (linked ? Math.min(key, backingKey) : value)
+    const high = 12 - (linked ? Math.max(key, backingKey) : value)
+    const move = (step: number) => {
+      const delta = clamp(step, low, high)
+      if (linked || !backing) setKey(key + delta)
+      if (linked || backing) setBackingKey(backingKey + delta)
+    }
+    const prefix = pair && (!linked || backing) ? name + ' ' : ''
+    return (
+      <div className="key-track" role="group" aria-label={name}>
+        <div className="key-value">
+          <strong>{name}</strong>
+          <b>{span(value)} 반음</b>
+        </div>
+        <div className="key-adjust">
+          <button aria-label={prefix + '반음 내리기'} disabled={low === 0} onClick={() => move(-1)}>
+            <Minus />
+          </button>
+          <input
+            type="range"
+            aria-label={name + ' 키'}
+            aria-describedby="key-hint"
+            aria-valuetext={span(value) + ' 반음'}
+            style={{ '--pitch-position': (value / 24 + 0.5) * 100 + '%' } as React.CSSProperties}
+            min={-12}
+            max={12}
+            value={value}
+            disabled={low === high}
+            onChange={(e) => move(+e.target.value - value)}
+          />
+          <button aria-label={prefix + '반음 올리기'} disabled={high === 0} onClick={() => move(1)}>
+            <Plus />
+          </button>
+        </div>
+      </div>
+    )
+  }
   return (
     <>
       <label>
-        재생 속도 <b>{t.toFixed(2)}×</b>
-        <input type="range" step=".05" min=".5" max="1.5" value={t} onChange={(e) => set(+e.target.value)} />
+        재생 속도 <b>{tempo.toFixed(2)}×</b>
+        <input
+          type="range"
+          step=".05"
+          min=".5"
+          max="1.5"
+          value={tempo}
+          onChange={(e) => setTempo(+e.target.value)}
+        />
       </label>
-      <label>
-        키 변경 <b>{span(k)} 반음</b>
-        <input type="range" min={-12} max={12} step={1} value={k} onChange={(e) => shift(+e.target.value)} />
-      </label>
-      <div className="row key-steps">
-        <button className="mini" disabled={k <= -12} onClick={() => shift(k - 1)}>
-          반음 내리기
-        </button>
-        <button className="mini" disabled={!k} onClick={() => shift(0)}>
-          원키
-        </button>
-        <button className="mini" disabled={k >= 12} onClick={() => shift(k + 1)}>
-          반음 올리기
-        </button>
+      <div className="key-panel">
+        <div className="key-mode">
+          {pair ? (
+            <div role="group" aria-label="키 조절 방식">
+              <button aria-pressed={linked} onClick={() => setLinked(true)}>
+                <Link2 />
+                함께 조절
+              </button>
+              <button aria-pressed={!linked} onClick={() => setLinked(false)}>
+                <Unlink2 />
+                따로 조절
+              </button>
+            </div>
+          ) : (
+            <strong>키 변경</strong>
+          )}
+          <button className="mini" disabled={!key && !backingKey} onClick={original}>
+            <RotateCcw />
+            원키
+          </button>
+        </div>
+        {control(s.song.guide ? '가이드 보컬' : '반주')}
+        {pair && control('반주', true)}
       </div>
-      <p>
-        {s.song.guide
-          ? '가이드 보컬과 피치 그래프에 같은 속도와 키를 적용합니다. 반주도 함께 바뀝니다.'
-          : '반주의 속도와 키를 조절합니다.'}{' '}
-        이전 녹음은 레슨 기록에서 다시 열 수 있습니다.
+      <p id="key-hint" aria-live="polite">
+        {pair &&
+          (linked
+            ? Math.abs(key - backingKey) === 24
+              ? '두 트랙이 조절 한계에 있습니다. 따로 조절을 선택해 주세요.'
+              : '두 트랙의 키 차이를 유지하며 함께 움직입니다.'
+            : '각 파일의 원키를 기준으로 따로 조절합니다.')}
+        {s.song.guide ? ' 피치 그래프는 가이드 보컬을 따릅니다.' : '반주의 속도와 키를 조절합니다.'}
+        {s.current && ' 이전 녹음은 레슨 기록에서 다시 열 수 있습니다.'}
       </p>
       <div className="row">
         <button
           className="mini"
           onClick={() => {
-            set(1)
-            shift(0)
+            setTempo(1)
+            original()
           }}
         >
           초기화
         </button>
-        <button className="primary" onClick={() => s.change(t, k)}>
+        <button className="primary" onClick={() => s.change(tempo, key, { backingKey })}>
           적용하기
         </button>
       </div>

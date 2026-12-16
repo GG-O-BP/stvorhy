@@ -79,6 +79,79 @@ def verify_tone(data, hz, tempo, key):
     assert abs(crossings - hz * 2 ** (key / 12)) < 1.1, (hz, key, crossings)
 
 
+def verify_track_keys(guide, backing):
+    def edit():
+        page.get_by_title("속도와 키").click()
+
+    def apply():
+        button("적용하기").click()
+        expect(page.locator(".overlay")).to_have_count(0)
+
+    voice = page.get_by_role("slider", name="가이드 보컬 키", exact=True)
+    bed = page.get_by_role("slider", name="반주 키", exact=True)
+    page.locator(".timeline input").fill("1")
+    expect(page.locator(".note")).to_have_text("E4")
+    edit()
+    expect(button("함께 조절")).to_have_attribute("aria-pressed", "true")
+    button("따로 조절").click()
+    button("반주 반음 내리기").click()
+    expect(voice).to_have_value("0")
+    expect(bed).to_have_value("-1")
+    apply()
+    unchanged, shifted = waves()
+    assert unchanged == guide
+    verify_tone(shifted, 160, 1, -1)
+    expect(page.locator(".note")).to_have_text("E4")
+
+    edit()
+    button("따로 조절").click()
+    voice.fill("2")
+    apply()
+    changed, unchanged = waves()
+    verify_tone(changed, 330, 1, 2)
+    assert unchanged == shifted
+    expect(page.locator(".note")).to_have_text("F♯4")
+    page.reload()
+    button("곡 보관함").click()
+    expect(page.locator(".saved-song")).to_contain_text("가이드 +2키 · 반주 -1키")
+    button("열기").click()
+    expect(page.locator(".speed small")).to_have_text("+2/-1")
+    assert waves() == [changed, shifted]
+
+    # Neither switching modes nor hitting a limit should erase the interval.
+    edit()
+    expect(voice).to_have_value("2")
+    expect(bed).to_have_value("-1")
+    bed.fill("12")
+    expect(voice).to_have_value("12")
+    expect(bed).to_have_value("9")
+    voice.fill("-12")
+    expect(voice).to_have_value("-9")
+    expect(bed).to_have_value("-12")
+    close()
+    assert waves() == [changed, shifted]
+    edit()
+    button("따로 조절").click()
+    button("함께 조절").click()
+    bed.press("ArrowUp")
+    expect(voice).to_have_value("3")
+    expect(bed).to_have_value("0")
+    page.locator("dialog input").first.fill("0.75")
+    apply()
+    for data, hz, key in zip(waves(), (330, 160), (3, 0)):
+        verify_tone(data, hz, 0.75, key)
+    page.get_by_title("트랙 믹서").click()
+    expect(page.locator("dialog input[type=number]")).to_have_value("0.24")
+    close()
+    button("발음 편집").click()
+    expect(page.get_by_label("1번 시작 시간(초)")).to_have_value("0.80")
+    close()
+    edit()
+    button("초기화").click()
+    apply()
+    assert waves() == [guide, backing]
+
+
 expect.set_options(timeout=30000)
 with sync_playwright() as pw:
     for width in (1280, 390):
@@ -194,6 +267,7 @@ with sync_playwright() as pw:
             button("적용하기").click()
             expect(page.locator(".overlay")).to_have_count(0)
             assert waves() == [guide, backing]
+            verify_track_keys(guide, backing)
             page.get_by_title("수강생 관리").click()
             page.locator("dialog input").fill("다른 수강생")
             button("추가").click()
@@ -247,7 +321,7 @@ with sync_playwright() as pw:
             assert not errors, errors
             print(
                 width,
-                "px restart, exact WAVs, lyrics, mix, tempo, profiles, deletion and quota retry OK",
+                "px restart, exact WAVs, lyrics, mix, linked and independent keys, tempo, profiles, deletion and quota retry OK",
                 flush=True,
             )
 
@@ -261,6 +335,8 @@ with sync_playwright() as pw:
         expect(page.locator(".now strong")).to_have_text("instrumental")
         original = waves(["반주"])[0]
         page.get_by_title("속도와 키").click()
+        expect(button("따로 조절")).to_have_count(0)
+        expect(page.get_by_role("slider", name="반주 키")).to_have_count(1)
         page.locator("dialog input").first.fill("1.25")
         page.locator("dialog input").last.fill("-4")
         button("적용하기").click()

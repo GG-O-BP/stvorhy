@@ -369,6 +369,7 @@ function validate(data: Archive) {
       !x.mix ||
       !(x.tempo > 0 && x.tempo <= 4) ||
       !Number.isFinite(x.key) ||
+      (x.backingKey !== undefined && !Number.isInteger(x.backingKey)) ||
       !(x.bpm >= 40 && x.bpm <= 220) ||
       !(x.count >= 0 && x.count <= 8) ||
       ![x.mix.guide, x.mix.backing, x.mix.student].every((v) => Number.isFinite(v) && v >= 0 && v <= 4)

@@ -4,6 +4,13 @@ export const clamp = (n: number, min: number, max: number) => Math.max(min, Math
 export const db = (amp: number) => 20 * Math.log10(Math.max(0.000001, Math.abs(amp)))
 export const midi = (hz: number, a = 440) => 69 + 12 * Math.log2(hz / a)
 export const freq = (note: number, a = 440) => a * 2 ** ((note - 69) / 12)
+export function keyShift(key: number, backingKey = key, compact = false) {
+  const signed = (n: number) => (n > 0 ? '+' + n : String(n))
+  if (key === backingKey) return key ? signed(key) + '키' : '원키'
+  return compact
+    ? signed(key) + '/' + signed(backingKey)
+    : '가이드 ' + signed(key) + '키 · 반주 ' + signed(backingKey) + '키'
+}
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 export function noteName(note: number) {
   const n = Math.round(note)

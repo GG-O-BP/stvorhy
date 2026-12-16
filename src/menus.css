@@ -492,9 +492,101 @@ textarea::placeholder {
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
-[data-menu='loop'] .two + .row,
-.key-steps {
+[data-menu='loop'] .two + .row {
   gap: 8px;
+}
+.key-panel {
+  border-block: 1px solid #cbd5cf;
+  padding-block: 14px 16px;
+  display: grid;
+  gap: 16px;
+}
+.key-mode,
+.key-value,
+.key-adjust,
+.key-mode [role='group'] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.key-mode [role='group'] {
+  flex: 1;
+  gap: 0;
+  background: #e3e9e4;
+  color: #40534b;
+}
+.key-mode [aria-pressed] {
+  flex: 1;
+  font-size: 14px;
+  padding-inline: 4px;
+  gap: 5px;
+}
+.key-mode [aria-pressed='true'] {
+  background: #1e4437;
+  color: white;
+}
+.key-panel svg {
+  width: 17px;
+  height: 17px;
+}
+.key-value {
+  margin-bottom: 5px;
+}
+.key-value b {
+  color: #1f5240;
+  font-size: 16px;
+}
+.key-adjust button {
+  background: #e3e9e4;
+  color: #1a4837;
+}
+.key-adjust button:hover:not(:disabled) {
+  background: #d0ded5;
+}
+dialog .sheet .dialog-body .key-adjust input[type='range'] {
+  height: 40px;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent min(50%, var(--pitch-position)),
+      #26684b 0 max(50%, var(--pitch-position)),
+      transparent 0
+    ),
+    linear-gradient(#74877f, #74877f), linear-gradient(#869891, #869891);
+  background-size:
+    100% 4px,
+    2px 12px,
+    100% 2px;
+}
+@media (max-height: 640px) {
+  [data-menu='tempo'] .dialog-body {
+    padding-block: 10px calc(12px + env(safe-area-inset-bottom));
+  }
+  [data-menu='tempo'] .dialog-body > * + * {
+    margin-top: 9px;
+  }
+  .key-panel {
+    padding-block: 10px;
+    gap: 10px;
+  }
+}
+@media (min-width: 641px) and (max-height: 510px) {
+  [data-menu='tempo'] .dialog-body {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    grid-template-rows: auto 1fr auto;
+    column-gap: 20px;
+    align-content: start;
+    padding-inline: 18px;
+  }
+  [data-menu='tempo'] .key-panel {
+    grid-area: 1 / 2 / 4 / 3;
+    margin-top: 0;
+    padding-block: 0;
+    border: none;
+    align-content: start;
+  }
 }
 [data-menu='help'] .dialog-body h3 {
   font-size: 19px;
