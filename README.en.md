@@ -10,17 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="#first-take">First take</a>　·　<a href="#build-and-test">Run the app</a>　·　<a href="docs/guide.ko.md">Guide in Korean</a>　·　<a href="#license">License</a>
+  <a href="#first-take">First&nbsp;take</a> · <a href="#build-and-test">Run</a> · <a href="docs/guide.ko.md">Guide&nbsp;(KO)</a> · <a href="#license">License</a>
 </p>
 
-## Practicing “スキスキ星人” with Stvorhy
+## スキスキ星人 · すとぷり
 
 Find the second “su” in the chorus of Strawberry Prince’s **Suki Suki Seijin**. Follow the white playhead down to see the volume, harmonics, and waveform at the moment the voice reaches **F4**.
 
 [![Linux desktop in combined view, with all four graphs aligned on the second “su” at 3.59 seconds](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <b>Linux desktop</b>　 /　 <a href="docs/showcase/desktop-pitch.png">Pitch and syllables</a>　·　<a href="docs/showcase/desktop-spectrum.png">Spectrogram and waveform</a>　·　<a href="docs/showcase/desktop-download.png">Export</a>
+  <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">Pitch</a> · <a href="docs/showcase/desktop-spectrum.png">Waveform</a> · <a href="docs/showcase/desktop-download.png">Export</a>
 </p>
 
 Lavender shows the guide vocal isolated from the [song preview](https://music.apple.com/jp/song/1517740836). Lime shows a synthetic practice take. The controls are in Korean. Japanese syllables appear in Hangul, with a few pronunciation and timing corrections made by hand.
@@ -38,15 +38,15 @@ From left to right, the tabs show **pitch and volume**, **spectrogram and wavefo
 ### Follow the phrase on both devices
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Moving through the chorus and switching views on Linux"></a>
-  <a href="docs/showcase/android.mp4"><img src="docs/showcase/android.gif" width="21%" alt="Following the same phrase on Android and entering full screen"></a>
+  <a href="docs/showcase/desktop.mp4?raw=true"><img src="docs/showcase/desktop.gif" width="72%" alt="Moving through the chorus and switching views on Linux"></a>
+  <a href="docs/showcase/android.mp4?raw=true"><img src="docs/showcase/android.gif" width="21%" alt="Following the same phrase on Android and entering full screen"></a>
 </p>
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4"><b>▶　Linux desktop video</b></a>　　 <a href="docs/showcase/android.mp4"><b>▶　Android video</b></a>
+  <a href="docs/showcase/desktop.mp4?raw=true"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="docs/showcase/android.mp4?raw=true"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
-These silent clips step through screen captures from the Linux app and an Android 15 emulator at a slower pace. Listen to the [official recording](https://www.youtube.com/watch?v=81f_GjSAT2w) separately.
+These silent clips step through screen captures from the Linux app and an Android 15 emulator at a slower pace. Select either preview to download the MP4. Listen to the [official recording](https://www.youtube.com/watch?v=81f_GjSAT2w) separately.
 
 ## First take
 

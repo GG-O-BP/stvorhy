@@ -10,17 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="#初めての録音">初めての録音</a>　·　<a href="#ビルドとテスト">起動方法</a>　·　<a href="docs/guide.ko.md">使い方（韓国語）</a>　·　<a href="#ライセンス">ライセンス</a>
+  <a href="#初めての録音">録音</a> · <a href="#ビルドとテスト">起動</a> · <a href="docs/guide.ko.md">使い方（韓）</a> · <a href="#ライセンス">ライセンス</a>
 </p>
 
-## すとぷりの「スキスキ星人」で練習する
+## スキスキ星人 · すとぷり
 
 サビの二つ目の「ス」にカーソルを合わせました。白い線を上からたどると、**F4** に届いた瞬間の音量、倍音、波形を順に確認できます。
 
 [![Linux デスクトップの統合表示。3.59 秒の「ス」で揃えた音程、音量、スペクトログラム、波形](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <b>Linux デスクトップ</b>　 /　 <a href="docs/showcase/desktop-pitch.png">音程と発音</a>　·　<a href="docs/showcase/desktop-spectrum.png">スペクトログラムと波形</a>　·　<a href="docs/showcase/desktop-download.png">書き出し</a>
+  <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">音程</a> · <a href="docs/showcase/desktop-spectrum.png">波形</a> · <a href="docs/showcase/desktop-download.png">書き出し</a>
 </p>
 
 薄紫は[試聴音源](https://music.apple.com/jp/song/1517740836)からボーカルを分離して解析したお手本、黄緑は比較用の合成音声です。画面の操作項目は韓国語です。日本語の発音をハングルで表記し、一部の音節とタイミングを手動で調整しました。
@@ -38,15 +38,15 @@
 ### 二つの画面でフレーズをたどる
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux アプリでサビをたどりながら三つのタブを切り替え、全画面表示にする様子"></a>
-  <a href="docs/showcase/android.mp4"><img src="docs/showcase/android.gif" width="21%" alt="Android アプリで同じフレーズをたどる無音のデモ"></a>
+  <a href="docs/showcase/desktop.mp4?raw=true"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux アプリでサビをたどりながら三つのタブを切り替え、全画面表示にする様子"></a>
+  <a href="docs/showcase/android.mp4?raw=true"><img src="docs/showcase/android.gif" width="21%" alt="Android アプリで同じフレーズをたどる無音のデモ"></a>
 </p>
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4"><b>▶　Linux デスクトップの動画</b></a>　　 <a href="docs/showcase/android.mp4"><b>▶　Android の動画</b></a>
+  <a href="docs/showcase/desktop.mp4?raw=true"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="docs/showcase/android.mp4?raw=true"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
-Linux アプリと Android 15 エミュレーターで再生位置を少しずつ動かし、撮影した画面をゆっくりつないだ無音の動画です。曲は[公式音源](https://www.youtube.com/watch?v=81f_GjSAT2w)でお聴きください。
+Linux アプリと Android 15 エミュレーターで再生位置を少しずつ動かし、撮影した画面をゆっくりつないだ無音の動画です。プレビューを選ぶと MP4 をダウンロードできます。曲は[公式音源](https://www.youtube.com/watch?v=81f_GjSAT2w)でお聴きください。
 
 ## 初めての録音
 

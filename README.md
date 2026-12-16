@@ -5,22 +5,22 @@
 </p>
 
 <p align="center">
-  <strong>어느 음절에서 음이 흔들렸을까?</strong><br>
-  가이드와 내 목소리를 겹쳐 보고, 그 음절만 짚어 다시 부르는 보컬 연습 앱입니다.
+  <strong>어느 음절에서 흔들렸을까?</strong><br>
+  가이드와 내 목소리를 겹쳐 보고, 한 음절씩 다시 불러 보세요.
 </p>
 
 <p align="center">
-  <a href="#첫-녹음">첫 녹음</a>　·　<a href="#빌드와-검증">실행 방법</a>　·　<a href="docs/guide.ko.md">사용 안내서</a>　·　<a href="#라이선스">라이선스</a>
+  <a href="#첫-녹음">첫&nbsp;녹음</a> · <a href="#빌드와-검증">실행</a> · <a href="docs/guide.ko.md">사용법</a> · <a href="#라이선스">라이선스</a>
 </p>
 
-## すとぷり의 「スキスキ星人」으로 연습하기
+## スキスキ星人 · すとぷり
 
-**좋아좋아성인**의 후렴에서 두 번째 ‘스’를 짚었습니다. 흰색 재생선을 따라 내려가면 **F4**에 닿은 순간의 음량과 배음, 파형을 차례로 볼 수 있습니다.
+「**좋아좋아성인**」의 후렴에서 두 번째 ‘스’를 짚었습니다. 흰색 재생선을 따라 내려가면 **F4**에 닿은 순간의 음량과 배음, 파형을 차례로 볼 수 있습니다.
 
 [![Linux 데스크톱 통합 보기. 3.59초의 ‘스’에 맞춘 피치, 볼륨, 스펙트로그램, 파형](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <b>Linux 데스크톱</b>　 /　 <a href="docs/showcase/desktop-pitch.png">피치와 발음</a>　·　<a href="docs/showcase/desktop-spectrum.png">스펙트로그램과 파형</a>　·　<a href="docs/showcase/desktop-download.png">내보내기</a>
+  <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">피치</a> · <a href="docs/showcase/desktop-spectrum.png">파형</a> · <a href="docs/showcase/desktop-download.png">내보내기</a>
 </p>
 
 연보라색은 [공개 미리듣기](https://music.apple.com/jp/song/1517740836)에서 분리해 분석한 가이드이고, 연두색은 비교용 합성 보컬입니다. 일본어 발음은 한글로 적고 일부 음절과 시작 시점을 보정했습니다.
@@ -38,15 +38,15 @@
 ### 한 소절을 따라가는 두 화면
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux 앱에서 후렴을 따라 세 탭을 거쳐 꽉 찬 화면으로"></a>
-  <a href="docs/showcase/android.mp4"><img src="docs/showcase/android.gif" width="21%" alt="Android 앱에서 같은 구절을 따라가는 무음 시연"></a>
+  <a href="docs/showcase/desktop.mp4?raw=true"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux 앱에서 후렴을 따라 세 탭을 거쳐 꽉 찬 화면으로"></a>
+  <a href="docs/showcase/android.mp4?raw=true"><img src="docs/showcase/android.gif" width="21%" alt="Android 앱에서 같은 구절을 따라가는 무음 시연"></a>
 </p>
 
 <p align="center">
-  <a href="docs/showcase/desktop.mp4"><b>▶　Linux 데스크톱 영상</b></a>　　 <a href="docs/showcase/android.mp4"><b>▶　Android 영상</b></a>
+  <a href="docs/showcase/desktop.mp4?raw=true"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="docs/showcase/android.mp4?raw=true"><b>↓&nbsp;Android&nbsp;MP4</b></a>
 </p>
 
-Linux 앱과 Android 15 에뮬레이터에서 재생 위치를 옮겨 가며 캡처한 화면을 천천히 이어 붙였습니다. 두 영상은 무음입니다. 곡은 [공식 음원](https://www.youtube.com/watch?v=81f_GjSAT2w)에서 들을 수 있습니다.
+Linux 앱과 Android 15 에뮬레이터에서 재생 위치를 옮겨 가며 캡처한 화면을 천천히 이어 붙였습니다. 미리보기를 누르면 무음 MP4를 내려받습니다. 곡은 [공식 음원](https://www.youtube.com/watch?v=81f_GjSAT2w)에서 들을 수 있습니다.
 
 ## 첫 녹음
 
