@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     )
     for width in [1280, 390]:
         page = browser.new_page(
+            locale="ko-KR",
             viewport={"width": width, "height": 800},
             is_mobile=width < 500,
             has_touch=width < 500,
@@ -107,6 +108,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         expect(page.locator(".note")).to_have_text("A3")
         page.get_by_role("button", name="모니터 중지").click()
         page.get_by_title("내보내기").click()
+        page.get_by_label("모든 CSV에 기존 분석용 열 이름 사용").check()
         with page.expect_download() as download:
             page.locator("dialog button.list-row").filter(has_text="CSV").click()
         output = folder / "result.csv"

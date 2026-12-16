@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useState } from 'react'
 import { Bookmark, ExternalLink } from 'lucide-react'
 import { isTauri } from '@tauri-apps/api/core'
@@ -16,10 +17,10 @@ export function Source({ id, label }: { id: string; label: string }) {
     <div className="study-link">
       {!isTauri() ? (
         <a href={url} target="_blank" rel="noreferrer noopener" referrerPolicy="no-referrer">
-          {label} <ExternalLink aria-hidden />
+          {term(label)} <ExternalLink aria-hidden />
         </a>
       ) : (
-        <span>{label}</span>
+        <span>{term(label)}</span>
       )}
       <button
         onClick={async () => {
@@ -31,11 +32,11 @@ export function Source({ id, label }: { id: string; label: string }) {
           }
         }}
       >
-        주소 복사
+        {ui('주소 복사')}
       </button>
-      <small role="status">{copied}</small>
+      <small role="status">{term(copied)}</small>
       {isTauri() && (
-        <input aria-label="외부 영상 주소" readOnly value={url} onFocus={(e) => e.target.select()} />
+        <input aria-label={ui('외부 영상 주소')} readOnly value={url} onFocus={(e) => e.target.select()} />
       )}
     </div>
   )
@@ -56,19 +57,19 @@ export function Notebook({ id, s }: { id: string } & Props) {
   return (
     <div className="study-note">
       <label>
-        나의 관찰 · 비공개
+        {ui('나의 관찰 · 비공개')}
         <textarea
-          aria-label="나의 관찰"
+          aria-label={ui('나의 관찰')}
           value={row.note}
           maxLength={2000}
           rows={2}
-          placeholder="어떤 표현이 들렸나요? 내 노래에 적용해 볼 점을 적어 보세요."
+          placeholder={ui('어떤 표현이 들렸나요? 내 노래에 적용해 볼 점을 적어 보세요.')}
           onChange={(e) => change({ note: e.target.value })}
         />
       </label>
       <button aria-pressed={row.saved} onClick={() => change({ saved: !row.saved })}>
         <Bookmark fill={row.saved ? 'currentColor' : 'none'} />
-        {row.saved ? '책갈피 해제' : '책갈피 추가'}
+        {row.saved ? ui('책갈피 해제') : ui('책갈피 추가')}
       </button>
     </div>
   )
@@ -98,18 +99,20 @@ export function Study({ s }: Props) {
     .sort((a, b) => a.p.correct - b.p.correct || a.p.last - b.p.last)[0]
   const id = topic.clip
   return (
-    <Box title="시범과 확인 문제">
+    <Box title={ui('시범과 확인 문제')}>
       <div className="study-desk">
         <div className="study-top">
           <b>
-            {results.filter((p) => p.correct).length} / {topics.length} 주제 정답
+            {results.filter((p) => p.correct).length} / {topics.length} {ui('주제 정답')}
           </b>
           <span>
-            {row.trials ? '이 주제 ' + row.trials + '회 응답 · 정답 ' + row.correct + '회' : '첫 확인 전'}
+            {row.trials
+              ? ui('이 주제') + ' ' + row.trials + ui('회 응답 · 정답') + ' ' + row.correct + ui('회')
+              : ui('첫 확인 전')}
           </span>
         </div>
         <Pick
-          title="발성 주제"
+          title={ui('발성 주제')}
           value={topic.name}
           items={topics.map((t) => t.name)}
           set={(v) => pick(topics.findIndex((t) => t.name === v))}
@@ -121,32 +124,36 @@ export function Study({ s }: Props) {
                 p.saved && (
                   <button key={k} onClick={() => pick(k)}>
                     <Bookmark />
-                    {topics[k].name}
+                    {term(topics[k].name)}
                   </button>
                 ),
             )}
           </div>
         )}
-        <p className="study-goal">{topic.tip}</p>
+        <p className="study-goal">{term(topic.tip)}</p>
         {id && (
           <>
             <Source
               key={id}
               id={id}
-              label={i === 2 ? 'Trish Delaney-Brown · 입문 수업' : 'Aaron Matthew Lim · ' + topic.name}
+              label={
+                i === 2 ? ui('Trish Delaney-Brown · 입문 수업') : 'Aaron Matthew Lim · ' + term(topic.name)
+              }
             />
             <small>
-              온라인 · YouTube에서 열립니다.{' '}
+              {ui('온라인 · YouTube에서 열립니다.')}{' '}
               {i === 2
-                ? 'Estill Master Trainer의 공개 수업입니다.'
-                : 'Intune Music의 2020년 공개 시범입니다. 강사는 2025년에 Estill Mentor & Course Instructor 자격을 취득했습니다.'}{' '}
-              아래 문제와 지시는 이 앱에서 만든 연습입니다.
+                ? ui('Estill Master Trainer의 공개 수업입니다.')
+                : ui(
+                    'Intune Music의 2020년 공개 시범입니다. 강사는 2025년에 Estill Mentor & Course Instructor 자격을 취득했습니다.',
+                  )}{' '}
+              {ui('아래 문제와 지시는 이 앱에서 만든 연습입니다.')}
             </small>
           </>
         )}
         <WorkshopFilm prefix="내장 영상 · Robert Kurth" key={i} drill={topic.drill} />
         <div className="study-quiz">
-          <strong>{topic.question}</strong>
+          <strong>{term(topic.question)}</strong>
           <div className="tools">
             {topic.pair.map((opt, k) => (
               <button
@@ -164,25 +171,29 @@ export function Study({ s }: Props) {
                     choose(k)
                 }}
               >
-                {opt}
+                {term(opt)}
               </button>
             ))}
           </div>
           {reveal != null && (
             <>
               <p role="status">
-                <b>{reveal === topic.answer ? '맞았습니다. ' : '다시 들어 보세요. '}</b>
-                {topic.why}
+                <b>{reveal === topic.answer ? ui('맞았습니다.') + ' ' : ui('다시 들어 보세요.') + ' '}</b>
+                {term(topic.why)}
               </p>
               <div className="tools">
-                <button onClick={() => choose(undefined)}>다시 풀기</button>
-                <button onClick={() => pick(next.k)}>다음 복습 · {topics[next.k].name}</button>
+                <button onClick={() => choose(undefined)}>{ui('다시 풀기')}</button>
+                <button onClick={() => pick(next.k)}>
+                  {ui('다음 복습 ·')} {term(topics[next.k].name)}
+                </button>
               </div>
             </>
           )}
         </div>
         <Notebook s={s} id={row.id} />
-        <small>음형은 합성 가이드입니다. 확인 문제는 개념만 다루며 가창 점수에 반영하지 않습니다.</small>
+        <small>
+          {ui('음형은 합성 가이드입니다. 확인 문제는 개념만 다루며 가창 점수에 반영하지 않습니다.')}
+        </small>
         <button
           className="primary"
           onClick={() => {
@@ -191,7 +202,7 @@ export function Study({ s }: Props) {
             c.start({ ...single, echo: true, replay: true, intent: '따라 부르기' })
           }}
         >
-          {drills[topic.drill].name} 듣고 녹음
+          {term(drills[topic.drill].name)} {ui('듣고 녹음')}
         </button>
       </div>
     </Box>

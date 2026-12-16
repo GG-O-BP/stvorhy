@@ -89,6 +89,18 @@ done
 
 `node --experimental-strip-types tests/singer-follow.ts`를 실행하면 동봉한 VocalSet의 음계·아르페지오 16개에서 프레임을 구하고 서로 다른 두 시간 변형을 적용합니다. 각 행에는 두 조건에서 추종·고정 속도의 평균 절대 위치 오차(ms)가 차례로 나옵니다. 합성 변형을 사용한 회귀 진단입니다.
 
+## 다국어 표시
+
+`src/i18n/messages.ts`는 한국어 원문을 키로 쓰고 영어와 일본어 번역을 한 쌍으로 관리합니다. 문구는 `ui`, 인수는 `format`, 나중에 표시할 알림은 `notice`로 만듭니다. 기존 파일의 선택값과 통신 코드는 유지하고 정해진 항목을 출력할 때만 `term`으로 바꿉니다. 수강생이 붙인 제목, 메모, 발음 원문은 번역하지 않습니다.
+
+`npm test`의 `i18n.test.ts`는 언어 우선순위, 번역 누락과 인수 개수, 동명 곡과 내장 훈련의 구분, 영상 범례와 CSV 호환성을 검사합니다. 아래 절차로 `tests/i18n.py`를 실행하면 세 언어에서 합성 입력으로 녹음을 시작하고 언어를 바꿉니다. 수동·자동 종료 후 저장 수와 복원, 다른 탭으로의 설정 전파, 입력 중인 노트와 분석 언어, 그래프와 큰 글자 모드의 가로 넘침, 메뉴와 CSV·TXT를 확인합니다. `tests/offline.py`는 캐시 갱신 뒤 네트워크를 차단하고 새 탭에서 세 언어와 설치 정보를 확인합니다.
+
+설치본은 별도 테스트 프로필과 합성 입력으로 확인합니다.
+
+1. 네트워크를 끊고 한국어로 자유 연습을 녹음합니다. 환경 설정에서 일본어를 선택하고 설정을 닫습니다. 녹음 시간이 계속 늘고 정지 버튼이 그대로 있어야 합니다. 종료한 다음 새 기록이 한 건인지 확인합니다.
+2. 앱을 다시 열어 일본어 표시와 녹음을 확인하고, 영어로 바꿔 같은 녹음을 불러옵니다. 이전 버전의 기록과 혼합 언어 메모도 확인합니다. Linux에서는 창 제목, Android에서는 세로·가로 화면의 메뉴와 하단 조작부를 봅니다.
+3. Android 13 이상에서는 기기의 앱별 언어 설정도 바꾸고 앱으로 돌아옵니다. 앱에서 녹음 중에 언어를 바꿀 때는 화면에 즉시 적용하고 녹음을 마친 뒤 시스템 설정과 동기화합니다. 알림을 허용하고 로컬 파일 분석 중에 알림 제목, 진행 상태, 취소 동작을 확인합니다.
+
 ## 브라우저 통합
 
 Python 3.13, Playwright 1.66, 로컬 Chrome으로 확인했습니다. 실제 마이크와 사용자 브라우저 프로필은 사용하지 않습니다. `npm run build`와 `npm start`를 실행하고, 다른 터미널에서 아래 명령을 실행합니다. Chrome 또는 Chromium이 설치되어 있지 않으면 Playwright의 Chromium을 설치하세요.
@@ -99,6 +111,7 @@ python3 -m venv .venv-test
 python -m pip install playwright==1.66.0
 python -m playwright install chromium
 STVORHY_URL=http://127.0.0.1:1421 python tests/browser.py
+python tests/i18n.py
 python tests/unclean.py
 python tests/lesson.py
 python tests/library.py

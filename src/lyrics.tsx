@@ -1,3 +1,4 @@
+import { ui, term, format } from './i18n/index.ts'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Captions, Pencil, Repeat2 } from 'lucide-react'
 import { seconds, SR, step, type LyricLanguage } from './audio/core.ts'
@@ -14,21 +15,21 @@ export function LyricLanguagePicker({
   select: (value: LyricLanguage) => void
 }) {
   return (
-    <div className="lyric-picker" role="group" aria-label="가이드 언어">
+    <div className="lyric-picker" role="group" aria-label={ui('가이드 언어')}>
       <div className="tabs">
         {(Object.keys(languages) as LyricLanguage[]).map((key) => (
           <button key={key} aria-pressed={language === key} onClick={() => select(key)}>
-            {languages[key]}
+            {term(languages[key])}
           </button>
         ))}
       </div>
       <p>
         {language === 'ko'
-          ? '한국어 가사를 받아씁니다.'
+          ? ui('한국어 가사를 받아씁니다.')
           : language === 'ja'
-            ? 'RomajiASR로 일본어 발음을 한글로 적고 ZIPA로 시작 시각을 맞춥니다.'
-            : '영어나 여러 언어가 섞인 곡의 발음을 한글로 적습니다. (love → 러브)'}{' '}
-        기기에서 추정한 발음과 시점은 나중에 수정할 수 있습니다.
+            ? ui('RomajiASR로 일본어 발음을 한글로 적고 ZIPA로 시작 시각을 맞춥니다.')
+            : ui('영어나 여러 언어가 섞인 곡의 발음을 한글로 적습니다. (love → 러브)')}{' '}
+        {ui('기기에서 추정한 발음과 시점은 나중에 수정할 수 있습니다.')}
       </p>
     </div>
   )
@@ -91,18 +92,19 @@ export function Lyrics({ s }: { s: Studio }) {
           else void s.transcribe(language)
         }}
       >
-        {replace ? '기존 발음을 교체하고 분석' : lyrics ? '다시 분석' : '한글 발음 분석'}
+        {replace ? ui('기존 발음을 교체하고 분석') : lyrics ? ui('다시 분석') : ui('한글 발음 분석')}
       </button>
       <div className="row spread">
-        <h3>발음 편집</h3>
+        <h3>{ui('발음 편집')}</h3>
         <button className="mini" onClick={add}>
           <Plus />
-          {seconds(s.time, true)}에 추가
+          {seconds(s.time, true)}
+          {ui('에 추가')}
         </button>
       </div>
       {rows.length > 0 && (
         <>
-          <small>시작 시간(초)과 발음을 수정하세요. 발음을 비우면 삭제됩니다.</small>
+          <small>{ui('시작 시간(초)과 발음을 수정하세요. 발음을 비우면 삭제됩니다.')}</small>
           <div className="cue-list">
             {rows.slice(offset, offset + size).map((row, i) => {
               const index = offset + i
@@ -119,15 +121,15 @@ export function Lyrics({ s }: { s: Studio }) {
                     step="0.01"
                     min={0}
                     max={duration}
-                    aria-label={`${index + 1}번 시작 시간(초)`}
+                    aria-label={format('{}번 시작 시간(초)', index + 1)}
                     value={row.time}
                     onChange={(e) => update({ time: e.target.value })}
                   />
                   <input
-                    aria-label={`${index + 1}번 발음`}
+                    aria-label={format('{}번 발음', index + 1)}
                     maxLength={10}
                     value={row.text}
-                    placeholder="한글 발음"
+                    placeholder={ui('한글 발음')}
                     onChange={(e) => update({ text: e.target.value })}
                   />
                 </div>
@@ -137,18 +139,18 @@ export function Lyrics({ s }: { s: Studio }) {
           <div className="row spread">
             <button className="mini" disabled={!page} onClick={() => move(page - 1)}>
               <ChevronLeft />
-              이전
+              {ui('이전')}
             </button>
             <small>
               {page + 1} / {Math.ceil(rows.length / size)}
             </small>
             <button className="mini" disabled={offset + size >= rows.length} onClick={() => move(page + 1)}>
-              다음
+              {ui('다음')}
               <ChevronRight />
             </button>
           </div>
           <button className="primary full" onClick={apply}>
-            발음 적용
+            {ui('발음 적용')}
           </button>
         </>
       )}
@@ -183,7 +185,7 @@ export function LyricBar({ s }: { s: Studio }) {
   return (
     <div className="cue-strip">
       {!words && items.length > 0 && (
-        <div className="note-sequence" role="group" aria-label="가이드 음 진행">
+        <div className="note-sequence" role="group" aria-label={ui('가이드 음 진행')}>
           {items.slice(Math.max(0, center - 3), center + 4).map((item, i) => {
             const pos = Math.max(0, center - 3) + i
             return (
@@ -193,7 +195,7 @@ export function LyricBar({ s }: { s: Studio }) {
                 data-offset={pos - center}
                 disabled={busy}
                 aria-current={active && pos === index ? 'true' : undefined}
-                title={item.text + ' · ' + seconds(item.t, true) + ' 이동'}
+                title={item.text + ' · ' + seconds(item.t, true) + ' ' + ui('이동')}
                 style={
                   {
                     gridColumn: pos - center + 4,
@@ -218,13 +220,13 @@ export function LyricBar({ s }: { s: Studio }) {
             }}
           >
             <Captions />
-            발음
+            {ui('발음')}
           </button>
         )}
         {!!items.length && (
           <button onClick={repeat} disabled={busy || !active || s.duration - cue.t < 0.21}>
             <Repeat2 />
-            {words ? '이 음절 반복' : '이 음 반복'}
+            {words ? ui('이 음절 반복') : ui('이 음 반복')}
           </button>
         )}
         {editable && (
@@ -239,12 +241,12 @@ export function LyricBar({ s }: { s: Studio }) {
             {cues ? (
               <>
                 <Pencil />
-                발음 편집
+                {ui('발음 편집')}
               </>
             ) : (
               <>
                 <Captions />
-                한글 발음 추가
+                {ui('한글 발음 추가')}
               </>
             )}
           </button>

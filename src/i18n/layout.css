@@ -1,0 +1,169 @@
+:root:not(:lang(ko)) body,
+:root:not(:lang(ko)) .studio,
+:root:not(:lang(ko)) dialog {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+:root:lang(ja) {
+  font-family:
+    'Manrope Variable', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP',
+    sans-serif;
+}
+.nav-short {
+  display: none;
+}
+.language-setting > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.language-setting svg {
+  color: var(--ink);
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 1080px) {
+  .nav-long {
+    display: none;
+  }
+  .nav-short {
+    display: inline;
+  }
+}
+@media (max-width: 440px) {
+  header nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 590px) {
+  .large header nav button svg {
+    display: none;
+  }
+}
+.coach .coach-tabs button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.coach .coach-tabs .coach-list {
+  padding-inline: 0;
+}
+.coach .coach-tabs .coach-short {
+  display: none;
+}
+@media (max-width: 760px) {
+  :lang(en) .coach .coach-tabs .coach-short {
+    display: inline;
+  }
+  :lang(en) .coach .coach-tabs .coach-long {
+    display: none;
+  }
+  .coach .coach-tabs button {
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+
+/* Use the width of each translated label. Equal-width slots crowd the
+   longest action even when the row has space to spare. */
+.studio .coach-quick button {
+  flex: 1 0 auto;
+  padding-inline: 6px;
+}
+.studio .coach-quick {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.studio .heading .now {
+  min-width: 0;
+}
+@media (max-width: 390px) {
+  .studio .heading .now small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .studio .now strong {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 540px) {
+  .studio.large .heading .now {
+    flex-basis: calc(100% - 50px);
+  }
+  .studio.large .heading .actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .studio.large .heading .actions .plain {
+    font-size: 1em;
+    gap: 6px;
+  }
+  .studio.large .heading .now small {
+    white-space: normal;
+    line-height: 1.35;
+  }
+  .studio.large .heading .coach-quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .studio.large .coach-quick button {
+    white-space: normal;
+    min-height: 38px;
+  }
+  .studio.large .coach-quick button:nth-child(odd)::before {
+    display: none;
+  }
+  .studio.large .summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    padding-block: 12px;
+  }
+  .studio.large .summary :is(b, small) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .studio.large .summary button {
+    grid-column: 1/-1;
+    justify-self: stretch;
+    margin: 0;
+  }
+  .studio.large .monitor .reading {
+    flex-wrap: wrap;
+  }
+  .studio.large .pitch .chart-head {
+    flex-wrap: wrap;
+  }
+  .studio.large .pitch .legend {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 541px) and (max-width: 1140px) {
+  .studio.large .heading {
+    flex-wrap: wrap;
+  }
+  .studio.large .heading .now {
+    max-width: 50%;
+  }
+  .studio.large .heading .coach-quick {
+    flex-basis: 100%;
+    order: 5;
+    margin: 0;
+  }
+  .studio.large .summary {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+@media (min-width: 1100px) {
+  .studio.large header .profile {
+    max-width: 188px;
+  }
+}

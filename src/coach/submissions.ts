@@ -1,3 +1,4 @@
+import { format } from '../i18n/index.ts'
 import type { Summary } from '../history.ts'
 import { isModel, type Assignment } from './book.ts'
 
@@ -14,10 +15,10 @@ export function matchingTake(task: Assignment, record: Summary) {
 
 export function attemptCount(task: Assignment, n: number) {
   return task.attempt === '한 번만 확인' && n
-    ? '녹음 완료 · ' + n + '개'
+    ? format('녹음 완료 · {}개', n)
     : n >= task.repeats
-      ? '목표 달성 · 녹음 ' + n + '회'
-      : '녹음 ' + n + ' / ' + task.repeats + '회'
+      ? format('목표 달성 · 녹음 {}회', n)
+      : format('녹음 {} / {}회', n, task.repeats)
 }
 
 // Dates entered by the app are local ISO calendar dates. Keep user order

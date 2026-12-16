@@ -1,10 +1,12 @@
+import { takeTitle } from '../i18n/display.ts'
+import { ui, format, takeCount, locale, calendar, localDay } from '../i18n/index.ts'
 import { useState } from 'react'
 import { seconds } from '../audio/core.ts'
 import { isModel } from './book.ts'
 import { Field, Num, type Props } from './fields.tsx'
 import { Clip } from './MediaNotes.tsx'
 const pad = (n: number) => String(n).padStart(2, '0')
-const day = (d: Date) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+const day = localDay
 export function Journal({ s }: Props) {
   const c = s.coach,
     b = c.book,
@@ -36,25 +38,32 @@ export function Journal({ s }: Props) {
   }
   const shift = (v: number) => open(day(new Date(year, month - 1 + v, 1)))
   const clips = b.comments.filter((x) => x.media === 'video')
-  const name = (id: string) => c.records.find((r) => r.id === id)?.title
+  const name = (id: string) => {
+    const take = c.records.find((r) => r.id === id)
+    return take && takeTitle(take)
+  }
   return (
     <details className="journal">
       <summary>
-        연습 달력　
+        {ui('연습 달력')} ·{' '}
         {latest?.next ||
           latest?.note ||
-          '이번 달 ' + [...grouped.keys()].filter((d) => d.startsWith(monthKey)).length + '일 녹음'}
+          format('이번 달 {}일 녹음', [...grouped.keys()].filter((d) => d.startsWith(monthKey)).length)}
       </summary>
       <div className="tools">
-        <button onClick={() => shift(-1)}>이전 달</button>
+        <button onClick={() => shift(-1)}>{ui('이전 달')}</button>
         <strong>
-          {year}년 {month}월
+          {new Date(year, month - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
         </strong>
-        <button onClick={() => shift(1)}>다음 달</button>
-        <button onClick={() => open(day(new Date()))}>오늘 날짜</button>
+        <button onClick={() => shift(1)}>{ui('다음 달')}</button>
+        <button onClick={() => open(day(new Date()))}>{ui('오늘 날짜')}</button>
       </div>
       <div className="month">
-        {[...'일월화수목금토'].map((x) => (
+        {Array.from({ length: 7 }, (_, i) =>
+          new Date(2023, 0, 1 + i).toLocaleDateString(locale, {
+            weekday: locale === 'en' ? 'short' : 'narrow',
+          }),
+        ).map((x) => (
           <small key={x}>{x}</small>
         ))}
         {Array.from({ length: days }, (_, i) => {
@@ -65,7 +74,7 @@ export function Journal({ s }: Props) {
             <button
               key={date}
               style={i ? undefined : { gridColumnStart: offset + 1 }}
-              aria-label={date + ' 녹음 ' + (count ?? 0) + '개'}
+              aria-label={calendar(date) + ' · ' + takeCount(count ?? 0)}
               aria-pressed={when === date}
               onClick={() => open(date)}
             >
@@ -80,56 +89,63 @@ export function Journal({ s }: Props) {
       </div>
       <div key={when}>
         <p>
-          {when}　·　학생 녹음 {seconds(total)}　·　음높이 검출 {seconds(voiced)}　·　시범·낭독{' '}
-          {seconds(rows.filter(isModel).reduce((n, r) => n + r.seconds, 0))}
+          {calendar(when)}
+          {'　'}
+          {ui('·　학생 녹음')} {seconds(total)}
+          {'　'}
+          {ui('·　음높이 검출')} {seconds(voiced)}
+          {'　'}
+          {ui('·　시범·낭독')} {seconds(rows.filter(isModel).reduce((n, r) => n + r.seconds, 0))}
         </p>
-        <small>검출 시간은 신뢰도가 충분한 녹음 프레임의 합입니다. 말소리도 포함될 수 있습니다.</small>
+        <small>
+          {ui('검출 시간은 신뢰도가 충분한 녹음 프레임의 합입니다. 말소리도 포함될 수 있습니다.')}
+        </small>
         <div className="fields">
           <Num
-            title="실제 연습 시간 (분)"
+            title={ui('실제 연습 시간 (분)')}
             min={0}
             max={1440}
             value={selected?.minutes ?? 0}
             set={(minutes) => edit({ minutes })}
           />
           <Field
-            title="오늘 들린 차이와 질문"
+            title={ui('오늘 들린 차이와 질문')}
             value={selected?.note ?? ''}
             set={(note) => edit({ note })}
             multi
           />
-          <Field title="다음에 부를 대목" value={selected?.next ?? ''} set={(next) => edit({ next })} />
+          <Field title={ui('다음에 부를 대목')} value={selected?.next ?? ''} set={(next) => edit({ next })} />
         </div>
         {rows.map((r) => (
           <div className="coach-item" key={r.id}>
             <button onClick={() => s.recall(r)}>
-              {r.alias || r.title}　{new Date(r.created).toLocaleTimeString('ko-KR')} · {r.goal}
+              {r.alias || takeTitle(r)}　{new Date(r.created).toLocaleTimeString(locale)} · {r.goal}
             </button>
             <button
               aria-pressed={selected?.take === r.id}
               onClick={() => edit({ take: selected?.take === r.id ? undefined : r.id })}
             >
-              월 대표
+              {ui('월 대표')}
             </button>
           </div>
         ))}
       </div>
       {entries.some((e) => e.take) && (
         <details>
-          <summary>월별 대표 녹음과 공연 영상</summary>
+          <summary>{ui('월별 대표 녹음과 공연 영상')}</summary>
           {entries
             .filter((e) => e.take)
             .sort((x, y) => y.date.localeCompare(x.date))
             .map((e) => (
-              <div className="coach-item" key={e.date}>
+              <div className="coach-item" key={calendar(e.date)}>
                 <button onClick={() => open(e.date)}>
-                  {e.date}　{name(e.take!)}
+                  {calendar(e.date)}　{name(e.take!)}
                 </button>
                 <button
                   aria-pressed={compare === e.take}
                   onClick={() => select(e.take === compare ? '' : e.take!)}
                 >
-                  비교 대상
+                  {ui('비교 대상')}
                 </button>
               </div>
             ))}
@@ -142,7 +158,7 @@ export function Journal({ s }: Props) {
                   .map((m) => (
                     <Clip key={m.id} s={s} note={m} compact />
                   ))}
-                {!clips.some((x) => x.take === t) && <small>첨부 영상 없음</small>}
+                {!clips.some((x) => x.take === t) && <small>{ui('첨부 영상 없음')}</small>}
               </div>
             ))}
           </div>

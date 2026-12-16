@@ -59,6 +59,8 @@ test('a moving movie window keeps PCM transients on the same clock and keeps cue
     span: 2,
     decibels: true,
     demo: false,
+    guideLabel: 'Guide',
+    voiceLabel: 'Vocals',
     spectrum: initial,
     a4: 440,
     naming: 0,

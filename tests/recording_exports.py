@@ -87,7 +87,7 @@ def level(page, name, value):
 
 
 def run(browser, folder):
-    page = browser.new_page(viewport={"width": 1280, "height": 800}, service_workers="block")
+    page = browser.new_page(locale="ko-KR", viewport={"width": 1280, "height": 800}, service_workers="block")
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: print(m.type, m.text[:200], flush=True) if "재시도" in m.text or m.type == "warning" else None)

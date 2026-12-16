@@ -1,3 +1,4 @@
+import { ui } from '../i18n/index.ts'
 import { clamp, SR, type Song } from '../audio/core.ts'
 import { piano, type Tone } from './piano.ts'
 
@@ -207,7 +208,11 @@ export function midiSheet(bytes: Uint8Array, title: string): Sheet {
     }
     if (i !== end || [...opened.values()].some((a) => a.length)) throw bad()
     for (const [channel, notes] of lanes)
-      split(parts, (name || '트랙 ' + (k + 1)) + (lanes.size > 1 ? ' · ' + (channel + 1) : ''), notes)
+      split(
+        parts,
+        (name || ui('트랙') + ' ' + (k + 1)) + (lanes.size > 1 ? ' · ' + (channel + 1) : ''),
+        notes,
+      )
   }
   return checkScore({
     title,
@@ -309,7 +314,7 @@ export function xmlSheet(xml: string, title: string, bpm: number): Sheet {
       t = max
     }
     for (const [v, notes] of voices)
-      split(parts, (names[pi] || '성부 ' + (pi + 1)) + (voices.size > 1 ? ' · ' + v : ''), notes)
+      split(parts, (names[pi] || ui('성부') + ' ' + (pi + 1)) + (voices.size > 1 ? ' · ' + v : ''), notes)
   }
   return checkScore({
     title,

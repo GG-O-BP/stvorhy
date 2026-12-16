@@ -14,6 +14,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
     shots = Path(os.getenv("STVORHY_SHOTS", tmp))
     p = browser.new_page(
+        locale="ko-KR",
         viewport={"width": 390, "height": 844}, service_workers="block"
     )
     p.set_default_timeout(9000)

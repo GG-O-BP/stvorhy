@@ -1,3 +1,4 @@
+import { ui, format, term } from '../i18n/index.ts'
 import { useState } from 'react'
 import { modes, paths, drone, type Drone } from './drone.ts'
 import { noteName, freq, clamp } from '../audio/core.ts'
@@ -32,18 +33,20 @@ export function Tanpura({ s }: Props) {
   }
   return (
     <Box
-      title="탄푸라와 스와라"
-      detail="네 현을 합성한 지속음입니다. 음계는 고정 주파수 비율로 만든 입문 예시로, 지역과 연주자에 따른 억양은 강사와 비교하세요."
+      title={ui('탄푸라와 스와라')}
+      detail={ui(
+        '네 현을 합성한 지속음입니다. 음계는 고정 주파수 비율로 만든 입문 예시로, 지역과 연주자에 따른 억양은 강사와 비교하세요.',
+      )}
     >
       <div className="fields">
         <Pick
-          title="음악 전통과 음계"
+          title={ui('음악 전통과 음계')}
           items={modes.map((m) => m.name)}
           value={m.name}
           set={(v) => edit({ mode: modes.findIndex((m) => m.name === v) })}
         />
         <Pick
-          title="연습 단계"
+          title={ui('연습 단계')}
           items={paths}
           value={paths[o.path]}
           set={(v) => edit({ path: paths.indexOf(v) })}
@@ -55,18 +58,18 @@ export function Tanpura({ s }: Props) {
           min={36}
           max={77}
         />
-        <Num title="미세 조정 (ct)" value={o.fine} set={(fine) => edit({ fine })} min={-50} max={50} />
-        <Num title="주기 속도 (BPM)" min={48} max={180} value={o.bpm} set={(bpm) => edit({ bpm })} />
-        <Num title="주기 수" min={1} max={10} value={o.cycles} set={(cycles) => edit({ cycles })} />
+        <Num title={ui('미세 조정 (ct)')} value={o.fine} set={(fine) => edit({ fine })} min={-50} max={50} />
+        <Num title={ui('주기 속도 (BPM)')} min={48} max={180} value={o.bpm} set={(bpm) => edit({ bpm })} />
+        <Num title={ui('주기 수')} min={1} max={10} value={o.cycles} set={(cycles) => edit({ cycles })} />
         <Num
-          title="현 울림 (%)"
+          title={ui('현 울림 (%)')}
           min={0}
           max={100}
           value={100 * o.amount}
           set={(v) => edit({ amount: v / 100 })}
         />
         <Pick
-          title="첫 현"
+          title={ui('첫 현')}
           items={['Pa', 'Ma']}
           value={o.fifth ? 'Pa' : 'Ma'}
           set={(v) => edit({ fifth: v === 'Pa' })}
@@ -75,20 +78,20 @@ export function Tanpura({ s }: Props) {
       <p>
         {m.notes.join('　')}　·　Sa {freq(o.root + o.fine / 100, s.prefs.a4).toFixed(1)} Hz
       </p>
-      <p>{m.hint}</p>
+      <p>{term(m.hint)}</p>
       <Check
-        title={m.cycle + ' · ' + m.beats + '박의 묶음 표시음'}
+        title={term(m.cycle) + ' · ' + format('{}박의 묶음 표시음', m.beats)}
         value={o.pulse}
         set={(pulse) => edit({ pulse })}
       />
       <div className="tools">
-        <button onClick={() => void c.tones([o.root + o.fine / 100]).catch(s.error)}>Sa 듣기</button>
-        <button onClick={() => run(false)}>탄푸라 연습 열고 듣기</button>
+        <button onClick={() => void c.tones([o.root + o.fine / 100]).catch(s.error)}>{ui('Sa 듣기')}</button>
+        <button onClick={() => run(false)}>{ui('탄푸라 연습 열고 듣기')}</button>
         <button className="primary" onClick={() => run(true)}>
-          탄푸라와 녹음
+          {ui('탄푸라와 녹음')}
         </button>
       </div>
-      <small>시범은 합성음입니다. 자유 선율과 음계 연습 모두 반음 일치율은 매기지 않습니다.</small>
+      <small>{ui('시범은 합성음입니다. 자유 선율과 음계 연습 모두 반음 일치율은 매기지 않습니다.')}</small>
     </Box>
   )
 }

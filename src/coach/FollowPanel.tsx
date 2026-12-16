@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useMemo, useState } from 'react'
 import { midi, seconds, clamp, SR, type Frame } from '../audio/core.ts'
 import { Box, Check, Num, Pick, type Props } from './fields.tsx'
@@ -90,10 +91,10 @@ export function FollowSetup({ s }: Props) {
             ? '기다릴 음을 하나 이상 포함하거나 대기 없이 진행하세요.'
             : ''
   return (
-    <Box title="가창 추종 반주" detail="이어폰으로 부르면 음의 변화에 맞춰 72~128%로 진행합니다.">
+    <Box title={ui('가창 추종 반주')} detail={ui('이어폰으로 부르면 음의 변화에 맞춰 72~128%로 진행합니다.')}>
       <div className={waiting ? 'entry-fields' : ''}>
         <Pick
-          title="진입 대기"
+          title={ui('진입 대기')}
           value={policy}
           items={[...waitingFor]}
           set={(v) => {
@@ -102,20 +103,20 @@ export function FollowSetup({ s }: Props) {
             inspect(0)
           }}
         />
-        {waiting && <Num title="대기 한도 (초)" min={1} max={8} value={limit} set={setLimit} />}
+        {waiting && <Num title={ui('대기 한도 (초)')} min={1} max={8} value={limit} set={setLimit} />}
       </div>
       {path && (
         <div className="follow-strip">
           <div className="follow-stamps">
             <span>{seconds(a, true)}</span>
-            <b>{waiting ? '대기 ' + points.length + '곳' : (b - a).toFixed(1) + '초'}</b>
+            <b>{waiting ? ui('대기') + ' ' + points.length + ui('곳') : (b - a).toFixed(1) + ui('초')}</b>
             <span>{seconds(b, true)}</span>
           </div>
           <svg
             viewBox="0 0 900 72"
             preserveAspectRatio="none"
             role="img"
-            aria-label="선택 구간의 가이드 음높이와 대기 위치"
+            aria-label={ui('선택 구간의 가이드 음높이와 대기 위치')}
           >
             <path d="M0 37H900" stroke="#c5d1cc" />
             <path d={path} fill="none" stroke="#155341" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
@@ -136,13 +137,14 @@ export function FollowSetup({ s }: Props) {
           {focus && (
             <div className="entry-edit">
               <select
-                aria-label="대기할 음 확인"
+                aria-label={ui('대기할 음 확인')}
                 value={entries.indexOf(focus)}
                 onChange={(e) => inspect(Number(e.target.value))}
               >
                 {entries.map((p, i) => (
                   <option key={p.at} value={i}>
-                    {i + 1}　{seconds(p.at, true)}　{note(s, p.hz)} {omitted.includes(p.at) ? '· 제외' : ''}
+                    {i + 1}　{seconds(p.at, true)}　{note(s, p.hz)}{' '}
+                    {omitted.includes(p.at) ? ui('· 제외') : ''}
                   </option>
                 ))}
               </select>
@@ -155,26 +157,27 @@ export function FollowSetup({ s }: Props) {
                   )
                 }
               >
-                {omitted.includes(focus.at) ? '다시 포함' : '이 음 제외'}
+                {omitted.includes(focus.at) ? ui('다시 포함') : ui('이 음 제외')}
               </button>
             </div>
           )}
         </div>
       )}
-      <Check title="소리 없이 위치만 추종" value={silent} set={mute} />
+      <Check title={ui('소리 없이 위치만 추종')} value={silent} set={mute} />
       {issue ? (
-        <p role="status">{issue}</p>
+        <p role="status">{term(issue)}</p>
       ) : (
         <small>
           {waiting
-            ? '표시한 음을 부르면 이어집니다. 옥타브를 바꿔도 됩니다. 한 곳당 ' +
+            ? ui('표시한 음을 부르면 이어집니다. 옥타브를 바꿔도 됩니다. 한 곳당') +
+              ' ' +
               limit +
-              '초, 합계 60초까지 기다립니다.'
-            : '쉬는 동안에도 진행합니다. 입력이 약해지면 기준 속도로 돌아갑니다.'}
+              ui('초, 합계 60초까지 기다립니다.')
+            : ui('쉬는 동안에도 진행합니다. 입력이 약해지면 기준 속도로 돌아갑니다.')}
         </small>
       )}
       <button className="primary" disabled={!!issue} onClick={() => c.follow({ points, limit, silent })}>
-        이 구간 추종 녹음
+        {ui('이 구간 추종 녹음')}
       </button>
     </Box>
   )
@@ -232,7 +235,7 @@ export function FollowReview({ s, map }: Props & { map: FollowMap }) {
     ? '진입 대기'
     : rate < 0.72 - 1e-6
       ? '진입 직전'
-      : (modes[state ?? -1] ?? '진행') + ' · ' + Math.round(100 * rate) + '%'
+      : term(modes[state ?? -1] ?? '진행') + ' · ' + Math.round(100 * rate) + '%'
   const play = () => {
     if (s.mode) {
       s.stop()
@@ -249,12 +252,14 @@ export function FollowReview({ s, map }: Props & { map: FollowMap }) {
     s.playFiltered(clip.samples, clip.range)
   }
   return (
-    <Box title="추종 기록">
+    <Box title={ui('추종 기록')}>
       <div className="follow-strip">
         <div className="follow-stamps">
-          <b>{label}</b>
+          <b>{term(label)}</b>
           <span>
-            {map.silent ? '무반주 · ' : ''}대기 {waits.length}회
+            {map.silent ? ui('무반주 ·') + ' ' : ''}
+            {ui('대기')} {waits.length}
+            {ui('회')}
           </span>
         </div>
         <div className="speed-plot">
@@ -280,8 +285,8 @@ export function FollowReview({ s, map }: Props & { map: FollowMap }) {
           </svg>
           <input
             type="range"
-            aria-label="추종 위치"
-            aria-valuetext={seconds(t, true) + ' ' + label}
+            aria-label={ui('추종 위치')}
+            aria-valuetext={seconds(t, true) + ' ' + term(label)}
             min={0}
             max={d}
             step={0.01}
@@ -293,13 +298,17 @@ export function FollowReview({ s, map }: Props & { map: FollowMap }) {
           />
         </div>
         <div className="follow-stamps">
-          <span>녹음 {seconds(t, true)}</span>
-          <span>원곡 {seconds(positionAt(map, t), true)}</span>
+          <span>
+            {ui('녹음')} {seconds(t, true)}
+          </span>
+          <span>
+            {ui('원곡')} {seconds(positionAt(map, t), true)}
+          </span>
         </div>
       </div>
       {waits.length > 0 && (
         <select
-          aria-label="대기 위치로 이동"
+          aria-label={ui('대기 위치로 이동')}
           value={current}
           onChange={(e) => {
             const w = waits[Number(e.target.value)]
@@ -310,26 +319,28 @@ export function FollowReview({ s, map }: Props & { map: FollowMap }) {
           }}
         >
           <option value={-1} disabled>
-            대기 위치로 이동
+            {ui('대기 위치로 이동')}
           </option>
           {waits.map((w, i) => (
             <option key={i} value={i}>
-              {i + 1}　{note(s, w.hz)} · {((w.to - w.from) / speed).toFixed(2)}초 · {outcome[w.exit]}
+              {i + 1}　{note(s, w.hz)} · {((w.to - w.from) / speed).toFixed(2)}
+              {ui('초 ·')} {term(outcome[w.exit])}
             </option>
           ))}
         </select>
       )}
       <small>
-        가운데 선은 기준 속도입니다. {waits.length ? '주황색은 진입을 기다린 시간입니다. ' : ''}선을 짚어
-        전후를 들어 보세요.
+        {ui('가운데 선은 기준 속도입니다.')}{' '}
+        {waits.length ? ui('주황색은 진입을 기다린 시간입니다.') + ' ' : ''}
+        {ui('선을 짚어 전후를 들어 보세요.')}
       </small>
       <div className="tools">
         <button className="primary" onClick={play} disabled={s.waiting}>
-          {s.mode ? '대목 듣기 중지' : '이 대목 듣기'}
+          {s.mode ? ui('대목 듣기 중지') : ui('이 대목 듣기')}
         </button>
         {!map.silent && s.song.student && (
           <Check
-            title="내 소리만"
+            title={ui('내 소리만')}
             value={alone}
             set={(v) => {
               if (s.mode) s.stop()

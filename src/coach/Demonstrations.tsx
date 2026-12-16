@@ -1,3 +1,5 @@
+import { takeTitle } from '../i18n/display.ts'
+import { ui, term, locale } from '../i18n/index.ts'
 import { flushSync } from 'react-dom'
 import { useMemo, useRef, useState } from 'react'
 import { analyze, mono } from '../audio/io.ts'
@@ -84,12 +86,14 @@ export function Demonstrations({ s }: Props) {
   }
   return (
     <Box
-      title="전문 가수 시범실"
-      detail="VocalSet 1.2 · 실제 가수 5명, 13쌍의 원본 녹음. 같은 가수와 모음으로 두 표현을 번갈아 들어 보세요."
+      title={ui('전문 가수 시범실')}
+      detail={ui(
+        'VocalSet 1.2 · 실제 가수 5명, 13쌍의 원본 녹음. 같은 가수와 모음으로 두 표현을 번갈아 들어 보세요.',
+      )}
     >
       <div className="fields">
         <Pick
-          title="성부와 모음"
+          title={ui('성부와 모음')}
           value={who}
           items={singers.map((x) => x[2])}
           set={(v) => {
@@ -98,13 +102,13 @@ export function Demonstrations({ s }: Props) {
           }}
         />
         <Pick
-          title="비교할 표현"
+          title={ui('비교할 표현')}
           value={exercise}
           items={styles.slice(0, singer === 'f4' ? 1 : 3).map((x) => x[0])}
           set={choose}
         />
       </div>
-      <p>{tip}</p>
+      <p>{term(tip)}</p>
       <div className="tools">
         {labels.map((label, i) => (
           <button
@@ -117,7 +121,7 @@ export function Demonstrations({ s }: Props) {
               play()
             }}
           >
-            {i ? 'B' : 'A'}　{label}
+            {i ? 'B' : 'A'}　{term(label)}
           </button>
         ))}
       </div>
@@ -134,15 +138,15 @@ export function Demonstrations({ s }: Props) {
           measure(0)
         }}
         onTimeUpdate={(e) => move(e.currentTarget.currentTime)}
-        aria-label={'가수 시범 ' + labels[selected]}
+        aria-label={ui('가수 시범') + ' ' + term(labels[selected])}
         src={paths[selected]}
       />
       <div className="demo-transport">
         <button onClick={() => (isPlaying ? player.current?.pause() : play())}>
-          {isPlaying ? '일시정지' : '재생'}
+          {isPlaying ? ui('일시정지') : ui('재생')}
         </button>
         <input
-          aria-label="시범 재생 위치"
+          aria-label={ui('시범 재생 위치')}
           type="range"
           min={0}
           max={length || 1}
@@ -165,11 +169,13 @@ export function Demonstrations({ s }: Props) {
           })
         }
       >
-        {favorite.includes(path) ? '도움 된 시범에서 빼기' : '도움 된 시범으로 기억'}
+        {favorite.includes(path) ? ui('도움 된 시범에서 빼기') : ui('도움 된 시범으로 기억')}
       </button>
       {favorite.length > 0 && (
         <details>
-          <summary>다시 들을 시범 · {favorite.length}</summary>
+          <summary>
+            {ui('다시 들을 시범 ·')} {favorite.length}
+          </summary>
           {favorite.map((v) => {
             const file = v.split('/').pop()!,
               person = singers.find((x) => file.startsWith(x[0] + '_')),
@@ -188,36 +194,39 @@ export function Demonstrations({ s }: Props) {
                   play()
                 }}
               >
-                {person[2]} · {pair[0]} · {pair[3 + i]}
+                {term(person[2])} · {term(pair[0])} · {term(pair[3 + i])}
               </button>
             )
           })}
         </details>
       )}
       <div className="tools">
-        <button onClick={() => void apply(false)}>선택한 시범 그래프 열기</button>
-        <button onClick={() => void apply(true)}>시범 듣고 모사 녹음</button>
+        <button onClick={() => void apply(false)}>{ui('선택한 시범 그래프 열기')}</button>
+        <button onClick={() => void apply(true)}>{ui('시범 듣고 모사 녹음')}</button>
       </div>
       <details>
-        <summary>출처와 사용 조건</summary>
+        <summary>{ui('출처와 사용 조건')}</summary>
         <p>
           Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo · Northwestern University · 2018 · CC BY
           4.0
           <br />
           doi.org/10.5281/zenodo.1442513
           <br />
-          원본 중 발췌 · {paths[selected].split('/').pop()} · 연습 질문은 앱에서 작성했습니다.
+          {ui('원본 중 발췌 ·')} {paths[selected].split('/').pop()} {ui('· 연습 질문은 앱에서 작성했습니다.')}
         </p>
         <a href="/vocalset/NOTICE.txt" download>
-          출처·라이선스 목록 저장
+          {ui('출처·라이선스 목록 저장')}
         </a>
       </details>
       {model.length > 0 && (
         <details>
-          <summary>이 수강생의 강사 시범 · {model.length}개</summary>
+          <summary>
+            {ui('이 수강생의 강사 시범 ·')} {model.length}
+            {ui('개')}
+          </summary>
           {model.map((r) => (
             <button key={r.id} onClick={() => void s.recall(r)}>
-              {r.title} · {new Date(r.created).toLocaleString()}
+              {takeTitle(r)} · {new Date(r.created).toLocaleString(locale)}
             </button>
           ))}
         </details>

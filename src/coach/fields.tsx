@@ -1,3 +1,4 @@
+import { term } from '../i18n/index.ts'
 import type { ReactNode } from 'react'
 import type { Studio } from '../studio.ts'
 export type Props = { s: Studio }
@@ -82,7 +83,9 @@ export function Pick({
       {title}
       <select aria-label={title} value={value} onChange={(e) => set(e.target.value)}>
         {items.map((v) => (
-          <option key={v}>{v}</option>
+          <option value={v} key={v}>
+            {term(v)}
+          </option>
         ))}
       </select>
     </label>

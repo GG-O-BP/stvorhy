@@ -26,6 +26,7 @@ def tone(path, hz):
 def launch(pw, directory, width):
     browser = pw.chromium.launch_persistent_context(
         directory / "profile",
+        locale="ko-KR",
         executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
         args=["--disable-gpu"],
         viewport={"width": width, "height": 844},
@@ -237,6 +238,13 @@ with sync_playwright() as pw:
             button("열기").click()
             expect(page.locator(".now strong")).to_have_text("다시 부를 곡")
             expect(page.locator(".phrase")).to_have_text("아리가토")
+            for lang in ["ja", "en", "ko"]:
+                page.locator("header .settings").click()
+                page.locator("#ui-language").select_option(lang)
+                page.keyboard.press("Escape")
+                expect(page.locator("html")).to_have_attribute("lang", lang)
+                expect(page.locator(".now strong")).to_have_text("다시 부를 곡")
+                expect(page.locator(".phrase")).to_have_text("아리가토")
             assert not workers, workers
             assert waves() == adjusted
             expect(page.locator(".speed small")).to_have_text("+2키")

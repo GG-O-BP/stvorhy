@@ -1,7 +1,9 @@
+import { shiftText, songTitle } from './i18n/display.ts'
+import { ui, term, profileName, locale } from './i18n/index.ts'
 import { ClipPlayer } from './ClipPlayer.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FolderOpen, Music2, Pencil, Save, Trash2, Users } from 'lucide-react'
-import { keyShift, noteName, seconds, songFields, type Catalog } from './audio/core.ts'
+import { noteName, seconds, songFields, type Catalog } from './audio/core.ts'
 import { aims, chooseSong, type Choice } from './coach/repertoire.ts'
 import { wave } from './audio/mix.ts'
 import { previewSong, songGuide, songList, type SongInfo } from './library.ts'
@@ -26,9 +28,14 @@ function Preview({ item, range }: { item: SongInfo; range?: [number, number] }) 
     }
   }, [item.id, item.updated, range])
   return url ? (
-    <ClipPlayer key={url} url={url} autoPlay label={range ? '저장된 가이드 구절' : '후보곡 전체 미리 듣기'} />
+    <ClipPlayer
+      key={url}
+      url={url}
+      autoPlay
+      label={range ? ui('저장된 가이드 구절') : ui('후보곡 전체 미리 듣기')}
+    />
   ) : (
-    <small>{error ? '미리 들을 수 없습니다.' : '곡 여는 중…'}</small>
+    <small>{error ? ui('미리 들을 수 없습니다.') : ui('곡 여는 중…')}</small>
   )
 }
 export function SongLibrary({ s }: { s: Studio }) {
@@ -137,7 +144,7 @@ export function SongLibrary({ s }: { s: Studio }) {
   function recommendation(item: SongInfo) {
     if (!rank) return
     const match = rank.get(item.id)
-    if (!match) return <p>비교할 가이드 음이 부족합니다.</p>
+    if (!match) return <p>{ui('비교할 가이드 음이 부족합니다.')}</p>
     const { options, key, percent } = match
     const index = position[item.id] ?? 0
     const snippet = options[index]
@@ -159,11 +166,13 @@ export function SongLibrary({ s }: { s: Studio }) {
     return (
       <div className="repertoire">
         <strong>
-          {key === 0 ? '원키' : (key > 0 ? '+' : '') + key + '키'} · 가이드의 {percent}%가 범위 안
+          {key === 0 ? ui('원키') : (key > 0 ? '+' : '') + key + ui('키')} {ui('· 가이드의')} {percent}
+          {ui('%가 범위 안')}
         </strong>
         {options.length > 1 && (
           <label>
-            추천 구절 선택 · {options.length}곳
+            {ui('추천 구절 선택 ·')} {options.length}
+            {ui('곳')}
             <select
               value={index}
               onChange={(e) => {
@@ -173,7 +182,7 @@ export function SongLibrary({ s }: { s: Studio }) {
             >
               {options.map((x, i) => (
                 <option key={i} value={i}>
-                  {i + 1}. {seconds(x.focus[0], true)}　{x.why}
+                  {i + 1}. {seconds(x.focus[0], true)}　{term(x.why)}
                 </option>
               ))}
             </select>
@@ -194,7 +203,7 @@ export function SongLibrary({ s }: { s: Studio }) {
               ))}
             </div>
             <p>
-              {seconds(snippet.range[0], true)} – {seconds(snippet.range[1], true)}　{snippet.why}
+              {seconds(snippet.range[0], true)} – {seconds(snippet.range[1], true)}　{term(snippet.why)}
               {words ? '　' + words : ''}
             </p>
             <button
@@ -205,30 +214,30 @@ export function SongLibrary({ s }: { s: Studio }) {
                 audition(listening ? '' : previewId)
               }}
             >
-              {listening ? '구절 듣기 닫기' : '저장된 키로 구절 듣기'}
+              {listening ? ui('구절 듣기 닫기') : ui('저장된 키로 구절 듣기')}
             </button>
             {listening && (
               <Preview key={previewId + item.updated + index} item={item} range={snippet.range} />
             )}
           </div>
         ) : (
-          <p>일치하는 구절을 찾지 못했습니다.</p>
+          <p>{ui('일치하는 구절을 찾지 못했습니다.')}</p>
         )}
         <div className="row">
           {snippet && (
             <button className="mini active" disabled={busy} onClick={() => apply(true)}>
-              추천 구절 열기
+              {ui('추천 구절 열기')}
             </button>
           )}
           <button className="mini" disabled={busy} onClick={() => apply(false)}>
-            추천 키로 완곡 열기
+            {ui('추천 키로 완곡 열기')}
           </button>
         </div>
       </div>
     )
   }
   const matches = items?.filter((item) =>
-    [item.name, ...Object.values(item.catalog ?? {})].some((v) =>
+    [item.name, songTitle(item), ...Object.values(item.catalog ?? {})].some((v) =>
       v?.toLowerCase().includes(query.trim().toLowerCase()),
     ),
   )
@@ -246,10 +255,12 @@ export function SongLibrary({ s }: { s: Studio }) {
     <>
       <button className="list-row" onClick={() => s.open('profiles')}>
         <Users />
-        {profile}
-        <small>수강생 변경</small>
+        {profileName(profile)}
+        <small>{ui('수강생 변경')}</small>
       </button>
-      <p>불러온 곡과 편집한 발음은 이 기기에 자동 저장됩니다. 녹음은 레슨 기록에서 따로 열 수 있습니다.</p>
+      <p>
+        {ui('불러온 곡과 편집한 발음은 이 기기에 자동 저장됩니다. 녹음은 레슨 기록에서 따로 열 수 있습니다.')}
+      </p>
       {s.canSaveSong && s.library?.state !== 'saved' && (
         <button
           className="primary full"
@@ -260,24 +271,24 @@ export function SongLibrary({ s }: { s: Studio }) {
           }}
         >
           <Save />
-          {saving ? '저장 중…' : s.library ? '현재 곡 다시 저장' : '현재 곡 저장'}
+          {saving ? ui('저장 중…') : s.library ? ui('현재 곡 다시 저장') : ui('현재 곡 저장')}
         </button>
       )}
       {error ? (
         <div className="stack">
-          <p role="alert">곡 보관함을 읽지 못했습니다. 기기의 저장 공간과 권한을 확인하세요.</p>
+          <p role="alert">{ui('곡 보관함을 읽지 못했습니다. 기기의 저장 공간과 권한을 확인하세요.')}</p>
           <button className="mini" onClick={() => refresh((n) => n + 1)}>
-            다시 시도
+            {ui('다시 시도')}
           </button>
         </div>
       ) : !items ? (
-        <small>곡 목록을 불러오는 중…</small>
+        <small>{ui('곡 목록을 불러오는 중…')}</small>
       ) : items.length === 0 ? (
         <div className="empty">
           <Music2 />
-          <h3>아직 저장한 곡이 없어요</h3>
+          <h3>{ui('아직 저장한 곡이 없어요')}</h3>
           <button className="mini active" onClick={() => s.open('import')}>
-            새 곡 불러오기
+            {ui('새 곡 불러오기')}
           </button>
         </div>
       ) : (
@@ -285,7 +296,9 @@ export function SongLibrary({ s }: { s: Studio }) {
           {comfort ? (
             <div className="repertoire">
               <label>
-                내 음역으로 선곡　{comfort.map(noteName).join(' – ')}
+                {ui('내 음역으로 선곡')}
+                {'　'}
+                {comfort.map(noteName).join(' – ')}
                 <select
                   disabled={busy}
                   value={aim}
@@ -295,16 +308,16 @@ export function SongLibrary({ s }: { s: Studio }) {
                     order(undefined)
                   }}
                 >
-                  {[...aims, ...patterns.map((p) => '내 음형 · ' + p.name)].map((x, i) => (
+                  {[...aims, ...patterns.map((p) => ui('내 음형 ·') + ' ' + p.name)].map((x, i) => (
                     <option value={i} key={i}>
-                      {x}
+                      {term(x)}
                     </option>
                   ))}
                 </select>
               </label>
               <div className="row">
                 <button className="mini active" disabled={busy || saving} onClick={suggest}>
-                  음역과 구절로 추천
+                  {ui('음역과 구절로 추천')}
                 </button>
                 {rank && (
                   <button
@@ -315,26 +328,27 @@ export function SongLibrary({ s }: { s: Studio }) {
                       order(undefined)
                     }}
                   >
-                    최신순
+                    {ui('최신순')}
                   </button>
                 )}
               </div>
               {rank && (
                 <p role="status">
-                  가이드 {rank.size}곡을 비교했습니다. 추천 키로 열면 보관함에 새 키가 저장됩니다.
+                  {ui('가이드')} {rank.size}
+                  {ui('곡을 비교했습니다. 추천 키로 열면 보관함에 새 키가 저장됩니다.')}
                 </p>
               )}
             </div>
           ) : (
             <button className="list-row" onClick={() => s.coach.show('오늘')}>
-              선곡을 위한 음역 설정
+              {ui('선곡을 위한 음역 설정')}
             </button>
           )}
           {(items.length > 4 || query || items.some((item) => item.catalog)) && (
             <input
               type="search"
-              aria-label="곡 이름 검색"
-              placeholder="곡 이름, 가수, 언어, 배역, 작곡가 검색"
+              aria-label={ui('곡 이름 검색')}
+              placeholder={ui('곡 이름, 가수, 언어, 배역, 작곡가 검색')}
               value={query}
               onChange={(e) => {
                 search(e.target.value)
@@ -343,13 +357,13 @@ export function SongLibrary({ s }: { s: Studio }) {
               }}
             />
           )}
-          {!matches?.length && <p>일치하는 곡이 없습니다.</p>}
+          {!matches?.length && <p>{ui('일치하는 곡이 없습니다.')}</p>}
           {matches?.map((item) => (
             <article className="record saved-song" key={item.id}>
               <div className="row spread">
-                <strong>{item.name}</strong>
+                <strong>{songTitle(item)}</strong>
                 {s.library?.id === item.id && s.library.state === 'saved' && (
-                  <small className="current-song">현재 곡</small>
+                  <small className="current-song">{ui('현재 곡')}</small>
                 )}
               </div>
               <p>
@@ -359,14 +373,14 @@ export function SongLibrary({ s }: { s: Studio }) {
                   item.hasBacking && '반주',
                   item.lyrics && '한글 발음',
                   item.tempo !== 1 && item.tempo + '×',
-                  (item.key || item.backingKey) && keyShift(item.key, item.backingKey),
+                  (item.key || item.backingKey) && shiftText(item.key, item.backingKey),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
               <small>
-                {new Date(item.updated).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}{' '}
-                저장
+                {new Date(item.updated).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}{' '}
+                {ui('저장')}
               </small>
               {item.catalog && <p>{Object.values(item.catalog).filter(Boolean).join(' · ')}</p>}
               {recommendation(item)}
@@ -379,10 +393,10 @@ export function SongLibrary({ s }: { s: Studio }) {
                 }}
               >
                 {preview === item.id
-                  ? '미리 듣기 닫기'
+                  ? ui('미리 듣기 닫기')
                   : item.hasBacking
-                    ? '반주 전체 미리 듣기'
-                    : '가이드 전체 미리 듣기'}
+                    ? ui('반주 전체 미리 듣기')
+                    : ui('가이드 전체 미리 듣기')}
               </button>
               {preview === item.id && <Preview key={item.id + item.updated} item={item} />}
 
@@ -403,7 +417,7 @@ export function SongLibrary({ s }: { s: Studio }) {
                   }}
                 >
                   <label>
-                    곡 이름
+                    {ui('곡 이름')}
                     <input
                       ref={nameInput}
                       type="text"
@@ -417,13 +431,13 @@ export function SongLibrary({ s }: { s: Studio }) {
                       required
                     />
                   </label>
-                  {!title.trim() && <small role="alert">곡 이름을 입력해 주세요.</small>}
+                  {!title.trim() && <small role="alert">{ui('곡 이름을 입력해 주세요.')}</small>}
                   <details>
-                    <summary>레퍼토리 정보</summary>
+                    <summary>{ui('레퍼토리 정보')}</summary>
                     <div className="fields">
                       {songFields.map((k) => (
                         <label key={k}>
-                          {k}
+                          {term(k)}
                           <input
                             maxLength={180}
                             readOnly={busy}
@@ -436,20 +450,20 @@ export function SongLibrary({ s }: { s: Studio }) {
                   </details>
                   <div className="song-editor-actions">
                     <button type="button" className="plain" disabled={busy} onClick={() => edit('')}>
-                      취소
+                      {ui('취소')}
                     </button>
                     <button type="submit" className="primary" disabled={busy || saving || !title.trim()}>
                       <Save />
-                      이름 저장
+                      {ui('이름 저장')}
                     </button>
                   </div>
                 </form>
               ) : deleting === item.id ? (
                 <>
-                  <p>보관함에서 이 곡을 삭제할까요? 레슨 기록은 유지됩니다.</p>
+                  <p>{ui('보관함에서 이 곡을 삭제할까요? 레슨 기록은 유지됩니다.')}</p>
                   <div className="row">
                     <button className="mini" disabled={busy} onClick={() => confirm('')}>
-                      취소
+                      {ui('취소')}
                     </button>
                     <button
                       className="mini delete"
@@ -461,7 +475,7 @@ export function SongLibrary({ s }: { s: Studio }) {
                         })
                       }
                     >
-                      삭제 확인
+                      {ui('삭제 확인')}
                     </button>
                   </div>
                 </>
@@ -473,24 +487,24 @@ export function SongLibrary({ s }: { s: Studio }) {
                     onClick={() => s.loadSong(item.id)}
                   >
                     <FolderOpen />
-                    열기
+                    {ui('열기')}
                   </button>
                   <button
                     id={'rename-' + item.id}
                     className="mini"
                     disabled={saving || busy}
                     onClick={() => {
-                      rename(item.name)
+                      rename(songTitle(item))
                       describe(item.catalog ?? {})
                       edit(item.id)
                       confirm('')
                     }}
                   >
                     <Pencil />
-                    이름 변경
+                    {ui('이름 변경')}
                   </button>
                   <button
-                    title="곡 삭제"
+                    title={ui('곡 삭제')}
                     className="delete"
                     disabled={saving || busy}
                     onClick={() => {

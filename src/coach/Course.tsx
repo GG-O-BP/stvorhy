@@ -1,3 +1,4 @@
+import { ui, format, term, locale } from '../i18n/index.ts'
 import { WorkshopFilm } from './WorkshopFilm.tsx'
 import { ClipPlayer } from '../ClipPlayer.tsx'
 import { useEffect, useState } from 'react'
@@ -19,6 +20,12 @@ import {
   type LessonStep,
 } from './course.ts'
 
+function stepGoal(step: LessonStep) {
+  if (step.task || step.pattern) return step.goal
+  const original =
+    step.drill == null ? '연습한 음을 가사 한 줄로 다시 불러 보세요.' : lessonStep(step.drill).goal
+  return step.goal === original ? term(original) : step.goal
+}
 export function Course({ s }: Props) {
   const c = s.coach,
     b = c.book,
@@ -101,7 +108,7 @@ export function Course({ s }: Props) {
         ? piano(sequence(pat), pat.name, p.a4, 'pattern-' + JSON.stringify(pat))
         : exercise(drill!, root, bpm, 1, false, p.a4, config.limit[1])
       c.practice(song, bpm)
-      s.goal = step.goal
+      s.goal = stepGoal(step)
       s.mix.guide = 0.65
       if (listen) s.play()
       else c.start({ ...single, fade: true, rounds: 2, rest: 3, intent: '따라 부르기' })
@@ -111,7 +118,7 @@ export function Course({ s }: Props) {
   }
   const complete = plan.days.filter((d) => d.steps.every((_, k) => d.done.includes(k))).length
   return (
-    <Box title="30일 보컬 과정">
+    <Box title={ui('30일 보컬 과정')}>
       <div className="lesson-path">
         <div className="tools">
           {[
@@ -120,16 +127,23 @@ export function Course({ s }: Props) {
             ['정규 레슨', 30],
           ].map(([label, n]) => (
             <button key={n} disabled={done.length > 0 || !!row.at} onClick={() => c.update({ minutes: +n })}>
-              {label} {n}분
+              {term(String(label))} {n}
+              {ui('분')}
             </button>
           ))}
         </div>
-        {!!row.at && <small>진행 중인 날의 시간과 순서는 아래 과정 편집에서 바꿀 수 있습니다.</small>}
+        {!!row.at && <small>{ui('진행 중인 날의 시간과 순서는 아래 과정 편집에서 바꿀 수 있습니다.')}</small>}
         <small>
-          {day}일차　/　{unit}　·　{steps.reduce((n, x) => n + x.minutes, 0)}분　·　완료 {complete}일
+          {format(
+            '{}일차　/　{}　·　{}분　·　완료 {}일',
+            day,
+            term(unit),
+            steps.reduce((n, x) => n + x.minutes, 0),
+            complete,
+          )}
         </small>
         <details>
-          <summary>연습일 선택</summary>
+          <summary>{ui('연습일 선택')}</summary>
           <div className="day-map">
             {Array.from({ length: 30 }, (_, i) => {
               const d = plan.days.find((v) => v.day === i + 1)
@@ -146,12 +160,15 @@ export function Course({ s }: Props) {
           {steps.map((v, k) => (
             <button key={k} aria-pressed={j === k} onClick={() => select(k)}>
               <b>{done.includes(k) ? '✓' : String(k + 1).padStart(2, '0')}</b>
-              <span>{v.title}</span>
-              <small>{v.minutes}분</small>
+              <span>{v.pattern || v.task ? v.title : term(v.title)}</span>
+              <small>
+                {v.minutes}
+                {ui('분')}
+              </small>
             </button>
           ))}
         </div>
-        <p>{step.goal}</p>
+        <p>{stepGoal(step)}</p>
         {task?.clip && (
           <Clip
             key={task.clip.id}
@@ -170,36 +187,40 @@ export function Course({ s }: Props) {
         {drill != null && (
           <>
             <small>
-              {noteName(root)}에서 시작　·　{b.adaptive === false ? p.bpm : config.bpm} BPM　·　가이드와 함께
-              → 혼자
+              {format(
+                '{}에서 시작　·　{} BPM　·　가이드와 함께 → 혼자',
+                noteName(root),
+                b.adaptive === false ? p.bpm : config.bpm,
+              )}
             </small>
             <details>
-              <summary>가수와 먼저 부르기 · 원래 높이</summary>
-              <Pick title="첫 시범" items={['낮은 시범', '높은 시범']} value={who} set={choose} />
-              <ClipPlayer key={url} url={url} label="과정 시범" />
+              <summary>{ui('가수와 먼저 부르기 · 원래 높이')}</summary>
+              <Pick title={ui('첫 시범')} items={['낮은 시범', '높은 시범']} value={who} set={choose} />
+              <ClipPlayer key={url} url={url} label={ui('과정 시범')} />
               <small>
-                VocalSet · {singer} / {vowel}　가수의 녹음입니다. 아래 연습은 내 음역에 맞춘 합성
-                가이드입니다.
+                VocalSet · {term(singer)} / {vowel}
+                {'　'}
+                {ui('가수의 녹음입니다. 아래 연습은 내 음역에 맞춘 합성 가이드입니다.')}
               </small>
-              <p>{drills[drill].guide}</p>
+              <p>{term(drills[drill].guide)}</p>
             </details>
             <WorkshopFilm drill={drill} key={day + '-' + j + '-' + drill} />
           </>
         )}
         <div className="tools">
           {(step.task || step.pattern || drill != null) && (
-            <button onClick={() => run(true)}>{step.task ? '문제 열기' : '음형 미리 듣기'}</button>
+            <button onClick={() => run(true)}>{step.task ? ui('문제 열기') : ui('음형 미리 듣기')}</button>
           )}
           <button className="primary" disabled={!!step.task && !task} onClick={() => run(false)}>
             {finished
               ? task?.submission
-                ? '제출 내역 보기'
-                : '대표본 고르기'
+                ? ui('제출 내역 보기')
+                : ui('대표본 고르기')
               : step.task
-                ? '과제 녹음'
+                ? ui('과제 녹음')
                 : step.pattern || drill != null
-                  ? '두 번 녹음'
-                  : '곡으로 연결'}
+                  ? ui('두 번 녹음')
+                  : ui('곡으로 연결')}
           </button>
           <button
             onClick={() => {
@@ -207,16 +228,16 @@ export function Course({ s }: Props) {
               if (persist(steps, next)) select(undefined)
             }}
           >
-            {done.includes(j) ? '완료 취소' : '이 단계 완료'}
+            {done.includes(j) ? ui('완료 취소') : ui('이 단계 완료')}
           </button>
-          {current === -1 && day < 30 && <button onClick={() => jump(day + 1)}>다음 연습일</button>}
+          {current === -1 && day < 30 && <button onClick={() => jump(day + 1)}>{ui('다음 연습일')}</button>}
         </div>
       </div>
       <details>
-        <summary>과정 편집 · 지시와 순서</summary>
-        <Field title="선택한 단계의 지시" value={step.goal} set={(goal) => modify({ goal })} />
+        <summary>{ui('과정 편집 · 지시와 순서')}</summary>
+        <Field title={ui('선택한 단계의 지시')} value={stepGoal(step)} set={(goal) => modify({ goal })} />
         <Num
-          title="단계 시간 (분)"
+          title={ui('단계 시간 (분)')}
           min={1}
           max={120}
           value={step.minutes}
@@ -237,7 +258,7 @@ export function Course({ s }: Props) {
                 select(j - 1)
             }}
           >
-            단계 앞으로
+            {ui('단계 앞으로')}
           </button>
           <button
             disabled={steps.length < 2}
@@ -251,21 +272,23 @@ export function Course({ s }: Props) {
                 select(undefined)
             }}
           >
-            선택한 단계 삭제
+            {ui('선택한 단계 삭제')}
           </button>
           <button
             onClick={() => {
               if (persist(schedule(b, day), [])) select(undefined)
             }}
           >
-            오늘의 시간으로 다시 구성
+            {ui('오늘의 시간으로 다시 구성')}
           </button>
         </div>
-        <p>단계 추가 · {steps.length} / 30</p>
+        <p>
+          {ui('단계 추가 ·')} {steps.length} / 30
+        </p>
         <div className="tools">
           {drills.map((d, k) => (
             <button key={k} disabled={steps.length >= 30} onClick={() => add(lessonStep(k))}>
-              ＋ {d.name}
+              ＋ {term(d.name)}
             </button>
           ))}
           {b.patterns.map((pattern, k) => (
@@ -274,7 +297,7 @@ export function Course({ s }: Props) {
               disabled={steps.length >= 30}
               onClick={() => add({ title: pattern.name, pattern, goal: pattern.vowel, minutes: 2 })}
             >
-              ＋ 음형 · {pattern.name}
+              {ui('＋ 음형 ·')} {pattern.name}
             </button>
           ))}
           {b.tasks.map((t) => (
@@ -283,7 +306,7 @@ export function Course({ s }: Props) {
               disabled={steps.length >= 30}
               onClick={() => add({ title: t.title, task: t.id, goal: t.goal, minutes: 3 })}
             >
-              ＋ 과제 · {t.goal}
+              {ui('＋ 과제 ·')} {t.goal}
             </button>
           ))}
         </div>
@@ -311,21 +334,21 @@ export function ClassTime({ s }: Props) {
   const history = b.classes ?? []
   return (
     <Box
-      title="수업 시간 기록"
-      detail="활동을 바꿀 때 눌러 주세요. 이 창을 닫아도 일시 정지할 때까지 시간이 흐릅니다."
+      title={ui('수업 시간 기록')}
+      detail={ui('활동을 바꿀 때 눌러 주세요. 이 창을 닫아도 일시 정지할 때까지 시간이 흐릅니다.')}
     >
       <div className="course-line">
         {categories.map((v, i) => (
           <button key={v} aria-pressed={clock.index === i} onClick={() => resume(i)}>
             <b>{i + 1}</b>
-            {v}
+            {term(v)}
             <span>{seconds(values[i])}</span>
           </button>
         ))}
       </div>
       <div className="tools">
         <button disabled={clock.index < 0} onClick={() => resume(-1)}>
-          시간 일시 정지
+          {ui('시간 일시 정지')}
         </button>
         <button
           disabled={!values.some((n) => n > 0)}
@@ -334,13 +357,13 @@ export function ClassTime({ s }: Props) {
             c.update({ classes: [{ at, values: elapsed(clock, at) }, ...history], clock: undefined })
           }}
         >
-          수업 시간 저장
+          {ui('수업 시간 저장')}
         </button>
       </div>
       {history.map((v) => (
         <p key={v.at}>
-          {new Date(v.at).toLocaleString()}　
-          {v.values.map((x, i) => categories[i] + ' ' + seconds(x)).join('　')}
+          {new Date(v.at).toLocaleString(locale)}　
+          {v.values.map((x, i) => term(categories[i]) + ' ' + seconds(x)).join('　')}
         </p>
       ))}
     </Box>

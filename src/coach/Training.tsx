@@ -1,3 +1,4 @@
+import { ui, term, profileName, calendar, localDay } from '../i18n/index.ts'
 import { Synthesis, Spoken } from './Acoustics.tsx'
 import { attemptCount, nextAssignment } from './submissions.ts'
 import { Study } from './Study.tsx'
@@ -73,18 +74,18 @@ export function Today({ s }: Props) {
     <>
       <div className="coach-hero">
         <small>
-          {c.profile}　/　{b.teacher ? '강사 보기' : '개인 연습'}
+          {profileName(c.profile)}　/　{b.teacher ? ui('강사 보기') : ui('개인 연습')}
         </small>
-        <h3>{selected?.goal || b.target || '오늘은 어디를 다시 부를까요?'}</h3>
+        <h3>{selected?.goal || b.target || ui('오늘은 어디를 다시 부를까요?')}</h3>
         {selected && next && (
           <div className="lesson-next">
             <small>
-              {selected.due ? '마감 ' + selected.due : '기한 없음'}　·　
+              {selected.due ? ui('마감') + ' ' + selected.due : ui('기한 없음')}　·　
               {next.count != null
                 ? attemptCount(selected, next.count)
                 : b.teacher
-                  ? '학생 질문'
-                  : '강사 답변'}
+                  ? ui('학생 질문')
+                  : ui('강사 답변')}
             </small>
             {next.detail && <p>{next.detail}</p>}
           </div>
@@ -92,10 +93,10 @@ export function Today({ s }: Props) {
         <div className="tools">
           {selected && (
             <button className="primary" onClick={visit}>
-              {next?.action}
+              {term(next?.action)}
             </button>
           )}
-          {latest && <button onClick={() => s.recall(latest, false, true)}>지난 녹음 열기</button>}
+          {latest && <button onClick={() => s.recall(latest, false, true)}>{ui('지난 녹음 열기')}</button>}
           <button
             onClick={() => {
               s.reset()
@@ -103,25 +104,25 @@ export function Today({ s }: Props) {
               s.play('record')
             }}
           >
-            자유 녹음
+            {ui('자유 녹음')}
           </button>
-          <button onClick={() => s.open('profiles')}>수강생 변경</button>
+          <button onClick={() => s.open('profiles')}>{ui('수강생 변경')}</button>
         </div>
       </div>
       <Journal s={s} />
       <Course s={s} />
       <Study s={s} />
-      <Box title="오늘의 목표">
-        <Field title="한 가지 바꿔 볼 소리" value={b.target} set={(target) => c.update({ target })} />
+      <Box title={ui('오늘의 목표')}>
+        <Field title={ui('한 가지 바꿔 볼 소리')} value={b.target} set={(target) => c.update({ target })} />
         <div className="fields">
           <Pick
-            title="현재 수준"
+            title={ui('현재 수준')}
             items={['입문', '기초', '중급', '고급', '전문']}
             value={b.level}
             set={(level) => c.update({ level })}
           />
           <Num
-            title="연습 시간 (분)"
+            title={ui('연습 시간 (분)')}
             min={3}
             max={120}
             value={b.minutes}
@@ -129,35 +130,39 @@ export function Today({ s }: Props) {
           />
         </div>
         <Pick
-          title="집중할 기술"
+          title={ui('집중할 기술')}
           items={drills.map((d) => d.name)}
           value={drills[b.focus].name}
           set={(name) => c.update({ focus: drills.findIndex((d) => d.name === name) })}
         />
         <Check
-          title="같은 조건의 녹음으로 다음 훈련 조절"
+          title={ui('같은 조건의 녹음으로 다음 훈련 조절')}
           value={!!plan}
           set={(adaptive) => c.update({ adaptive })}
         />
         {plan && (
           <div className="plan-note">
             <b>
-              {noteName(plan.root)} · {plan.bpm} BPM · {plan.rounds}회
+              {noteName(plan.root)} · {plan.bpm} BPM · {plan.rounds}
+              {ui('회')}
             </b>
             <p>
-              {plan.message} {plan.shorten && '편한 음역에 들어가는 음만 연주합니다.'}
+              {term(plan.message)} {plan.shorten && ui('편한 음역에 들어가는 음만 연주합니다.')}
             </p>
           </div>
         )}
         {routine(b).map((r, i) => (
           <div className="coach-item" key={r.name}>
-            <b>{plan ? plan.minutes[b.order[i]] : r.minutes}분</b>
+            <b>
+              {plan ? plan.minutes[b.order[i]] : r.minutes}
+              {ui('분')}
+            </b>
             <button onClick={() => begin(r.drill)}>
-              {r.name} · {r.drill < 0 ? '원곡' : drills[r.drill].name}
+              {term(r.name)} · {r.drill < 0 ? ui('원곡') : term(drills[r.drill].name)}
             </button>
             {i > 0 && (
               <button
-                aria-label={r.name + ' 위로'}
+                aria-label={term(r.name) + ' ' + ui('위로')}
                 onClick={() => {
                   const order = [...b.order]
                   order.splice(i - 1, 0, ...order.splice(i, 1))
@@ -171,16 +176,26 @@ export function Today({ s }: Props) {
         ))}
       </Box>
       <Box
-        title="내 음역과 곡의 키"
-        detail="자유 녹음에서 편안하게 오르내린 뒤 실제로 반복할 수 있는 양 끝음을 확인하세요. 주 사용 음역은 유효한 음높이의 가운데 90%입니다."
+        title={ui('내 음역과 곡의 키')}
+        detail={ui(
+          '자유 녹음에서 편안하게 오르내린 뒤 실제로 반복할 수 있는 양 끝음을 확인하세요. 주 사용 음역은 유효한 음높이의 가운데 90%입니다.',
+        )}
       >
         <p>
-          내 녹음　{measured ? label(measured) : '측정 대기'}　·　가이드　{used ? label(used) : '없음'}
+          {ui('내 녹음')}
+          {'　'}
+          {measured ? label(measured) : ui('측정 대기')}
+          {'　'}
+          {ui('·　가이드')}
+          {'　'}
+          {used ? label(used) : ui('없음')}
         </p>
         <div className="tools">
-          {measured && <button onClick={() => c.update({ comfort: measured })}>녹음 범위 가져오기</button>}
+          {measured && (
+            <button onClick={() => c.update({ comfort: measured })}>{ui('녹음 범위 가져오기')}</button>
+          )}
           <button onClick={() => c.update({ comfort: b.comfort ? undefined : [48, 67] })}>
-            {b.comfort ? '범위 초기화' : '직접 범위 지정'}
+            {b.comfort ? ui('범위 초기화') : ui('직접 범위 지정')}
           </button>
         </div>
         {b.comfort && (
@@ -188,7 +203,7 @@ export function Today({ s }: Props) {
             {b.comfort.map((n, i) => (
               <Num
                 key={i}
-                title={(i ? '편한 최고음 ' : '편한 최저음 ') + noteName(n)}
+                title={(i ? ui('편한 최고음') + ' ' : ui('편한 최저음') + ' ') + noteName(n)}
                 value={n}
                 min={i ? b.comfort![0] + 1 : 24}
                 max={i ? 100 : b.comfort![1] - 1}
@@ -200,93 +215,100 @@ export function Today({ s }: Props) {
             ))}
           </div>
         )}
-        {b.comfort && <button onClick={() => s.open('library')}>내 음역으로 선곡하기</button>}
+        {b.comfort && <button onClick={() => s.open('library')}>{ui('내 음역으로 선곡하기')}</button>}
         {rec && (
           <>
             <p>
-              추천 {rec.key > 0 ? '+' : ''}
-              {rec.key}키에서 가이드의 {rec.percent}%가 범위 안에 있습니다.{' '}
+              {ui('추천')} {rec.key > 0 ? '+' : ''}
+              {rec.key}
+              {ui('키에서 가이드의')} {rec.percent}
+              {ui('%가 범위 안에 있습니다.')}{' '}
               {rec.longest > 0 &&
-                '가장 오래 벗어나는 곳 · ' +
+                ui('가장 오래 벗어나는 곳 ·') +
+                  ' ' +
                   seconds(rec.t, true) +
                   ' ' +
                   (cues[currentCue(cues, rec.t)]?.text ?? '') +
                   ' (' +
                   rec.longest.toFixed(1) +
-                  '초)'}
+                  ui('초)')}
             </p>
             <div className="tools">
-              <button onClick={() => s.change(s.tempo, rec.key - s.baseKey)}>추천 키 적용</button>
-              <button onClick={() => s.open('tempo')}>직접 조절</button>
+              <button onClick={() => s.change(s.tempo, rec.key - s.baseKey)}>{ui('추천 키 적용')}</button>
+              <button onClick={() => s.open('tempo')}>{ui('직접 조절')}</button>
             </div>
           </>
         )}
       </Box>
       <Box
-        title="입력 점검"
-        detail="첫 1초는 조용히, 다음은 말소리로 녹음하세요. 반주가 마이크에 섞이는지도 들어 보세요."
+        title={ui('입력 점검')}
+        detail={ui('첫 1초는 조용히, 다음은 말소리로 녹음하세요. 반주가 마이크에 섞이는지도 들어 보세요.')}
       >
         {!s.demo && t.length > 0 && (
           <p>
-            첫 1초 {Math.round(percentile(t.slice(0, 62).map((f) => f.level)))} dBFS · 최대 피크{' '}
-            {Math.round(t.reduce((v, f) => Math.max(v, f.peak), -120))} dBFS ·{' '}
+            {ui('첫 1초')} {Math.round(percentile(t.slice(0, 62).map((f) => f.level)))}{' '}
+            {ui('dBFS · 최대 피크')} {Math.round(t.reduce((v, f) => Math.max(v, f.peak), -120))} dBFS ·{' '}
             {t.some((f) => f.peak >= -0.5)
-              ? '입력 과부하 주의'
+              ? ui('입력 과부하 주의')
               : t.every((f) => f.level < p.gate)
-                ? '입력 감지 기준 미만'
-                : '입력 감지'}
+                ? ui('입력 감지 기준 미만')
+                : ui('입력 감지')}
           </p>
         )}
         <p>
-          기기 출력 추정 {s.ctx?.outputLatency ? Math.round(s.ctx.outputLatency * 1000) + ' ms' : '미확인'} ·
-          추가 보정 {p.latency} ms
+          {ui('기기 출력 추정')}{' '}
+          {s.ctx?.outputLatency ? Math.round(s.ctx.outputLatency * 1000) + ' ms' : ui('미확인')}{' '}
+          {ui('· 추가 보정')} {p.latency} ms
         </p>
         <div className="tools">
-          <button onClick={() => s.open('settings')}>입력과 지연 조정</button>
+          <button onClick={() => s.open('settings')}>{ui('입력과 지연 조정')}</button>
           <button ref={measurement} onClick={() => c.measure()}>
-            4초 지연 측정
+            {ui('4초 지연 측정')}
           </button>
         </div>
-        {s.timingHint && <p>{s.timingHint}</p>}
+        {s.timingHint && <p>{term(s.timingHint)}</p>}
         {c.calibration?.device === p.device && <DelayTrace s={s} report={c.calibration} />}
         <small>
-          스피커에서 작은 음량으로 세 신호를 보냅니다. 점검 소리는 저장하지 않습니다. 이어폰을 쓸 때는 연결한
-          채로 메트로놈과 녹음 위치를 직접 비교하세요.
+          {ui(
+            '스피커에서 작은 음량으로 세 신호를 보냅니다. 점검 소리는 저장하지 않습니다. 이어폰을 쓸 때는 연결한 채로 메트로놈과 녹음 위치를 직접 비교하세요.',
+          )}
         </small>
         <Check
           title={
             c.calibration?.delay != null && c.calibration.delay === p.latency && p.checked
-              ? '측정한 보정값으로 박자 판정 사용'
-              : '메트로놈과 녹음 위치를 듣고 지연을 확인했어요'
+              ? ui('측정한 보정값으로 박자 판정 사용')
+              : ui('메트로놈과 녹음 위치를 듣고 지연을 확인했어요')
           }
           value={!!p.checked}
           set={(checked) => s.set({ checked })}
         />
       </Box>
       <Spoken s={s} />
-      <Box title="반복되는 어려움">
-        <Field title="기술과 발생 조건" value={problem} set={write} />
+      <Box title={ui('반복되는 어려움')}>
+        <Field title={ui('기술과 발생 조건')} value={problem} set={write} />
         <button
           disabled={!problem.trim()}
           onClick={() => {
-            c.update({ problems: [{ date: new Date().toLocaleDateString(), text: problem }, ...b.problems] })
+            c.update({ problems: [{ date: localDay(new Date()), text: problem }, ...b.problems] })
             write('')
           }}
         >
-          관찰 추가
+          {ui('관찰 추가')}
         </button>
         {b.problems.map((r, i) => (
           <div key={i} className="coach-item">
             <span>
-              {r.date} · {r.text}
+              {calendar(r.date)} · {r.text}
             </span>
-            <button onClick={() => c.update({ problems: b.problems.filter((x) => x !== r) })}>삭제</button>
+            <button onClick={() => c.update({ problems: b.problems.filter((x) => x !== r) })}>
+              {ui('삭제')}
+            </button>
           </div>
         ))}
       </Box>
-      <Box title="연습실 조작">
+      <Box title={ui('연습실 조작')}>
         <Pick
-          title="음이름 표기"
+          title={ui('음이름 표기')}
           items={['조표에 맞춤', ...keyNames]}
           value={b.naming == null ? '조표에 맞춤' : keyNames[b.naming]}
           set={(v) =>
@@ -294,7 +316,7 @@ export function Today({ s }: Props) {
           }
         />
         <Check
-          title="세로 음역 고정"
+          title={ui('세로 음역 고정')}
           value={!!b.pitchWindow}
           set={(v) => c.update({ pitchWindow: v ? [48, 76] : undefined })}
         />
@@ -303,7 +325,7 @@ export function Today({ s }: Props) {
             {b.pitchWindow.map((v, i) => (
               <Num
                 key={i}
-                title={(i ? '표시 최고음 ' : '표시 최저음 ') + noteName(v)}
+                title={(i ? ui('표시 최고음') + ' ' : ui('표시 최저음') + ' ') + noteName(v)}
                 value={v}
                 min={i ? b.pitchWindow![0] + 5 : 21}
                 max={i ? 108 : b.pitchWindow![1] - 5}
@@ -313,7 +335,7 @@ export function Today({ s }: Props) {
           </div>
         )}
         <Num
-          title="진행 그래프 한 화면 (초)"
+          title={ui('진행 그래프 한 화면 (초)')}
           value={b.sweep ?? (innerWidth < 600 ? 4 : 8)}
           min={1}
           max={35}
@@ -322,9 +344,13 @@ export function Today({ s }: Props) {
             c.update({ sweep })
           }}
         />
-        <Check title="큰 글자와 높은 대비" value={b.big} set={(big) => c.update({ big })} />
-        <Check title="녹음 전 준비음 사용" value={b.cueSound} set={(cueSound) => c.update({ cueSound })} />
-        <p>Space 재생·정지　/　R 녹음　/　Esc 연습 중지</p>
+        <Check title={ui('큰 글자와 높은 대비')} value={b.big} set={(big) => c.update({ big })} />
+        <Check
+          title={ui('녹음 전 준비음 사용')}
+          value={b.cueSound}
+          set={(cueSound) => c.update({ cueSound })}
+        />
+        <p>{ui('Space 재생·정지　/　R 녹음　/　Esc 연습 중지')}</p>
         <button
           onKeyDown={(e) => {
             if (!['Tab', 'Escape', 'Enter'].includes(e.key)) {
@@ -334,9 +360,9 @@ export function Today({ s }: Props) {
           }}
           onClick={(e) => e.currentTarget.focus()}
         >
-          페달 키 입력 · {b.pedal || '미지정'}
+          {ui('페달 키 입력 ·')} {b.pedal || ui('미지정')}
         </button>
-        {b.pedal && <button onClick={() => c.update({ pedal: '' })}>매핑 해제</button>}
+        {b.pedal && <button onClick={() => c.update({ pedal: '' })}>{ui('매핑 해제')}</button>}
       </Box>
     </>
   )
@@ -344,7 +370,11 @@ export function Today({ s }: Props) {
 export function Training({ s }: Props) {
   const c = s.coach,
     b = c.book
-  const [pattern, set] = useState<Pattern>({ ...patternDefault, bpm: s.prefs.bpm })
+  const [pattern, set] = useState<Pattern>({
+    ...patternDefault,
+    name: term(patternDefault.name),
+    bpm: s.prefs.bpm,
+  })
   const edit = (v: Partial<Pattern>) => set((current) => ({ ...current, ...v }))
   let notes: ReturnType<typeof sequence> = [],
     warning = ''
@@ -367,15 +397,15 @@ export function Training({ s }: Props) {
   return (
     <>
       <Repetition s={s} />
-      <Box title="기술별 훈련">
+      <Box title={ui('기술별 훈련')}>
         <Pick
-          title="연습 목표"
+          title={ui('연습 목표')}
           items={drills.map((d) => d.name)}
           value={drills[b.focus].name}
           set={(v) => c.update({ focus: drills.findIndex((d) => d.name === v) })}
         />
         <p>
-          {drills[b.focus].guide} {coaching[b.focus]}
+          {term(drills[b.focus].guide)} {term(coaching[b.focus])}
         </p>
         <div className="tools">
           <button
@@ -385,11 +415,15 @@ export function Training({ s }: Props) {
               s.play()
             }}
           >
-            합성 예시 듣기
+            {ui('합성 예시 듣기')}
           </button>
-          <button onClick={() => s.open('training')}>시작 음·속도 설정</button>
+          <button onClick={() => s.open('training')}>{ui('시작 음·속도 설정')}</button>
         </div>
-        <p>강사 시범은 음형을 연 뒤 위에서 녹음하세요. 복습 후 곡으로 돌아가 같은 소리를 가사에 붙이세요.</p>
+        <p>
+          {ui(
+            '강사 시범은 음형을 연 뒤 위에서 녹음하세요. 복습 후 곡으로 돌아가 같은 소리를 가사에 붙이세요.',
+          )}
+        </p>
       </Box>
       <Demonstrations s={s} />
       <Synthesis s={s} />
@@ -401,8 +435,10 @@ export function Training({ s }: Props) {
       <Tanpura s={s} />
       <Duo s={s} />
       <Box
-        title="건반으로 음형 만들기"
-        detail="건반을 누르면 음이 추가됩니다. 시작 음 기준 반음 수, 콜론 뒤 박수, 쉼표(-), 강세(!)를 사용하세요."
+        title={ui('건반으로 음형 만들기')}
+        detail={ui(
+          '건반을 누르면 음이 추가됩니다. 시작 음 기준 반음 수, 콜론 뒤 박수, 쉼표(-), 강세(!)를 사용하세요.',
+        )}
       >
         <div className="tools">
           {[
@@ -435,31 +471,42 @@ export function Training({ s }: Props) {
             { ...patternDefault, name: '엇박과 쉼', score: '!0:0.5 -:0.5 0:0.5 !0:0.5 - 0:1' },
             { ...patternDefault, name: '모음 바꾸기', vowel: '아 이 우', score: '0:2 0:2 0:2' },
           ].map((p) => (
-            <button key={p.name} onClick={() => set(p)}>
-              {p.name}
+            <button key={p.name} onClick={() => set({ ...p, name: term(p.name) })}>
+              {term(p.name)}
             </button>
           ))}
         </div>
-        <Field title="음형 이름" value={pattern.name} set={(name) => edit({ name })} />
+        <Field title={ui('음형 이름')} value={pattern.name} set={(name) => edit({ name })} />
         <Keyboard s={s} pattern={pattern} edit={edit} />
-        <Field title="음형" value={pattern.score} set={(score) => edit({ score })} />
+        <Field title={ui('음형')} value={pattern.score} set={(score) => edit({ score })} />
         <div className="tools">
-          <button onClick={() => edit({ score: '' })}>비우기</button>
-          <button onClick={() => edit({ score: pattern.score + ' -' })}>쉼표 추가</button>
+          <button onClick={() => edit({ score: '' })}>{ui('비우기')}</button>
+          <button onClick={() => edit({ score: pattern.score + ' -' })}>{ui('쉼표 추가')}</button>
         </div>
         <div className="fields">
           <Num
             title={
-              '시작 음 ' + noteName(pattern.root) + ' · ' + freq(pattern.root, s.prefs.a4).toFixed(1) + ' Hz'
+              ui('시작 음') +
+              ' ' +
+              noteName(pattern.root) +
+              ' · ' +
+              freq(pattern.root, s.prefs.a4).toFixed(1) +
+              ' Hz'
             }
             min={21}
             max={108}
             value={pattern.root}
             set={(root) => edit({ root })}
           />
-          <Num title="빠르기 (BPM)" min={40} max={220} value={pattern.bpm} set={(bpm) => edit({ bpm })} />
           <Num
-            title="반복 횟수"
+            title={ui('빠르기 (BPM)')}
+            min={40}
+            max={220}
+            value={pattern.bpm}
+            set={(bpm) => edit({ bpm })}
+          />
+          <Num
+            title={ui('반복 횟수')}
             min={1}
             max={12}
             value={pattern.rounds}
@@ -468,7 +515,7 @@ export function Training({ s }: Props) {
             }
           />
           <Num
-            title="회당 이동 (반음)"
+            title={ui('회당 이동 (반음)')}
             min={-12}
             max={12}
             value={pattern.shift}
@@ -476,14 +523,14 @@ export function Training({ s }: Props) {
           />
         </div>
         <Num
-          title="조 이동 사이 휴식 (초)"
+          title={ui('조 이동 사이 휴식 (초)')}
           min={0}
           max={60}
           value={pattern.rest ?? 2}
           set={(rest) => edit({ rest })}
         />
         <Check
-          title="지정한 조에서 방향 전환"
+          title={ui('지정한 조에서 방향 전환')}
           value={!!pattern.turn}
           set={(v) =>
             edit({ turn: v ? 3 : undefined, rounds: v ? Math.max(5, pattern.rounds) : pattern.rounds })
@@ -491,7 +538,7 @@ export function Training({ s }: Props) {
         />
         {!!pattern.turn && (
           <Num
-            title="방향을 바꿀 회차"
+            title={ui('방향을 바꿀 회차')}
             value={pattern.turn}
             min={2}
             max={11}
@@ -500,13 +547,13 @@ export function Training({ s }: Props) {
         )}
         {pattern.rounds > 1 && (
           <p>
-            시작 음　
+            {ui('시작 음')}{' '}
             {Array.from({ length: pattern.rounds }, (_, i) => noteName(rootAt(pattern, i))).join(' → ')}
           </p>
         )}
         {!!pattern.shift && (
           <Num
-            title={'마지막 조의 시작 음 ' + noteName(rootAt(pattern, pattern.rounds - 1))}
+            title={ui('마지막 조의 시작 음') + ' ' + noteName(rootAt(pattern, pattern.rounds - 1))}
             min={21}
             max={108}
             value={clamp(rootAt(pattern, pattern.rounds - 1), 21, 108)}
@@ -519,19 +566,19 @@ export function Training({ s }: Props) {
             }}
           />
         )}
-        <Field title="모음 또는 가사" value={pattern.vowel} set={(vowel) => edit({ vowel })} />
+        <Field title={ui('모음 또는 가사')} value={pattern.vowel} set={(vowel) => edit({ vowel })} />
         <p>
-          {warning || label([low, high])}
-          {outside && ' · 편한 음역을 벗어납니다.'}
+          {term(warning) || label([low, high])}
+          {outside && ' ' + ui('· 편한 음역을 벗어납니다.')}
         </p>
         <div className="tools">
           {outside && (
             <button onClick={() => edit({ root: clamp(pattern.root + b.comfort![1] - high, 21, 108) })}>
-              최고음 맞추기
+              {ui('최고음 맞추기')}
             </button>
           )}
           <button disabled={!!warning} onClick={() => open(pattern)}>
-            건반 연습 열기
+            {ui('건반 연습 열기')}
           </button>
           <button
             disabled={!!warning || !!outside}
@@ -543,17 +590,21 @@ export function Training({ s }: Props) {
               }
             }}
           >
-            한 조씩 시범과 응답 녹음
+            {ui('한 조씩 시범과 응답 녹음')}
           </button>
           <button disabled={!!warning} onClick={() => c.update({ patterns: [pattern, ...b.patterns] })}>
-            교재에 저장
+            {ui('교재에 저장')}
           </button>
         </div>
         {b.patterns.map((p, i) => (
           <div className="coach-item" key={i}>
-            <button onClick={() => set(p)}>{p.name} 편집</button>
-            <button onClick={() => open(p)}>열기</button>
-            <button onClick={() => c.update({ patterns: b.patterns.filter((x) => x !== p) })}>삭제</button>
+            <button onClick={() => set(p)}>
+              {p.name} {ui('편집')}
+            </button>
+            <button onClick={() => open(p)}>{ui('열기')}</button>
+            <button onClick={() => c.update({ patterns: b.patterns.filter((x) => x !== p) })}>
+              {ui('삭제')}
+            </button>
           </div>
         ))}
       </Box>

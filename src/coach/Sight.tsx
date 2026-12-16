@@ -1,3 +1,4 @@
+import { ui, format } from '../i18n/index.ts'
 import { useCallback, useMemo, useState } from 'react'
 import { clamp, midi, seconds } from '../audio/core.ts'
 import {
@@ -60,12 +61,14 @@ export function Sight({ s }: Props) {
   }
   return (
     <Box
-      title="초견 시창"
-      detail="성부는 시작 범위의 예시입니다. 준비 박 뒤 악보만 보고 부른 다음 음정, 진입, 길이를 확인하세요."
+      title={ui('초견 시창')}
+      detail={ui(
+        '성부는 시작 범위의 예시입니다. 준비 박 뒤 악보만 보고 부른 다음 음정, 진입, 길이를 확인하세요.',
+      )}
     >
       <div className="fields">
         <Pick
-          title="시창 성부"
+          title={ui('시창 성부')}
           value={p.voice}
           items={[...Object.keys(voices), '내 음역']}
           set={(voice) => edit({ voice, bounds: voices[voice] ?? c.book.comfort ?? p.bounds })}
@@ -73,7 +76,7 @@ export function Sight({ s }: Props) {
         {p.bounds.map((v, i) => (
           <Num
             key={i}
-            title={(i ? '시창 최고음 ' : '시창 최저음 ') + keyLabel(v, c.naming)}
+            title={(i ? ui('시창 최고음') + ' ' : ui('시창 최저음') + ' ') + keyLabel(v, c.naming)}
             value={v}
             min={i ? p.bounds[0] + 1 : 21}
             max={i ? 108 : p.bounds[1] - 1}
@@ -81,22 +84,22 @@ export function Sight({ s }: Props) {
           />
         ))}
         <Pick
-          title="시창 난도"
+          title={ui('시창 난도')}
           items={levels}
           value={levels[p.level]}
           set={(v) => edit({ level: levels.indexOf(v) })}
         />
         <Pick
-          title="시창 조표"
+          title={ui('시창 조표')}
           items={[...signatures, ...minors]}
           value={p.tonality}
           set={(tonality) => edit({ tonality })}
         />
-        <Pick title="시창 박자표" items={meters} value={p.meter} set={(meter) => edit({ meter })} />
-        <Num title="시창 마디 수" value={p.bars} min={1} max={32} set={(bars) => edit({ bars })} />
-        <Num title="시창 BPM" value={p.bpm} min={40} max={220} set={(bpm) => edit({ bpm })} />
+        <Pick title={ui('시창 박자표')} items={meters} value={p.meter} set={(meter) => edit({ meter })} />
+        <Num title={ui('시창 마디 수')} value={p.bars} min={1} max={32} set={(bars) => edit({ bars })} />
+        <Num title={ui('시창 BPM')} value={p.bpm} min={40} max={220} set={(bpm) => edit({ bpm })} />
         <Num
-          title="문제 번호"
+          title={ui('문제 번호')}
           value={p.seed}
           min={1}
           max={999999}
@@ -110,13 +113,13 @@ export function Sight({ s }: Props) {
         <>
           <Paper sheet={sheet} cursor={cursor} select={select} bars={2} />
           <small>
-            {sheet.parts[0].notes.length}음 · {p.bars}마디 · 첫 음{' '}
-            {keyLabel(sheet.parts[0].notes[0].note, c.naming)} · 연습에서만 가이드를 들을 수 있습니다. 다른
-            악보로 시작하면 준비 박에 처음 공개합니다.
+            {format('{}음 · {}마디 · 첫 음', sheet.parts[0].notes.length, p.bars)}{' '}
+            {keyLabel(sheet.parts[0].notes[0].note, c.naming)}{' '}
+            {ui('· 연습에서만 가이드를 들을 수 있습니다. 다른 악보로 시작하면 준비 박에 처음 공개합니다.')}
           </small>
         </>
       ) : (
-        <p role="alert">선택한 조의 으뜸음이 포함되도록 음역을 넓히세요.</p>
+        <p role="alert">{ui('선택한 조의 으뜸음이 포함되도록 음역을 넓히세요.')}</p>
       )}
       <div className="tools">
         <button
@@ -125,7 +128,7 @@ export function Sight({ s }: Props) {
             edit({ seed: (p.seed % 999999) + 1 })
           }}
         >
-          같은 난도로 새 문제
+          {ui('같은 난도로 새 문제')}
         </button>
         {sheet && (
           <>
@@ -137,12 +140,12 @@ export function Sight({ s }: Props) {
                   .catch(s.error)
               }
             >
-              첫 음만 듣기
+              {ui('첫 음만 듣기')}
             </button>
-            <button onClick={() => start(false)}>시창 연습 열기</button>
-            <button onClick={() => start(true)}>초견 녹음 시작</button>
+            <button onClick={() => start(false)}>{ui('시창 연습 열기')}</button>
+            <button onClick={() => start(true)}>{ui('초견 녹음 시작')}</button>
             <button className="primary" onClick={() => start(true, true)}>
-              다른 악보로 바로 시창
+              {ui('다른 악보로 바로 시창')}
             </button>
           </>
         )}
@@ -218,13 +221,13 @@ export function Reading({
   const bar = barAt(at)
   const describe = (v: typeof n) => v?.text || (!blind && v ? keyLabel(v.note, s.coach.naming) : '')
   return (
-    <div className="live-reading" aria-label="진행 악보" data-note={lo} data-active={active}>
+    <div className="live-reading" aria-label={ui('진행 악보')} data-note={lo} data-active={active}>
       <div className="paper-meta">
         <span>
-          {sheet.meter.join('/')}　{bar}마디
+          {sheet.meter.join('/')}　{format('{}마디', bar)}
         </span>
         <span>
-          {active ? describe(n) : s.countIn ? '준비' : '쉼'}　
+          {active ? describe(n) : s.countIn ? ui('준비') : ui('쉼')}　
           {next && describe(next) && '→ ' + describe(next)}
         </span>
         <span>{seconds(at, true)}</span>
@@ -250,11 +253,14 @@ export function KeyMonitor({ s }: Props) {
       className="keyboard-monitor"
       viewBox="0 0 350 98"
       aria-label={
-        '건반과 오선 · ' +
-        (s.demo ? '예시' : '입력') +
+        ui('건반과 오선 ·') +
+        ' ' +
+        (s.demo ? ui('예시') : ui('입력')) +
         ' ' +
         keyLabel(n || NaN, s.coach.naming) +
-        ' · 목표 ' +
+        ' ' +
+        ui('· 목표') +
+        ' ' +
         keyLabel(t || NaN, s.coach.naming)
       }
     >

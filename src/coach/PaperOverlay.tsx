@@ -1,3 +1,4 @@
+import { format, ui, term } from '../i18n/index.ts'
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { noteName, seconds, clamp } from '../audio/core.ts'
 import { actions, type Pin, type Ink, type XY } from './page.ts'
@@ -86,7 +87,7 @@ export function PaperOverlay({
         (action === '기준음'
           ? noteName(note)
           : action === '책갈피'
-            ? target + '쪽'
+            ? format('{}쪽', target)
             : action === '메트로놈'
               ? bpm + ' BPM'
               : action + ' ' + seconds(start, true))
@@ -142,18 +143,20 @@ export function PaperOverlay({
       <div className="tools">
         {['읽기', '필기', '버튼 배치'].map((t) => (
           <button key={t} aria-pressed={mode === t} onClick={() => tool(t)}>
-            {t}
+            {term(t)}
           </button>
         ))}
-        <button onClick={() => enlarge((zoom % 3) + 1)}>확대 {zoom}×</button>
+        <button onClick={() => enlarge((zoom % 3) + 1)}>
+          {ui('확대')} {zoom}×
+        </button>
       </div>
       {!!file.sharedInk?.length && (
         <div className="tools">
           <button aria-pressed={shared} onClick={() => share(!shared)}>
-            받은 필기
+            {ui('받은 필기')}
           </button>
           <button aria-pressed={mine} onClick={() => view(!mine)}>
-            내 필기
+            {ui('내 필기')}
           </button>
         </div>
       )}
@@ -161,7 +164,7 @@ export function PaperOverlay({
         <div className="tools">
           {['빨강', '파랑', '형광펜'].map((t, i) => (
             <button key={i} aria-pressed={color === i} onClick={() => pen(i)}>
-              {t}
+              {term(t)}
             </button>
           ))}
           <button
@@ -173,7 +176,7 @@ export function PaperOverlay({
               )
             }
           >
-            마지막 획 지우기
+            {ui('마지막 획 지우기')}
           </button>
         </div>
       )}
@@ -181,19 +184,19 @@ export function PaperOverlay({
         <>
           <div className="fields">
             <Pick
-              title="악보 버튼 동작"
+              title={ui('악보 버튼 동작')}
               value={action}
               items={[...actions]}
               set={(x) => pick(x as Pin['action'])}
             />
-            <Field title="악보 버튼 이름" value={name} set={label} />
+            <Field title={ui('악보 버튼 이름')} value={name} set={label} />
             {action === '책갈피' ? (
-              <Num title="이동할 쪽" min={1} max={count} value={target} set={book} />
+              <Num title={ui('이동할 쪽')} min={1} max={count} value={target} set={book} />
             ) : action === '기준음' ? (
-              <Num title={'기준음 ' + noteName(note)} min={21} max={108} value={note} set={sound} />
+              <Num title={ui('기준음') + ' ' + noteName(note)} min={21} max={108} value={note} set={sound} />
             ) : action === '과제' ? (
               <label>
-                연결할 과제
+                {ui('연결할 과제')}
                 <select value={task} onChange={(e) => assign(e.target.value)}>
                   {tasks.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -204,20 +207,29 @@ export function PaperOverlay({
               </label>
             ) : (
               <>
-                <Num title="연결할 시각" value={start} set={from} min={0} max={s.duration} step={0.01} />
+                <Num
+                  title={ui('연결할 시각')}
+                  value={start}
+                  set={from}
+                  min={0}
+                  max={s.duration}
+                  step={0.01}
+                />
                 {action === '연습 구간' && (
-                  <Num title="구간 종료" value={end} set={until} min={0} max={s.duration} step={0.01} />
+                  <Num title={ui('구간 종료')} value={end} set={until} min={0} max={s.duration} step={0.01} />
                 )}
-                {action === '메트로놈' && <Num title="재생 BPM" value={bpm} set={tempo} min={40} max={220} />}
+                {action === '메트로놈' && (
+                  <Num title={ui('재생 BPM')} value={bpm} set={tempo} min={40} max={220} />
+                )}
               </>
             )}
           </div>
           <p>
             {valid
-              ? '악보에서 버튼을 둘 위치를 누르세요.'
+              ? ui('악보에서 버튼을 둘 위치를 누르세요.')
               : action === '과제'
-                ? '먼저 이 곡에 과제를 만드세요.'
-                : '구간은 0.2초 이상으로 설정하세요.'}
+                ? ui('먼저 이 곡에 과제를 만드세요.')
+                : ui('구간은 0.2초 이상으로 설정하세요.')}
           </p>
         </>
       )}
@@ -225,7 +237,7 @@ export function PaperOverlay({
         <div className="score-mark" style={{ width: zoom * 100 + '%' }}>
           {children}
           <svg
-            aria-label="악보 필기"
+            aria-label={ui('악보 필기')}
             viewBox="0 0 10000 10000"
             preserveAspectRatio="none"
             style={{
@@ -258,7 +270,7 @@ export function PaperOverlay({
                     left: clamp(p.point[0] / 100, 5, 95) + '%',
                     top: clamp(p.point[1] / 100, 3, 97) + '%',
                   }}
-                  title={p.action}
+                  title={term(p.action)}
                   onClick={() => run(p)}
                 >
                   {p.title}
@@ -268,11 +280,15 @@ export function PaperOverlay({
       </div>
       {pins.length > 0 && (
         <details>
-          <summary>악보 버튼 {pins.length}개</summary>
+          <summary>
+            {ui('악보 버튼')} {pins.length}
+            {ui('개')}
+          </summary>
           {pins.map((p, i) => (
             <div className="coach-item" key={i}>
               <button onClick={() => run(p)}>
-                {p.page}쪽 · {p.title} · {p.action}
+                {p.page}
+                {ui('쪽 ·')} {p.title} · {term(p.action)}
               </button>
               <button
                 onClick={() =>
@@ -282,7 +298,7 @@ export function PaperOverlay({
                   )
                 }
               >
-                버튼 삭제
+                {ui('버튼 삭제')}
               </button>
             </div>
           ))}

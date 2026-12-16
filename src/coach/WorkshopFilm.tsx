@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { seconds } from '../audio/core.ts'
 import { Pick } from './fields.tsx'
@@ -43,7 +44,9 @@ export function WorkshopFilm({
   const start = diction ? 0 : ([1, 3, 5, 0, 7, 2, 6, 7][drill ?? 0] ?? 0)
   return (
     <details className="workshop-film" onToggle={(e) => expand(e.currentTarget.open)}>
-      <summary>{diction ? '성악가의 말과 노래 · 영어' : prefix + ' · ' + scenes[start][0]}</summary>
+      <summary>
+        {diction ? ui('성악가의 말과 노래 · 영어') : term(prefix) + ' · ' + term(scenes[start][0])}
+      </summary>
       {expanded && <Film chapters={diction ? speech : scenes} initial={start} />}
     </details>
   )
@@ -114,12 +117,12 @@ function Film({ chapters, initial }: { chapters: Scene[]; initial: number }) {
   return (
     <>
       <Pick
-        title="시범 대목"
+        title={ui('시범 대목')}
         items={chapters.map((c) => c[0])}
         value={title}
         set={(t) => select(chapters.findIndex((c) => c[0] === t))}
       />
-      <p>{prompt}</p>
+      <p>{term(prompt)}</p>
       {source && (
         <video
           ref={video}
@@ -127,7 +130,7 @@ function Film({ chapters, initial }: { chapters: Scene[]; initial: number }) {
           controls
           preload="metadata"
           src={source}
-          aria-label={title + ' 영상 시범'}
+          aria-label={term(title) + ' ' + ui('영상 시범')}
           onLoadedMetadata={(e) => (e.currentTarget.currentTime = a)}
           onError={() => warn('이 기기에서 WebM 영상을 열 수 없습니다.')}
           onPlay={(e) => {
@@ -151,13 +154,13 @@ function Film({ chapters, initial }: { chapters: Scene[]; initial: number }) {
           }}
         />
       )}
-      {error && <small role="alert">{error}</small>}
+      {error && <small role="alert">{term(error)}</small>}
       <div className="tools">
         <button disabled={!source || !!error} onClick={play}>
-          {playing ? '수업 영상 멈춤' : '수업 영상 재생'}
+          {playing ? ui('수업 영상 멈춤') : ui('수업 영상 재생')}
         </button>
         <button aria-pressed={repeat} onClick={() => loop(!repeat)}>
-          이 대목 반복
+          {ui('이 대목 반복')}
         </button>
         <button
           disabled={!source}
@@ -165,15 +168,17 @@ function Film({ chapters, initial }: { chapters: Scene[]; initial: number }) {
             if (video.current) video.current.currentTime = a
           }}
         >
-          시작으로
+          {ui('시작으로')}
         </button>
       </div>
       <small>
-        {seconds(a)} – {seconds(z)}　영어 원음 · 원래 높이
+        {seconds(a)} – {seconds(z)}
+        {'　'}
+        {ui('영어 원음 · 원래 높이')}
         <br />
         Robert Kurth · U.S. Navy Band, <i>Vocal Warm-Up</i> (2021)
         <br />
-        학습 지시와 구간은 Stvorhy에서 구성했습니다.
+        {ui('학습 지시와 구간은 Stvorhy에서 구성했습니다.')}
       </small>
     </>
   )

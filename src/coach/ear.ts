@@ -1,3 +1,4 @@
+import { term, ui } from '../i18n/index.ts'
 import type { Segment } from '../audio/core.ts'
 
 export const modes = ['높낮이', '간격', '화성 간격', '단음 모사', '선율 기억'] as const
@@ -21,7 +22,7 @@ const intervals = [
   '옥타브',
 ]
 export function intervalName(answer: number) {
-  return intervals[answer] + ' · ' + answer + '반음'
+  return term(intervals[answer]) + ' · ' + answer + ui('반음')
 }
 export function answerFor(mode: Mode, notes: number[]) {
   const distance = notes[1] - notes[0]

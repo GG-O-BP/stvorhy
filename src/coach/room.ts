@@ -1,3 +1,4 @@
+import { term, format } from '../i18n/index.ts'
 import type { Studio } from '../studio.ts'
 import { noteStream } from '../audio/noteStream.ts'
 import { answers, prompts, Seat, type ClassEvent } from './classLink.ts'
@@ -13,7 +14,7 @@ export class Room {
   outbound = ''
   busy = false
   error = ''
-  message = ''
+  message: string | (() => string) = ''
   media?: MediaStream
   phase: 0 | 1 | 2 = 0
   private source?: AbortController
@@ -50,7 +51,8 @@ export class Room {
       this.stopRound()
       if (this.phase) this.endSource()
     }
-    this.message = this.host ? seat.id + '번이 나갔습니다.' : '강사와의 연결이 끝났습니다.'
+    const id = seat.id
+    this.message = this.host ? () => format('{}번이 나갔습니다.', id) : '강사와의 연결이 끝났습니다.'
     this.update()
   }
   private clearCodes() {
@@ -154,7 +156,7 @@ export class Room {
   private receive = (seat: Seat, e: ClassEvent) => {
     if (this.closed || !this.seats.includes(seat)) return
     if (e.type === 'answer') seat.response = answers[e.value]
-    if (e.type === 'prompt') this.message = '강사 · ' + prompts[e.value]
+    if (e.type === 'prompt') this.message = () => format('강사 · {}', term(prompts[e.value]))
     if (e.type === 'show') this.phase = e.value
     if (e.type === 'invite' && !this.proposal) {
       this.proposal = e
@@ -177,7 +179,8 @@ export class Room {
   }
   signal(value: number) {
     for (const seat of this.present) seat.send({ type: this.host ? 'prompt' : 'answer', value })
-    this.message = (this.host ? prompts : answers)[value] + ' 전달'
+    const text = (this.host ? prompts : answers)[value]
+    this.message = () => format('{} 전달', term(text))
     this.update()
   }
   async ready(plan?: LessonCue) {

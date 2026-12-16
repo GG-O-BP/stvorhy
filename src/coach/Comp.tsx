@@ -1,3 +1,5 @@
+import { songTitle } from '../i18n/display.ts'
+import { ui, format, locale } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { clamp, seconds, type Segment } from '../audio/core.ts'
 import { read } from '../history.ts'
@@ -13,11 +15,11 @@ export function Comp(p: View) {
   if (!p.s.coach.related.some((x) => !isModel(x) && !x.conditions?.mixed)) return null
   return (
     <Box
-      title="테이크 이어 붙이기"
-      detail="같은 곡·키·속도의 녹음입니다. 편집본은 WAV로만 내보내며 평가에서 제외합니다."
+      title={ui('테이크 이어 붙이기')}
+      detail={ui('같은 곡·키·속도의 녹음입니다. 편집본은 WAV로만 내보내며 평가에서 제외합니다.')}
     >
       <button aria-expanded={open} onClick={() => show(!open)}>
-        {open ? '파형 접기' : '테이크 파형 열기'}
+        {open ? ui('파형 접기') : ui('테이크 파형 열기')}
       </button>
       {open && <Editor {...p} />}
     </Box>
@@ -75,7 +77,7 @@ function Editor({ s, range }: View) {
   const stamp = (r: Segment) => r.map((t) => seconds(t, true)).join(' – ')
   const name = (id: string) => {
     const i = rows.findIndex((r) => r.id === id)
-    return rows[i]?.alias || '시도 ' + (i + 1)
+    return rows[i]?.alias || ui('시도') + ' ' + (i + 1)
   }
   async function run(parts: Cut[], download = false) {
     const gen = ++generation.current
@@ -83,7 +85,7 @@ function Editor({ s, range }: View) {
     try {
       const result = await assemble(parts, load, ms)
       if (generation.current !== gen || source !== s.song.uid) return
-      if (download) await saveFile(s.song.name + '-편집본.wav', wave(result.samples), 'audio/wav')
+      if (download) await saveFile(songTitle(s.song) + ui('-편집본.wav'), wave(result.samples), 'audio/wav')
       else s.playFiltered(result.samples, result.range)
     } catch (e) {
       s.error(e)
@@ -100,7 +102,9 @@ function Editor({ s, range }: View) {
   return (
     <>
       <p>
-        파형 위를 가로로 쓸어 범위를 정하세요. 다른 시도를 넣으면 겹친 부분만 교체됩니다. 빈 곳은 무음입니다.
+        {ui(
+          '파형 위를 가로로 쓸어 범위를 정하세요. 다른 시도를 넣으면 겹친 부분만 교체됩니다. 빈 곳은 무음입니다.',
+        )}
       </p>
       <div className="fields">
         {['편집 시작', '편집 끝'].map((title, i) => (
@@ -114,17 +118,18 @@ function Editor({ s, range }: View) {
             set={(n) => pick(i ? [selection[0], n] : [n, selection[1]])}
           />
         ))}
-        <Num title="교차 길이 (ms)" min={0} max={100} value={ms} set={fade} />
+        <Num title={ui('교차 길이 (ms)')} min={0} max={100} value={ms} set={fade} />
       </div>
       <div className="tools">
-        <button onClick={() => zoom([0, s.duration])}>전체 파형</button>
+        <button onClick={() => zoom([0, s.duration])}>{ui('전체 파형')}</button>
         <button disabled={!valid} onClick={() => zoom(selection)}>
-          선택 확대
+          {ui('선택 확대')}
         </button>
-        <button onClick={() => pick(range)}>검토 범위 선택</button>
+        <button onClick={() => pick(range)}>{ui('검토 범위 선택')}</button>
       </div>
       <small>
-        {stamp(window)}　·　{rows.length}개 녹음
+        {stamp(window)}　·　{rows.length}
+        {ui('개 녹음')}
       </small>
       <div className="comp-stack">
         {rows.map((r, i) => {
@@ -135,17 +140,17 @@ function Editor({ s, range }: View) {
             <div key={r.id}>
               <div className="tools">
                 <strong>{name(r.id)}</strong>
-                <small>{new Date(r.created).toLocaleTimeString('ko-KR')}</small>
+                <small>{new Date(r.created).toLocaleTimeString(locale)}</small>
                 <button disabled={off} onClick={() => run([{ take: r.id, range: part }])}>
-                  시도 {i + 1} 듣기
+                  {format('시도 {} 듣기', i + 1)}
                 </button>
                 <button disabled={off} onClick={() => update(replaceCut(cuts, part, r.id))}>
-                  시도 {i + 1} 넣기
+                  {ui('시도')} {i + 1} {ui('넣기')}
                 </button>
               </div>
               <svg
                 viewBox="0 0 100 32"
-                aria-label={name(r.id) + ' 파형'}
+                aria-label={name(r.id) + ' ' + ui('파형')}
                 preserveAspectRatio="none"
                 onPointerDown={(e) => {
                   if (e.isPrimary) {
@@ -201,20 +206,20 @@ function Editor({ s, range }: View) {
       </div>
       <div className="tools">
         <button disabled={!valid || !cuts.length} onClick={() => update(replaceCut(cuts, selection))}>
-          선택 구간 비우기
+          {ui('선택 구간 비우기')}
         </button>
         <button disabled={!undo.length} onClick={() => update(undo.at(-1)!, true)}>
-          편집 취소
+          {ui('편집 취소')}
         </button>
         {s.filtered ? (
-          <button onClick={() => s.stop()}>편집 재생 정지</button>
+          <button onClick={() => s.stop()}>{ui('편집 재생 정지')}</button>
         ) : (
           <button className="primary" disabled={busy || !cuts.length} onClick={() => run(cuts)}>
-            편집본 듣기
+            {ui('편집본 듣기')}
           </button>
         )}
         <button disabled={busy || !cuts.length} onClick={() => run(cuts, true)}>
-          편집본 WAV
+          {ui('편집본 WAV')}
         </button>
       </div>
       {cuts.map((x) => (
@@ -222,7 +227,7 @@ function Editor({ s, range }: View) {
           <button onClick={() => pick(x.range)}>
             {name(x.take)}　{stamp(x.range)}
           </button>
-          <button onClick={() => update(cuts.filter((y) => y !== x))}>빼기</button>
+          <button onClick={() => update(cuts.filter((y) => y !== x))}>{ui('빼기')}</button>
         </div>
       ))}
     </>

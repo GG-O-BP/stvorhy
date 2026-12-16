@@ -3,6 +3,10 @@ package com.ggobp.stvorhy
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.LocaleManager
+import android.content.res.Configuration
+import android.os.LocaleList
+import java.util.Locale
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -31,6 +35,7 @@ import app.tauri.plugin.Plugin
 class ProcessingArgs {
     lateinit var token: String
     var events: Channel? = null
+    var language = ""
     var stage = ""
     var percent = -1
     var downloading = false
@@ -59,6 +64,27 @@ private fun NotificationManager.canShowProgress() = areNotificationsEnabled() &&
 @TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")])
 class ProcessingPlugin(private val host: Activity) : Plugin(host) {
     private var owner: String? = null
+
+    @Command
+    fun language(invoke: Invoke) {
+        val requested = invoke.parseArgs(ProcessingArgs::class.java).language
+        host.runOnUiThread {
+            val response = JSObject()
+            if (Build.VERSION.SDK_INT >= 33) {
+                val manager = host.getSystemService(LocaleManager::class.java)
+                if (requested in listOf("ko", "ja", "en", "auto")) {
+                    val desired = if (requested == "auto") LocaleList.getEmptyLocaleList()
+                        else LocaleList.forLanguageTags(requested)
+                    if (manager.applicationLocales != desired) manager.applicationLocales = desired
+                }
+                response.put("preference", manager.applicationLocales.get(0)?.language ?: "auto")
+                response.put("system", manager.systemLocales.toLanguageTags())
+            } else if (Build.VERSION.SDK_INT >= 24) {
+                response.put("system", host.resources.configuration.locales.toLanguageTags())
+            }
+            invoke.resolve(response)
+        }
+    }
 
     @Command
     fun begin(invoke: Invoke) {
@@ -136,6 +162,13 @@ class ProcessingService : Service() {
 
     override fun onBind(intent: Intent?) = null
 
+    // Use the UI preference even on Android versions without per-app locales.
+    private fun strings(state: ProcessingArgs) = createConfigurationContext(
+        Configuration(resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(state.language.ifEmpty { "ko" }))
+        }
+    )
+
     private fun notification() = NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_processing)
         .setContentIntent(PendingIntent.getActivity(this, 0,
@@ -158,7 +191,7 @@ class ProcessingService : Service() {
         job.service = this
         try {
             if (Build.VERSION.SDK_INT >= 26) {
-                manager.createNotificationChannel(NotificationChannel(CHANNEL, "오디오 작업", NotificationManager.IMPORTANCE_LOW))
+                manager.createNotificationChannel(NotificationChannel(CHANNEL, strings(job.state).getString(R.string.processing_channel), NotificationManager.IMPORTANCE_LOW))
             }
             manager.cancel(RESULT)
             publish(job.state)
@@ -180,8 +213,9 @@ class ProcessingService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun publish(state: ProcessingArgs) {
+        val text = strings(state)
         val builder = notification()
-            .setContentTitle(getString(R.string.app_name) + " · 오디오 처리 중")
+            .setContentTitle(text.getString(R.string.app_name) + " · " + text.getString(R.string.processing_progress))
             .setContentText(state.stage.take(100))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
@@ -190,7 +224,7 @@ class ProcessingService : Service() {
         if (state.cancellable) {
             val cancel = Intent(this, ProcessingService::class.java)
                 .setAction(CANCEL).putExtra("token", state.token)
-            builder.addAction(0, "취소", PendingIntent.getService(this, state.token.hashCode(), cancel,
+            builder.addAction(0, text.getString(R.string.processing_cancel), PendingIntent.getService(this, state.token.hashCode(), cancel,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         val note = builder.build()
@@ -234,22 +268,23 @@ class ProcessingService : Service() {
 
     @SuppressLint("MissingPermission")
     fun finish(result: String) {
-        if (active?.service !== this) return
+        val job = active?.takeIf { it.service === this } ?: return
+        val text = strings(job.state)
         active = null
         release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         val title = when (result) {
-            "done" -> "오디오 작업을 마쳤습니다."
-            "error" -> "오디오 작업을 확인하세요."
-            "save" -> "앱에서 저장 위치를 선택하세요."
+            "done" -> text.getString(R.string.processing_done)
+            "error" -> text.getString(R.string.processing_error)
+            "save" -> text.getString(R.string.processing_save)
             else -> return
         }
         // Completion is already committed even if the permission is revoked mid-job.
         try {
             if (manager.canShowProgress()) {
                 manager.notify(RESULT, notification().setContentTitle(title)
-                    .setContentText("눌러서 앱으로 돌아가기").setAutoCancel(true).build())
+                    .setContentText(text.getString(R.string.processing_back)).setAutoCancel(true).build())
             }
         } catch (_: SecurityException) {
             // The result is also shown in the app.

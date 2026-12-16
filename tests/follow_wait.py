@@ -15,6 +15,7 @@ with sync_playwright() as w:
         args=["--use-fake-device-for-media-stream", "--mute-audio"],
     )
     p = b.new_page(
+        locale="ko-KR",
         permissions=["microphone"],
         viewport={"width": 390, "height": 844},
         service_workers="block",

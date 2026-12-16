@@ -1,4 +1,11 @@
 <resources>
     <string name="app_name">"Stvorhy"</string>
     <string name="main_activity_title">"Stvorhy"</string>
+    <string name="processing_channel">Audio tasks</string>
+    <string name="processing_progress">Processing audio</string>
+    <string name="processing_cancel">Cancel</string>
+    <string name="processing_done">Audio processing complete</string>
+    <string name="processing_error">Check audio processing</string>
+    <string name="processing_save">Choose where to save in the app</string>
+    <string name="processing_back">Tap to return to the app</string>
 </resources>

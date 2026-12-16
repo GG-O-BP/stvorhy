@@ -1,3 +1,5 @@
+import { songTitle } from '../i18n/display.ts'
+import { ui, term } from '../i18n/index.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { clamp, SR, seconds, type Segment } from '../audio/core.ts'
 import { saveFile } from '../audio/io.ts'
@@ -7,6 +9,7 @@ import {
   parseGrid,
   formatGrid,
   fromLyrics,
+  defaultTiers,
   scaleGrid,
   type Grid,
   type Entry,
@@ -19,7 +22,7 @@ export function Annotations(p: View) {
   const [open, show] = useState(false)
   return (
     <details onToggle={(e) => show(e.currentTarget.open)}>
-      <summary>TextGrid · 발음과 강사 주석</summary>
+      <summary>{ui('TextGrid · 발음과 강사 주석')}</summary>
       {open && <Layers {...p} />}
     </details>
   )
@@ -33,6 +36,10 @@ function Layers({ s, range, set }: View) {
   const grid = useMemo(
     () => (saved ? scaleGrid(saved.grid, 1 / c.tempo) : fromLyrics(s.song.lyrics?.cues ?? [], s.duration)),
     [saved, c.tempo, s.song.lyrics, s.duration],
+  )
+  // Imported and manually added tiers keep their names, including Korean ones.
+  const displayTiers = grid.tiers.map((t, i) =>
+    t.name === defaultTiers[i] ? { ...t, name: term(t.name) } : t,
   )
   const [layer, choose] = useState(0),
     [index, go] = useState(-1),
@@ -136,8 +143,8 @@ function Layers({ s, range, set }: View) {
   function download() {
     try {
       void saveFile(
-        s.song.name + '.TextGrid',
-        new TextEncoder().encode(formatGrid(grid)),
+        songTitle(s.song) + '.TextGrid',
+        new TextEncoder().encode(formatGrid({ ...grid, tiers: displayTiers })),
         'text/plain',
       ).catch(s.error)
     } catch (e) {
@@ -153,10 +160,14 @@ function Layers({ s, range, set }: View) {
   const visible = tier?.items.map((e, i) => ({ e, i })).filter(({ e }) => e.a <= right && e.b >= left) ?? []
   return (
     <>
-      <p>곡 전체를 기준으로 같은 시간축에 주석을 겹칩니다. 지도를 짚어 이동하고 아래에서 경계를 고치세요.</p>
+      <p>
+        {ui(
+          '곡 전체를 기준으로 같은 시간축에 주석을 겹칩니다. 지도를 짚어 이동하고 아래에서 경계를 고치세요.',
+        )}
+      </p>
       <button
         className="overview-grid"
-        aria-label="전체 곡에서 검토 위치 이동"
+        aria-label={ui('전체 곡에서 검토 위치 이동')}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect(),
             w = right - left
@@ -167,7 +178,7 @@ function Layers({ s, range, set }: View) {
         <i
           style={{ left: (left * 100) / s.duration + '%', width: ((right - left) * 100) / s.duration + '%' }}
         />
-        {grid.tiers
+        {displayTiers
           .flatMap((t) =>
             t.items
               .filter((e) => e.a >= 0 && e.a <= s.duration)
@@ -179,25 +190,25 @@ function Layers({ s, range, set }: View) {
           ))}
       </button>
       <div className="tools">
-        <button onClick={() => set([0, s.duration])}>곡 전체 보기</button>
+        <button onClick={() => set([0, s.duration])}>{ui('곡 전체 보기')}</button>
         <button disabled={right - left < 0.15} onClick={() => set([left, (left + right) / 2])}>
-          앞 절반 확대
+          {ui('앞 절반 확대')}
         </button>
         <button disabled={right - left < 0.15} onClick={() => set([(left + right) / 2, right])}>
-          뒤 절반 확대
+          {ui('뒤 절반 확대')}
         </button>
       </div>
       {tr && !s.conditions?.mixed && (
         <>
           <p>
-            {s.demo ? '합성 예시' : tr === s.song.student ? '녹음' : '가이드'} · 음높이 / 음량 / F1·F2 추정
-            (0~4 kHz)
+            {s.demo ? ui('합성 예시') : tr === s.song.student ? ui('녹음') : ui('가이드')}{' '}
+            {ui('· 음높이 / 음량 / F1·F2 추정 (0~4 kHz)')}
           </p>
           <svg
             className="grid-trace"
             viewBox="0 0 500 112"
             preserveAspectRatio="none"
-            aria-label="주석 기준 음향 곡선"
+            aria-label={ui('주석 기준 음향 곡선')}
           >
             {[36, 72].map((y) => (
               <path key={y} d={'M0 ' + y + ' H500'} stroke="#c9d5d2" />
@@ -238,14 +249,14 @@ function Layers({ s, range, set }: View) {
             <path d={'M' + x(at) * 5 + ' 0v112'} stroke="#a34227" />
           </svg>
           {right - left > 12 ? (
-            <small>포먼트는 12초 이하로 확대하세요.</small>
+            <small>{ui('포먼트는 12초 이하로 확대하세요.')}</small>
           ) : peaks && !peaks.length ? (
-            <small>일치하는 포먼트 추정 없음</small>
+            <small>{ui('일치하는 포먼트 추정 없음')}</small>
           ) : null}
         </>
       )}
       <div className="grid-layers">
-        {grid.tiers.map((t, j) => (
+        {displayTiers.map((t, j) => (
           <div key={j} hidden={j !== layer && !t.items.length}>
             <small>
               {t.name} · {t.items.length}
@@ -276,29 +287,29 @@ function Layers({ s, range, set }: View) {
       </div>
       <div className="fields">
         <label>
-          주석 층
-          <select aria-label="주석 층" value={layer} onChange={(e) => select(+e.target.value)}>
-            {grid.tiers.map((t, i) => (
+          {ui('주석 층')}
+          <select aria-label={ui('주석 층')} value={layer} onChange={(e) => select(+e.target.value)}>
+            {displayTiers.map((t, i) => (
               <option value={i} key={i}>
-                {t.name} · {t.kind === 'TextTier' ? '위치' : '구간'}
+                {t.name} · {t.kind === 'TextTier' ? ui('위치') : ui('구간')}
               </option>
             ))}
           </select>
         </label>
         <label>
-          표지
-          <select aria-label="표지" value={index} onChange={(e) => select(layer, +e.target.value)}>
-            <option value={-1}>새 표지</option>
+          {ui('표지')}
+          <select aria-label={ui('표지')} value={index} onChange={(e) => select(layer, +e.target.value)}>
+            <option value={-1}>{ui('새 표지')}</option>
             {visible.map(({ e, i }) => (
               <option key={i} value={i}>
-                {seconds(e.a, true)} {e.text || '빈 구간'}
+                {seconds(e.a, true)} {e.text || ui('빈 구간')}
               </option>
             ))}
           </select>
         </label>
-        <Field title="표지 내용" value={text} set={label} />
+        <Field title={ui('표지 내용')} value={text} set={label} />
         <Num
-          title="표지 시각"
+          title={ui('표지 시각')}
           min={tier?.domain[0] ?? 0}
           max={tier?.domain[1] ?? s.duration}
           value={at}
@@ -307,7 +318,7 @@ function Layers({ s, range, set }: View) {
         />
         {!point && (
           <Num
-            title="표지 끝"
+            title={ui('표지 끝')}
             min={at}
             max={tier?.domain[1] ?? s.duration}
             value={end}
@@ -318,19 +329,19 @@ function Layers({ s, range, set }: View) {
       </div>
       <div className="tools">
         <button disabled={!tier || (!point && at >= end)} onClick={() => save()}>
-          표지 저장
+          {ui('표지 저장')}
         </button>
         {current && (
           <>
-            <button onClick={() => pick(current)}>이 표지 확대</button>
-            <button onClick={() => save(true)}>표지 삭제</button>
+            <button onClick={() => pick(current)}>{ui('이 표지 확대')}</button>
+            <button onClick={() => save(true)}>{ui('표지 삭제')}</button>
           </>
         )}
-        <button onClick={() => select(layer)}>검토 구간 가져오기</button>
+        <button onClick={() => select(layer)}>{ui('검토 구간 가져오기')}</button>
       </div>
       <details>
-        <summary>층 추가와 파일 교환</summary>
-        <Field title="새 층 이름" value={name} set={title} />
+        <summary>{ui('층 추가와 파일 교환')}</summary>
+        <Field title={ui('새 층 이름')} value={name} set={title} />
         <div className="tools">
           {(['TextTier', 'IntervalTier'] as const).map((kind) => (
             <button
@@ -338,7 +349,7 @@ function Layers({ s, range, set }: View) {
               key={kind}
               onClick={() => append([{ kind, items: [], domain: grid.domain, name: name.trim() }])}
             >
-              {kind === 'TextTier' ? '위치 층 추가' : '구간 층 추가'}
+              {kind === 'TextTier' ? ui('위치 층 추가') : ui('구간 층 추가')}
             </button>
           ))}
           <button
@@ -347,12 +358,19 @@ function Layers({ s, range, set }: View) {
               if (commit({ ...grid, tiers: grid.tiers.filter((_, i) => i !== layer) })) select(0)
             }}
           >
-            선택한 층 삭제
+            {ui('선택한 층 삭제')}
           </button>
         </div>
-        <Num title="가져올 주석 이동 (초)" min={-36000} max={36000} step={0.001} value={shift} set={offset} />
+        <Num
+          title={ui('가져올 주석 이동 (초)')}
+          min={-36000}
+          max={36000}
+          step={0.001}
+          value={shift}
+          set={offset}
+        />
         <label className="file">
-          TextGrid 층 가져오기
+          {ui('TextGrid 층 가져오기')}
           <input
             type="file"
             accept=".TextGrid,.textgrid"
@@ -363,7 +381,7 @@ function Layers({ s, range, set }: View) {
             }}
           />
         </label>
-        <button onClick={download}>TextGrid 내보내기</button>
+        <button onClick={download}>{ui('TextGrid 내보내기')}</button>
       </details>
     </>
   )

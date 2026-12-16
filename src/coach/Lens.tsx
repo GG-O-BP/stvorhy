@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useMemo } from 'react'
 import { ChevronLeft, ChevronRight, LocateFixed, Mic, Repeat2, Undo2 } from 'lucide-react'
 import { at, clamp, keyLabel, midi, seconds, step, type Segment, type Frame } from '../audio/core.ts'
@@ -109,17 +110,21 @@ export function Lens({ s }: Props) {
     ? cue && 'alternate' in cue && cue.alternate
     : cue && 'breath' in cue && cue.breath
   return (
-    <aside className="lens" aria-label="한 음 확대경">
+    <aside className="lens" aria-label={ui('한 음 확대경')}>
       <div className="lens-head">
-        <LocateFixed /> {cues?.length ? '음절' : '한 음'} 확대경{' '}
+        <LocateFixed /> {ui(cues?.length ? '음절 확대경' : '한 음 확대경')}{' '}
         <span>{items.length ? String(idx + 1).padStart(2, '0') + ' / ' + items.length : '—'}</span>
       </div>
       <div className="lens-nav">
-        <button disabled={busy || !idx} title="앞 음으로" onClick={() => jump(idx - 1)}>
+        <button disabled={busy || !idx} title={ui('앞 음으로')} onClick={() => jump(idx - 1)}>
           <ChevronLeft />
         </button>
         <strong>{noteAt(idx)}</strong>
-        <button disabled={busy || idx >= items.length - 1} title="뒤 음으로" onClick={() => jump(idx + 1)}>
+        <button
+          disabled={busy || idx >= items.length - 1}
+          title={ui('뒤 음으로')}
+          onClick={() => jump(idx + 1)}
+        >
           <ChevronRight />
         </button>
       </div>
@@ -130,7 +135,7 @@ export function Lens({ s }: Props) {
       </div>
       <canvas
         ref={ref}
-        aria-label="목표음 기준 센트 변화"
+        aria-label={ui('목표음 기준 센트 변화')}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
           if (!busy) s.seek(a + (span * (e.clientX - rect.left)) / rect.width)
@@ -139,24 +144,24 @@ export function Lens({ s }: Props) {
       <div className="lens-delta">
         {Number.isFinite(center) ? (
           <>
-            중심 편차{' '}
+            {ui('중심 편차')}{' '}
             <b>
               {center > 0 ? '+' : ''}
               {Math.round(center)} ct
             </b>
           </>
         ) : (
-          '비교할 소리 대기'
+          ui('비교할 소리 대기')
         )}
       </div>
-      {breath && <small>{breath}</small>}
+      {breath && <small>{term(breath)}</small>}
       <div className="lens-list">
         {items.slice(Math.max(0, idx - 1), idx + 4).map((item, j) => {
           const pos = Math.max(0, idx - 1) + j
           return (
             <button
               key={pos}
-              aria-label={item.text + ' ' + seconds(item.t, true) + ' 이동'}
+              aria-label={item.text + ' ' + seconds(item.t, true) + ' ' + ui('이동')}
               aria-current={pos === idx}
               disabled={busy}
               onClick={() => jump(pos)}
@@ -178,16 +183,16 @@ export function Lens({ s }: Props) {
           }}
         >
           <Repeat2 />
-          구간 듣기
+          {ui('구간 듣기')}
         </button>
         <button disabled={busy || s.free || range[1] - range[0] < 0.21} onClick={retry}>
           <Mic />
-          다시 부르기
+          {ui('다시 부르기')}
         </button>
       </div>
       <button className="review-link" disabled={busy} onClick={() => s.coach.show('복습')}>
         <Undo2 />
-        테이크 비교 · 수정
+        {ui('테이크 비교 · 수정')}
       </button>
     </aside>
   )

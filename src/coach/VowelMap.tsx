@@ -1,3 +1,6 @@
+import { csvHeader } from '../i18n/csv.ts'
+import { songTitle } from '../i18n/display.ts'
+import { ui, term } from '../i18n/index.ts'
 import { useState, useEffect } from 'react'
 import { SR, clamp, seconds } from '../audio/core.ts'
 import { saveFile } from '../audio/io.ts'
@@ -10,8 +13,8 @@ export function VowelMap({ s }: Props) {
   const [visible, show] = useState(false)
   return (
     <details className="more region-panel" onToggle={(e) => show(e.currentTarget.open)}>
-      <summary>모음 궤적 · F1과 F2</summary>
-      {visible && (s.liveOn ? <p>녹음을 마친 뒤 분석합니다.</p> : <MapBody s={s} />)}
+      <summary>{ui('모음 궤적 · F1과 F2')}</summary>
+      {visible && (s.liveOn ? <p>{ui('녹음을 마친 뒤 분석합니다.')}</p> : <MapBody s={s} />)}
     </details>
   )
 }
@@ -51,30 +54,35 @@ function MapBody({ s }: Props) {
     )
     return () => worker.terminate()
   }, [a, b, left, end, gate])
-  if (error) return <p>포먼트 계산을 마치지 못했습니다. 더 짧은 구간을 선택하세요.</p>
-  if (!result) return <p>세 가지 주파수 상한으로 비교하는 중…</p>
+  if (error) return <p>{ui('포먼트 계산을 마치지 못했습니다. 더 짧은 구간을 선택하세요.')}</p>
+  if (!result) return <p>{ui('세 가지 주파수 상한으로 비교하는 중…')}</p>
   const series = result.paths.map((row) => (row.length >= 4 ? row : []))
   const nearest = series.map((points) => points.find((p) => Math.abs(p.t - t) <= 0.0101))
   function download() {
-    const rows = ['track,time_s,F0_Hz,F1_Hz,F2_Hz,support_of_3,engine,gate_dBFS']
+    const rows = [
+      csvHeader('track,time_s,F0_Hz,F1_Hz,F2_Hz,support_of_3,engine,gate_dBFS', s.prefs.technicalCsv),
+    ]
     series.forEach((points, i) =>
       points.forEach((p) =>
         rows.push([i ? 'B' : 'A', p.t, p.hz, p.f1, p.f2, p.agreement, result?.engine, gate].join(',')),
       ),
     )
-    void saveFile(s.song.name + '-F1-F2.csv', new TextEncoder().encode(rows.join('\n')), 'text/csv').catch(
-      s.error,
-    )
+    void saveFile(
+      songTitle(s.song) + '-F1-F2.csv',
+      new TextEncoder().encode(rows.join('\n')),
+      'text/csv',
+    ).catch(s.error)
   }
   return (
     <div className="region vowel-map">
       <p>
         {result.engine} · Burg 25 ms / 20 ms　{seconds(left, true)} – {seconds(end, true)}
-        {right > end ? ' · 앞 12초' : ''}
+        {right > end ? ' ' + ui('· 앞 12초') : ''}
       </p>
       <p>
-        상한 5,000·5,500·6,000 Hz 중 두 설정 이상에서 비슷한 F1·F2를 얻은 유성 구간입니다. 고음과 겹친
-        목소리에서는 모음을 확정할 수 없습니다.
+        {ui(
+          '상한 5,000·5,500·6,000 Hz 중 두 설정 이상에서 비슷한 F1·F2를 얻은 유성 구간입니다. 고음과 겹친 목소리에서는 모음을 확정할 수 없습니다.',
+        )}
       </p>
       {series.some((row) => row.length) ? (
         <>
@@ -82,7 +90,7 @@ function MapBody({ s }: Props) {
             <div>
               <svg
                 role="img"
-                aria-label="모음 공간에서 시간에 따른 움직임"
+                aria-label={ui('모음 공간에서 시간에 따른 움직임')}
                 viewBox="0 0 600 290"
                 onPointerDown={(e) => {
                   const box = e.currentTarget.getBoundingClientRect(),
@@ -149,12 +157,12 @@ function MapBody({ s }: Props) {
                   </g>
                 ))}
               </svg>
-              <small>← F2 주파수 (Hz)　　↓ F1 주파수 (Hz)</small>
+              <small>{ui('← F2 주파수 (Hz)　　↓ F1 주파수 (Hz)')}</small>
             </div>
             <div>
               <b>{seconds(t, true)}</b>
               <input
-                aria-label="모음 궤적 시각"
+                aria-label={ui('모음 궤적 시각')}
                 type="range"
                 min={0}
                 max={end - left}
@@ -164,8 +172,12 @@ function MapBody({ s }: Props) {
               />
               {series.map((points, i) => (
                 <p key={i} style={{ color: colors[i] }}>
-                  {i ? '━' : '┄'} {names[i]}　{points.length}점<br />
-                  {nearest[i] ? 'F1 ' + nearest[i].f1 + '　F2 ' + nearest[i].f2 + ' Hz' : '해당 시점 보류'}
+                  {i ? '━' : '┄'} {term(names[i])}　{points.length}
+                  {ui('점')}
+                  <br />
+                  {nearest[i]
+                    ? 'F1 ' + nearest[i].f1 + '　F2 ' + nearest[i].f2 + ' Hz'
+                    : ui('해당 시점 보류')}
                 </p>
               ))}
               <div className="row">
@@ -173,17 +185,17 @@ function MapBody({ s }: Props) {
                   className="mini"
                   onClick={() => s.setLoop([Math.max(left, t - 0.16), Math.min(end, t + 0.24)], true)}
                 >
-                  선택 시점 확대
+                  {ui('선택 시점 확대')}
                 </button>
                 <button className="mini" onClick={download}>
-                  포먼트 CSV
+                  {ui('포먼트 CSV')}
                 </button>
               </div>
             </div>
           </div>
         </>
       ) : (
-        <p>안정적인 관찰점이 부족합니다. 긴 모음 한 개를 선택해 보세요.</p>
+        <p>{ui('안정적인 관찰점이 부족합니다. 긴 모음 한 개를 선택해 보세요.')}</p>
       )}
     </div>
   )

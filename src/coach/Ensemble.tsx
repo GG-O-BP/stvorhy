@@ -1,3 +1,5 @@
+import { songTitle } from '../i18n/display.ts'
+import { ui, term, locale } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { read } from '../history.ts'
 import { saveFile } from '../audio/io.ts'
@@ -83,7 +85,7 @@ export function Ensemble({ s }: Props) {
       stop()
       if (mode === '믹스') {
         void saveFile(
-          s.song.name + ' · ' + target.part.name + '.wav',
+          songTitle(s.song) + ' · ' + target.part.name + '.wav',
           wave(render('저장할 믹스').samples),
           'audio/wav',
         ).catch(s.error)
@@ -101,24 +103,27 @@ export function Ensemble({ s }: Props) {
   const analyses = stems.map((stem) => individual(stem, range, s.prefs.a4))
   return (
     <Box
-      title="성부별 리허설"
-      detail="같은 곡·키·속도의 분리 녹음을 사용합니다. 내 성부를 고르면 그 성부의 시범만 목표음이 됩니다."
+      title={ui('성부별 리허설')}
+      detail={ui(
+        '같은 곡·키·속도의 분리 녹음을 사용합니다. 내 성부를 고르면 그 성부의 시범만 목표음이 됩니다.',
+      )}
     >
       <Check
-        title="여러 목소리를 마이크 하나로 녹음 · 개별 평가 보류"
+        title={ui('여러 목소리를 마이크 하나로 녹음 · 개별 평가 보류')}
         value={!!b.mixed}
         set={(mixed) => c.update({ mixed })}
       />
       {!selected ? (
-        <p>성부마다 한 번씩 따로 녹음한 뒤 여기에 추가하세요.</p>
+        <p>{ui('성부마다 한 번씩 따로 녹음한 뒤 여기에 추가하세요.')}</p>
       ) : (
         <>
           <label>
-            성부 녹음
-            <select aria-label="성부 녹음" value={selected.id} onChange={(e) => pick(e.target.value)}>
+            {ui('성부 녹음')}
+            <select aria-label={ui('성부 녹음')} value={selected.id} onChange={(e) => pick(e.target.value)}>
               {records.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.role}　{new Date(t.created).toLocaleString()} · {t.seconds.toFixed(1)}초
+                  {term(t.role)}　{new Date(t.created).toLocaleString(locale)} · {t.seconds.toFixed(1)}
+                  {ui('초')}
                 </option>
               ))}
             </select>
@@ -134,7 +139,7 @@ export function Ensemble({ s }: Props) {
                     take: selected.id,
                     gain: 0.6,
                     shift: 0,
-                    name: '성부 ' + (parts.length + 1),
+                    name: ui('성부') + ' ' + (parts.length + 1),
                     mute: false,
                     solo: false,
                   },
@@ -142,7 +147,7 @@ export function Ensemble({ s }: Props) {
               })
             }
           >
-            분리 성부 추가
+            {ui('분리 성부 추가')}
           </button>
         </>
       )}
@@ -155,7 +160,7 @@ export function Ensemble({ s }: Props) {
             </b>
             {s.song.backing && (
               <Check
-                title={'반주 포함 · 현재 음량 ' + Math.round(s.mix.backing * 100) + '%'}
+                title={ui('반주 포함 · 현재 음량') + ' ' + Math.round(s.mix.backing * 100) + '%'}
                 value={includeBed}
                 set={toggleBed}
               />
@@ -168,25 +173,29 @@ export function Ensemble({ s }: Props) {
                   aria-pressed={playing?.mode === mode}
                   onClick={() => listen(mode)}
                 >
-                  {mode}
+                  {term(mode)}
                 </button>
               ))}
             </div>
             {playing ? (
               <>
                 <progress
-                  aria-label="성부 재생 위치"
+                  aria-label={ui('성부 재생 위치')}
                   max={range[1] - range[0]}
                   value={Math.max(0, s.time - range[0])}
                 />
                 <div>
-                  {playing.mode}　
-                  {playing.peak > 1 ? '피크 보정 −' + (20 * Math.log10(playing.peak)).toFixed(1) + ' dB' : ''}
-                  <button onClick={stop}>성부 듣기 중지</button>
+                  {term(playing.mode)}　
+                  {playing.peak > 1
+                    ? ui('피크 보정 −') + (20 * Math.log10(playing.peak)).toFixed(1) + ' dB'
+                    : ''}
+                  <button onClick={stop}>{ui('성부 듣기 중지')}</button>
                 </div>
               </>
             ) : (
-              <small>내 성부만 들을 때는 음량·음소거 설정을 잠시 무시합니다. 진입 보정은 유지합니다.</small>
+              <small>
+                {ui('내 성부만 들을 때는 음량·음소거 설정을 잠시 무시합니다. 진입 보정은 유지합니다.')}
+              </small>
             )}
           </div>
           <Plot data={analyses.map((x, i) => [parts[i].name, x.frames])} range={range} />
@@ -200,42 +209,53 @@ export function Ensemble({ s }: Props) {
               <div className="voice-stem" key={p.id}>
                 <div className="tools">
                   <button aria-pressed={v === target} onClick={() => select(p.id)}>
-                    {v === target ? '내 성부' : '선택'}　{p.name}
+                    {v === target ? ui('내 성부') : ui('선택')}　{p.name}
                   </button>
                   <button aria-pressed={p.solo} onClick={() => update(p, { solo: !p.solo, mute: false })}>
-                    독주
+                    {ui('독주')}
                   </button>
                   <button aria-pressed={p.mute} onClick={() => update(p, { mute: !p.mute, solo: false })}>
-                    음소거
+                    {ui('음소거')}
                   </button>
-                  <button onClick={() => void c.tones([lead]).catch(s.error)}>진입음 {noteName(lead)}</button>
+                  <button onClick={() => void c.tones([lead]).catch(s.error)}>
+                    {ui('진입음')} {noteName(lead)}
+                  </button>
                 </div>
                 <p>
-                  첫 유성음 {info.entry} · {info.first == null ? '검출 대기' : seconds(info.first, true)}{' '}
+                  {ui('첫 유성음')} {info.entry} ·{' '}
+                  {info.first == null ? ui('검출 대기') : seconds(info.first, true)}{' '}
                   {dist &&
-                    ' · 내 성부와 중앙 음정차 ' + dist.center + ' ct · 가운데 80% 폭 ' + dist.spread + ' ct'}
+                    ' ' +
+                      ui('· 내 성부와 중앙 음정차') +
+                      ' ' +
+                      dist.center +
+                      ' ' +
+                      ui('ct · 가운데 80% 폭') +
+                      ' ' +
+                      dist.spread +
+                      ' ct'}
                 </p>
                 {v.model && (
                   <p>
-                    시범과 비교 {info.stats.coverage == null ? '—' : info.stats.coverage + '%'} ·{' '}
-                    {info.stats.reason ?? '±50 ct 안 ' + info.stats.match + '%'}{' '}
+                    {ui('시범과 비교')} {info.stats.coverage == null ? '—' : info.stats.coverage + '%'} ·{' '}
+                    {term(info.stats.reason) || ui('±50 ct 안') + ' ' + info.stats.match + '%'}{' '}
                     {!info.stats.reason &&
                       info.gap != null &&
                       timing?.checked &&
                       !timing.freeTime &&
-                      ' · 진입 차이 ' + info.gap + ' ms'}
+                      ' ' + ui('· 진입 차이') + ' ' + info.gap + ' ms'}
                   </p>
                 )}
                 <div className="fields">
                   <Num
-                    title={p.name + ' 음량 (%)'}
+                    title={p.name + ' ' + ui('음량 (%)')}
                     value={Math.round(p.gain * 100)}
                     min={0}
                     max={100}
                     set={(x) => update(p, { gain: x / 100 })}
                   />
                   <Num
-                    title="진입 보정 (ms)"
+                    title={ui('진입 보정 (ms)')}
                     min={-5000}
                     max={5000}
                     value={p.shift}
@@ -243,49 +263,50 @@ export function Ensemble({ s }: Props) {
                   />
                 </div>
                 <details>
-                  <summary>성부 이름과 시범 지정</summary>
-                  <Field title="성부" value={p.name} set={(name) => update(p, { name })} />
+                  <summary>{ui('성부 이름과 시범 지정')}</summary>
+                  <Field title={ui('성부')} value={p.name} set={(name) => update(p, { name })} />
                   <Num
-                    title="진입음 (MIDI)"
+                    title={ui('진입음 (MIDI)')}
                     min={24}
                     max={100}
                     value={lead}
                     set={(entry) => update(p, { entry })}
                   />
                   <label>
-                    시범 녹음
+                    {ui('시범 녹음')}
                     <select
                       value={p.model ?? ''}
                       onChange={(e) => update(p, { model: e.target.value || undefined })}
                     >
-                      <option value="">이 성부 자체를 목표로</option>
+                      <option value="">{ui('이 성부 자체를 목표로')}</option>
                       {records
                         .filter((t) => t.id !== p.take && isModel(t))
                         .map((t) => (
                           <option key={t.id} value={t.id}>
-                            {t.role} · {new Date(t.created).toLocaleString()}
+                            {term(t.role)} · {new Date(t.created).toLocaleString(locale)}
                           </option>
                         ))}
                     </select>
                   </label>
                   <button onClick={() => c.update({ voices: all.filter((v) => v !== p) })}>
-                    합창에서 빼기
+                    {ui('합창에서 빼기')}
                   </button>
                 </details>
               </div>
             )
           })}
           <p>
-            독주와 음소거를 반영해 선택 구간의 WAV를 저장합니다. 연습곡으로 열면 내 성부의 시범이 가이드가
-            되고 반주에는 다른 성부의 녹음이 들어갑니다.
+            {ui(
+              '독주와 음소거를 반영해 선택 구간의 WAV를 저장합니다. 연습곡으로 열면 내 성부의 시범이 가이드가 되고 반주에는 다른 성부의 녹음이 들어갑니다.',
+            )}
           </p>
           <div className="tools">
             {(['강조', '균형', '제외'] as const).map((v) => (
               <button key={v} onClick={() => practice(v)}>
-                {v === '균형' ? '전체 균형' : '내 성부 ' + v}
+                {v === '균형' ? ui('전체 균형') : ui('내 성부') + ' ' + term(v)}
               </button>
             ))}
-            <button onClick={() => practice('믹스')}>합창 WAV 저장</button>
+            <button onClick={() => practice('믹스')}>{ui('합창 WAV 저장')}</button>
           </div>
         </>
       )}

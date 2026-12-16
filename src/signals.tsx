@@ -1,3 +1,4 @@
+import { ui, term } from './i18n/index.ts'
 import { useMemo, useState } from 'react'
 import { Captions, CaptionsOff } from 'lucide-react'
 import { at, clamp, db, keyLabel, midi, seconds, SR, type Track } from './audio/core.ts'
@@ -14,14 +15,14 @@ export function WaveScale({ s }: { s: Studio }) {
   return (
     <button
       className="wave-scale"
-      title={title}
-      aria-label={title}
+      title={term(title)}
+      aria-label={term(title)}
       onClick={() => {
         s.waveDecibels = !s.waveDecibels
         s.emit()
       }}
     >
-      <span>파형</span> {s.waveDecibels ? 'dB' : '±1'}
+      <span>{ui('파형')}</span> {s.waveDecibels ? 'dB' : '±1'}
     </button>
   )
 }
@@ -57,7 +58,7 @@ function Cycles({ track, ink, scope }: { track?: Track; ink: string; scope: Scop
     ctx.stroke()
   })
   return (
-    <div className="cycles" title="표시 위치 직전 12 ms · 두 파형을 같은 배율로 확대">
+    <div className="cycles" title={ui('표시 위치 직전 12 ms · 두 파형을 같은 배율로 확대')}>
       <canvas ref={ref} aria-hidden="true" />
       12 ms
     </div>
@@ -95,13 +96,26 @@ function SignalPair({
   const changes = [s.revision, cfg, track, ruler]
   const spectro = useCanvas((el) => {
     const { ctx, w, h } = canvas2d(el)
-    drawSpectro(ctx, s, track, cfg, w, h, left, right, available, { cache, buffer }, ink)
+    drawSpectro(
+      ctx,
+      s,
+      track,
+      cfg,
+      w,
+      h,
+      left,
+      right,
+      available,
+      { cache, buffer },
+      ink,
+      ui('녹음하거나 비교 파일을 불러오세요.'),
+    )
   }, changes)
   const wave = useCanvas((el) => {
     const { ctx, w, h } = canvas2d(el)
     drawWaveform(ctx, s, track, read, w, h, left, right, available, {
       ink,
-      name: vocal ? (s.demo ? '예시' : '보컬') : s.comparison ? '이전' : name,
+      name: term(vocal ? (s.demo ? '예시' : '보컬') : s.comparison ? '이전' : name),
       ruler,
       decibels: s.waveDecibels,
     })
@@ -122,7 +136,7 @@ function SignalPair({
     const m = read(start, stop, available)!
     const peak = db(Math.max(-m.low, m.high))
     const rms = db(Math.sqrt(m.power / (stop - start)))
-    return `${time} · 피크 ${peak.toFixed(1)} · RMS ${rms.toFixed(1)} dBFS`
+    return `${time} · ${ui('피크')} ${peak.toFixed(1)} · RMS ${rms.toFixed(1)} dBFS`
   }
   const f = live ? s.student : at(track?.frames, s.time)
   const data = f ? `${f.hz ? f.hz.toFixed(1) + ' Hz' : '—'}　${f.level.toFixed(1)} dBFS` : '—'
@@ -130,13 +144,18 @@ function SignalPair({
     <div className="sonogram" data-live={live} data-ruler={ruler}>
       {detailed && (
         <div className="row spread">
-          <strong style={{ color: ink }}>{name}</strong>
+          <strong style={{ color: ink }}>{term(name)}</strong>
           {scope && <Cycles scope={scope} ink={ink} track={track} />}
           <span>{probe ? reading(probe) : data}</span>
         </div>
       )}
-      <canvas ref={spectro} className="spectrogram" aria-label={name + ' 스펙트로그램'} {...events} />
-      <canvas ref={wave} className="waveform" aria-label={name + ' 파형'} {...events} />
+      <canvas
+        ref={spectro}
+        className="spectrogram"
+        aria-label={term(name) + ' ' + ui('스펙트로그램')}
+        {...events}
+      />
+      <canvas ref={wave} className="waveform" aria-label={term(name) + ' ' + ui('파형')} {...events} />
     </div>
   )
 }
@@ -217,12 +236,16 @@ function Readings({ s }: { s: Studio }) {
             : '보정'
   return (
     <div className="readings">
-      <span>{status}</span>
+      <span>{term(status)}</span>
       <strong>
         {f?.harmonic ? '≈' : ''}
         {note(f?.hz)}
       </strong>
-      {s.song.guide && <b>목표 {note(target?.hz)}</b>}
+      {s.song.guide && (
+        <b>
+          {ui('목표')} {note(target?.hz)}
+        </b>
+      )}
       <em>{diff == null ? '—' : (diff > 0 ? '↑ ' : diff < 0 ? '↓ ' : '') + Math.abs(diff) + ' ct'}</em>
       <span className="level" data-hot={(f?.peak ?? -120) > -1}>
         {f && f.level > -100 ? f.level.toFixed(1) : '−∞'} dBFS
@@ -238,14 +261,14 @@ export function Analysis({ s }: { s: Studio }) {
   const pitch = s.layout !== 'spectrum'
   const spectrum = s.layout !== 'pitch'
   return (
-    <section className="analysis-stack" aria-label="시간축을 공유하는 그래프">
+    <section className="analysis-stack" aria-label={ui('시간축을 공유하는 그래프')}>
       {!s.focus && (
         <div className="analysis-tools">
           <Readings s={s} />
           {s.song.lyrics && (
             <button
               className="captions"
-              title="발음"
+              title={ui('발음')}
               aria-pressed={s.showLyrics}
               onClick={() => {
                 s.showLyrics = !s.showLyrics

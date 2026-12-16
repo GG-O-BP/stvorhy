@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useMemo, useState } from 'react'
 import { noteName, seconds, step, type Frame, type Segment } from '../audio/core.ts'
 import type { Audition } from './useAudition.ts'
@@ -48,13 +49,17 @@ export function Boundaries({
   }
   return (
     <details>
-      <summary>자동 음표 경계 편집 · {notes.length}음</summary>
+      <summary>
+        {ui('자동 음표 경계 편집 ·')} {notes.length}
+        {ui('음')}
+      </summary>
       <p>
-        경계를 직접 옮기거나 연속된 음을 묶습니다. 소리가 끊긴 곳과 5프레임 미만의 짧은 조각은 연결하지
-        않습니다. 원음과 측정 높이는 유지됩니다.
+        {ui(
+          '경계를 직접 옮기거나 연속된 음을 묶습니다. 소리가 끊긴 곳과 5프레임 미만의 짧은 조각은 연결하지 않습니다. 원음과 측정 높이는 유지됩니다.',
+        )}
       </p>
       <Pick
-        title="편집할 음표"
+        title={ui('편집할 음표')}
         value={action}
         set={(v) => {
           change(v)
@@ -64,16 +69,16 @@ export function Boundaries({
       />
       {notes.length > 0 && (
         <label>
-          자동으로 나눈 음
+          {ui('자동으로 나눈 음')}
           <select
-            aria-label="자동으로 나눈 음"
+            aria-label={ui('자동으로 나눈 음')}
             value={at >= 0 && Math.abs(Math.min(notes[at].end, range[1]) - end) < 0.0001 ? at : -1}
             onChange={(e) => {
               const x = notes[+e.target.value]
               if (x) select([x.start, Math.min(x.end, range[1])])
             }}
           >
-            <option value="-1">경계 직접 지정</option>
+            <option value="-1">{ui('경계 직접 지정')}</option>
             {notes.map((n, i) => (
               <option key={i} value={i}>
                 {i + 1}　{noteName(n.pitch + 12 * Math.log2(440 / (r.conditions?.a4 ?? 440)))}　
@@ -85,7 +90,7 @@ export function Boundaries({
       )}
       <div className="fields">
         <Num
-          title="음표 시작 (초)"
+          title={ui('음표 시작 (초)')}
           value={pos[0]}
           min={range[0]}
           max={range[1]}
@@ -93,7 +98,7 @@ export function Boundaries({
           set={(v) => select([v, pos[1]])}
         />
         <Num
-          title="음표 끝 (초)"
+          title={ui('음표 끝 (초)')}
           value={pos[1]}
           min={range[0]}
           max={range[1]}
@@ -112,7 +117,7 @@ export function Boundaries({
                 disabled={cut[0] < range[0] || cut[1] > range[1] || cut[1] - cut[0] < 0.075}
                 onClick={() => select(cut)}
               >
-                {label} {direction < 0 ? '−' : '+'}16 ms
+                {term(label)} {direction < 0 ? '−' : '+'}16 ms
               </button>
             )
           }),
@@ -120,34 +125,36 @@ export function Boundaries({
       </div>
       <div className="tools">
         <button disabled={!valid} onClick={play}>
-          {active ? '음표 듣기 중지' : '음표만 듣기'}
+          {active ? ui('음표 듣기 중지') : ui('음표만 듣기')}
         </button>
         {next && (
           <button disabled={next.end <= end} onClick={() => select([start, Math.min(range[1], next.end)])}>
-            다음 음까지 선택
+            {ui('다음 음까지 선택')}
           </button>
         )}
         <button
           disabled={!valid || end - start < 0.16}
           onClick={() => select([start, start + Math.round((end - start) / 2 / step) * step])}
         >
-          앞 절반 선택
+          {ui('앞 절반 선택')}
         </button>
         <button disabled={!edit} onClick={() => select()}>
-          선택 초기화
+          {ui('선택 초기화')}
         </button>
       </div>
       <small role="status">
         {!valid
-          ? '검토 범위 안에서 0.08초 이상 지정하세요.'
+          ? ui('검토 범위 안에서 0.08초 이상 지정하세요.')
           : !preview.length
-            ? '다시 나눌 수 있는 유성음이 없습니다.'
-            : '적용 예상 · ' +
+            ? ui('다시 나눌 수 있는 유성음이 없습니다.')
+            : ui('적용 예상 ·') +
+              ' ' +
               preview.length +
-              '음 · ' +
+              ui('음 ·') +
+              ' ' +
               preview.reduce((total, n) => total + n.frames, 0) +
-              '프레임' +
-              (preview.length > 1 ? ' · 끊긴 곳은 분리됩니다.' : '')}
+              ui('프레임') +
+              (preview.length > 1 ? ' ' + ui('· 끊긴 곳은 분리됩니다.') : '')}
       </small>
       <div className="tools">
         <button
@@ -157,7 +164,7 @@ export function Boundaries({
             void s.revise([...(r.edits ?? []), { action, value: 0, range: pos }])
           }}
         >
-          한 음으로 재평가
+          {ui('한 음으로 재평가')}
         </button>
       </div>
     </details>

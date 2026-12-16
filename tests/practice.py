@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         args=["--use-fake-device-for-media-stream", "--mute-audio",
               f"--use-file-for-fake-audio-capture={source}"],
     )
-    page = browser.new_page(viewport={"width": 370, "height": 580}, device_scale_factor=2,
+    page = browser.new_page(locale="ko-KR", viewport={"width": 370, "height": 580}, device_scale_factor=2,
                             has_touch=True, is_mobile=True, permissions=["microphone"])
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))

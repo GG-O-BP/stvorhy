@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { SR, clamp, seconds, type Track } from '../audio/core.ts'
 import { Num, type Props } from './fields.tsx'
@@ -89,10 +90,13 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
         if (!e.currentTarget.open) stop()
       }}
     >
-      <summary>더블링 원래 시차 듣기</summary>
-      <p>기준은 {target.part.name}입니다. 믹스 보정을 빼고 두 원음을 같은 축에 표시합니다.</p>
+      <summary>{ui('더블링 원래 시차 듣기')}</summary>
+      <p>
+        {ui('기준은')} {target.part.name}
+        {ui('입니다. 믹스 보정을 빼고 두 원음을 같은 축에 표시합니다.')}
+      </p>
       <label>
-        맞출 녹음
+        {ui('맞출 녹음')}
         <select value={other.part.id} onChange={(e) => select(e.target.value)}>
           {stems
             .filter((x) => x !== target)
@@ -105,9 +109,9 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
       </label>
       {cues.length > 0 && (
         <label>
-          비교할 음절
+          {ui('비교할 음절')}
           <select value={cue} onChange={(e) => edit(+e.target.value)}>
-            <option value="-1">시간 직접 선택</option>
+            <option value="-1">{ui('시간 직접 선택')}</option>
             {cues.map(
               (v, i) =>
                 v.t >= a &&
@@ -120,17 +124,19 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
           </select>
         </label>
       )}
-      {cue < 0 && <Num title="두 녹음 비교 시각" min={a} max={z} step={0.01} value={at} set={seek} />}
+      {cue < 0 && <Num title={ui('두 녹음 비교 시각')} min={a} max={z} step={0.01} value={at} set={seek} />}
       <div className="tools">
         {[0, 1, 2].map((v, i) => (
           <button key={v} onClick={() => void play(i).catch(s.error)}>
-            {['기준만', '더블만', '좌우로 듣기'][i]}
+            {term(['기준만', '더블만', '좌우로 듣기'][i])}
           </button>
         ))}
-        <button onClick={stop}>듣기 중지</button>
+        <button onClick={stop}>{ui('듣기 중지')}</button>
       </div>
       <small>
-        {seconds(left, true)} ~ {seconds(right, true)}　·　위 기준 / 아래 더블
+        {seconds(left, true)} ~ {seconds(right, true)}
+        {'　'}
+        {ui('·　위 기준 / 아래 더블')}
       </small>
       {tracks.map((tr, i) => (
         <svg
@@ -138,7 +144,7 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
           className="double-wave"
           preserveAspectRatio="none"
           viewBox="0 0 480 64"
-          aria-label={i ? '더블 원음' : '기준 원음'}
+          aria-label={i ? ui('더블 원음') : ui('기준 원음')}
         >
           <path d={path(tr)} stroke={i ? '#f5c68d' : '#b3e88a'} strokeWidth={1} />
           <path d={'M' + time(t) + ' 0V64'} stroke="#e9eaee" strokeDasharray="3 2" />
@@ -159,8 +165,9 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
       ))}
       {cue >= 0 && (
         <p>
-          두 녹음의 복습에서 각각 발음을 정렬하면 초성·모음·받침 추정 위치가 표시됩니다. 마지막 소리는
-          원음으로 확인하세요.
+          {ui(
+            '두 녹음의 복습에서 각각 발음을 정렬하면 초성·모음·받침 추정 위치가 표시됩니다. 마지막 소리는 원음으로 확인하세요.',
+          )}
         </p>
       )}
       {(['consonant', 'vowel', 'coda'] as const).map((k, j) => {
@@ -170,8 +177,9 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
           first != null &&
           second != null && (
             <p key={k}>
-              {['초성', '모음', '받침'][j]}　{seconds(first, true)} → {seconds(second, true)}　·　녹음 위치 차{' '}
-              {Math.round((second - first) * 1000)}ms
+              {term(['초성', '모음', '받침'][j])}　{seconds(first, true)} → {seconds(second, true)}
+              {'　'}
+              {ui('·　녹음 위치 차')} {Math.round((second - first) * 1000)}ms
             </p>
           )
         )

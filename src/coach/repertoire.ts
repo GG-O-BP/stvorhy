@@ -1,3 +1,4 @@
+import { format, ui } from '../i18n/index.ts'
 import { midi, type Frame, type Segment } from '../audio/core.ts'
 import { recommend } from './analysis.ts'
 import { passages } from './notes.ts'
@@ -88,8 +89,9 @@ export function chooseSong(
       const last = notes[i + target.length - 1]
       if (!last) break
       const error = patternCost(notes, i, target, pattern!.bpm)
-      if (error < 0.35) candidate(a.t, last.end, 1 / (1 + error), pattern!.name + ' · 상대음과 리듬 유사')
-    } else if (aim === 1 && d >= 0.85) candidate(a.t, a.end, d, '긴 음 ' + d.toFixed(1) + '초')
+      if (error < 0.35)
+        candidate(a.t, last.end, 1 / (1 + error), pattern!.name + ' ' + ui('· 상대음과 리듬 유사'))
+    } else if (aim === 1 && d >= 0.85) candidate(a.t, a.end, d, format('긴 음 {}초', d.toFixed(1)))
     else if (aim === 2 && i && a.t - notes[i - 1].end < 0.35) {
       const delta = Math.round(a.n - notes[i - 1].n)
       if (Math.abs(delta) >= 4 && Math.abs(delta) <= 16)
@@ -97,16 +99,17 @@ export function chooseSong(
           notes[i - 1].t,
           a.end,
           Math.abs(delta),
-          Math.abs(delta) + '반음 ' + (delta > 0 ? '상행' : '하행'),
+          format(delta > 0 ? '{}반음 상행' : '{}반음 하행', Math.abs(delta)),
         )
     } else if (aim === 3 && i >= 3) {
       const start = notes[i - 3].t
       if (a.end - start < 1.15 && notes.slice(i - 3, i).every((n, j) => notes[i - 2 + j].t - n.end < 0.16))
-        candidate(start, a.end, 1 / (a.end - start), '네 음 전환 ' + (a.end - start).toFixed(2) + '초')
+        candidate(start, a.end, 1 / (a.end - start), format('네 음 전환 {}초', (a.end - start).toFixed(2)))
     }
   }
   if (!aim && !target) {
-    if (rec.longest > 0) candidate(rec.t, rec.t + rec.longest, 1, '음역 밖 ' + rec.longest.toFixed(2) + '초')
+    if (rec.longest > 0)
+      candidate(rec.t, rec.t + rec.longest, 1, format('음역 밖 {}초', rec.longest.toFixed(2)))
     else if (notes.length) candidate(notes[0].t, Math.min(notes[0].t + 6, notes.at(-1)!.end), 1, '첫 구절')
   }
   const options: Snippet[] = []

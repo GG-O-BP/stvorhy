@@ -28,6 +28,7 @@ with sync_playwright() as engine:
         ignore_default_args=["--mute-audio"],
     )
     p = b.new_page(
+        locale="ko-KR",
         permissions=["midi", "midi-sysex", "microphone"], service_workers="block"
     )
     p.set_default_timeout(7000)

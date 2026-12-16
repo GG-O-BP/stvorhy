@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useState } from 'react'
 import { Box, Check, Pick, type Props } from './fields.tsx'
 import { keyLabel } from './keys.ts'
@@ -54,7 +55,7 @@ export function Ear({ s }: Props) {
   const choices =
     mode === '높낮이'
       ? labels
-      : Array.from({ length: Math.min(12, range[1] - range[0]) + 1 }, (_, i) => i + '반음')
+      : Array.from({ length: Math.min(12, range[1] - range[0]) + 1 }, (_, i) => i + ui('반음'))
   const explain = (i: number) => (mode === '높낮이' ? labels[i] : intervalName(i))
   const describe = (ns: number[]) => ns.map(name).join(harmonic ? ' + ' : ' → ')
   const retry = answer && Math.abs(notes[1] - notes[0]) < range[1] - range[0]
@@ -79,11 +80,19 @@ export function Ear({ s }: Props) {
   }
   return (
     <Box
-      title="청음과 따라 부르기"
-      detail={'듣기 정답 ' + b.ear.correct + ' / ' + b.ear.done + ' · 발성 기록과 따로 저장합니다.'}
+      title={ui('청음과 따라 부르기')}
+      detail={
+        ui('듣기 정답') +
+        ' ' +
+        b.ear.correct +
+        ' / ' +
+        b.ear.done +
+        ' ' +
+        ui('· 발성 기록과 따로 저장합니다.')
+      }
     >
       <Pick
-        title="문제"
+        title={ui('문제')}
         items={[...modes]}
         value={mode}
         set={(v) => {
@@ -94,23 +103,30 @@ export function Ear({ s }: Props) {
         }}
       />
       <small>
-        {b.comfort ? '내 음역' : '기본 음역'}　{name(range[0])} – {name(range[1])}
+        {b.comfort ? ui('내 음역') : ui('기본 음역')}　{name(range[0])} – {name(range[1])}
         {recent.length > 0
-          ? '　·　' + mode + ' 최근 ' + recent.filter(correct).length + ' / ' + recent.length
+          ? '　·　' +
+            term(mode) +
+            ' ' +
+            ui('최근') +
+            ' ' +
+            recent.filter(correct).length +
+            ' / ' +
+            recent.length
           : ''}
       </small>
       <div className="tools">
         <button className="primary" disabled={pending} onClick={() => void ask()}>
-          새 문제 듣기
+          {ui('새 문제 듣기')}
         </button>
         {!!notes.length && (
           <button disabled={pending} onClick={() => play(notes)}>
-            다시 듣기
+            {ui('다시 듣기')}
           </button>
         )}
         {!notes.length && missing && (
           <button disabled={pending} onClick={() => void ask(missing)}>
-            틀린 문제 변형
+            {ui('틀린 문제 변형')}
           </button>
         )}
       </div>
@@ -125,37 +141,47 @@ export function Ear({ s }: Props) {
                 if (c.update({ ear: recordAnswer(b.ear, turn) })) reveal(turn)
               }}
             >
-              {text}
+              {term(text)}
             </button>
           ))}
         </div>
       )}
       {answer && (
         <div className="ear-result">
-          <b role="status">{correct(answer) ? '정답' : '정답은 ' + explain(answerFor(mode, notes))}</b>
+          <b role="status">
+            {correct(answer) ? ui('정답') : ui('정답은') + ' ' + term(explain(answerFor(mode, notes)))}
+          </b>
           {!correct(answer) && (
-            <button onClick={() => play(candidate(answer))} aria-label="내가 고른 소리 듣기">
-              <span>내 선택　{explain(answer.chosen)}</span>
-              <strong>{describe(candidate(answer))}</strong>
+            <button onClick={() => play(candidate(answer))} aria-label={ui('내가 고른 소리 듣기')}>
+              <span>
+                {ui('내 선택')}
+                {'　'}
+                {term(explain(answer.chosen))}
+              </span>
+              <strong>{term(describe(candidate(answer)))}</strong>
             </button>
           )}
-          <button onClick={() => play(notes)} aria-label="문제의 소리 듣기">
-            <span>문제　{explain(answerFor(mode, notes))}</span>
-            <strong>{describe(notes)}</strong>
+          <button onClick={() => play(notes)} aria-label={ui('문제의 소리 듣기')}>
+            <span>
+              {ui('문제')}
+              {'　'}
+              {term(explain(answerFor(mode, notes)))}
+            </span>
+            <strong>{term(describe(notes))}</strong>
           </button>
-          {harmonic && <button onClick={() => play(notes, false)}>두 음을 차례로 듣기</button>}
+          {harmonic && <button onClick={() => play(notes, false)}>{ui('두 음을 차례로 듣기')}</button>}
           {retry && (
             <button disabled={pending} onClick={() => void ask(answer)}>
-              다른 시작음으로 같은 간격
+              {ui('다른 시작음으로 같은 간격')}
             </button>
           )}
         </div>
       )}
       {!!notes.length && (
         <>
-          {harmonic && <small>화음을 확인한 뒤에는 두 음을 차례로 따라 부릅니다.</small>}
-          <Check title="음정 화면을 가리고 기억해서 부르기" value={blind} set={hide} />
-          <button onClick={sing}>듣고 무반주로 재현</button>
+          {harmonic && <small>{ui('화음을 확인한 뒤에는 두 음을 차례로 따라 부릅니다.')}</small>}
+          <Check title={ui('음정 화면을 가리고 기억해서 부르기')} value={blind} set={hide} />
+          <button onClick={sing}>{ui('듣고 무반주로 재현')}</button>
         </>
       )}
     </Box>

@@ -17,6 +17,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
         args=["--disable-gpu", "--mute-audio"],
     )
     p = browser.new_page(
+        locale="ko-KR",
         viewport={"width": 390, "height": 844},
         has_touch=True,
         is_mobile=True,

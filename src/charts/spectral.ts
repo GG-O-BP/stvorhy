@@ -122,6 +122,7 @@ export function drawSpectro(
   available: number,
   { cache, buffer }: SpectralCache,
   ink: string,
+  placeholder = '',
 ) {
   const [a, b] = s.bounds,
     gw = w - l - right,
@@ -175,7 +176,7 @@ export function drawSpectro(
     c.fillStyle = '#9ba8c3'
     c.font = '13px "Pretendard Variable"'
     c.textAlign = 'center'
-    c.fillText('녹음하거나 비교 파일을 불러오세요.', w / 2, gh / 2)
+    c.fillText(placeholder, l + gw / 2, gh / 2, Math.max(1, gw - 12))
   }
   c.fillStyle = '#c4cce1'
   c.font = '11px "Manrope Variable"'

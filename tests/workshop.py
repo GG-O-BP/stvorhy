@@ -12,6 +12,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     )
     shots = Path(os.getenv("STVORHY_SHOTS", tmp))
     p = b.new_page(
+        locale="ko-KR",
         viewport={"width": 390, "height": 844},
         permissions=["microphone"],
         service_workers="block",
@@ -97,6 +98,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     summary("영상 수업")
     expect(film).to_have_count(0)
     p.reload()
+    # The passage and pre-roll checks below need a timed guide and backing.
+    btn("트레이닝").click()
+    btn("합성 예시 열기").click()
     btn("오늘").click()
     assert "✓" in p.locator(".lesson-path .course-line button").nth(1).inner_text()
     btn("레슨").click()

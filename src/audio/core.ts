@@ -4,13 +4,6 @@ export const clamp = (n: number, min: number, max: number) => Math.max(min, Math
 export const db = (amp: number) => 20 * Math.log10(Math.max(0.000001, Math.abs(amp)))
 export const midi = (hz: number, a = 440) => 69 + 12 * Math.log2(hz / a)
 export const freq = (note: number, a = 440) => a * 2 ** ((note - 69) / 12)
-export function keyShift(key: number, backingKey = key, compact = false) {
-  const signed = (n: number) => (n > 0 ? '+' + n : String(n))
-  if (key === backingKey) return key ? signed(key) + '키' : '원키'
-  return compact
-    ? signed(key) + '/' + signed(backingKey)
-    : '가이드 ' + signed(key) + '키 · 반주 ' + signed(backingKey) + '키'
-}
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 export function noteName(note: number) {
   const n = Math.round(note)
@@ -299,22 +292,29 @@ export function label(x?: Frame, examples: Example[] = []) {
     fallback
   )
 }
-export function fullLabel(x?: Frame, examples: Example[] = []) {
+export function fullLabel(x?: Frame, examples: Example[] = [], translate = (key: string) => key) {
   const { labels, custom, fallback } = detectTechniques(x, examples)
-  return labels.map((t) => (t === custom ? t + '(맞춤)' : t)).join(' · ') || fallback
+  return (
+    labels.map((t) => translate(t) + (t === custom ? translate('(맞춤)') : '')).join(' · ') ||
+    translate(fallback)
+  )
 }
-export function describe(x?: Frame, examples: Example[] = []) {
+export function describe(x?: Frame, examples: Example[] = [], translate = (key: string) => key) {
   const { labels, custom } = detectTechniques(x, examples)
-  if (!labels.length) return '일정한 소리를 조금 더 길게 내 보세요.'
+  if (!labels.length) return translate('일정한 소리를 조금 더 길게 내 보세요.')
   const cues: Record<Technique, string> = {
     클린: '뚜렷한 주기성',
     언클린: '왜곡 패턴',
     트왱: (x && twangCue(x, labels.includes('언클린'))) ?? '',
     브레시: '숨소리가 섞인 음색',
     벨팅: '벨팅 예시와 유사',
-    비브라토: '초당 ' + x?.vibrato?.toFixed(1) + '회 음높이 변동',
+    비브라토: translate('초당 {}회 음높이 변동').replace('{}', x?.vibrato?.toFixed(1) ?? '—'),
   }
-  return labels.map((t) => (t === custom ? '저장한 ' + t + ' 예시와 유사' : cues[t])).join(' · ')
+  return labels
+    .map((t) =>
+      t === custom ? translate('저장한 {} 예시와 유사').replace('{}', translate(t)) : translate(cues[t]),
+    )
+    .join(' · ')
 }
 export function youtubeId(source: string) {
   let url: URL

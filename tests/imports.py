@@ -34,6 +34,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         ],
     )
     p = b.new_page(
+        locale="ko-KR",
         viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
     )
     p.set_default_timeout(60000)

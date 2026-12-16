@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { WorkshopFilm } from './WorkshopFilm.tsx'
 import { ClipPlayer } from '../ClipPlayer.tsx'
 import { useEffect, useRef, useState } from 'react'
@@ -85,11 +86,13 @@ export function Diction({ s }: Props) {
   }
   return (
     <Box
-      title="원문과 낭독"
-      detail="내장 예시는 원어민의 일반 낭독입니다. IPA와 한글은 대략적인 발음을 안내하며 강사와 조정할 수 있습니다."
+      title={ui('원문과 낭독')}
+      detail={ui(
+        '내장 예시는 원어민의 일반 낭독입니다. IPA와 한글은 대략적인 발음을 안내하며 강사와 조정할 수 있습니다.',
+      )}
     >
       <Pick
-        title="낭독 언어"
+        title={ui('낭독 언어')}
         items={recordings.map((r) => pronunciation[r.id][0])}
         value={lang}
         set={(v) => {
@@ -99,12 +102,14 @@ export function Diction({ s }: Props) {
       />
       {own.length > 0 && (
         <label>
-          비교할 낭독
-          <select aria-label="비교할 낭독" value={ref} onChange={(e) => select(e.target.value)}>
-            <option value="">내장 예시 · {lang}</option>
+          {ui('비교할 낭독')}
+          <select aria-label={ui('비교할 낭독')} value={ref} onChange={(e) => select(e.target.value)}>
+            <option value="">
+              {ui('내장 예시 ·')} {term(lang)}
+            </option>
             {own.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.mode} · {r.name}
+                {term(r.mode)} · {r.name}
               </option>
             ))}
           </select>
@@ -113,7 +118,7 @@ export function Diction({ s }: Props) {
       {item ? (
         <>
           <p>
-            {item.name} · {item.mode}
+            {item.name} · {term(item.mode)}
           </p>
           {s.song.lyrics?.cues.map((x, i) => (
             <p key={i}>
@@ -125,12 +130,12 @@ export function Diction({ s }: Props) {
         <div className="reading-text">
           <strong>{sample.original}</strong>
           <p lang={id.split('_')[0]}>/{ipa}/</p>
-          <p>{text}</p>
-          <p>{meaning}</p>
-          <small>{diction}</small>
+          <p lang="ko">{text}</p>
+          <p>{term(meaning)}</p>
+          <small>{term(diction)}</small>
         </div>
       )}
-      <ClipPlayer key={path} player={audio} url={path} playing={show} label="낭독" />
+      <ClipPlayer key={path} player={audio} url={path} playing={show} label={ui('낭독')} />
       <div className="tools">
         {[1, 0.68].map((v) => (
           <button
@@ -146,28 +151,34 @@ export function Diction({ s }: Props) {
               void el.play().catch(s.error)
             }}
           >
-            {v === 1 ? '원속도 낭독' : '느린 재생 · 0.68×'}
+            {v === 1 ? ui('원속도 낭독') : ui('느린 재생 · 0.68×')}
           </button>
         ))}
         <button disabled={!path} onClick={() => apply(false)}>
-          낭독 열기
+          {ui('낭독 열기')}
         </button>
         <button disabled={!path} onClick={() => apply(true)}>
-          듣고 낭독 녹음
+          {ui('듣고 낭독 녹음')}
         </button>
       </div>
-      {!item && <small>Google FLEURS · CC BY 4.0 · {sample.source}　/　IPA와 번역 추가</small>}
+      {!item && (
+        <small>
+          Google FLEURS · CC BY 4.0 · {sample.source}
+          {'　'}
+          {ui('/　IPA와 번역 추가')}
+        </small>
+      )}
       <WorkshopFilm diction />
       <details>
-        <summary>이 곡에 강사 낭독 연결</summary>
+        <summary>{ui('이 곡에 강사 낭독 연결')}</summary>
         <Pick
-          title="직접 읽은 방식"
+          title={ui('직접 읽은 방식')}
           items={['보통 낭독', '천천히 또박또박', '리듬 낭독']}
           value={mode}
           set={set}
         />
         <label className="file">
-          낭독 음원 추가
+          {ui('낭독 음원 추가')}
           <input
             type="file"
             accept="audio/*"
@@ -187,7 +198,7 @@ export function Diction({ s }: Props) {
               }
             }}
           >
-            이 낭독 삭제
+            {ui('이 낭독 삭제')}
           </button>
         )}
       </details>

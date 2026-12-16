@@ -1,3 +1,6 @@
+import { csvHeader } from '../i18n/csv.ts'
+import { songTitle } from '../i18n/display.ts'
+import { ui, term } from '../i18n/index.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { SR, clamp, seconds, type Segment, type Track } from '../audio/core.ts'
 import { saveFile } from '../audio/io.ts'
@@ -10,9 +13,9 @@ export function Region({ s, n }: { n: number } & Props) {
   const [visible, show] = useState(false)
   return (
     <details className="more region-panel" onToggle={(e) => show(e.currentTarget.open)}>
-      <summary>구간 스펙트럼 · 배음 추적과 필터 청취</summary>
+      <summary>{ui('구간 스펙트럼 · 배음 추적과 필터 청취')}</summary>
       {visible &&
-        (s.liveOn ? <p>녹음이 끝나면 같은 범위에서 비교할 수 있습니다.</p> : <Inspect s={s} n={n} />)}
+        (s.liveOn ? <p>{ui('녹음이 끝나면 같은 범위에서 비교할 수 있습니다.')}</p> : <Inspect s={s} n={n} />)}
     </details>
   )
 }
@@ -56,7 +59,7 @@ function Inspect({ s, n }: { n: number } & Props) {
     const samples = isolate(track, range, cfg, filter)
     if (download)
       return saveFile(
-        s.song.name + '-' + (filter ? 'H' + partial : low + '-' + high + 'Hz') + '.wav',
+        songTitle(s.song) + '-' + (filter ? 'H' + partial : low + '-' + high + 'Hz') + '.wav',
         wave(samples),
         'audio/wav',
       )
@@ -66,7 +69,12 @@ function Inspect({ s, n }: { n: number } & Props) {
     point(undefined)
   }, [mode, start, end])
   const exportData = () => {
-    const rows = ['track,from_s,to_s,fft,gate_dBFS,low_Hz,high_Hz,axis,position,dB,partial']
+    const rows = [
+      csvHeader(
+        'track,from_s,to_s,fft,gate_dBFS,low_Hz,high_Hz,axis,position,dB,partial',
+        s.prefs.technicalCsv,
+      ),
+    ]
     for (const [i, stream] of data.entries())
       for (const p of stream)
         if (Number.isFinite(p.db))
@@ -85,29 +93,31 @@ function Inspect({ s, n }: { n: number } & Props) {
               mode === 1 ? partial : '',
             ].join(','),
           )
-    void saveFile(s.song.name + '-region.csv', new TextEncoder().encode(rows.join('\n')), 'text/csv').catch(
-      s.error,
-    )
+    void saveFile(
+      songTitle(s.song) + ui('-구간.csv'),
+      new TextEncoder().encode(rows.join('\n')),
+      'text/csv',
+    ).catch(s.error)
   }
   return (
     <div className="region">
       <div className="row">
         {modes.map((name, i) => (
           <button key={i} className="mini" aria-pressed={mode === i} onClick={() => choose(i)}>
-            {name}
+            {term(name)}
           </button>
         ))}
       </div>
       <p>
-        {seconds(start, true)} — {seconds(end, true)} · {n} FFT · Hann · {gate} dBFS 이상{' '}
-        {right > end ? ' · 앞 45초만 분석' : ''}
+        {seconds(start, true)} — {seconds(end, true)} · {n} FFT · Hann · {gate} {ui('dBFS 이상')}{' '}
+        {right > end ? ' ' + ui('· 앞 45초만 분석') : ''}
       </p>
       {a && b && (overlap[0] > start + 0.01 || overlap[1] < end - 0.01) && (
         <p>
-          두 소리의 범위가 다릅니다.{' '}
+          {ui('두 소리의 범위가 다릅니다.')}{' '}
           {overlap[0] >= overlap[1]
-            ? '겹치는 구간이 없습니다.'
-            : '공통 구간 ' + overlap.map((v) => seconds(v, true)).join(' — ')}
+            ? ui('겹치는 구간이 없습니다.')
+            : ui('공통 구간') + ' ' + overlap.map((v) => seconds(v, true)).join(' — ')}
         </p>
       )}
       <div className="scope">
@@ -128,7 +138,7 @@ function Inspect({ s, n }: { n: number } & Props) {
           viewBox="0 0 740 184"
           preserveAspectRatio="none"
           role="img"
-          aria-label={modes[mode]}
+          aria-label={term(modes[mode])}
         >
           {[0, -25, -50, -75, -100].map((d) => (
             <g key={d}>
@@ -183,7 +193,7 @@ function Inspect({ s, n }: { n: number } & Props) {
           ))}
         </div>
         <input
-          aria-label={band ? '주파수 탐침' : '구간 시각'}
+          aria-label={band ? ui('주파수 탐침') : ui('구간 시각')}
           type="range"
           min={band ? 0 : start}
           max={band ? 10000 : end}
@@ -202,7 +212,7 @@ function Inspect({ s, n }: { n: number } & Props) {
           return (
             <span key={i} style={{ color: colors[i] }}>
               {i ? '━ ' : '┄ '}
-              {names[i]}　
+              {term(names[i])}　
               {Number.isFinite(nearest.db) &&
               Math.abs(nearest.at - pos) < (band ? SR / n : (result[i]?.step ?? 0))
                 ? nearest.db.toFixed(1) + ' dBFS'
@@ -212,40 +222,41 @@ function Inspect({ s, n }: { n: number } & Props) {
         })}
       </div>
       <div className="region-controls">
-        <Num title="하한 Hz" min={0} max={high - 1} set={setLow} value={low} />
-        <Num title="상한 Hz" min={low + 1} max={10000} set={setHigh} value={high} />
-        <Num title="배음 차수 H" min={1} max={16} set={harmonic} value={partial} />
+        <Num title={ui('하한 Hz')} min={0} max={high - 1} set={setLow} value={low} />
+        <Num title={ui('상한 Hz')} min={low + 1} max={10000} set={setHigh} value={high} />
+        <Num title={ui('배음 차수 H')} min={1} max={16} set={harmonic} value={partial} />
       </div>
       <p>
-        유효 프레임 {result.map((x, i) => names[i] + ' ' + (x?.points.length ?? 0) + '개').join(' · ')}. 입력
-        장치와 마이크 거리가 다르면 크기를 직접 비교하기 어렵습니다.
+        {ui('유효 프레임')}{' '}
+        {result.map((x, i) => names[i] + ' ' + (x?.points.length ?? 0) + '개').join(' · ')}
+        {ui('. 입력 장치와 마이크 거리가 다르면 크기를 직접 비교하기 어렵습니다.')}
       </p>
       <div className="row">
         <button className="mini" aria-pressed={!filter} onClick={() => select(false)}>
-          대역 통과
+          {ui('대역 통과')}
         </button>
         <button className="mini" aria-pressed={filter} onClick={() => select(true)}>
-          H{partial} 따라가기
+          H{partial} {ui('따라가기')}
         </button>
         {streams.map(
           (tr, i) =>
             tr && (
               <button key={i} className="mini" onClick={() => void listen(tr, false).catch(s.error)}>
-                {names[i]} 필터 듣기
+                {term(names[i])} {ui('필터 듣기')}
               </button>
             ),
         )}
         {s.audition === 'filter' && (
           <button className="mini" onClick={() => s.stop()}>
-            필터 정지
+            {ui('필터 정지')}
           </button>
         )}
         <button className="mini" onClick={exportData}>
-          분석 CSV
+          {ui('분석 CSV')}
         </button>
         {b && (
           <button className="mini" onClick={() => void listen(b, true).catch(s.error)}>
-            {names[1]} 필터 WAV
+            {term(names[1])} {ui('필터 WAV')}
           </button>
         )}
       </div>

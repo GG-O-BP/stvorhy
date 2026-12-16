@@ -1,3 +1,4 @@
+import { ui } from '../i18n/index.ts'
 import { at, SR, type Song, type Track } from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
 import { dataIn, drawPitch, guideColor, voiceColor, type PitchView } from './pitch.ts'
@@ -16,6 +17,8 @@ export function movieSettings(s: Studio) {
     span: Math.max(2, Math.min(8, s.zoom)),
     spectrum: spectrumSettings(),
     demo: s.demo,
+    guideLabel: ui('가이드'),
+    voiceLabel: ui(s.demo ? '예시' : '보컬'),
     a4: s.conditions?.a4 ?? s.prefs.a4,
     naming: s.coach.naming,
     pitchWindow: s.coach.book.pitchWindow,
@@ -157,7 +160,7 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
         const size = waveHeight + (vocal ? 20 : 0)
         panel(y + specHeight, size, () =>
           drawWaveform(c, s, track, read, w, size, left, right, available, {
-            name: vocal ? (settings.demo ? '예시' : '보컬') : '가이드',
+            name: vocal ? settings.voiceLabel : settings.guideLabel,
             ink,
             ruler: vocal,
             decibels: settings.decibels,

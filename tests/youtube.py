@@ -9,7 +9,7 @@ with sync_playwright() as pw:
         executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
         args=["--disable-gpu"],
     )
-    page = browser.new_page()
+    page = browser.new_page(locale="ko-KR")
     page.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))
     page.get_by_role("button", name="곡 불러오기").click()
     page.get_by_role("button", name="YouTube").click()

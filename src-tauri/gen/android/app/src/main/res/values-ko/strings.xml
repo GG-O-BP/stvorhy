@@ -1,4 +1,11 @@
 <resources>
     <string name="app_name">스토보리</string>
     <string name="main_activity_title">스토보리</string>
+    <string name="processing_channel">오디오 작업</string>
+    <string name="processing_progress">오디오 처리 중</string>
+    <string name="processing_cancel">취소</string>
+    <string name="processing_done">오디오 작업을 마쳤습니다.</string>
+    <string name="processing_error">오디오 작업을 확인하세요.</string>
+    <string name="processing_save">앱에서 저장 위치를 선택하세요.</string>
+    <string name="processing_back">눌러서 앱으로 돌아가기</string>
 </resources>

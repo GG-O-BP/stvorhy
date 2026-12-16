@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         args=["--disable-gpu"],
     )
     page = browser.new_page(
+        locale="ko-KR",
         viewport={"width": 390, "height": 840}, has_touch=True, is_mobile=True
     )
     page.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))

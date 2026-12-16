@@ -1,3 +1,4 @@
+import { ui, term, format, locale } from './i18n/index.ts'
 import { contour, inside } from './coach/acoustics.ts'
 import { PulseBar } from './coach/Pulse.tsx'
 import { Reading, KeyMonitor } from './coach/Sight.tsx'
@@ -46,15 +47,26 @@ export function canvas2d(el: HTMLCanvasElement) {
 export function useCanvas(draw: (el: HTMLCanvasElement) => void, changes?: DependencyList) {
   const ref = useRef<HTMLCanvasElement>(null),
     latest = useRef(draw)
-  useLayoutEffect(() => {
-    latest.current = draw
-    if (ref.current) draw(ref.current)
-  }, changes)
+  useLayoutEffect(
+    () => {
+      latest.current = draw
+      if (ref.current) draw(ref.current)
+    },
+    changes && [...changes, locale],
+  )
   useLayoutEffect(() => {
     const el = ref.current!,
       observer = new ResizeObserver(() => latest.current(el))
     observer.observe(el)
-    return () => observer.disconnect()
+    const redraw = () => {
+      if (el.isConnected) latest.current(el)
+    }
+    void document.fonts.ready.then(redraw)
+    document.fonts.addEventListener('loadingdone', redraw)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', redraw)
+    }
   }, [])
   return ref
 }
@@ -110,7 +122,7 @@ export function Zoom({ s }: { s: Studio }) {
   return (
     <div className="zoom row">
       <button
-        title="축소"
+        title={ui('축소')}
         disabled={s.zoom >= Math.max(35, s.duration)}
         onClick={() => {
           s.zoom *= 1.55
@@ -121,7 +133,7 @@ export function Zoom({ s }: { s: Studio }) {
         <ZoomOut />
       </button>
       <button
-        title="확대"
+        title={ui('확대')}
         disabled={s.zoom <= 0.008}
         onClick={() => {
           s.zoom = Math.max(0.008, (s.bounds[1] - s.bounds[0]) / 1.55)
@@ -134,7 +146,7 @@ export function Zoom({ s }: { s: Studio }) {
       <span className="vline" />
       <button
         className="expand"
-        title={s.focus ? '꽉 찬 화면 닫기' : '꽉 찬 화면'}
+        title={s.focus ? ui('꽉 찬 화면 닫기') : ui('꽉 찬 화면')}
         aria-pressed={s.focus}
         onClick={() => {
           s.focus = !s.focus
@@ -170,14 +182,14 @@ function CueTargets({ s, ref }: { s: Studio; ref: Ref<(boxes: CueBox[]) => void>
   const [boxes, place] = useState<CueBox[]>([])
   useImperativeHandle(ref, () => place, [])
   return (
-    <div className="phrase" role="group" aria-label="가이드 발음">
+    <div className="phrase" role="group" aria-label={ui('가이드 발음')}>
       {boxes.map(({ x, y, half, cue, current }) => (
         <button
           key={cue.t}
           type="button"
           aria-current={current ? 'true' : undefined}
           disabled={s.waiting || s.liveOn}
-          title={cue.text + ' · ' + seconds(cue.t, true) + ' 이동'}
+          title={cue.text + ' · ' + seconds(cue.t, true) + ' ' + ui('이동')}
           style={{ left: x - half, top: y - 12, width: half * 2 }}
           onClick={() => s.seek(cue.t)}
         >
@@ -215,7 +227,7 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
   }
   return (
     <>
-      <canvas aria-label="음정과 볼륨 시간 그래프" ref={ref} {...events} onPointerDown={tone} />
+      <canvas aria-label={ui('음정과 볼륨 시간 그래프')} ref={ref} {...events} onPointerDown={tone} />
       {withWords && <CueTargets ref={labels} s={s} />}
     </>
   )
@@ -230,7 +242,7 @@ export function PitchGraph({ s }: { s: Studio }) {
         ? '악보'
         : '그래프'
   return (
-    <section className="pitch" aria-label="피치와 볼륨">
+    <section className="pitch" aria-label={ui('피치와 볼륨')}>
       {s.song.pulse ? <PulseBar s={s} /> : <Monitor s={s} showGuide={showGuide} />}
       {s.song.sheet && s.coach.book.liveView !== '그래프' && s.coach.book.liveView !== '건반' && (
         <Reading s={s} />
@@ -241,7 +253,7 @@ export function PitchGraph({ s }: { s: Studio }) {
           {(['그래프', '건반', '악보'] as const).map((v) =>
             v === '악보' && !s.song.sheet ? null : (
               <button key={v} aria-pressed={v === view} onClick={() => s.coach.update({ liveView: v })}>
-                {v}
+                {term(v)}
               </button>
             ),
           )}
@@ -258,12 +270,12 @@ export function PitchGraph({ s }: { s: Studio }) {
             <span key={label} data-matched={v != null && inside(v, range)}>
               {range.join('~')} {label} ·{' '}
               {!s.student?.hz || v == null
-                ? '대기'
+                ? ui('대기')
                 : inside(v, range)
-                  ? '범위 안'
+                  ? ui('범위 안')
                   : v > range[1]
-                    ? '위'
-                    : '아래'}
+                    ? ui('위')
+                    : ui('아래')}
             </span>
           ))}
         </div>
@@ -283,7 +295,7 @@ export function PitchGraph({ s }: { s: Studio }) {
               }}
             >
               <i className="guide-key" />
-              가이드
+              {ui('가이드')}
             </button>
             <button
               aria-pressed={showVoice}
@@ -291,14 +303,14 @@ export function PitchGraph({ s }: { s: Studio }) {
                 s.pitchVoice = !showVoice
                 s.emit()
               }}
-              title={s.demo ? undefined : '가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.'}
+              title={s.demo ? undefined : ui('가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.')}
             >
               <i className="voice-key" />
-              {s.demo ? '예시 보컬' : '내 보컬'}
+              {s.demo ? ui('예시 보컬') : ui('내 보컬')}
             </button>
             {s.comparison && (
               <button
-                title="이전 녹음 비교 해제"
+                title={ui('이전 녹음 비교 해제')}
                 onClick={() => {
                   if (s.audition === 'reference') s.stop()
                   s.comparison = undefined
@@ -306,7 +318,7 @@ export function PitchGraph({ s }: { s: Studio }) {
                 }}
               >
                 <i className="past-key" />
-                {s.coach.comparisonName || '이전 녹음'}
+                {term(s.coach.comparisonName) || ui('이전 녹음')}
                 <X />
               </button>
             )}
@@ -314,7 +326,7 @@ export function PitchGraph({ s }: { s: Studio }) {
           <button
             className="lens-toggle"
             aria-pressed={s.lensOpen}
-            title="한 음 확대경"
+            title={ui('한 음 확대경')}
             onClick={() => {
               s.lensOpen = !s.lensOpen
               s.emit()
@@ -351,7 +363,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
     else if (!s.liveOn) recent.current = undefined
   })
   const event = s.liveOn && recent.current && s.time - recent.current.at < 0.7 ? recent.current.name : ''
-  const tone = fullLabel(f, s.shown)
+  const tone = fullLabel(f, s.shown, term)
   const hearingGuide = !vocal && !s.liveOn && reference
   const previous = at(s.comparison?.frames, s.time)
   const past = pitchReading(previous, s.song.guide?.frames, s.time, s.prefs.a4)
@@ -364,7 +376,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
         : s.mode === 'listen'
           ? '모니터'
           : s.current
-            ? '녹음'
+            ? '내 녹음'
             : '내 보컬'
   const pending = !s.demo && vocal?.hz && vocal.confidence == null
   const waiting =
@@ -382,49 +394,55 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
       <div className={'reading row' + (hearingGuide ? ' reference' : '')}>
         <div className="current-pitch">
           <small>
-            {status}
-            {vocal?.hz && !s.demo ? (pending ? ' · 추정' : ' · 보정') : ''}
+            {term(status)}
+            {vocal?.hz && !s.demo ? (pending ? ' ' + ui('· 추정') : ' ' + ui('· 보정')) : ''}
           </small>
           <div className="note">{n}</div>
         </div>
         <div className="pitch-info">
           <button
             className="reference-tone"
-            title="기준음 듣기"
+            title={ui('기준음 듣기')}
             disabled={!Number.isFinite(referenceNote)}
             onClick={() => void playReference(s, referenceNote).catch(s.error)}
           >
-            {entry ? '진입음 ' : reference ? '목표 ' : '가까운 음 '}
-            {keyLabel(referenceNote, s.coach.naming)} <Volume2 />
+            {format(
+              entry ? '진입음 {}' : reference ? '목표 {}' : '가까운 음 {}',
+              keyLabel(referenceNote, s.coach.naming),
+            )}{' '}
+            <Volume2 />
           </button>
           <strong className="cent">
             {entry ? (
               entry.ready ? (
-                '음 기다림'
+                ui('음 기다림')
               ) : (
-                '다시 시작'
+                ui('다시 시작')
               )
             ) : !f?.hz ? (
-              waiting
+              term(waiting)
             ) : hearingGuide ? (
-              '보컬 대기'
+              ui('보컬 대기')
             ) : difference == null ? (
               reference && !target?.hz ? (
-                '목표 없음'
+                ui('목표 없음')
               ) : (
-                '판단 보류'
+                ui('판단 보류')
               )
             ) : (
               <>
                 {difference !== 0 && (difference > 0 ? <ArrowUp /> : <ArrowDown />)}
-                {Math.abs(difference)} ct {difference === 0 ? '일치' : difference > 0 ? '높음' : '낮음'}
+                {Math.abs(difference)} ct{' '}
+                {difference === 0 ? ui('일치') : difference > 0 ? ui('높음') : ui('낮음')}
               </>
             )}
           </strong>
           <span className="hz">
             {f?.hz ? (f.harmonic ? '≈' : '') + f.hz.toFixed(1) + ' Hz' : '— Hz'}
             {s.comparison && (
-              <span className="past-delta">이전 {past.delta == null ? '—' : signed(past.delta)}</span>
+              <span className="past-delta">
+                {ui('이전')} {past.delta == null ? '—' : signed(past.delta)}
+              </span>
             )}
           </span>
         </div>
@@ -433,10 +451,10 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
         showGuide ? (
           <LyricBar s={s} />
         ) : (
-          <span className="muted-guide">가이드 숨김</span>
+          <span className="muted-guide">{ui('가이드 숨김')}</span>
         )
       ) : (
-        <div className="tuning" aria-label="가까운 음과의 차이">
+        <div className="tuning" aria-label={ui('가까운 음과의 차이')}>
           <div className="row">
             <span>−50</span>
             <b>{nearest == null ? '— ct' : signed(nearest)}</b>
@@ -450,10 +468,10 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
           <div className="row spread">
             <span>
               <Volume2 />
-              볼륨
+              {ui('볼륨')}
             </span>
             <strong className={alert ? 'red' : ''}>
-              {alert ? '입력 과다　' : ''}
+              {alert ? ui('입력 과다') + '　' : ''}
               {!f ? '—' : dB <= -100 ? '−∞' : dB.toFixed(1)} <small>dBFS</small>
             </strong>
           </div>
@@ -476,17 +494,17 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
           </div>
         </div>
         <div className="tech">
-          <button title="음색 분석 도움말" onClick={() => s.open('help')}>
+          <button title={ui('음색 분석 도움말')} onClick={() => s.open('help')}>
             <AudioLines />
-            발성 테크닉
+            {ui('발성 테크닉')}
             <Info />
           </button>
           <b>
             {tone}
             {f?.hz && f.vibrato ? <small> {f.vibrato.toFixed(1)} Hz</small> : null}
-            {event && <small> · {event}</small>}
+            {event && <small> · {term(event)}</small>}
           </b>
-          <p>{s.hasAudio ? describe(f, s.shown) : '모니터 또는 녹음으로 시작하세요.'}</p>
+          <p>{s.hasAudio ? describe(f, s.shown, term) : ui('모니터 또는 녹음으로 시작하세요.')}</p>
         </div>
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { takeTitle, songTitle } from '../i18n/display.ts'
+import { ui, format, term, profileName } from '../i18n/index.ts'
 import { ListenTake, SubmissionHistory, takeLabel } from './Delivery.tsx'
 import { attemptCount, handIn, matchingTake, setReply, submittedTake } from './submissions.ts'
 import { Clip } from './MediaNotes.tsx'
@@ -48,15 +50,19 @@ function Backup({ s }: Props) {
     task.submission !== feedback.receipt
   return (
     <Box
-      title="선택 백업과 복원"
-      detail="현재 수강생의 계획·교재·구간과 선택한 기록을 저장합니다. 보관함의 별도 원곡은 제외되며 선택한 녹음과 과제에는 가이드와 반주가 포함됩니다. 파일은 암호화되지 않습니다."
+      title={ui('선택 백업과 복원')}
+      detail={ui(
+        '현재 수강생의 계획·교재·구간과 선택한 기록을 저장합니다. 보관함의 별도 원곡은 제외되며 선택한 녹음과 과제에는 가이드와 반주가 포함됩니다. 파일은 암호화되지 않습니다.',
+      )}
     >
       <details>
-        <summary>녹음 선택 · {sel.takes.length}개</summary>
+        <summary>
+          {ui('녹음 선택 ·')} {format('{}개', sel.takes.length)}
+        </summary>
         {c.records.map((r) => (
           <Check
             key={r.id}
-            title={(r.alias || r.title) + ' · ' + r.seconds.toFixed(1) + '초 · ' + timeOf(r)}
+            title={(r.alias || takeTitle(r)) + ' · ' + r.seconds.toFixed(1) + ui('초 ·') + ' ' + timeOf(r)}
             value={sel.takes.includes(r.id)}
             set={(checked) =>
               set({ ...sel, takes: checked ? [...sel.takes, r.id] : sel.takes.filter((x) => x !== r.id) })
@@ -73,20 +79,29 @@ function Backup({ s }: Props) {
           ['video', '영상 첨부 포함'],
         ] as const
       ).map(([key, title]) => (
-        <Check key={key} title={title} value={sel[key] ?? true} set={(v) => set({ ...sel, [key]: v })} />
+        <Check
+          key={key}
+          title={term(title)}
+          value={sel[key] ?? true}
+          set={(v) => set({ ...sel, [key]: v })}
+        />
       ))}
       <p className="backup-scope" role="status">
-        녹음 {selected.length}개 · {selected.reduce((n, r) => n + r.seconds, 0).toFixed(1)}초 · 과제{' '}
-        {sel.lessons ? c.book.tasks.length : 0}개
+        {format(
+          '녹음 {}개 · {}초 · 과제 {}개',
+          selected.length,
+          selected.reduce((n, r) => n + r.seconds, 0).toFixed(1),
+          sel.lessons ? c.book.tasks.length : 0,
+        )}
         <br />
-        녹음 이름과 기기 설정은 유지됩니다.
-        {sel.lessons ? ' 과제에는 선택한 녹음의 질문과 답변이 함께 저장됩니다.' : ''}
+        {ui('녹음 이름과 기기 설정은 유지됩니다.')}
+        {sel.lessons ? ' ' + ui('과제에는 선택한 녹음의 질문과 답변이 함께 저장됩니다.') : ''}
       </p>
       <button disabled={busy} onClick={() => void act(() => download(c, sel))}>
-        선택 백업 저장
+        {ui('선택 백업 저장')}
       </button>
       <label>
-        백업·과제·제출·피드백 파일 확인
+        {ui('백업·과제·제출·피드백 파일 확인')}
         <input
           disabled={busy}
           type="file"
@@ -102,26 +117,41 @@ function Backup({ s }: Props) {
       {file && (
         <>
           <p>
-            {file.mode} · 녹음 {file.entries.length}개 · 과제 {file.book.tasks.length}개 · 첨부{' '}
-            {file.assets.length}개 ·{' '}
+            {term(file.mode)} {ui('· 녹음')} {file.entries.length}
+            {ui('개 · 과제')} {file.book.tasks.length}
+            {ui('개 · 첨부')} {file.assets.length}
+            {ui('개 ·')}{' '}
             {file.book.privateNote || file.book.study?.some((row) => row.note)
-              ? '개인 메모 포함'
-              : '개인 메모 없음'}
+              ? ui('개인 메모 포함')
+              : ui('개인 메모 없음')}
           </p>
           {file.mode === '백업' && (
             <p className="backup-scope">
-              시각 메모 {file.entries.reduce((n, x) => n + x.summary.notes.length, 0)}개 · 구간 평가{' '}
-              {file.book.marks.length}개 · 답변 이력{' '}
-              {file.book.tasks.reduce((n, t) => n + (t.replies?.length ?? 0), 0)}개
+              {ui('시각 메모')} {file.entries.reduce((n, x) => n + x.summary.notes.length, 0)}
+              {ui('개 · 구간 평가')} {file.book.marks.length}
+              {ui('개 · 답변 이력')} {file.book.tasks.reduce((n, t) => n + (t.replies?.length ?? 0), 0)}
+              {ui('개')}
             </p>
           )}
           {file.mode === '제출' && (
             <p>
-              제출할 과제　{file.book.tasks[0].goal} · {file.entries[0].summary.seconds.toFixed(1)}초<br />
-              학생 질문　{file.book.tasks[0].question || '없음'}
+              {ui('제출할 과제')}
+              {'　'}
+              {file.book.tasks[0].goal} · {file.entries[0].summary.seconds.toFixed(1)}
+              {ui('초')}
+              <br />
+              {ui('학생 질문')}
+              {'　'}
+              {file.book.tasks[0].question || ui('없음')}
             </p>
           )}
-          {file.feedback && <p>강사 답변　{file.feedback.reply} · 기존 답변은 이력에 남습니다.</p>}
+          {file.feedback && (
+            <p>
+              {ui('강사 답변')}
+              {'　'}
+              {file.feedback.reply} {ui('· 기존 답변은 이력에 남습니다.')}
+            </p>
+          )}
           <button
             disabled={busy}
             onClick={() =>
@@ -133,13 +163,13 @@ function Backup({ s }: Props) {
           >
             {file.mode === '피드백'
               ? older
-                ? '이전 제출본에 답변 연결'
-                : '현재 제출본에 답변 연결'
+                ? ui('이전 제출본에 답변 연결')
+                : ui('현재 제출본에 답변 연결')
               : file.mode === '제출'
-                ? '현재 수강생 과제에 제출본 연결'
+                ? ui('현재 수강생 과제에 제출본 연결')
                 : file.mode === '교재'
-                  ? '음형과 과제 양식을 내 교재에 추가'
-                  : '새 수강생으로 복원'}
+                  ? ui('음형과 과제 양식을 내 교재에 추가')
+                  : ui('새 수강생으로 복원')}
           </button>
         </>
       )}
@@ -149,7 +179,7 @@ function Backup({ s }: Props) {
 function Attachment({ title, put }: { title: string; put: (file?: File) => void }) {
   return (
     <label>
-      {title}
+      {term(title)}
       <input type="file" accept="audio/*,video/*" onChange={(e) => put(e.target.files?.[0])} />
     </label>
   )
@@ -195,30 +225,39 @@ function Task({ s, item }: Props & { item: Assignment }) {
   return (
     <article>
       <small>
-        {item.due || '기한 없음'} ·{' '}
+        {item.due || ui('기한 없음')} ·{' '}
         {item.reply
-          ? '피드백 완료'
+          ? ui('피드백 완료')
           : submit
-            ? '제출됨'
+            ? ui('제출됨')
             : records.length >= item.repeats
-              ? '대표본 선택'
-              : '연습 중'}{' '}
+              ? ui('대표본 선택')
+              : ui('연습 중')}{' '}
         · {attemptCount(item, records.length)}
       </small>
       <h3 ref={heading} tabIndex={-1}>
         {item.goal}
       </h3>
       <p>
-        {item.title} · {stamp(item.range)} · {item.key}키 · {item.tempo.toFixed(2)}×
+        {takeTitle(item)} · {stamp(item.range)} · {item.key}
+        {ui('키 ·')} {item.tempo.toFixed(2)}×
       </p>
       <p>{item.criteria}</p>
       <small>
-        {item.attempt}　{item.aid}　{item.origin}
+        {term(item.attempt)}　{term(item.aid)}　{item.origin}
       </small>
-      {item.prompt && <p>듣기 과제　{item.prompt}</p>}
+      {item.prompt && (
+        <p>
+          {ui('듣기 과제')}
+          {'　'}
+          {item.prompt}
+        </p>
+      )}
       {item.clip && (
         <details>
-          <summary>강사 자료 · {item.clip.name}</summary>
+          <summary>
+            {ui('강사 자료 ·')} {item.clip.name}
+          </summary>
           <Clip
             s={s}
             compact
@@ -235,32 +274,34 @@ function Task({ s, item }: Props & { item: Assignment }) {
       )}
       {paper && (
         <details>
-          <summary>연결한 악보 · {paper.name}</summary>
+          <summary>
+            {ui('연결한 악보 ·')} {paper.name}
+          </summary>
           {s.song.uid === item.source ? (
             <PdfPage s={s} id={paper.id} page={paper.page} />
           ) : (
-            <p>먼저 과제 열기로 이 곡을 여세요.</p>
+            <p>{ui('먼저 과제 열기로 이 곡을 여세요.')}</p>
           )}
         </details>
       )}
       <div className="tools">
         <button className="primary" onClick={() => void c.openTask(item).catch(s.error)}>
-          과제 열기
+          {ui('과제 열기')}
         </button>
         <button onClick={() => void download(c, defaults, '과제', item.id).catch(s.error)}>
-          과제 파일 저장
+          {ui('과제 파일 저장')}
         </button>
       </div>
       {records.length > 0 && (
         <div className="submission-desk">
           <label>
-            대표본 선택
+            {ui('대표본 선택')}
             <select
-              aria-label="대표본 선택"
+              aria-label={ui('대표본 선택')}
               value={chosen?.id ?? ''}
               onChange={(e) => choose(e.target.value)}
             >
-              {!chosen && <option value="">녹음을 선택하세요.</option>}
+              {!chosen && <option value="">{ui('녹음을 선택하세요.')}</option>}
               {records.map((r, i) => (
                 <option key={r.id} value={r.id}>
                   {takeLabel(r, records.length - i)}
@@ -269,15 +310,15 @@ function Task({ s, item }: Props & { item: Assignment }) {
             </select>
           </label>
           {chosen && <ListenTake key={chosen.id} s={s} record={chosen} />}
-          <Field title="학생 질문" value={question} set={ask} />
+          <Field title={ui('학생 질문')} value={question} set={ask} />
           <div className="delivery-status" role="status" data-changed={changed}>
             {pending && changed
-              ? '작성한 강사 답변을 저장하거나 되돌린 뒤 제출하세요.'
+              ? ui('작성한 강사 답변을 저장하거나 되돌린 뒤 제출하세요.')
               : changed
-                ? '선택이 바뀌었습니다. 이 기기에 제출하면 새 녹음과 질문으로 파일을 저장할 수 있습니다.'
+                ? ui('선택이 바뀌었습니다. 이 기기에 제출하면 새 녹음과 질문으로 파일을 저장할 수 있습니다.')
                 : submit
-                  ? '이 기기에 제출한 녹음과 질문입니다.'
-                  : '선택한 녹음과 질문을 이 기기에 보관합니다.'}
+                  ? ui('이 기기에 제출한 녹음과 질문입니다.')
+                  : ui('선택한 녹음과 질문을 이 기기에 보관합니다.')}
           </div>
           <div className="tools">
             <button
@@ -285,7 +326,7 @@ function Task({ s, item }: Props & { item: Assignment }) {
               disabled={!chosen || pending || (!!submit && !changed)}
               onClick={confirm}
             >
-              이 기기에 제출
+              {ui('이 기기에 제출')}
             </button>
             {submit && changed && (
               <button
@@ -294,7 +335,7 @@ function Task({ s, item }: Props & { item: Assignment }) {
                   ask(item.question ?? '')
                 }}
               >
-                제출한 내용으로
+                {ui('제출한 내용으로')}
               </button>
             )}
           </div>
@@ -302,8 +343,16 @@ function Task({ s, item }: Props & { item: Assignment }) {
       )}
       {submit && (
         <div className="submission-copy">
-          <small>저장된 대표본　{takeLabel(submit, records.length - records.indexOf(submit))}</small>
-          <p className="letter">질문　{item.question || '없음'}</p>
+          <small>
+            {ui('저장된 대표본')}
+            {'　'}
+            {takeLabel(submit, records.length - records.indexOf(submit))}
+          </small>
+          <p className="letter">
+            {ui('질문')}
+            {'　'}
+            {item.question || ui('없음')}
+          </p>
           {b.comments
             .filter((x) => x.take === submit.id && x.media)
             .map((x) => (
@@ -315,43 +364,45 @@ function Task({ s, item }: Props & { item: Assignment }) {
               </div>
             ))}
           <small>
-            제출 파일에는 대표 녹음 한 개와 해당 곡의 가이드·반주, 질문, 직접 고른 첨부가 들어갑니다. 레슨
-            노트와 강사 개인 메모, 이전 제출과 답변은 제외합니다.
+            {ui(
+              '제출 파일에는 대표 녹음 한 개와 해당 곡의 가이드·반주, 질문, 직접 고른 첨부가 들어갑니다. 레슨 노트와 강사 개인 메모, 이전 제출과 답변은 제외합니다.',
+            )}
           </small>
-          <Attachment title="제출 파일에만 붙일 음성·영상" put={attach} />
+          <Attachment title={ui('제출 파일에만 붙일 음성·영상')} put={attach} />
           <div className="tools">
-            <button onClick={() => s.recall(submit)}>제출본 열기</button>
+            <button onClick={() => s.recall(submit)}>{ui('제출본 열기')}</button>
             <button
               disabled={changed}
               onClick={() =>
                 void download(c, { ...defaults, attachment: questionFile }, '제출', item.id).catch(s.error)
               }
             >
-              제출 파일 저장
+              {ui('제출 파일 저장')}
             </button>
           </div>
-          <Field title="강사 피드백" value={reply} set={answer} multi />
+          <Field title={ui('강사 피드백')} value={reply} set={answer} multi />
           <div className="tools">
             <button disabled={!pending || !reply.trim()} onClick={() => update(setReply(item, reply))}>
-              답변 저장
+              {ui('답변 저장')}
             </button>
-            {pending && <button onClick={() => answer(item.reply ?? '')}>답변 되돌리기</button>}
+            {pending && <button onClick={() => answer(item.reply ?? '')}>{ui('답변 되돌리기')}</button>}
           </div>
           {item.reply && (
             <>
               <p className="letter">{item.reply}</p>
-              <Attachment key={item.reply} title="답변 파일에만 붙일 음성·영상" put={respond} />
+              <Attachment key={item.reply} title={ui('답변 파일에만 붙일 음성·영상')} put={respond} />
               <button
                 disabled={pending || changed}
                 onClick={() =>
                   void download(c, { ...defaults, attachment: replyFile }, '피드백', item.id).catch(s.error)
                 }
               >
-                피드백 파일 저장
+                {ui('피드백 파일 저장')}
               </button>
               <small>
-                저장한 답변과 연결 정보, 직접 고른 첨부만 포함합니다. 학생 기기에서 이 파일을 열어 제출본과
-                연결하세요.
+                {ui(
+                  '저장한 답변과 연결 정보, 직접 고른 첨부만 포함합니다. 학생 기기에서 이 파일을 열어 제출본과 연결하세요.',
+                )}
               </small>
             </>
           )}
@@ -359,8 +410,8 @@ function Task({ s, item }: Props & { item: Assignment }) {
       )}
       <SubmissionHistory s={s} item={item} />
       <details>
-        <summary>과제 관리</summary>
-        <button onClick={() => void c.duplicate(item).catch(s.error)}>제출본 없이 과제 복사</button>
+        <summary>{ui('과제 관리')}</summary>
+        <button onClick={() => void c.duplicate(item).catch(s.error)}>{ui('제출본 없이 과제 복사')}</button>
         <button
           onClick={() => {
             if (c.update({ tasks: b.tasks.filter((t) => t !== item) })) {
@@ -369,7 +420,7 @@ function Task({ s, item }: Props & { item: Assignment }) {
             }
           }}
         >
-          과제 삭제 · 녹음 유지
+          {ui('과제 삭제 · 녹음 유지')}
         </button>
       </details>
     </article>
@@ -380,8 +431,8 @@ function Portfolio({ s }: Props) {
     b = c.book
   const [meter, meterChange] = useState(s.song.sheet?.meter.join('/') ?? '4/4')
   const [downbeat, startAt] = useState(c.range[0])
-  const [name, title] = useState('오디션'),
-    [cue, set] = useState('첫 박에 진입'),
+  const [name, title] = useState(ui('오디션')),
+    [cue, set] = useState(ui('첫 박에 진입')),
     [length, cut] = useState(0)
   const [beats, unit] = meter.split('/').map(Number)
   const requested =
@@ -407,15 +458,22 @@ function Portfolio({ s }: Props) {
   }
   return (
     <Box
-      title="포트폴리오와 세트리스트"
-      detail="첫 박을 지정하고 연습할 마디 수를 고르세요. 가져온 악보에서는 템포 변화를 반영합니다."
+      title={ui('포트폴리오와 세트리스트')}
+      detail={ui('첫 박을 지정하고 연습할 마디 수를 고르세요. 가져온 악보에서는 템포 변화를 반영합니다.')}
     >
       <div className="fields">
-        <Field title="공연·오디션 이름" value={name} set={title} />
-        <Field title="시작 신호" value={cue} set={set} />
-        <Num title="첫 박 위치 (초)" value={downbeat} min={0} max={s.duration} step={0.01} set={startAt} />
+        <Field title={ui('공연·오디션 이름')} value={name} set={title} />
+        <Field title={ui('시작 신호')} value={cue} set={set} />
+        <Num
+          title={ui('첫 박 위치 (초)')}
+          value={downbeat}
+          min={0}
+          max={s.duration}
+          step={0.01}
+          set={startAt}
+        />
         <label>
-          박자
+          {ui('박자')}
           <select value={meter} onChange={(e) => meterChange(e.target.value)}>
             {[...new Set(['4/4', '3/4', '6/8', '12/8', '2/4', '5/4', '7/8', meter])].map((x) => (
               <option key={x}>{x}</option>
@@ -426,23 +484,25 @@ function Portfolio({ s }: Props) {
       <div className="tools">
         {[0, 16, 32, -1].map((n) => (
           <button key={n} aria-pressed={length === n} onClick={() => cut(n)}>
-            {n < 0 ? '완곡' : n ? n + '마디' : '현재 구간'}
+            {n < 0 ? ui('완곡') : n ? ui(n === 16 ? '16마디' : '32마디') : ui('현재 구간')}
           </button>
         ))}
       </div>
-      {length > 0 && <Num title="마디 수 직접 지정" value={length} min={1} max={256} set={cut} />}
+      {length > 0 && <Num title={ui('마디 수 직접 지정')} value={length} min={1} max={256} set={cut} />}
       <p role="status">
-        {stamp(range)}　·　{Math.max(0, range[1] - range[0]).toFixed(2)}초
+        {stamp(range)}　·　{Math.max(0, range[1] - range[0]).toFixed(2)}
+        {ui('초')}
         {truncated && (
           <>
             <br />
-            {length}마디보다 곡이 짧아 곡 끝까지만 저장됩니다.
+            {length}
+            {ui('마디보다 곡이 짧아 곡 끝까지만 저장됩니다.')}
           </>
         )}
         {!s.current && (
           <>
             <br />
-            레슨 기록에서 저장한 녹음을 연 뒤 추가하세요.
+            {ui('레슨 기록에서 저장한 녹음을 연 뒤 추가하세요.')}
           </>
         )}
       </p>
@@ -452,7 +512,7 @@ function Portfolio({ s }: Props) {
           c.update({ sets: [...b.sets, { id: crypto.randomUUID(), name, cue, take: s.current!.id, range }] })
         }}
       >
-        세트에 추가
+        {ui('세트에 추가')}
       </button>
       {b.sets.map((x, i) => {
         const r = c.records.find((t) => t.id === x.take)
@@ -462,14 +522,16 @@ function Portfolio({ s }: Props) {
               {i + 1}. {x.name} · {x.cue}
             </span>
             <button disabled={!r} onClick={() => r && open(r, x.range)}>
-              {r ? r.title + ' · ' + (r.conditions?.key ?? 0) + '키 · ' + stamp(x.range) : '삭제된 녹음'}
+              {r
+                ? takeTitle(r) + ' · ' + (r.conditions?.key ?? 0) + ui('키 ·') + ' ' + stamp(x.range)
+                : ui('삭제된 녹음')}
             </button>
             <button disabled={!r} onClick={() => void c.concert(i).catch(s.error)}>
-              무대 보기
+              {ui('무대 보기')}
             </button>
             {i > 0 && (
               <button
-                aria-label="공연 순서 위로"
+                aria-label={ui('공연 순서 위로')}
                 onClick={() => {
                   const sets = [...b.sets]
                   sets.splice(i - 1, 0, ...sets.splice(i, 1))
@@ -479,7 +541,7 @@ function Portfolio({ s }: Props) {
                 ↑
               </button>
             )}
-            <button onClick={() => c.update({ sets: b.sets.filter((y) => x !== y) })}>삭제</button>
+            <button onClick={() => c.update({ sets: b.sets.filter((y) => x !== y) })}>{ui('삭제')}</button>
           </div>
         )
       })}
@@ -492,10 +554,10 @@ export function Lessons({ s }: Props) {
   const [goal, write] = useState(s.goal || b.target),
     [repeats, set] = useState(3),
     [due, by] = useState(''),
-    [criteria, edit] = useState(coaching[b.focus])
+    [criteria, edit] = useState(term(coaching[b.focus]))
   const [label, title] = useState(''),
     [prompt, text] = useState(''),
-    [check, standard] = useState(coaching[b.focus])
+    [check, standard] = useState(term(coaching[b.focus]))
   const templates = b.templates ?? []
   const models = c.overlapping(c.range).filter(isModel)
   const [demo, select] = useState(models[0]?.id ?? '')
@@ -536,63 +598,74 @@ export function Lessons({ s }: Props) {
   return (
     <>
       <div className="coach-hero">
-        <small>레슨　/　{c.profile}</small>
-        <h3>{b.tasks.filter((t) => t.submission && !t.reply).length}개 제출본에 답변 대기</h3>
+        <small>
+          {ui('레슨　/')}
+          {'　'}
+          {profileName(c.profile)}
+        </small>
+        <h3>{format('{}개 제출본에 답변 대기', b.tasks.filter((t) => t.submission && !t.reply).length)}</h3>
         <div className="tools">
-          <button onClick={() => s.open('profiles')}>수강생 전환</button>
-          <button onClick={() => s.open('records')}>녹음 보관함</button>
+          <button onClick={() => s.open('profiles')}>{ui('수강생 전환')}</button>
+          <button onClick={() => s.open('records')}>{ui('녹음 보관함')}</button>
         </div>
       </div>
-      <Check title="강사 보기 · 레슨부터 열기" value={b.teacher} set={(teacher) => c.update({ teacher })} />
+      <Check
+        title={ui('강사 보기 · 레슨부터 열기')}
+        value={b.teacher}
+        set={(teacher) => c.update({ teacher })}
+      />
       {b.tasks.length > 0 && (
-        <Box title="진행 중인 과제">
+        <Box title={ui('진행 중인 과제')}>
           {b.tasks.map((t) => (
             <Task key={t.id + (t.receipt ?? t.submission ?? '')} s={s} item={t} />
           ))}
         </Box>
       )}
       <ClassTime s={s} />
-      <Box title="개인 레슨 계획">
-        <Field title="이번 수업 순서" value={b.plan} set={(plan) => c.update({ plan })} multi />
-        <Field title="다음 수업에서 확인할 점" value={b.next} set={(next) => c.update({ next })} />
+      <Box title={ui('개인 레슨 계획')}>
+        <Field title={ui('이번 수업 순서')} value={b.plan} set={(plan) => c.update({ plan })} multi />
+        <Field title={ui('다음 수업에서 확인할 점')} value={b.next} set={(next) => c.update({ next })} />
         {b.teacher && (
           <Field
-            title="강사 개인 메모 · 과제 파일에서 제외"
+            title={ui('강사 개인 메모 · 과제 파일에서 제외')}
             value={b.privateNote}
             set={(privateNote) => c.update({ privateNote })}
             multi
           />
         )}
-        <small>같은 기기의 프로필은 자료를 구분합니다. 화면 전환을 잠그지는 않습니다.</small>
+        <small>{ui('같은 기기의 프로필은 자료를 구분합니다. 화면 전환을 잠그지는 않습니다.')}</small>
       </Box>
       <Box
-        title="과제 만들기"
+        title={ui('과제 만들기')}
         detail={
-          s.song.name +
+          songTitle(s.song) +
           ' · ' +
           stamp(c.range) +
-          ' · 가이드 ' +
+          ' ' +
+          ui('· 가이드') +
+          ' ' +
           Math.round(s.mix.guide * 100) +
-          '% · 반주 ' +
+          ui('% · 반주') +
+          ' ' +
           Math.round(s.mix.backing * 100) +
           '%'
         }
       >
-        <Field title="목표" value={goal} set={write} />
-        <Field title="완료 기준" value={criteria} set={edit} />
+        <Field title={ui('목표')} value={goal} set={write} />
+        <Field title={ui('완료 기준')} value={criteria} set={edit} />
         <details>
-          <summary>마디·시범·재도전과 교재</summary>
+          <summary>{ui('마디·시범·재도전과 교재')}</summary>
           <div className="fields">
-            <Num title="과제 첫 마디" min={1} max={2000} value={first} set={from} />
-            <Num title="과제 마디 수 · 0은 현재 구간" min={0} max={2000} value={bars} set={length} />
+            <Num title={ui('과제 첫 마디')} min={1} max={2000} value={first} set={from} />
+            <Num title={ui('과제 마디 수 · 0은 현재 구간')} min={0} max={2000} value={bars} set={length} />
             <Pick
-              title="재도전"
+              title={ui('재도전')}
               items={['자유 재시도', '한 번만 확인']}
               value={attempt!}
               set={(x) => rule(x as Assignment['attempt'])}
             />
             <Pick
-              title="과제 도움"
+              title={ui('과제 도움')}
               items={[
                 '설정 유지',
                 ...(s.song.guide || demo ? ['첫 음만', '시범 전체'] : []),
@@ -605,14 +678,18 @@ export function Lessons({ s }: Props) {
             />
           </div>
           <p>
-            {signature.join('/')} · {sheet ? '악보 템포' : '첫 박 0초 기준'} · {stamp(range)}
+            {signature.join('/')} · {sheet ? ui('악보 템포') : ui('첫 박 0초 기준')} · {stamp(range)}
           </p>
-          <Field title="듣고 답할 질문" value={question} set={ask} />
-          <Field title="반주 출처와 버전" value={origin} set={credit} />
+          <Field title={ui('듣고 답할 질문')} value={question} set={ask} />
+          <Field title={ui('반주 출처와 버전')} value={origin} set={credit} />
           <label>
-            과제와 공유할 악보·필기
-            <select aria-label="과제와 공유할 악보·필기" value={paper} onChange={(e) => link(e.target.value)}>
-              <option value="">없음</option>
+            {ui('과제와 공유할 악보·필기')}
+            <select
+              aria-label={ui('과제와 공유할 악보·필기')}
+              value={paper}
+              onChange={(e) => link(e.target.value)}
+            >
+              <option value="">{ui('없음')}</option>
               {b.sheets
                 .filter((x) => x.source === s.song.uid)
                 .map((x) => (
@@ -622,71 +699,74 @@ export function Lessons({ s }: Props) {
                 ))}
             </select>
           </label>
-          <Attachment title="과제에 붙일 강사 영상·음성" put={attach} />
+          <Attachment title={ui('과제에 붙일 강사 영상·음성')} put={attach} />
         </details>
         <div className="fields">
           {attempt === '한 번만 확인' ? (
-            <p>확인 녹음 1회</p>
+            <p>{ui('확인 녹음 1회')}</p>
           ) : (
-            <Num title="횟수" min={1} max={12} value={repeats} set={set} />
+            <Num title={ui('횟수')} min={1} max={12} value={repeats} set={set} />
           )}
           <label>
-            다음 수업
+            {ui('다음 수업')}
             <input type="date" value={due} onChange={(e) => by(e.target.value)} />
           </label>
         </div>
         <label>
-          포함할 강사 녹음
+          {ui('포함할 강사 녹음')}
           <select value={demo} onChange={(e) => select(e.target.value)}>
-            <option value="">없음</option>
+            <option value="">{ui('없음')}</option>
             {models.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.role} · {timeOf(r)}
+                {term(r.role)} · {timeOf(r)}
               </option>
             ))}
           </select>
         </label>
         <p>
-          가이드·반주·가사와 선택한 강사 녹음이 들어갑니다.{' '}
+          {ui('가이드·반주·가사와 선택한 강사 녹음이 들어갑니다.')}{' '}
           {s.song.kind === '성부 연습'
-            ? '성부 연습에는 별도 녹음이 반주와 가이드에 포함됩니다.'
-            : '학생 녹음은 제출 시 선택합니다.'}
+            ? ui('성부 연습에는 별도 녹음이 반주와 가이드에 포함됩니다.')
+            : ui('학생 녹음은 제출 시 선택합니다.')}
         </p>
         <button
           className="primary"
           disabled={!goal.trim() || s.free || range[1] - range[0] < 0.2}
           onClick={() => void create().catch(s.error)}
         >
-          현재 조건으로 과제 저장
+          {ui('현재 조건으로 과제 저장')}
         </button>
       </Box>
       <Box
-        title="강사 시범과 교재"
-        detail="이 수강생의 시범과 낭독입니다. 교재에는 음형과 직접 만든 양식만 들어갑니다. 양식 이름과 지시문에는 개인 정보를 쓰지 마세요."
+        title={ui('강사 시범과 교재')}
+        detail={ui(
+          '이 수강생의 시범과 낭독입니다. 교재에는 음형과 직접 만든 양식만 들어갑니다. 양식 이름과 지시문에는 개인 정보를 쓰지 마세요.',
+        )}
       >
         {c.records.filter(isModel).map((r) => (
           <button key={r.id} onClick={() => s.recall(r)}>
-            {r.role} · {r.title} · {timeOf(r)}
+            {term(r.role)} · {takeTitle(r)} · {timeOf(r)}
           </button>
         ))}
         <div className="tools">
-          <button onClick={() => c.show('훈련')}>음형 {b.patterns.length}개 열기</button>
+          <button onClick={() => c.show('훈련')}>{format('{}개 음형 열기', b.patterns.length)}</button>
           <button
             disabled={!b.patterns.length && !templates.length}
             onClick={() => void download(c, defaults, '교재').catch(s.error)}
           >
-            개인 녹음 없이 교재 저장
+            {ui('개인 녹음 없이 교재 저장')}
           </button>
         </div>
         <details>
-          <summary>과제 양식 만들기</summary>
+          <summary>{ui('과제 양식 만들기')}</summary>
           <p>
-            오늘의 목표와 개인 메모는 비워 둡니다. 시간, 순서, 훈련, 장르, 과제 목적과 위에서 정한 횟수는 함께
-            저장합니다.
+            {ui(
+              '오늘의 목표와 개인 메모는 비워 둡니다. 시간, 순서, 훈련, 장르, 과제 목적과 위에서 정한 횟수는 함께 저장합니다.',
+            )}
           </p>
-          <Field title="교재 양식 이름" value={label} set={title} />
-          <Field title="공통 연습 지시" value={prompt} set={text} />
-          <Field title="공통 확인 기준" value={check} set={standard} />
+          <Field title={ui('교재 양식 이름')} value={label} set={title} />
+          <Field title={ui('공통 연습 지시')} value={prompt} set={text} />
+          <Field title={ui('공통 확인 기준')} value={check} set={standard} />
           <button
             disabled={!label.trim() || !prompt.trim() || !check.trim()}
             onClick={() => {
@@ -704,13 +784,16 @@ export function Lessons({ s }: Props) {
               }
             }}
           >
-            양식 보관
+            {ui('양식 보관')}
           </button>
         </details>
         {templates.map((t, i) => (
           <div key={i} className="coach-item">
             <span>
-              {t.name} · {t.genre} · {t.minutes}분 · {t.repeats}회<br />
+              {t.name} · {term(t.genre)} · {t.minutes}
+              {ui('분 ·')} {t.repeats}
+              {ui('회')}
+              <br />
               {t.goal} / {t.criteria}
             </span>
             <button
@@ -725,10 +808,10 @@ export function Lessons({ s }: Props) {
                 s.notify('현재 수강생의 곡과 구간에 적용했습니다. 시범과 기한을 선택해 과제를 저장하세요.')
               }}
             >
-              현재 구간에 양식 적용
+              {ui('현재 구간에 양식 적용')}
             </button>
             <button onClick={() => c.update({ templates: templates.filter((_, j) => j !== i) })}>
-              양식 삭제
+              {ui('양식 삭제')}
             </button>
           </div>
         ))}

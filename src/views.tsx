@@ -1,3 +1,4 @@
+import { ui, term } from './i18n/index.ts'
 import { layouts, layoutNames, type Layout } from './charts/layout.ts'
 import type { Studio } from './studio.ts'
 
@@ -44,15 +45,15 @@ export function ViewTabs({ s }: { s: Studio }) {
     s.emit()
   }
   return (
-    <div className="view-tabs" role="tablist" aria-label="그래프 보기">
+    <div className="view-tabs" role="tablist" aria-label={ui('그래프 보기')}>
       {layouts.map((id, i) => (
         <button
           key={id}
           role="tab"
           id={'view-' + id}
           aria-controls="analysis"
-          title={layoutNames[id]}
-          aria-label={layoutNames[id]}
+          title={term(layoutNames[id])}
+          aria-label={term(layoutNames[id])}
           aria-selected={s.layout === id}
           tabIndex={s.layout === id ? 0 : -1}
           onClick={() => select(id)}

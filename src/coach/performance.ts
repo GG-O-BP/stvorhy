@@ -1,3 +1,4 @@
+import { format, term } from '../i18n/index.ts'
 import { clamp, type Frame, type Segment } from '../audio/core.ts'
 import type { Summary } from '../history.ts'
 import { sameTake, type Book } from './book.ts'
@@ -182,13 +183,11 @@ export function adapt(b: Book, records: Summary[], bpm: number) {
       apply = 0.22
       message = '음정이나 진입 차이가 커져 조금 느리게 한 번씩 나눠 부릅니다.'
     } else message = '같은 속도로 같은 구간을 한 번 더 비교합니다.'
-    message +=
-      ' 같은 조건 ' +
-      comparable.length +
-      '회 · 최근 일치율 중앙값 ' +
-      current +
-      '%' +
-      (trend == null ? '' : ' · 이전보다 ' + (trend > 0 ? '+' : '') + trend + '%p')
+    message =
+      term(message) +
+      ' ' +
+      format('같은 조건 {}회 · 최근 일치율 중앙값 {}%', comparable.length, current) +
+      (trend == null ? '' : format(' · 이전보다 {}%p', (trend > 0 ? '+' : '') + trend))
   }
   const available = limit[1] - limit[0],
     extent = Math.max(...drills[focus].seq)

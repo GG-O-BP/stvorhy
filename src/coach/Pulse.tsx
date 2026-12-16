@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useState, useMemo } from 'react'
 import { beatMap, meterDefault, pulseSong, type Pulse } from './meter.ts'
 import { Box, Field, Num, Pick, type Props } from './fields.tsx'
@@ -30,41 +31,43 @@ export function Meter({ s }: Props) {
   }
   return (
     <Box
-      title="변박과 세분박"
-      detail="공백으로 마디를 바꾸고 +로 강세를 묶습니다. 2+3 3+2는 5박 두 마디에서 강조 위치가 달라집니다."
+      title={ui('변박과 세분박')}
+      detail={ui(
+        '공백으로 마디를 바꾸고 +로 강세를 묶습니다. 2+3 3+2는 5박 두 마디에서 강조 위치가 달라집니다.',
+      )}
     >
       <div className="tools">
         {['4', '3', '3+3', '2+2+3', '4 3 2+3 3+2+2'].map((x) => (
           <button key={x} onClick={() => edit({ group: x })}>
-            {x}
+            {term(x)}
           </button>
         ))}
       </div>
-      <Field title="박 묶음" value={p.group} set={(group) => edit({ group })} />
+      <Field title={ui('박 묶음')} value={p.group} set={(group) => edit({ group })} />
       <div className="fields">
         <Pick
-          title="박자표 분모"
+          title={ui('박자표 분모')}
           items={['2', '4', '8', '16']}
           value={String(p.unit)}
           set={(x) => edit({ unit: +x })}
         />
         <Pick
-          title="한 박을 나눌 수"
+          title={ui('한 박을 나눌 수')}
           items={['1', '2', '3', '4', '6']}
           value={String(p.divide)}
           set={(x) => edit({ divide: +x })}
         />
-        <Num title="4분음표 BPM" min={40} max={220} value={p.bpm} set={(bpm) => edit({ bpm })} />
+        <Num title={ui('4분음표 BPM')} min={40} max={220} value={p.bpm} set={(bpm) => edit({ bpm })} />
         <Num
-          title="마디마다 BPM 변화"
+          title={ui('마디마다 BPM 변화')}
           min={-24}
           max={24}
           value={p.change}
           set={(change) => edit({ change })}
         />
-        <Num title="전체 마디 수" min={1} max={128} value={p.bars} set={(bars) => edit({ bars })} />
+        <Num title={ui('전체 마디 수')} min={1} max={128} value={p.bars} set={(bars) => edit({ bars })} />
         <Num
-          title="몇 마디 뒤 한 마디 무음"
+          title={ui('몇 마디 뒤 한 마디 무음')}
           min={0}
           max={16}
           value={p.quiet}
@@ -72,9 +75,13 @@ export function Meter({ s }: Props) {
         />
       </div>
       <div className="tools">
-        <button onClick={measure}>탭 템포　{p.bpm}</button>
-        <button onClick={() => run(false)}>박자만 듣기</button>
-        <button onClick={() => run(true)}>변박에 맞춰 녹음</button>
+        <button onClick={measure}>
+          {ui('탭 템포')}
+          {'　'}
+          {p.bpm}
+        </button>
+        <button onClick={() => run(false)}>{ui('박자만 듣기')}</button>
+        <button onClick={() => run(true)}>{ui('변박에 맞춰 녹음')}</button>
       </div>
     </Box>
   )
@@ -101,10 +108,12 @@ export function PulseBar({ s }: Props) {
   return (
     <div className="bar-count" data-bar={e.bar}>
       <span>
-        {e.bar + 1} / {p.bars} 마디　·　{e.count}/{p.unit}　·　{Math.round(e.speed * s.coach.tempo)} BPM
+        {e.bar + 1} / {p.bars} {ui('마디　·')}
+        {'　'}
+        {e.count}/{p.unit}　·　{Math.round(e.speed * s.coach.tempo)} BPM
       </span>
       <strong>
-        {s.countIn ? '준비 ' + s.countIn : e.beat + 1}
+        {s.countIn ? ui('준비') + ' ' + s.countIn : e.beat + 1}
         <small>
           　{e.sub + 1} / {p.divide}
         </small>
@@ -116,7 +125,7 @@ export function PulseBar({ s }: Props) {
           </span>
         ))}
       </div>
-      <section className="beat-track" aria-label="마디별 박 묶음">
+      <section className="beat-track" aria-label={ui('마디별 박 묶음')}>
         {bars.slice(Math.max(0, e.bar - 1), e.bar + 4).map((v) => (
           <button
             key={v.bar}
@@ -135,7 +144,7 @@ export function PulseBar({ s }: Props) {
                 />
               ))}
             </i>
-            <small>{p.quiet && v.bar % (p.quiet + 1) === p.quiet ? '쉼' : v.speed + ' BPM'}</small>
+            <small>{p.quiet && v.bar % (p.quiet + 1) === p.quiet ? ui('쉼') : v.speed + ' BPM'}</small>
           </button>
         ))}
       </section>
@@ -155,7 +164,7 @@ export function PulseBar({ s }: Props) {
               save([...taps.slice(-9), Math.round(((time - beat.time) * 1000) / s.coach.tempo)])
             }}
           >
-            박에 맞춰 탭
+            {ui('박에 맞춰 탭')}
           </button>
           <p>
             {taps.length
@@ -165,9 +174,9 @@ export function PulseBar({ s }: Props) {
                     {n}{' '}
                   </span>
                 ))
-              : '현재 박을 듣고 아래로 눌러 보세요.'}
+              : ui('현재 박을 듣고 아래로 눌러 보세요.')}
           </p>
-          <small>가까운 박과의 차이 (ms)　− 빠름 / + 늦음　·　입력 지연 포함</small>
+          <small>{ui('가까운 박과의 차이 (ms)　− 빠름 / + 늦음　·　입력 지연 포함')}</small>
         </section>
       )}
     </div>

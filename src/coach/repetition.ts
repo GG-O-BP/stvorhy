@@ -1,3 +1,4 @@
+import { format } from '../i18n/index.ts'
 import type { RunOptions } from './session.ts'
 
 type Controls = Pick<
@@ -33,9 +34,9 @@ export function rehearsal(opts: Controls, tempo: number, key: number, guide: num
     const transposed = key + index * moveKey
     const level = opts.echo || opts.stage ? 0 : guide * (opts.fade && rounds > 1 ? 1 - i / (rounds - 1) : 1)
     if (!Number.isFinite(next) || next < 0.5 || next > 1.5)
-      return { rows, issue: i + 1 + '회차가 속도 범위(50~150%)를 벗어납니다.' }
+      return { rows, issue: format('{}회차가 속도 범위(50~150%)를 벗어납니다.', i + 1) }
     if (!Number.isInteger(transposed) || Math.abs(transposed) > 12)
-      return { rows, issue: i + 1 + '회차가 키 범위(−12~+12)를 벗어납니다.' }
+      return { rows, issue: format('{}회차가 키 범위(−12~+12)를 벗어납니다.', i + 1) }
     rows.push({ number: i + 1, step: index + 1, tempo: next, key: transposed, guide: level })
   }
   return { rows, issue: '' }

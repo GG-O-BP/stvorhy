@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useMemo, useState } from 'react'
 import { noteName } from '../audio/core.ts'
 import { guideNotes } from '../phrase.ts'
@@ -44,15 +45,17 @@ export function Memory({ s }: Props) {
   }
   return (
     <Box
-      title="나의 음정 기억법"
-      detail="익숙한 선율에서 첫 두 음을 꺼냅니다. 화음 연습에서는 내 음을 먼저 듣고 상대 성부가 울릴 때 그 음을 유지하세요."
+      title={ui('나의 음정 기억법')}
+      detail={ui(
+        '익숙한 선율에서 첫 두 음을 꺼냅니다. 화음 연습에서는 내 음을 먼저 듣고 상대 성부가 울릴 때 그 음을 유지하세요.',
+      )}
     >
       <div className="fields">
         {pair.slice(0, 2).map((n, i) => (
           <Num
             key={i}
             value={n}
-            title={(i ? '둘째 음 ' : '첫째 음 ') + noteName(n)}
+            title={(i ? ui('둘째 음') + ' ' : ui('첫째 음') + ' ') + noteName(n)}
             min={21}
             max={108}
             set={(v) => change(i ? [pair[0], v] : [v, pair[1]])}
@@ -60,20 +63,24 @@ export function Memory({ s }: Props) {
         ))}
       </div>
       <p>
-        {pair.map(noteName).join('　')}　·　{pair[1] - pair[0]}반음
+        {pair.map(noteName).join('　')}　·　{pair[1] - pair[0]}
+        {ui('반음')}
       </p>
       <div className="tools">
-        <button onClick={() => play(pair)}>선율 듣기</button>
-        <button onClick={() => play(pair.slice(0, 2), true)}>두 음 함께</button>
+        <button onClick={() => play(pair)}>{ui('선율 듣기')}</button>
+        <button onClick={() => play(pair.slice(0, 2), true)}>{ui('두 음 함께')}</button>
         {[0, 1].map((i) => (
           <button key={i} onClick={() => run(i)}>
-            {noteName(pair[i])} 성부 부르기
+            {noteName(pair[i])} {ui('성부 부르기')}
           </button>
         ))}
       </div>
       <details>
-        <summary>곡으로 간격 기억하기 · {examples.length + cues.length}개</summary>
-        <Field title="곡과 떠올릴 대목" value={title} set={set} />
+        <summary>
+          {ui('곡으로 간격 기억하기 ·')} {examples.length + cues.length}
+          {ui('개')}
+        </summary>
+        <Field title={ui('곡과 떠올릴 대목')} value={title} set={set} />
         <div className="tools">
           <button
             disabled={fromSong.length < 2}
@@ -82,7 +89,7 @@ export function Memory({ s }: Props) {
               set(s.song.name)
             }}
           >
-            현재 구간의 가이드 가져오기
+            {ui('현재 구간의 가이드 가져오기')}
           </button>
           <button
             disabled={!title.trim()}
@@ -90,7 +97,7 @@ export function Memory({ s }: Props) {
               if (c.update({ cues: [{ name: title, notes: pair }, ...cues] })) set('')
             }}
           >
-            기억 목록에 저장
+            {ui('기억 목록에 저장')}
           </button>
         </div>
         {[...cues, ...examples].map((v, i) => (
@@ -101,10 +108,13 @@ export function Memory({ s }: Props) {
                 play(v.notes)
               }}
             >
-              {v.name}　{v.notes[1] - v.notes[0]}반음
+              {i < cues.length ? v.name : term(v.name)}　{v.notes[1] - v.notes[0]}
+              {ui('반음')}
             </button>
             {i < cues.length && (
-              <button onClick={() => c.update({ cues: cues.filter((t) => t !== v) })}>기억 삭제</button>
+              <button onClick={() => c.update({ cues: cues.filter((t) => t !== v) })}>
+                {ui('기억 삭제')}
+              </button>
             )}
           </div>
         ))}

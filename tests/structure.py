@@ -11,7 +11,7 @@ with sync_playwright() as pw:
         executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
         args=["--mute-audio"],
     )
-    p = b.new_page(viewport=dict(width=390, height=844), service_workers="block")
+    p = b.new_page(locale="ko-KR", viewport=dict(width=390, height=844), service_workers="block")
     p.set_default_timeout(12000)
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))

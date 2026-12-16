@@ -137,3 +137,12 @@ export function exercise(
     student: demo ? build(true) : undefined,
   }
 }
+
+// Built-in exercise IDs predate localization. A file called “비브라토”
+// is still a file and must not change scoring or the review panel.
+export function drillIndex(song: Pick<Song, 'uid' | 'kind' | 'name'>) {
+  if (song.kind !== '트레이닝' && song.kind !== '예시') return -1
+  if (!song.uid) return drills.findIndex((d) => d.name === song.name)
+  const id = /^exercise-(\d+)-/.exec(song.uid)
+  return id && drills[+id[1]] ? +id[1] : -1
+}

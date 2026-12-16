@@ -26,6 +26,7 @@ with sync_playwright() as pw:
 
     def page(w, instance):
         p = instance.new_page(
+            locale="ko-KR",
             permissions=["microphone"],
             viewport={"width": w, "height": 800},
             service_workers="block",
@@ -112,6 +113,9 @@ with sync_playwright() as pw:
     z.close()
 
     btn(a, "닫기").click()
+    # Free practice has no timeline until audio is loaded.
+    btn(a, "트레이닝").click()
+    btn(a, "합성 예시 열기").click()
     btn(a, "구간·반복").click()
     for name, n in [("시작", ".25"), ("끝", "1.6")]:
         field(a, name).fill(n)

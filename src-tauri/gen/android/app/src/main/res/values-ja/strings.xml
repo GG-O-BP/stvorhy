@@ -1,4 +1,11 @@
 <resources>
     <string name="app_name">すとぼり</string>
     <string name="main_activity_title">すとぼり</string>
+    <string name="processing_channel">音声処理</string>
+    <string name="processing_progress">音声を処理中</string>
+    <string name="processing_cancel">キャンセル</string>
+    <string name="processing_done">音声の処理が完了しました。</string>
+    <string name="processing_error">音声の処理状況を確認してください。</string>
+    <string name="processing_save">アプリで保存先を選んでください。</string>
+    <string name="processing_back">タップしてアプリに戻る</string>
 </resources>

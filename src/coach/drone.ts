@@ -1,3 +1,4 @@
+import { ui } from '../i18n/index.ts'
 import { freq, SR, clamp, type Song } from '../audio/core.ts'
 import { piano, type Tone } from './piano.ts'
 
@@ -151,6 +152,6 @@ export function drone(o: Drone, a4: number): Song {
   const song: Song = tones.length ? piano(tones, name, a4, uid) : { name, uid, kind: '탄푸라', duration }
   song.kind = '탄푸라'
   song.backing = bed
-  song.bedName = '탄푸라 · Sa ' + sa.toFixed(1) + ' Hz'
+  song.bedName = ui('탄푸라 · Sa') + ' ' + sa.toFixed(1) + ' Hz'
   return song
 }

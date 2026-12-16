@@ -83,6 +83,7 @@ GEOMETRY = """() => {
 
 def run(browser, out):
     page = browser.new_page(
+        locale="ko-KR",
         viewport={"width": 1380, "height": 910},
         service_workers="block",
         permissions=["microphone"],

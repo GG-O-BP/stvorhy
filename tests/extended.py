@@ -16,6 +16,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         args=["--use-fake-device-for-media-stream", "--mute-audio"],
     )
     p = browser.new_page(
+        locale="ko-KR",
         viewport={"width": 1380, "height": 910},
         permissions=["microphone"],
         service_workers="block",

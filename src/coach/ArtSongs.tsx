@@ -1,3 +1,4 @@
+import { ui, format, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Pause, Play } from 'lucide-react'
 import { Box, Pick, Check, type Props } from './fields.tsx'
@@ -12,9 +13,9 @@ export function ArtSongs({ s }: Props) {
   const [n, pick] = useState(0)
   const piece = poems[n]
   return (
-    <Box title="가곡의 말과 노래">
+    <Box title={ui('가곡의 말과 노래')}>
       <Pick
-        title="시와 가곡"
+        title={ui('시와 가곡')}
         items={poems.map((p) => p.name)}
         value={piece.name}
         set={(v) => pick(poems.findIndex((p) => p.name === v))}
@@ -130,12 +131,16 @@ function Phrase({ s, n }: Props & { n: number }) {
   }
   return (
     <div className="study-desk art-phrase">
-      <small>{p.author}　/　첫 구절</small>
+      <small>
+        {p.author}
+        {'　'}
+        {ui('/　첫 구절')}
+      </small>
       <div lang={p.locale}>
         <strong>{p.text}</strong>
         <span>/{p.ipa}/</span>
       </div>
-      <p>{p.meaning}</p>
+      <p>{term(p.meaning)}</p>
       <div className="art-compare">
         {sources.map((src, k) => (
           <div key={src}>
@@ -144,7 +149,7 @@ function Phrase({ s, n }: Props & { n: number }) {
                 players.current[k] = v
               }}
               src={src}
-              aria-label={p.name + ' ' + labels[k]}
+              aria-label={p.name + ' ' + term(labels[k])}
               preload="metadata"
               onPlay={(e) => {
                 for (const other of e.currentTarget
@@ -164,7 +169,7 @@ function Phrase({ s, n }: Props & { n: number }) {
             />
             <button aria-pressed={current === k} onClick={() => (current === k ? stop() : play([k]))}>
               {current === k ? <Pause /> : <Play />}
-              <b>{labels[k]}</b>
+              <b>{term(labels[k])}</b>
               <small>{k === 0 ? p.reader : p.artist}</small>
               <i style={{ width: (current === k ? time * 100 : 0) + '%' }} />
             </button>
@@ -173,10 +178,10 @@ function Phrase({ s, n }: Props & { n: number }) {
       </div>
       <div className="tools">
         <button className="primary" onClick={() => (current < 0 ? play([0, 1]) : stop())}>
-          {current < 0 ? '낭독 다음 연주 듣기' : '비교 듣기 멈추기'}
+          {current < 0 ? ui('낭독 다음 연주 듣기') : ui('비교 듣기 멈추기')}
         </button>
         <Check
-          title="느리게"
+          title={ui('느리게')}
           value={slow}
           set={(v) => {
             adjust(v)
@@ -184,52 +189,55 @@ function Phrase({ s, n }: Props & { n: number }) {
             if (a) a.playbackRate = v ? 0.72 : 1
           }}
         />
-        <Check title="둘 다 반복" value={cycle} set={repeat} />
+        <Check title={ui('둘 다 반복')} value={cycle} set={repeat} />
       </div>
-      <p>{p.tip}</p>
-      <small>악보의 음절을 누르면 그 음을 들을 수 있습니다. IPA는 발음 예시입니다.</small>
+      <p>{term(p.tip)}</p>
+      <small>{ui('악보의 음절을 누르면 그 음을 들을 수 있습니다. IPA는 발음 예시입니다.')}</small>
       <div lang={p.locale} className="art-phones">
         {p.sung.map((q, i) => (
           <button
             key={i}
-            aria-label={p.lyrics[i] + ' · ' + noteName(p.midi[i]) + ' 듣기'}
+            aria-label={format('{} 듣기', p.lyrics[i] + ' · ' + noteName(p.midi[i]))}
             onClick={() => {
               stop()
               void c.tones([p.midi[i]]).catch(s.error)
             }}
           >
             <b>{p.lyrics[i]}</b>
-            <span>{q}</span>
+            <span>{term(q)}</span>
           </button>
         ))}
       </div>
       <div className="tools">
-        <button onClick={reading}>낭독으로 연습</button>
+        <button onClick={reading}>{ui('낭독으로 연습')}</button>
         <button className="primary" onClick={() => score(false)}>
-          첫 구절과 반주 열기
+          {ui('첫 구절과 반주 열기')}
         </button>
         <button onClick={() => score(true)}>
           <BookOpen />
-          전체 악보 편집
+          {ui('전체 악보 편집')}
         </button>
       </div>
       <small>
-        OpenScore · 악보 음높이로 합성한 가이드와 반주입니다. 실제 연주와 조·속도가 다를 수 있습니다.
+        {ui('OpenScore · 악보 음높이로 합성한 가이드와 반주입니다. 실제 연주와 조·속도가 다를 수 있습니다.')}
       </small>
       <Notebook s={s} id={p.id} />
-      <Source id={p.video} label={p.coach} />
-      <small>온라인 · YouTube 원문입니다. 내장된 낭독·연주와는 별개의 교육 자료입니다.</small>
+      <Source id={p.video} label={term(p.coach)} />
+      <small>{ui('온라인 · YouTube 원문입니다. 내장된 낭독·연주와는 별개의 교육 자료입니다.')}</small>
       <details>
-        <summary>녹음과 악보 출처</summary>
+        <summary>{ui('녹음과 악보 출처')}</summary>
         <p>
           {n === 0
-            ? 'Gesine, LibriVox · 2007 / Ernestine Schumann-Heink, Victor · 1913, 공개 도메인'
-            : 'Laura Dussard · 녹음과 믹싱 Matthieu Van Dyck · Compagnie Artaban, Thalie Envolée, CC BY-SA 4.0 / Xiaobo Su와 Giorgi Latsabidze, Michaellugansky, CC BY-SA 3.0'}
+            ? ui('Gesine, LibriVox · 2007 / Ernestine Schumann-Heink, Victor · 1913, 공개 도메인')
+            : ui(
+                'Laura Dussard · 녹음과 믹싱 Matthieu Van Dyck · Compagnie Artaban, Thalie Envolée, CC BY-SA 4.0 / Xiaobo Su와 Giorgi Latsabidze, Michaellugansky, CC BY-SA 3.0',
+              )}
         </p>
         <p>
-          Wikimedia Commons의 원본에서 한 구절을 발췌하고 크기와 형식을 조정했습니다. 각 녹음은 원본과 같은
-          조건으로 제공합니다. 악보는 OpenScore Lieder {p.work} · CC0입니다. 자세한 출처는 앱의
-          THIRD-PARTY.txt에 있습니다.
+          {ui(
+            'Wikimedia Commons의 원본에서 한 구절을 발췌하고 크기와 형식을 조정했습니다. 각 녹음은 원본과 같은 조건으로 제공합니다. 악보는 OpenScore Lieder',
+          )}{' '}
+          {p.work} {ui('· CC0입니다. 자세한 출처는 앱의 THIRD-PARTY.txt에 있습니다.')}
         </p>
       </details>
     </div>

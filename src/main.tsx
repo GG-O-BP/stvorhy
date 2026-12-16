@@ -1,3 +1,5 @@
+import { shiftText, songTitle } from './i18n/display.ts'
+import { ui, term, noticeText, format, profileName, subscribe, snapshot, locale } from './i18n/index.ts'
 import { useSyncExternalStore, useEffect, useMemo, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -26,7 +28,12 @@ import {
   Headphones,
 } from 'lucide-react'
 import { Studio } from './studio'
-import { SR, seconds, noteName, keyShift } from './audio/core'
+import { isTauri } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { syncAndroidLanguage } from './i18n/android.ts'
+import { androidApp } from './audio/android.ts'
+import { drillIndex } from './audio/exercises.ts'
+import { SR, seconds, noteName } from './audio/core'
 import { ViewTabs } from './views.tsx'
 import { Analysis } from './signals.tsx'
 import { PitchGraph, Zoom } from './graphs'
@@ -40,11 +47,25 @@ import { corrected, comparison } from './coach/analysis.ts'
 import '../styles.css'
 import './coach/studio.css'
 import './charts.css'
+import './i18n/layout.css'
 
 const s = new Studio()
-const brand = navigator.language.startsWith('ja') ? 'すとぼり' : '스토보리'
-document.title = brand + ' · Stvorhy'
+function documentLanguage() {
+  document.documentElement.lang = locale
+  document.documentElement.dir = 'ltr'
+  document.title = locale === 'en' ? 'Stvorhy' : ui('스토보리') + ' · Stvorhy'
+  document
+    .querySelector('meta[name=description]')
+    ?.setAttribute('content', ui('내 목소리와 가이드를 함께 보고 듣는 보컬 트레이닝 스튜디오'))
+  document
+    .querySelector('link[rel=manifest]')
+    ?.setAttribute('href', locale === 'ko' ? '/app.webmanifest' : '/app.' + locale + '.webmanifest')
+  if (isTauri() && !androidApp) void getCurrentWindow().setTitle(document.title).catch(console.warn)
+}
+documentLanguage()
+subscribe(documentLanguage)
 function Header() {
+  const brand = ui('스토보리')
   return (
     <header>
       <div className="wrap row">
@@ -52,36 +73,59 @@ function Header() {
           <img src="/mark.svg" alt="" />
           {brand}
         </div>
-        <nav className="row" aria-label="연습 메뉴">
+        <nav className="row" aria-label={ui('연습 메뉴')}>
           <button disabled={s.liveOn || s.waiting} onClick={() => s.coach.show()}>
             <AudioLines />
-            {s.coach.book.teacher ? '레슨' : '오늘'}
+            {s.coach.book.teacher ? ui('레슨') : ui('오늘')}
           </button>
           <button disabled={s.liveOn || s.waiting} onClick={() => s.open('training')}>
             <Dumbbell />
-            트레이닝
+            {ui('트레이닝')}
           </button>
-          <button disabled={s.liveOn || s.waiting} onClick={() => s.open('library')}>
-            <FolderOpen />곡 보관함
+          <button
+            disabled={s.liveOn || s.waiting}
+            aria-label={ui('곡 보관함')}
+            onClick={() => s.open('library')}
+          >
+            <FolderOpen />
+            {locale === 'en' ? (
+              <>
+                <span className="nav-long">{ui('곡 보관함')}</span>
+                <span className="nav-short">{ui('곡 목록')}</span>
+              </>
+            ) : (
+              ui('곡 보관함')
+            )}
           </button>
-          <button disabled={s.liveOn || s.waiting} onClick={() => s.open('records')}>
+          <button
+            disabled={s.liveOn || s.waiting}
+            aria-label={ui('레슨 기록')}
+            onClick={() => s.open('records')}
+          >
             <Library />
-            레슨 기록
+            {locale === 'ko' ? (
+              ui('레슨 기록')
+            ) : (
+              <>
+                <span className="nav-long">{ui('레슨 기록')}</span>
+                <span className="nav-short">{ui('기록')}</span>
+              </>
+            )}
           </button>
         </nav>
         <ViewTabs s={s} />
-        <button className="settings" title="환경 설정" onClick={() => s.open('settings')}>
+        <button className="settings" title={ui('환경 설정')} onClick={() => s.open('settings')}>
           <Settings />
         </button>
         <button
           className="profile"
           disabled={s.liveOn || s.waiting}
-          title="수강생 관리"
-          aria-label={'수강생 관리 · ' + s.prefs.profile}
+          title={ui('수강생 관리')}
+          aria-label={ui('수강생 관리 ·') + ' ' + profileName(s.prefs.profile)}
           onClick={() => s.open('profiles')}
         >
-          <b>{Array.from(s.prefs.profile)[0]}</b>
-          <span>{s.prefs.profile}</span>
+          <b>{Array.from(profileName(s.prefs.profile))[0]}</b>
+          <span>{profileName(s.prefs.profile)}</span>
           <ChevronDown />
         </button>
       </div>
@@ -95,28 +139,30 @@ function Heading() {
     <div className="heading row">
       <div className="now">
         <h1>
-          <strong title={song.name}>{song.name}</strong>
+          <strong dir="auto" title={songTitle(song)}>
+            {songTitle(song)}
+          </strong>
         </h1>
         <small>
           {s.library && (
             <b className={s.library.state}>
-              {{ saving: '저장 중', saved: '보관됨', failed: '저장 실패' }[s.library.state]}
+              {term({ saving: '저장 중', saved: '보관됨', failed: '저장 실패' }[s.library.state])}
             </b>
           )}
           {s.demo ? (
             <>
-              <b>예시</b>합성 가이드와 보컬
+              <b>{ui('예시')}</b> {ui('합성 가이드와 보컬')}
             </>
           ) : (
             <>
-              {s.free ? '마이크 연습' : song.kind}
-              {s.current ? ' · 레슨 녹음' : song.bedName ? ' · 반주 포함' : ''}
+              {s.free ? ui('마이크 연습') : term(song.kind)}
+              {s.current ? ' ' + ui('· 레슨 녹음') : song.bedName ? ' ' + ui('· 반주 포함') : ''}
             </>
           )}
-          {s.key || s.backingKey ? ' · ' + keyShift(s.key, s.backingKey) : ''}
+          {s.key || s.backingKey ? ' · ' + shiftText(s.key, s.backingKey) : ''}
         </small>
       </div>
-      <button title="사용 안내" className="help" onClick={() => s.open('help')}>
+      <button title={ui('사용 안내')} className="help" onClick={() => s.open('help')}>
         <CircleHelp />
       </button>
       {!s.liveOn && !s.waiting && <Quick s={s} />}
@@ -124,13 +170,13 @@ function Heading() {
         {s.liveOn ? (
           <span className={'live live-' + s.mode}>
             <i />
-            {s.mode === 'record' ? '녹음 중' : '모니터 중 · 저장 안 함'}
+            {s.mode === 'record' ? ui('녹음 중') : ui('모니터 중 · 저장 안 함')}
           </span>
         ) : (
           <button
             className="plain"
-            aria-label="자유 연습"
-            title="자유 연습"
+            aria-label={ui('자유 연습')}
+            title={ui('자유 연습')}
             disabled={s.waiting}
             onClick={() => {
               s.reset()
@@ -138,11 +184,12 @@ function Heading() {
             }}
           >
             <Mic />
-            자유 연습
+            {ui('자유 연습')}
           </button>
         )}
         <button className="primary" disabled={s.liveOn || s.waiting} onClick={() => s.open('import')}>
-          <Plus />곡 불러오기
+          <Plus />
+          {ui('곡 불러오기')}
         </button>
       </div>
     </div>
@@ -157,13 +204,13 @@ function LoopBar() {
       <span>
         {seconds(s.loop[0], true)} – {seconds(s.loop[1], true)}
       </span>
-      <small>{s.activeLoop ? (s.mode === 'record' ? '한 번 녹음' : '반복') : '선택'}</small>
+      <small>{s.activeLoop ? (s.mode === 'record' ? ui('한 번 녹음') : ui('반복')) : ui('선택')}</small>
       {!s.liveOn && (
         <>
           <button disabled={s.waiting} onClick={() => s.setLoop(s.loop, true)}>
-            구간 확대
+            {ui('구간 확대')}
           </button>
-          <button disabled={s.waiting} title="반복 해제" onClick={() => s.setLoop()}>
+          <button disabled={s.waiting} title={ui('반복 해제')} onClick={() => s.setLoop()}>
             <X />
           </button>
         </>
@@ -179,11 +226,11 @@ function Transport() {
   const recordLabel = recording ? '녹음 중지' : '녹음 시작'
   const playLabel = s.mode ? '일시 정지' : '재생'
   return (
-    <footer className="transport" aria-label="녹음과 재생">
+    <footer className="transport" aria-label={ui('녹음과 재생')}>
       <div className="wrap">
         {!s.modal && !s.stage && (s.toast || s.waiting) && (
           <div role="status" className="toast">
-            {s.waiting ? '오디오 준비 중…' : s.toast}
+            {s.waiting ? ui('오디오 준비 중…') : noticeText(s.toast)}
           </div>
         )}
         {!s.focus && <LoopBar />}
@@ -193,7 +240,7 @@ function Transport() {
             <Overview s={s} />
             <input
               type="range"
-              aria-label="재생 위치"
+              aria-label={ui('재생 위치')}
               aria-valuetext={seconds(s.time, true)}
               disabled={!has || s.liveOn || s.waiting}
               step=".005"
@@ -215,8 +262,8 @@ function Transport() {
               <button
                 className="release-loop"
                 disabled={s.waiting}
-                title="반복 해제"
-                aria-label="반복 해제"
+                title={ui('반복 해제')}
+                aria-label={ui('반복 해제')}
                 onClick={() => s.setLoop()}
               >
                 <time className="focus-time">{seconds(s.time, true)}</time>
@@ -227,8 +274,8 @@ function Transport() {
             ))}
           <div className="mix-controls row">
             <button
-              title="마이크 모니터링"
-              aria-label={monitoring ? '모니터 중지' : '마이크 모니터링'}
+              title={ui('마이크 모니터링')}
+              aria-label={monitoring ? ui('모니터 중지') : ui('마이크 모니터링')}
               aria-pressed={monitoring}
               disabled={s.waiting || recording}
               onClick={() => s.play('listen')}
@@ -236,44 +283,44 @@ function Transport() {
               {monitoring ? (
                 <>
                   <Square />
-                  중지
+                  {ui('중지')}
                 </>
               ) : (
                 <>
                   <MicOff />
-                  <span>모니터</span>
+                  <span>{ui('모니터')}</span>
                 </>
               )}
             </button>
             <button
-              title="구간 반복"
+              title={ui('구간 반복')}
               aria-pressed={s.activeLoop}
               disabled={!has || s.liveOn || s.waiting}
               onClick={() => s.open('loop')}
             >
               <Repeat2 />
-              <span>구간 반복</span>
+              <span>{ui('구간 반복')}</span>
             </button>
             <button
               className="speed"
-              title="속도와 키"
-              aria-label={`속도와 키 ${s.tempo}배 ${keyShift(s.key, s.backingKey)}`}
+              title={ui('속도와 키')}
+              aria-label={format('속도와 키 {}배 {}', s.tempo, shiftText(s.key, s.backingKey))}
               disabled={(!s.song.guide && !s.song.backing) || s.liveOn || s.waiting}
               onClick={() => s.open('tempo')}
             >
               {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
-              <small>{keyShift(s.key, s.backingKey, true)}</small>
+              <small>{shiftText(s.key, s.backingKey, true)}</small>
             </button>
           </div>
           <div className="playback row">
             {s.countIn > 0 ? (
-              <div className="count" key={s.countIn} role="timer" aria-label="준비 박자">
+              <div className="count" key={s.countIn} role="timer" aria-label={ui('준비 박자')}>
                 {s.countIn}
               </div>
             ) : (
               <button
-                title="5초 뒤로"
-                aria-label="5초 뒤로"
+                title={ui('5초 뒤로')}
+                aria-label={ui('5초 뒤로')}
                 disabled={!has || s.liveOn || s.waiting}
                 onClick={() => s.seek(s.time - 5)}
                 className="skip"
@@ -284,16 +331,16 @@ function Transport() {
             )}
             <button
               className="play"
-              title={playLabel}
-              aria-label={playLabel}
+              title={term(playLabel)}
+              aria-label={term(playLabel)}
               disabled={!has || s.waiting}
               onClick={() => s.play()}
             >
               {s.mode ? <Pause /> : <Play />}
             </button>
             <button
-              title="5초 앞으로"
-              aria-label="5초 앞으로"
+              title={ui('5초 앞으로')}
+              aria-label={ui('5초 앞으로')}
               disabled={!has || s.liveOn || s.waiting}
               onClick={() => s.seek(s.time + 5)}
               className="skip"
@@ -304,33 +351,33 @@ function Transport() {
             <span className="vline" />
             <button
               className={'record-btn ' + (recording ? 'recording' : '')}
-              title={recordLabel}
-              aria-label={recordLabel}
+              title={term(recordLabel)}
+              aria-label={term(recordLabel)}
               disabled={s.waiting}
               onClick={() => s.play('record')}
             >
               {recording ? (
                 <>
                   <Square />
-                  중지
+                  {ui('중지')}
                 </>
               ) : (
                 <>
                   <i />
-                  녹음
+                  {ui('녹음')}
                 </>
               )}
             </button>
           </div>
           {s.focus && <Zoom s={s} />}
           <div className="outputs row">
-            <button title="트랙 믹서" onClick={() => s.open('mixer')}>
+            <button title={ui('트랙 믹서')} onClick={() => s.open('mixer')}>
               <SlidersVertical />
-              <span>트랙 믹서</span>
+              <span>{ui('트랙 믹서')}</span>
             </button>
-            <button title="내보내기" disabled={!has || s.liveOn} onClick={() => s.open('export')}>
+            <button title={ui('내보내기')} disabled={!has || s.liveOn} onClick={() => s.open('export')}>
               <Download />
-              <span>내보내기</span>
+              <span>{ui('내보내기')}</span>
             </button>
           </div>
         </div>
@@ -362,14 +409,17 @@ function Summary() {
       {s.comparison && s.layout === 'pitch' && (
         <div className="compare row">
           <Headphones />
-          같은 구간 비교
+          {ui('같은 구간 비교')}
           <button
             className="mini"
             aria-pressed={s.audition === 'reference'}
             disabled={s.waiting}
             onClick={() => s.auditionTrack('reference')}
           >
-            {s.coach.comparisonName || '이전 녹음'} {s.audition === 'reference' ? '정지' : '듣기'}
+            {format(
+              s.audition === 'reference' ? '{} 정지' : '{} 듣기',
+              term(s.coach.comparisonName) || ui('이전 녹음'),
+            )}
           </button>
           {s.song.student && (
             <button
@@ -378,20 +428,23 @@ function Summary() {
               disabled={s.waiting}
               onClick={() => s.auditionTrack('student')}
             >
-              {s.demo ? '예시' : '내'} 보컬 {s.audition === 'student' ? '정지' : '듣기'}
+              {format(
+                s.audition === 'student' ? '{} 정지' : '{} 듣기',
+                s.demo ? ui('예시 보컬') : ui('내 보컬'),
+              )}
             </button>
           )}
         </div>
       )}
-      <section className="summary row" aria-label="연습 요약">
+      <section className="summary row" aria-label={ui('연습 요약')}>
         <span>
           <ListMusic />
-          {s.demo ? '예시 분석' : '연습 요약'}
+          {s.demo ? ui('예시 분석') : ui('연습 요약')}
         </span>
         <div>
-          <small>{s.song.name === '비브라토' ? '음정 중심 편차' : '음정 일치'}</small>
+          <small>{drillIndex(s.song) === 5 ? ui('음정 중심 편차') : ui('음정 일치')}</small>
           <b>
-            {s.song.name === '비브라토'
+            {drillIndex(s.song) === 5
               ? summary.reason || s.current?.observation?.centers == null
                 ? '—'
                 : s.current.observation.centers + ' ct'
@@ -400,18 +453,20 @@ function Summary() {
                   (s.conditions && s.conditions.intent !== '따라 부르기') ||
                   !summary.targets
                 ? '—'
-                : (summary.reason ?? summary.match + '%')}
+                : term(summary.reason) || summary.match + '%'}
           </b>
-          {summary.coverage != null && <small className="amount">비교 {summary.coverage}%</small>}
+          {summary.coverage != null && (
+            <small className="amount">{format('비교 {}%', summary.coverage)}</small>
+          )}
         </div>
         <div>
-          <small>음역</small>
+          <small>{ui('음역')}</small>
           <b>{summary.high > 0 ? noteName(summary.low) + ' – ' + noteName(summary.high) : '—'}</b>
         </div>
         <div>
-          <small>평균 편차</small>
+          <small>{ui('평균 편차')}</small>
           <b>
-            {s.song.name === '비브라토' ||
+            {drillIndex(s.song) === 5 ||
             s.song.kind === '탄푸라' ||
             s.song.kind === '낭독' ||
             (s.conditions && s.conditions.intent !== '따라 부르기') ||
@@ -421,12 +476,12 @@ function Summary() {
           </b>
         </div>
         <button
-          aria-label={'레슨 노트' + (s.notes.length ? ' ' + s.notes.length : '')}
-          title="레슨 노트"
+          aria-label={ui('레슨 노트') + (s.notes.length ? ' ' + s.notes.length : '')}
+          title={ui('레슨 노트')}
           onClick={() => s.open('notes')}
         >
           <NotebookPen />
-          레슨 노트 {s.notes.length || ''}
+          {ui('레슨 노트')} {s.notes.length || ''}
           <ChevronRight />
         </button>
       </section>
@@ -442,48 +497,48 @@ function Loading() {
   }, [start])
   const { stage, progress, downloads } = s.stage!
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-label="처리 중">
+    <div className="overlay" role="dialog" aria-modal="true" aria-label={ui('처리 중')}>
       <div className="loading panel">
         <AudioLines />
-        <h2 role="status">{stage}</h2>
+        <h2 role="status">{term(stage)}</h2>
         {downloads ? (
           downloads.map(({ name, stage, percent }) => (
             <div className="transfer" key={name}>
               <div className="row spread">
-                <b>{name}</b>
+                <b>{term(name)}</b>
                 <span>
-                  {stage}
+                  {term(stage)}
                   {percent > 0 && percent < 100 ? ' ' + percent + '%' : ''}
                 </span>
               </div>
-              <progress aria-label={name} max={100} value={percent || undefined} />
+              <progress aria-label={term(name)} max={100} value={percent || undefined} />
             </div>
           ))
         ) : (
-          <progress aria-label={stage} max={1} value={progress || undefined} />
+          <progress aria-label={term(stage)} max={1} value={progress || undefined} />
         )}
         <small>
-          {progress > 0 && `${s.modal === 'export' ? '' : '분석 '}${Math.floor(progress * 100)}% · `}
-          {seconds(elapsed)} 경과
+          {progress > 0 && `${s.modal === 'export' ? '' : ui('분석') + ' '}${Math.floor(progress * 100)}% · `}
+          {seconds(elapsed)} {ui('경과')}
         </small>
         {s.processing && s.processing.state !== 'finished' && (
           <small className="background-status" role="status">
             {s.processing.state === 'active'
-              ? '홈으로 나가거나 화면을 꺼도 계속됩니다.'
+              ? ui('홈으로 나가거나 화면을 꺼도 계속됩니다.')
               : s.processing.state === 'restricted'
-                ? '작업이 끝날 때까지 앱을 열어 두세요.'
-                : '백그라운드 실행 준비 중'}
+                ? ui('작업이 끝날 때까지 앱을 열어 두세요.')
+                : ui('백그라운드 실행 준비 중')}
           </small>
         )}
         {s.library?.state !== 'saving' && (
           <div className="row">
             {s.processing?.offerNotifications && s.processing.state === 'active' && (
               <button className="primary" onClick={() => void s.processing?.notifications()}>
-                진행 알림 켜기
+                {ui('진행 알림 켜기')}
               </button>
             )}
             <button autoFocus className="mini" onClick={() => s.abort?.abort()}>
-              취소
+              {ui('취소')}
             </button>
           </div>
         )}
@@ -492,8 +547,13 @@ function Loading() {
   )
 }
 function App() {
+  useSyncExternalStore(subscribe, snapshot)
   useSyncExternalStore(s.subscribe, () => s.revision)
   const main = useRef<HTMLElement>(null)
+  const recording = s.liveOn || s.waiting
+  useEffect(() => {
+    if (androidApp && !recording) return syncAndroidLanguage()
+  }, [recording])
   const previousFocus = useRef(false)
   useEffect(() => {
     if (previousFocus.current === s.focus) return

@@ -11,6 +11,7 @@ with sync_playwright() as pw:
         args=["--mute-audio"],
     )
     p = browser.new_page(
+        locale="ko-KR",
         viewport={"width": 390, "height": 844}, service_workers="block"
     )
     p.set_default_timeout(12000)

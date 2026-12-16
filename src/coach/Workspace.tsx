@@ -1,3 +1,5 @@
+import { songTitle, takeTitle } from '../i18n/display.ts'
+import { ui, term, locale } from '../i18n/index.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { keyLabel } from './keys.ts'
 import { midi } from '../audio/core.ts'
@@ -35,20 +37,32 @@ export function Workspace({ s }: Props) {
   if (host != null) return <Classroom host={host} s={s} exit={() => join(undefined)} />
   return (
     <div ref={ref} className="coach">
-      <div className="coach-tabs" role="group" aria-label="수업 메뉴">
+      <div className="coach-tabs" role="group" aria-label={ui('수업 메뉴')}>
         {pages.map((p, i) => {
           const Icon = icons[i]
           return (
-            <button key={p} aria-pressed={p === coach.page} onClick={() => coach.show(p)}>
+            <button
+              key={p}
+              aria-label={term(p)}
+              aria-pressed={p === coach.page}
+              onClick={() => coach.show(p)}
+            >
               <Icon />
-              {p}
+              {locale === 'en' && (p === '훈련' || p === '곡 연습') ? (
+                <>
+                  <span className="coach-long">{term(p)}</span>
+                  <span className="coach-short">{p === '훈련' ? ui('드릴') : ui('곡')}</span>
+                </>
+              ) : (
+                term(p)
+              )}
             </button>
           )
         })}
         <button
           className="coach-list"
-          title="이 화면의 도구 찾기"
-          aria-label="이 화면의 도구 찾기"
+          title={ui('이 화면의 도구 찾기')}
+          aria-label={ui('이 화면의 도구 찾기')}
           aria-expanded={!!index.length}
           onClick={() => {
             if (index.length || !ref.current) return list([])
@@ -58,7 +72,7 @@ export function Workspace({ s }: Props) {
           <List />
         </button>
         {!!index.length && (
-          <nav className="coach-index" aria-label="현재 화면의 도구">
+          <nav className="coach-index" aria-label={ui('현재 화면의 도구')}>
             {index.map((h, i) => (
               <button
                 key={i}
@@ -89,10 +103,10 @@ export function Workspace({ s }: Props) {
       )}
       {coach.before && (
         <button className="return-song" onClick={coach.before}>
-          ↩ 연습하던 곡에 적용하기
+          {ui('↩ 연습하던 곡에 적용하기')}
         </button>
       )}
-      {coach.run ? <button onClick={() => s.stop()}>진행 중인 연습 중지</button> : <Content s={s} />}
+      {coach.run ? <button onClick={() => s.stop()}>{ui('진행 중인 연습 중지')}</button> : <Content s={s} />}
     </div>
   )
 }
@@ -109,14 +123,14 @@ function Concert({ s }: Props) {
   const start = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => start.current?.focus(), [index])
   return (
-    <div className="stage-mode in-set" role="region" aria-label="공연 세트">
+    <div className="stage-mode in-set" role="region" aria-label={ui('공연 세트')}>
       <span>
-        {index + 1} / {list.length}　{list[index].name}　·　{s.song.name}　·　
+        {index + 1} / {list.length}　{list[index].name}　·　{songTitle(s.song)}　·　
         {s.current?.conditions?.bpm ?? s.prefs.bpm} BPM
       </span>
       <div>
         <p>{cue}</p>
-        <strong>{active?.original || active?.text || '간주'}</strong>
+        <strong>{active?.original || active?.text || ui('간주')}</strong>
         <p>
           {cues
             .slice(i + 1, i + 7)
@@ -125,23 +139,27 @@ function Concert({ s }: Props) {
             .join(' ')}
         </p>
       </div>
-      <progress max={range[1] - range[0]} value={Math.max(0, s.time - range[0])} aria-label="세트 진행" />
+      <progress
+        max={range[1] - range[0]}
+        value={Math.max(0, s.time - range[0])}
+        aria-label={ui('세트 진행')}
+      />
       <div className="tools">
         <button ref={start} onClick={() => s.play()}>
-          {s.mode ? '무대 일시 정지' : '무대 재생'}
+          {s.mode ? ui('무대 일시 정지') : ui('무대 재생')}
         </button>
         {s.song.guide && !!s.song.backing && (
           <button aria-pressed={!!s.mix.guide} onClick={() => s.gain('guide', s.mix.guide ? 0 : 0.5)}>
-            가이드 {s.mix.guide ? '끄기' : '켜기'}
+            {ui('가이드')} {s.mix.guide ? ui('끄기') : ui('켜기')}
           </button>
         )}
-        {index > 0 && <button onClick={() => void c.concert(index - 1)}>이전 곡</button>}
+        {index > 0 && <button onClick={() => void c.concert(index - 1)}>{ui('이전 곡')}</button>}
         {next && (
           <button disabled={!song} onClick={() => void c.concert(index + 1)}>
-            다음 곡 · {song?.title}
+            {ui('다음 곡 ·')} {song && takeTitle(song)}
           </button>
         )}
-        <button onClick={() => c.leaveSet()}>세트 종료</button>
+        <button onClick={() => c.leaveSet()}>{ui('세트 종료')}</button>
       </div>
     </div>
   )
@@ -153,7 +171,12 @@ function RestTime({ until }: { until: number }) {
     const id = window.setInterval(() => set(Math.max(0, Math.ceil((until - performance.now()) / 1000))), 200)
     return () => window.clearInterval(id)
   }, [until])
-  return <>휴식 {left}초</>
+  return (
+    <>
+      {ui('휴식')} {left}
+      {ui('초')}
+    </>
+  )
 }
 export function RunStatus({ s }: Props) {
   const c = s.coach,
@@ -164,18 +187,20 @@ export function RunStatus({ s }: Props) {
   }, [r?.stage])
   if (s.conducting)
     return (
-      <div className="run-status director" role="region" aria-label="반주 지휘">
+      <div className="run-status director" role="region" aria-label={ui('반주 지휘')}>
         {s.conducting.replay ? (
           <span>
-            저장한 지휘　{Math.round(100 * s.conducting.rate)}% · {s.conducting.paused ? '늘임표' : '진행'}
-            　가이드 {Math.round(100 * s.conducting.level)}%
+            {ui('저장한 지휘')}
+            {'　'}
+            {Math.round(100 * s.conducting.rate)}% · {s.conducting.paused ? ui('늘임표') : ui('진행')}
+            {ui('가이드')} {Math.round(100 * s.conducting.level)}%
           </span>
         ) : (
           <>
             <label>
-              속도 {Math.round(100 * s.conducting.rate)}%
+              {ui('속도')} {Math.round(100 * s.conducting.rate)}%
               <input
-                aria-label="지휘 속도"
+                aria-label={ui('지휘 속도')}
                 type="range"
                 min={55}
                 max={140}
@@ -190,9 +215,9 @@ export function RunStatus({ s }: Props) {
             </label>
             {s.song.guide && (
               <label>
-                가이드
+                {ui('가이드')}
                 <input
-                  aria-label="지휘 가이드"
+                  aria-label={ui('지휘 가이드')}
                   type="range"
                   min={0}
                   max={100}
@@ -207,11 +232,11 @@ export function RunStatus({ s }: Props) {
                 s.emit()
               }}
             >
-              {s.conducting.paused ? '이어가기' : '늘임표'}
+              {s.conducting.paused ? ui('이어가기') : ui('늘임표')}
             </button>
           </>
         )}
-        <button onClick={() => s.stop()}>중지</button>
+        <button onClick={() => s.stop()}>{ui('중지')}</button>
       </div>
     )
   if (c.recital) return <Concert s={s} />
@@ -219,7 +244,7 @@ export function RunStatus({ s }: Props) {
   const cues = s.song.lyrics?.cues ?? [],
     index = currentCue(cues, s.time)
   return (
-    <div className={r.stage ? 'stage-mode' : 'run-status'} role="region" aria-label="진행 중인 연습">
+    <div className={r.stage ? 'stage-mode' : 'run-status'} role="region" aria-label={ui('진행 중인 연습')}>
       {r.stage === '시창' && <Reading s={s} blind />}
       {r.stage === '가사' && (
         <div>
@@ -229,31 +254,36 @@ export function RunStatus({ s }: Props) {
       )}
       <span role="status">
         {s.countIn ? (
-          '준비 ' + s.countIn
+          ui('준비') + ' ' + s.countIn
         ) : r.follow ? (
           r.follow.gate ? (
-            keyLabel(midi(r.follow.gate.point.hz, s.prefs.a4), c.naming) + ' 진입 대기'
+            keyLabel(midi(r.follow.gate.point.hz, s.prefs.a4), c.naming) + ' ' + ui('진입 대기')
           ) : (
-            r.follow.follower.state + ' · ' + Math.round(r.follow.follower.rate * 100) + '%'
+            term(r.follow.follower.state) + ' · ' + Math.round(r.follow.follower.rate * 100) + '%'
           )
         ) : r.check ? (
-          '입력 지연 점검'
+          ui('입력 지연 점검')
         ) : r.stage ? (
           r.stage === '시창' ? (
-            '시창 녹음'
+            ui('시창 녹음')
           ) : (
-            '실전 녹음'
+            ui('실전 녹음')
           )
         ) : r.phase === '휴식' && r.restEnd ? (
           <>
             <RestTime until={r.restEnd} />　{r.round} / {r.rounds}
           </>
         ) : (
-          r.phase + '　' + r.round + ' / ' + r.rounds
+          term(r.phase) + '　' + r.round + ' / ' + r.rounds
         )}
       </span>
-      {r.follow?.gate && !s.countIn && <small className="entry-count">{r.follow.waitRemaining}초</small>}
-      {r.follow?.gate && !s.countIn && <button onClick={() => r.follow?.continue()}>이어가기</button>}
+      {r.follow?.gate && !s.countIn && (
+        <small className="entry-count">
+          {r.follow.waitRemaining}
+          {ui('초')}
+        </small>
+      )}
+      {r.follow?.gate && !s.countIn && <button onClick={() => r.follow?.continue()}>{ui('이어가기')}</button>}
       {r.pattern && r.pattern.shift !== 0 && r.round < r.rounds && (
         <button
           onClick={() => {
@@ -261,20 +291,24 @@ export function RunStatus({ s }: Props) {
             s.emit()
           }}
         >
-          {r.pattern.shift > 0 ? '하행으로' : '상행으로'}
+          {r.pattern.shift > 0 ? ui('하행으로') : ui('상행으로')}
         </button>
       )}
-      {r.alternate && <span>숨 {c.planB ? 'B' : 'A'}</span>}
+      {r.alternate && (
+        <span>
+          {ui('숨')} {c.planB ? 'B' : 'A'}
+        </span>
+      )}
       {(!r.stage || r.stage === '시창') &&
         !r.follow &&
         (s.countIn > 0 || ['휴식', '시범 듣기', '내 소리 듣기'].includes(r.phase)) && (
           <button disabled={s.waiting} onClick={() => c.skip()}>
-            {s.countIn ? '준비 생략' : '건너뛰기'}
+            {s.countIn ? ui('준비 생략') : ui('건너뛰기')}
           </button>
         )}
       <button ref={stop} onClick={() => s.stop()}>
         <Square />
-        중지
+        {ui('중지')}
       </button>
     </div>
   )
@@ -284,14 +318,14 @@ export function Quick({ s }: Props) {
   const task = c.book.tasks.find((t) => t.id === c.taskId)
   return (
     <div className="coach-quick">
-      <button onClick={() => c.show('훈련')}>음형·청음</button>
-      <button onClick={() => c.show('곡 연습')}>구간·반복</button>
-      <button onClick={() => c.show('복습')}>테이크 복습</button>
-      <button onClick={() => c.show('레슨')}>과제·레슨</button>
+      <button onClick={() => c.show('훈련')}>{ui('음형·청음')}</button>
+      <button onClick={() => c.show('곡 연습')}>{ui('구간·반복')}</button>
+      <button onClick={() => c.show('복습')}>{ui('테이크 복습')}</button>
+      <button onClick={() => c.show('레슨')}>{ui('과제·레슨')}</button>
       {task && (
         <>
           <button disabled={!!c.exhausted} onClick={() => void c.beginTask().catch(s.error)}>
-            {c.exhausted ? '확인 완료' : '과제 ' + task.repeats + '회 부르기'}
+            {c.exhausted ? ui('확인 완료') : ui('과제') + ' ' + task.repeats + ui('회 부르기')}
           </button>
           <button
             onClick={() => {
@@ -299,11 +333,11 @@ export function Quick({ s }: Props) {
               s.emit()
             }}
           >
-            과제에서 나오기
+            {ui('과제에서 나오기')}
           </button>
         </>
       )}
-      {c.before && <button onClick={c.before}>곡으로 복귀</button>}
+      {c.before && <button onClick={c.before}>{ui('곡으로 복귀')}</button>}
     </div>
   )
 }

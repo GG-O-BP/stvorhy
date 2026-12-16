@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
         args=["--mute-audio", "--use-fake-device-for-media-stream"],
     )
-    p = b.new_page(viewport={"width": 390, "height": 844}, service_workers="block")
+    p = b.new_page(locale="ko-KR", viewport={"width": 390, "height": 844}, service_workers="block")
     p.set_default_timeout(9500)
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))

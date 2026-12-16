@@ -35,6 +35,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
         args=["--mute-audio"],
     )
     p = browser.new_page(
+        locale="ko-KR",
         service_workers="block", viewport={"width": 1380, "height": 910}
     )
     p.set_default_timeout(12000)

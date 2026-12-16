@@ -1,3 +1,4 @@
+import { ui, format, term } from '../i18n/index.ts'
 import type { Audition } from './useAudition.ts'
 import { useMemo, useState } from 'react'
 import { seconds, type Frame, type Segment } from '../audio/core.ts'
@@ -61,10 +62,12 @@ export function Synthesis({ s }: Props) {
   const ref = Math.max(...graph.flat())
   return (
     <Box
-      title="합성 음색 실험"
-      detail="한 변수만 달리한 합성 소리입니다. 봉우리는 계산한 배음 크기이며 실제 가수의 측정값과 구분합니다."
+      title={ui('합성 음색 실험')}
+      detail={ui(
+        '한 변수만 달리한 합성 소리입니다. 봉우리는 계산한 배음 크기이며 실제 가수의 측정값과 구분합니다.',
+      )}
     >
-      <svg viewBox="0 0 358 126" className="harmonics" aria-label="A와 B의 배음 크기 비교">
+      <svg viewBox="0 0 358 126" className="harmonics" aria-label={ui('A와 B의 배음 크기 비교')}>
         {graph.map((row, i) => (
           <g key={i} fill={i ? '#b3f782' : '#b5c7fe'}>
             <text x="6" y={24 + i * 53}>
@@ -84,7 +87,7 @@ export function Synthesis({ s }: Props) {
         ))}
       </svg>
       <Pick
-        title="비교할 한 요소"
+        title={ui('비교할 한 요소')}
         items={params.map((x) => x[1])}
         value={label}
         set={(v) => {
@@ -95,10 +98,10 @@ export function Synthesis({ s }: Props) {
         }}
       />
       <label>
-        B　{label}　{base[key]} → {value}
+        B　{term(label)}　{base[key]} → {value}
         <input
           type="range"
-          aria-label="비교값 B"
+          aria-label={ui('비교값 B')}
           min={low}
           max={high}
           step={step}
@@ -116,53 +119,55 @@ export function Synthesis({ s }: Props) {
           ['A 다음 B', [base, other]],
         ].map(([name, list]) => (
           <button key={String(name)} onClick={() => void play(list as Source[]).catch(s.error)}>
-            {String(name)} 듣기
+            {format('{} 듣기', term(String(name)))}
           </button>
         ))}
-        <button onClick={() => s.coach.stopTone?.()}>합성 중지</button>
+        <button onClick={() => s.coach.stopTone?.()}>{ui('합성 중지')}</button>
       </div>
       <div className="abx-listen">
         <button disabled={!distinct} onClick={begin}>
-          A · B · 숨긴 소리 X 듣기
+          {ui('A · B · 숨긴 소리 X 듣기')}
         </button>
         {!distinct ? (
-          <small>두 소리가 같습니다. 진동 편폭 또는 비교값을 바꾸세요.</small>
+          <small>{ui('두 소리가 같습니다. 진동 편폭 또는 비교값을 바꾸세요.')}</small>
         ) : quiz ? (
           <>
             <div className="tools">
               <button onClick={() => void play([quiz.x === 0 ? base : other]).catch(s.error)}>
-                X만 다시 듣기
+                {ui('X만 다시 듣기')}
               </button>
               {quiz.answer == null &&
                 ([0, 1] as const).map((i) => (
                   <button key={i} onClick={() => ask({ ...quiz, answer: i })}>
-                    X는 {i ? 'B' : 'A'}
+                    {ui('X는')} {i ? 'B' : 'A'}
                   </button>
                 ))}
             </div>
             <p role="status">
               {quiz.answer == null
-                ? '세 번째 소리가 어느 쪽과 같은지 골라 보세요.'
-                : (quiz.answer === quiz.x ? '맞았습니다. ' : '다시 비교해 보세요. ') +
-                  'X는 ' +
+                ? ui('세 번째 소리가 어느 쪽과 같은지 골라 보세요.')
+                : (quiz.answer === quiz.x ? ui('맞았습니다.') + ' ' : ui('다시 비교해 보세요.') + ' ') +
+                  ui('X는') +
+                  ' ' +
                   (quiz.x ? 'B' : 'A') +
-                  '입니다. ' +
-                  label +
+                  ui('입니다.') +
+                  ' ' +
+                  term(label) +
                   ' ' +
                   (quiz.x ? value : base[key])}
             </p>
           </>
         ) : (
-          <small>합성 소리의 차이를 듣는 연습입니다. 기록에는 남지 않습니다.</small>
+          <small>{ui('합성 소리의 차이를 듣는 연습입니다. 기록에는 남지 않습니다.')}</small>
         )}
       </div>
       <details>
-        <summary>기준음 A 설정</summary>
+        <summary>{ui('기준음 A 설정')}</summary>
         <div className="fields">
           {params.map(([k, v, a, z, d]) => (
             <Num
               key={k}
-              title={v}
+              title={term(v)}
               value={base[k]}
               min={a}
               max={z}
@@ -190,15 +195,19 @@ export function Spoken({ s }: Props) {
   }
   return (
     <Box
-      title="말소리 목표"
-      detail="개인 연습용 예시 범위입니다. dBFS는 이 기기의 디지털 입력 크기입니다. 동일한 마이크와 거리에서 비교하세요."
+      title={ui('말소리 목표')}
+      detail={ui(
+        '개인 연습용 예시 범위입니다. dBFS는 이 기기의 디지털 입력 크기입니다. 동일한 마이크와 거리에서 비교하세요.',
+      )}
     >
       <div className="fields">
         {(['hz', 'level'] as const).map((k) =>
           goal[k].map((n, i) => (
             <Num
               key={k + i}
-              title={(i ? '위쪽 ' : '아래쪽 ') + (k === 'hz' ? '목표 Hz' : '목표 dBFS')}
+              title={
+                (i ? ui('위쪽') + ' ' : ui('아래쪽') + ' ') + (k === 'hz' ? ui('목표 Hz') : ui('목표 dBFS'))
+              }
               min={i ? goal[k][0] + 1 : k === 'hz' ? 50 : -60}
               max={i ? (k === 'hz' ? 1200 : 0) : goal[k][1] - 1}
               value={n}
@@ -207,7 +216,7 @@ export function Spoken({ s }: Props) {
           )),
         )}
       </div>
-      <button onClick={begin}>목표 띠를 보며 말하기 녹음</button>
+      <button onClick={begin}>{ui('목표 띠를 보며 말하기 녹음')}</button>
     </Box>
   )
 }
@@ -216,28 +225,39 @@ export function SpeechReview({ s, voice, section }: Props & { voice: Frame[]; se
   if (!goals) return null
   const results = speechStats(voice, section, goals)
   return (
-    <Box title="말소리 녹음 결과" detail="선택 범위의 유효한 유성 프레임을 기준으로 계산합니다.">
+    <Box title={ui('말소리 녹음 결과')} detail={ui('선택 범위의 유효한 유성 프레임을 기준으로 계산합니다.')}>
       {results.length > 0 && (
         <p>
-          유성음 {results[0].count} / {results[0].observed}프레임
+          {ui('유성음')} {results[0].count} / {results[0].observed}
+          {ui('프레임')}
         </p>
       )}
       {!results.length ? (
-        <p>측정 가능한 소리를 찾지 못했습니다.</p>
+        <p>{ui('측정 가능한 소리를 찾지 못했습니다.')}</p>
       ) : results[0].reason ? (
-        <p>{results[0].reason} · 목표 범위 판정을 보류합니다.</p>
+        <p>
+          {term(results[0].reason)} {ui('· 목표 범위 판정을 보류합니다.')}
+        </p>
       ) : (
         results.map((v, i) => (
           <div key={i}>
             <b>
-              {i ? '입력 크기' : '높이'}　중앙값 {v.median.toFixed(1)} {i ? 'dBFS' : 'Hz'}
+              {i ? ui('입력 크기') : ui('높이')}
+              {'　'}
+              {ui('중앙값')} {v.median.toFixed(1)} {i ? 'dBFS' : 'Hz'}
             </b>
             <p>
-              가운데 80%　{v.lower.toFixed(1)}~{v.upper.toFixed(1)}　·　목표{' '}
-              {goals[i ? 'level' : 'hz'].join('~')} 안에 {Math.round(v.fraction * 100)}%
+              {ui('가운데 80%')}
+              {'　'}
+              {v.lower.toFixed(1)}~{v.upper.toFixed(1)}
+              {'　'}
+              {ui('·　목표')} {goals[i ? 'level' : 'hz'].join('~')} {ui('안에')}{' '}
+              {Math.round(v.fraction * 100)}%
             </p>
             <small>
-              평균 {v.mean.toFixed(1)}　·　전체 범위 {v.min.toFixed(1)}~{v.max.toFixed(1)}
+              {ui('평균')} {v.mean.toFixed(1)}
+              {'　'}
+              {ui('·　전체 범위')} {v.min.toFixed(1)}~{v.max.toFixed(1)}
             </small>
           </div>
         ))
@@ -257,10 +277,14 @@ export function Expression({
   const pos = page < events.length ? page : 0
   return (
     <details>
-      <summary>표현을 다시 들을 곳 · {events.length}개</summary>
+      <summary>
+        {ui('표현을 다시 들을 곳 ·')} {events.length}
+        {ui('개')}
+      </summary>
       <p>
-        음높이 모양에서 찾은 후보입니다. 음의 연결, 추적 오류와 장식음을 직접 들어 구분하세요. 점수에는 더하지
-        않습니다.
+        {ui(
+          '음높이 모양에서 찾은 후보입니다. 음의 연결, 추적 오류와 장식음을 직접 들어 구분하세요. 점수에는 더하지 않습니다.',
+        )}
       </p>
       {events.slice(pos, pos + 8).map((m) => {
         const cut: Segment = [Math.max(section[0], m.from - 0.25), Math.min(section[1], m.end + 0.3)]
@@ -270,16 +294,16 @@ export function Expression({
               aria-pressed={audition.playing === m.name + m.from}
               onClick={() => audition.play(m.name + m.from, s.song.student!, cut)}
             >
-              {seconds(m.from, true)}　{m.name}
+              {seconds(m.from, true)}　{term(m.name)}
             </button>
             <small>{m.value}</small>
-            <button onClick={() => select(cut)}>이 표현 검토</button>
+            <button onClick={() => select(cut)}>{ui('이 표현 검토')}</button>
           </div>
         )
       })}
       <div className="tools">
-        {pos > 0 && <button onClick={() => move(pos - 8)}>앞 표지</button>}
-        {pos + 8 < events.length && <button onClick={() => move(pos + 8)}>다음 표지</button>}
+        {pos > 0 && <button onClick={() => move(pos - 8)}>{ui('앞 표지')}</button>}
+        {pos + 8 < events.length && <button onClick={() => move(pos + 8)}>{ui('다음 표지')}</button>}
       </div>
     </details>
   )
@@ -295,21 +319,21 @@ export function LeakCheck({ s }: Props) {
       (c.backing && song.backing && leakage(song.student, song.backing, s.offset))
     set(
       found
-        ? '반복된 유사 신호 ' +
-            found.count +
-            '곳 · 시간 차 ' +
-            found.ms +
-            ' ms. 이어폰으로 들어 보고 분리 녹음을 시도하세요.'
+        ? format(
+            '반복된 유사 신호 {}곳 · 시간 차 {} ms. 이어폰으로 들어 보고 분리 녹음을 시도하세요.',
+            found.count,
+            found.ms,
+          )
         : '일관된 유사 신호를 찾지 못했습니다. 스피커 소리가 섞였을 가능성은 남아 있습니다.',
     )
   }
   if (!c || !song.student || !((c.guide && song.guide) || (c.backing && song.backing))) return null
   return (
     <>
-      <button onClick={check}>반주·시범 유입 확인</button>
+      <button onClick={check}>{ui('반주·시범 유입 확인')}</button>
       {result && (
         <>
-          <p role="status">{result}</p>
+          <p role="status">{term(result)}</p>
           <button
             onClick={() => {
               s.stop()
@@ -318,7 +342,7 @@ export function LeakCheck({ s }: Props) {
               s.coach.start({ ...single, echo: !!song.guide })
             }}
           >
-            {song.guide ? '듣고 분리 녹음' : '무반주 녹음'}
+            {song.guide ? ui('듣고 분리 녹음') : ui('무반주 녹음')}
           </button>
         </>
       )}

@@ -1,3 +1,4 @@
+import { ui, format } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { single } from './session.ts'
 import { noteName, seconds } from '../audio/core.ts'
@@ -115,7 +116,7 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
   }
   return (
     <>
-      <Field title="악보 제목" value={sheet.title} set={(title) => change({ title })} />
+      <Field title={ui('악보 제목')} value={sheet.title} set={(title) => change({ title })} />
       <div className="tools">
         <button
           disabled={!undo.length}
@@ -125,7 +126,7 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             save(undo.slice(0, -1))
           }}
         >
-          되돌리기
+          {ui('되돌리기')}
         </button>
         <button
           disabled={!redo.length}
@@ -135,7 +136,7 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             forward(redo.slice(0, -1))
           }}
         >
-          다시 적용
+          {ui('다시 적용')}
         </button>
         <button
           disabled={sheet.parts.length >= 64}
@@ -143,20 +144,20 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             change({ parts: [...sheet.parts, { ...p, name: p.name + ' 2' }], selected: sheet.parts.length })
           }
         >
-          성부 복제
+          {ui('성부 복제')}
         </button>
         <button
           disabled={sheet.parts.length === 1}
           onClick={() => change({ parts: sheet.parts.filter((x) => x !== p), selected: 0 }, 0)}
         >
-          성부 삭제
+          {ui('성부 삭제')}
         </button>
       </div>
       <div className="fields">
         <label>
-          내 성부
+          {ui('내 성부')}
           <select
-            aria-label="내 성부"
+            aria-label={ui('내 성부')}
             value={sheet.selected}
             onChange={(e) => change({ selected: +e.target.value }, 0)}
           >
@@ -167,22 +168,24 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             ))}
           </select>
         </label>
-        <Field title="성부 이름" value={p.name} set={(name) => part({ name })} />
+        <Field title={ui('성부 이름')} value={p.name} set={(name) => part({ name })} />
       </div>
       <Paper sheet={sheet} cursor={cursor} select={select} />
       <div className="tools">
         <button disabled={!cursor} onClick={() => select(cursor - 1)}>
-          이전 음
+          {ui('이전 음')}
         </button>
-        <button onClick={() => void c.tones([n.note]).catch(s.error)}>{noteName(n.note)} 듣기</button>
+        <button onClick={() => void c.tones([n.note]).catch(s.error)}>
+          {format('{} 듣기', noteName(n.note))}
+        </button>
         <button disabled={cursor >= p.notes.length - 1} onClick={() => select(cursor + 1)}>
-          다음 음
+          {ui('다음 음')}
         </button>
-        <button onClick={() => shift(-1)}>성부 ♭</button>
-        <button onClick={() => shift(1)}>성부 ♯</button>
+        <button onClick={() => shift(-1)}>{ui('성부 ♭')}</button>
+        <button onClick={() => shift(1)}>{ui('성부 ♯')}</button>
       </div>
       <label>
-        음표와 가사
+        {ui('음표와 가사')}
         <select value={p.notes.indexOf(n)} onChange={(e) => select(+e.target.value)}>
           {p.notes.map((v, i) => (
             <option key={i} value={i}>
@@ -192,9 +195,9 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
         </select>
       </label>
       <div className="fields">
-        <Num title="음높이 (MIDI)" value={n.note} min={0} max={127} set={(note) => edit({ note })} />
+        <Num title={ui('음높이 (MIDI)')} value={n.note} min={0} max={127} set={(note) => edit({ note })} />
         <Num
-          title="시작 (4분음표 수)"
+          title={ui('시작 (4분음표 수)')}
           value={n.start}
           min={0}
           max={20000}
@@ -202,7 +205,7 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
           set={(start) => edit({ start, end: start + (n.end - n.start) })}
         />
         <Num
-          title="길이 (4분음표 수)"
+          title={ui('길이 (4분음표 수)')}
           value={n.end - n.start}
           min={1 / 480}
           max={48}
@@ -210,18 +213,18 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
           set={(length) => edit({ end: n.start + length })}
         />
         <Num
-          title="이 음부터 BPM"
+          title={ui('이 음부터 BPM')}
           value={beat?.bpm ?? sheet.tempo.filter((v) => v.at <= n.start).at(-1)!.bpm}
           min={10}
           max={600}
           set={(bpm) => tempo(bpm)}
         />
-        <Field title="음절" value={n.text ?? ''} set={(text) => edit({ text })} />
+        <Field title={ui('음절')} value={n.text ?? ''} set={(text) => edit({ text })} />
         <label>
-          장식음 (MIDI 순서)
+          {ui('장식음 (MIDI 순서)')}
           <input
             key={cursor + '-' + n.grace?.join(',')}
-            placeholder="예) 62 64"
+            placeholder={ui('예) 62 64')}
             defaultValue={n.grace?.join(' ') ?? ''}
             onBlur={(e) => {
               const value = e.target.value.trim()
@@ -235,9 +238,9 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             }}
           />
         </label>
-        <Field title="코드" value={n.chord ?? ''} set={(chord) => edit({ chord })} />
-        <Check title="강세" value={!!n.accent} set={(accent) => edit({ accent })} />
-        <Check title="늘임표" value={!!n.hold} set={(hold) => edit({ hold })} />
+        <Field title={ui('코드')} value={n.chord ?? ''} set={(chord) => edit({ chord })} />
+        <Check title={ui('강세')} value={!!n.accent} set={(accent) => edit({ accent })} />
+        <Check title={ui('늘임표')} value={!!n.hold} set={(hold) => edit({ hold })} />
       </div>
       <div className="tools">
         <button
@@ -256,23 +259,25 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             )
           }}
         >
-          다음 음 삽입
+          {ui('다음 음 삽입')}
         </button>
         <button disabled={p.notes.length < 2} onClick={() => part({ notes: p.notes.filter((x) => x !== n) })}>
-          쉼표로 바꾸기
+          {ui('쉼표로 바꾸기')}
         </button>
-        {beat && beat.at > 0 && <button onClick={() => tempo()}>속도 변화 삭제</button>}
+        {beat && beat.at > 0 && <button onClick={() => tempo()}>{ui('속도 변화 삭제')}</button>}
       </div>
       <p>
-        {sheet.meter.join('/')}박자 · {sheet.tempo.length}개 템포 지점 · 늘임표에서 일반 재생 대기
+        {sheet.meter.join('/')}
+        {ui('박자 ·')} {sheet.tempo.length}
+        {ui('개 템포 지점 · 늘임표에서 일반 재생 대기')}
       </p>
       {sheet.parts.map(
         (v, i) =>
           i !== sheet.selected && (
             <div className="fields" key={i}>
-              <Check title={v.name + ' 끄기'} value={!!v.mute} set={(mute) => part({ mute }, i)} />
+              <Check title={v.name + ' ' + ui('끄기')} value={!!v.mute} set={(mute) => part({ mute }, i)} />
               <Num
-                title={v.name + ' 음량 (%)'}
+                title={v.name + ' ' + ui('음량 (%)')}
                 value={Math.round(100 * v.gain)}
                 min={0}
                 max={100}
@@ -281,26 +286,28 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             </div>
           ),
       )}
-      <p>한 음의 여러 음절은 /로 구분합니다. 장식음은 본음 앞부분에서 연주합니다.</p>
-      <p>연습으로 열면 악보와 함께 보관할 수 있습니다. MIDI 내보내기는 음표·가사·템포를 포함합니다.</p>
+      <p>{ui('한 음의 여러 음절은 /로 구분합니다. 장식음은 본음 앞부분에서 연주합니다.')}</p>
+      <p>
+        {ui('연습으로 열면 악보와 함께 보관할 수 있습니다. MIDI 내보내기는 음표·가사·템포를 포함합니다.')}
+      </p>
       <div className="tools">
         <button className="primary" onClick={() => perform(0.8, 0.32)}>
-          내 성부 강조
+          {ui('내 성부 강조')}
         </button>
-        <button onClick={() => perform(0, 0, true)}>이 악보로 시창 시험</button>
+        <button onClick={() => perform(0, 0, true)}>{ui('이 악보로 시창 시험')}</button>
         <button disabled={sheet.parts.length === 1} onClick={() => perform(0.52, 0.76)}>
-          균형 연습
+          {ui('균형 연습')}
         </button>
         <button
           disabled={!sheet.parts.some((v) => v !== p && !v.mute && v.gain)}
           onClick={() => perform(0, 0.85)}
         >
-          내 성부 빼기
+          {ui('내 성부 빼기')}
         </button>
         <button
           onClick={() => void saveFile(sheet.title + '.mid', exportMidi(sheet), 'audio/midi').catch(s.error)}
         >
-          MIDI 저장
+          {ui('MIDI 저장')}
         </button>
         <button
           onClick={() =>
@@ -311,7 +318,7 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
             ).catch(s.error)
           }
         >
-          MusicXML 저장
+          {ui('MusicXML 저장')}
         </button>
       </div>
     </>
@@ -376,15 +383,15 @@ export function PdfPage({ s, id, page }: { id: string; page: number } & Props) {
         ready={painted === index}
         move={move}
       >
-        <canvas className="pdf-paper" ref={ref} aria-label={'악보 ' + index + '쪽'} />
+        <canvas className="pdf-paper" ref={ref} aria-label={ui('악보') + ' ' + index + ui('쪽')} />
       </PaperOverlay>
       <div className="tools">
         <button disabled={index <= 1} onClick={() => move(index - 1)}>
-          이전 쪽
+          {ui('이전 쪽')}
         </button>
         {index} / {count}
         <button disabled={index >= count} onClick={() => move(index + 1)}>
-          다음 쪽
+          {ui('다음 쪽')}
         </button>
       </div>
     </>

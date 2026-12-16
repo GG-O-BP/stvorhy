@@ -1,3 +1,4 @@
+import { ui, term, locale } from '../i18n/index.ts'
 import { useState, useEffect, useRef } from 'react'
 import { saveFile } from '../audio/io.ts'
 import { putAsset, readAsset, lessonFilms } from '../history.ts'
@@ -97,33 +98,34 @@ export function ClassFilms({ s, stream, locked }: { stream?: MediaStream; locked
       : 'webm'
   return (
     <section className="film-library">
-      <h4>수업 다시보기</h4>
+      <h4>{ui('수업 다시보기')}</h4>
       {stream && (
         <>
           <small>
-            강사 카메라와 마이크만 이 기기에 보관합니다. 주변 사람과 음원이 들어가지 않도록 확인하세요. 녹화당
-            약 192 MB까지 저장합니다.
+            {ui(
+              '강사 카메라와 마이크만 이 기기에 보관합니다. 주변 사람과 음원이 들어가지 않도록 확인하세요. 녹화당 약 192 MB까지 저장합니다.',
+            )}
           </small>
           {typeof MediaRecorder === 'undefined' ? (
-            <p>이 기기는 로컬 녹화를 지원하지 않습니다.</p>
+            <p>{ui('이 기기는 로컬 녹화를 지원하지 않습니다.')}</p>
           ) : (
             <button
               className={recording ? 'stop-cast primary' : ''}
               disabled={pending}
               onClick={() => (recording ? recorder.current?.stop() : capture())}
             >
-              {recording ? '녹화 마치고 보관' : '강사 시범 녹화'}
+              {recording ? ui('녹화 마치고 보관') : ui('강사 시범 녹화')}
             </button>
           )}
         </>
       )}
-      {err && <p role="alert">{err}</p>}
-      {pending && <p>이 기기에 보관 중</p>}
+      {err && <p role="alert">{term(err)}</p>}
+      {pending && <p>{ui('이 기기에 보관 중')}</p>}
       {list.length > 0 && !stream && !locked && (
         <label>
-          보관한 수업
+          {ui('보관한 수업')}
           <select
-            aria-label="보관한 수업"
+            aria-label={ui('보관한 수업')}
             value={selected}
             onChange={async (e) => {
               const id = e.target.value,
@@ -140,10 +142,10 @@ export function ClassFilms({ s, stream, locked }: { stream?: MediaStream; locked
                 }
             }}
           >
-            <option value="">다시보기 선택</option>
+            <option value="">{ui('다시보기 선택')}</option>
             {list.map((id) => (
               <option key={id} value={id}>
-                {new Date(Number(id.split('/')[1].split('-')[0])).toLocaleString('ko-KR')}
+                {new Date(Number(id.split('/')[1].split('-')[0])).toLocaleString(locale)}
               </option>
             ))}
           </select>
@@ -151,7 +153,7 @@ export function ClassFilms({ s, stream, locked }: { stream?: MediaStream; locked
       )}
       {!stream && !locked && (
         <label className="file">
-          다시보기 파일 열기
+          {ui('다시보기 파일 열기')}
           <input
             type="file"
             accept="audio/*,video/*"
@@ -173,16 +175,16 @@ export function ClassFilms({ s, stream, locked }: { stream?: MediaStream; locked
           {!locked &&
             !stream &&
             (film.video ? (
-              <video key={url} src={url} aria-label="보관한 강사 시범" controls playsInline />
+              <video key={url} src={url} aria-label={ui('보관한 강사 시범')} controls playsInline />
             ) : (
-              <ClipPlayer key={url} label="강사 목소리" url={url} />
+              <ClipPlayer key={url} label={ui('강사 목소리')} url={url} />
             ))}
           <div className="tools">
             <button
               onClick={async () => {
                 try {
                   await saveFile(
-                    '수업-다시보기.' + extension,
+                    ui('수업-다시보기.') + extension,
                     new Uint8Array(await film.blob.arrayBuffer()),
                     film.blob.type,
                   )
@@ -191,7 +193,7 @@ export function ClassFilms({ s, stream, locked }: { stream?: MediaStream; locked
                 }
               }}
             >
-              다시보기 파일 저장
+              {ui('다시보기 파일 저장')}
             </button>
             {selected && (
               <button
@@ -210,14 +212,16 @@ export function ClassFilms({ s, stream, locked }: { stream?: MediaStream; locked
                   }
                 }}
               >
-                {ask === selected ? '이 수업 삭제 확인' : '보관함에서 지우기'}
+                {ask === selected ? ui('이 수업 삭제 확인') : ui('보관함에서 지우기')}
               </button>
             )}
           </div>
         </>
       )}
       {!stream && !locked && (
-        <small>녹화는 강사 기기에만 남습니다. 파일로 보관한 수업은 나중에 여기서 다시 열 수 있습니다.</small>
+        <small>
+          {ui('녹화는 강사 기기에만 남습니다. 파일로 보관한 수업은 나중에 여기서 다시 열 수 있습니다.')}
+        </small>
       )}
     </section>
   )

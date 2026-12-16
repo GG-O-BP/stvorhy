@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             "--use-file-for-fake-audio-capture=" + str(d / "voice.wav"),
         ],
     )
-    p = b.new_page(viewport={"width": 1280, "height": 800})
+    p = b.new_page(locale="ko-KR", viewport={"width": 1280, "height": 800})
     p.set_default_timeout(15000)
     errors = []
     p.on("pageerror", lambda msg: errors.append(str(msg)))

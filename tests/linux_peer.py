@@ -432,6 +432,15 @@ def class_student(p):
 
 
 def run():
+    # The native buttons below are located by their Korean accessible names.
+    if js("return document.documentElement.lang !== 'ko'"):
+        js("document.querySelector('header .settings').click()")
+        wait("document.querySelector('#ui-language') !== null")
+        js("""const picker = document.querySelector('#ui-language')
+              picker.value = 'ko'
+              picker.dispatchEvent(new Event('change', {bubbles:true}))""")
+        wait("document.documentElement.lang === 'ko'")
+        click("닫기")
     print(
         "Runtime",
         js(
@@ -448,6 +457,7 @@ def run():
             args=["--use-fake-device-for-media-stream", "--mute-audio"],
         )
         p = browser.new_page(
+            locale="ko-KR",
             permissions=["microphone", "camera"], service_workers="block"
         )
         p.set_default_timeout(8500)

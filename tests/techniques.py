@@ -83,7 +83,7 @@ def main():
             executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
             args=["--disable-gpu", "--disable-background-networking"],
         )
-        page = browser.new_page(service_workers="block")
+        page = browser.new_page(locale="ko-KR", service_workers="block")
         page.route("**/*", serve)
         page.goto(server + "/")
         results = []

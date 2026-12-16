@@ -1,3 +1,4 @@
+import { ui, format, term } from './i18n/index.ts'
 import { VowelMap } from './coach/VowelMap.tsx'
 import { Region } from './coach/Region.tsx'
 import { useEffect, useState, useRef } from 'react'
@@ -58,7 +59,7 @@ function Spectrum({ cfg, a, b }: { cfg: Config; a?: Acoustics; b?: Acoustics }) 
       })
     }
   })
-  return <canvas className="spectrum" ref={ref} aria-label="보컬 주파수 스펙트럼" />
+  return <canvas className="spectrum" ref={ref} aria-label={ui('보컬 주파수 스펙트럼')} />
 }
 const pc = (x?: number) => (x == null ? '—' : Math.round(x * 100) + '%')
 function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
@@ -75,10 +76,10 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
   return (
     <div className="evidence">
       <h3>
-        {name} <b>{fullLabel(f, s.shown)}</b>
+        {term(name)} <b>{fullLabel(f, s.shown, term)}</b>
       </h3>
-      {guidePitch?.method && <small>{guideMethods[guidePitch.method]}</small>}
-      <p>{describe(f, s.shown)}</p>
+      {guidePitch?.method && <small>{term(guideMethods[guidePitch.method])}</small>}
+      <p>{describe(f, s.shown, term)}</p>
       {(
         [
           [
@@ -106,7 +107,7 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
         ] as const
       ).map(([name, num]) => (
         <div className="metric" key={name}>
-          <span>{name}</span>
+          <span>{term(name)}</span>
           <i>
             <b style={{ width: pc(num ?? 0) }} />
           </i>
@@ -114,8 +115,13 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
         </div>
       ))}
       <p>
-        중심 주파수 {f?.center ? Math.round(f.center) + ' Hz' : '—'} · 모음 추정&nbsp;{ai?.vowel ?? '—'} ·
-        밝기&nbsp;{pc(ai?.bright)} · 기식성&nbsp;{pc(ai?.breath)}
+        {ui('중심 주파수')} {f?.center ? Math.round(f.center) + ' Hz' : '—'} {ui('· 모음 추정')}
+        {' '}
+        {ai?.vowel ?? '—'} {ui('· 밝기')}
+        {' '}
+        {pc(ai?.bright)} {ui('· 기식성')}
+        {' '}
+        {pc(ai?.breath)}
       </p>
     </div>
   )
@@ -134,7 +140,7 @@ function Values({
   const v = (n?: number | null) => (n != null && Number.isFinite(n) ? n.toFixed(1) : '—')
   const list = (key: string, fn: (a: Acoustics) => string) => (
     <tr key={key}>
-      <th>{key}</th>
+      <th>{term(key)}</th>
       <td>{a ? fn(a) : '—'}</td>
       <td>{b ? fn(b) : '—'}</td>
     </tr>
@@ -143,9 +149,9 @@ function Values({
     <table className="values">
       <thead>
         <tr>
-          <th>분석 지표</th>
-          <th>{previous ? '이전 녹음' : '가이드'}</th>
-          <th>{demo ? '예시' : '수강생'}</th>
+          <th>{ui('분석 지표')}</th>
+          <th>{previous ? ui('이전 녹음') : ui('가이드')}</th>
+          <th>{demo ? ui('예시') : ui('수강생')}</th>
         </tr>
       </thead>
       <tbody>
@@ -162,9 +168,9 @@ function Values({
 }
 function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>) => void }) {
   return (
-    <div className="config" role="group" aria-label="스펙트로그램 표시 설정">
+    <div className="config" role="group" aria-label={ui('스펙트로그램 표시 설정')}>
       <label>
-        FFT 크기
+        {ui('FFT 크기')}
         <select value={cfg.n} onChange={(e) => update({ n: +e.target.value })}>
           {[512, 1024, 2048, 4096, 8192, 16384].map((n) => (
             <option key={n}>{n}</option>
@@ -172,7 +178,7 @@ function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>
         </select>
       </label>
       <label>
-        하한 Hz
+        {ui('하한 Hz')}
         <input
           type="number"
           min={0}
@@ -182,7 +188,7 @@ function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>
         />
       </label>
       <label>
-        상한 Hz
+        {ui('상한 Hz')}
         <input
           type="number"
           min={cfg.min + 1}
@@ -193,37 +199,39 @@ function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>
         />
       </label>
       <label>
-        주파수 축
+        {ui('주파수 축')}
         <select value={+cfg.log} onChange={(e) => update({ log: !!+e.target.value })}>
-          <option value={1}>로그</option>
-          <option value={0}>선형</option>
+          <option value={1}>{ui('로그')}</option>
+          <option value={0}>{ui('선형')}</option>
         </select>
       </label>
       <label>
-        색상
+        {ui('색상')}
         <select
           value={cfg.palette}
           onChange={(e) => update({ palette: e.target.value as Config['palette'] })}
         >
           {Object.keys(palettes).map((k) => (
-            <option key={k}>{k}</option>
+            <option key={k} value={k}>
+              {term(k)}
+            </option>
           ))}
         </select>
       </label>
       <label>
-        기준 F0 · Hz
+        {ui('기준 F0 · Hz')}
         <input
           type="number"
           step={0.1}
           min="0"
           max="2094"
-          placeholder="자동"
+          placeholder={ui('자동')}
           value={cfg.f0 || ''}
           onChange={(e) => update({ f0: clamp(+e.target.value, 0, 2094) })}
         />
       </label>
       <label className="wide">
-        감도 {cfg.boost} dB
+        {ui('감도')} {cfg.boost} dB
         <input
           type="range"
           min="-30"
@@ -233,7 +241,7 @@ function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>
         />
       </label>
       <label className="wide">
-        표시 범위 {cfg.range} dB
+        {ui('표시 범위')} {cfg.range} dB
         <input
           type="range"
           min="25"
@@ -249,11 +257,11 @@ function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>
             checked={cfg.partials}
             onChange={() => update({ partials: !cfg.partials })}
           />
-          배음 H1–H8
+          {ui('배음 H1–H8')}
         </label>
         <label>
           <input type="checkbox" checked={cfg.sub} onChange={() => update({ sub: !cfg.sub })} />
-          서브하모닉스
+          {ui('서브하모닉스')}
         </label>
       </div>
     </div>
@@ -335,12 +343,12 @@ export function Expert({ s }: { s: Studio }) {
     s.notify('현재 수강생의 음색 예시에 추가했습니다.')
   }
   return (
-    <section className="lab" aria-label="음향 분석실">
+    <section className="lab" aria-label={ui('음향 분석실')}>
       {s.liveOn && <Monitor s={s} />}
       <div className="chart-head row">
         <h2>
           <ScanLine />
-          스펙트로그램 · 파형
+          {ui('스펙트로그램 · 파형')}
         </h2>
         <button
           className={'mini ' + (config ? 'active' : '')}
@@ -348,7 +356,7 @@ export function Expert({ s }: { s: Studio }) {
           onClick={() => show(!config)}
         >
           <SlidersHorizontal />
-          FFT 설정
+          {ui('FFT 설정')}
         </button>
         <WaveScale s={s} />
         <Zoom s={s} />
@@ -363,10 +371,12 @@ export function Expert({ s }: { s: Studio }) {
                 const p = s.current!.conditions
                 const text = [
                   cfg.n + ' FFT · ' + cfg.min + '–' + cfg.max + ' Hz',
-                  cfg.log ? '로그' : '선형',
-                  '표시 ' + cfg.range + ' dB',
-                  p ? p.a4 + ' Hz · 감지 ' + p.gate + ' dBFS · 지연 ' + p.latency + ' ms' : '입력 조건 미상',
-                  s.coach.comparisonName || '가이드',
+                  ui(cfg.log ? '로그' : '선형'),
+                  ui('표시') + ' ' + cfg.range + ' dB',
+                  p
+                    ? format('{} Hz · 감지 {} dBFS · 지연 {} ms', p.a4, p.gate, p.latency)
+                    : ui('입력 조건 미상'),
+                  s.coach.comparisonName || ui('가이드'),
                   seconds(s.time, true),
                 ].join(' / ')
                 if (
@@ -386,12 +396,12 @@ export function Expert({ s }: { s: Studio }) {
                   s.notify('복습의 구간 피드백에 분석 조건을 남겼습니다.')
               }}
             >
-              이 범위의 분석 조건 기록
+              {ui('이 범위의 분석 조건 기록')}
             </button>
           )}
         </>
       )}
-      <div className="auditions row" role="group" aria-label="트랙별 듣기">
+      <div className="auditions row" role="group" aria-label={ui('트랙별 듣기')}>
         <Headphones />
         {(
           [
@@ -409,8 +419,7 @@ export function Expert({ s }: { s: Studio }) {
               aria-pressed={s.audition === id}
               onClick={() => s.auditionTrack(id)}
             >
-              {name}
-              {s.audition === id ? ' 정지' : ' 듣기'}
+              {format(s.audition === id ? '{} 정지' : '{} 듣기', term(name))}
             </button>
           ) : null,
         )}
@@ -423,16 +432,16 @@ export function Expert({ s }: { s: Studio }) {
               s.emit()
             }}
           >
-            가이드로 복귀
+            {ui('가이드로 복귀')}
             <X />
           </button>
         )}
         <small className="listen-hint">
           {s.liveOn
-            ? '실시간 피치는 먼저 표시하고 SwiftF0 분석이 끝난 구간부터 보정합니다.'
+            ? ui('실시간 피치는 먼저 표시하고 SwiftF0 분석이 끝난 구간부터 보정합니다.')
             : s.activeLoop
-              ? '같은 구간을 처음부터 비교합니다.'
-              : '그래프를 드래그하면 같은 구간을 반복해 들을 수 있어요.'}
+              ? ui('같은 구간을 처음부터 비교합니다.')
+              : ui('그래프를 드래그하면 같은 구간을 반복해 들을 수 있어요.')}
         </small>
       </div>
       <div className="lab-grid">
@@ -442,7 +451,7 @@ export function Expert({ s }: { s: Studio }) {
             {techniques.map((label, i) => (
               <span key={label}>
                 <i style={{ background: colors[i] }} />
-                {label}
+                {term(label)}
               </span>
             ))}
           </div>
@@ -450,31 +459,33 @@ export function Expert({ s }: { s: Studio }) {
             <span>
               {cfg.n} FFT · {(SR / cfg.n).toFixed(1)} Hz/bin
             </span>
-            <span>실선　배음</span>
-            <span>점선　분수배</span>
+            <span>{ui('실선　배음')}</span>
+            <span>{ui('점선　분수배')}</span>
           </div>
         </div>
         <div className="readout">
           <div className="row spread">
             <h3>
               <AudioLines />
-              음향 분석
+              {ui('음향 분석')}
             </h3>
-            <small>{measured ? seconds(measured.time, true) : '계산 중…'}</small>
+            <small>{measured ? seconds(measured.time, true) : ui('계산 중…')}</small>
           </div>
           {error ? (
-            <p role="alert">분석 엔진 오류 · {error}</p>
+            <p role="alert">
+              {ui('분석 엔진 오류 ·')} {term(error)}
+            </p>
           ) : (
             <Values a={values[0]} b={values[1]} previous={!!s.comparison} demo={s.demo} />
           )}
         </div>
       </div>
       <details open className="more">
-        <summary>주파수 스펙트럼과 배음 레벨</summary>
+        <summary>{ui('주파수 스펙트럼과 배음 레벨')}</summary>
         <div className="row spread">
-          <span className="violet">┄　{s.comparison ? '이전 녹음' : '가이드'}</span>
+          <span className="violet">┄　{s.comparison ? ui('이전 녹음') : ui('가이드')}</span>
           <small>dBFS · Hz</small>
-          <span className="teal">━　{s.demo ? '예시 보컬' : '수강생'}</span>
+          <span className="teal">━　{s.demo ? ui('예시 보컬') : ui('수강생')}</span>
         </div>
         <Spectrum cfg={cfg} a={values[0]} b={values[1]} />
         <div className="partials">
@@ -493,7 +504,7 @@ export function Expert({ s }: { s: Studio }) {
       <Region s={s} n={cfg.n} />
       <VowelMap s={s} />
       <details open className="more">
-        <summary>AI 판정 근거와 신뢰도</summary>
+        <summary>{ui('AI 판정 근거와 신뢰도')}</summary>
         <div className="two">
           <Evidence s={s} f={fa} name={s.comparison ? '이전 녹음' : '가이드'} />
           <Evidence s={s} f={fb} name={s.demo ? '예시 보컬' : '수강생'} />
@@ -501,70 +512,78 @@ export function Expert({ s }: { s: Studio }) {
         {b && !s.demo && !s.liveOn && (
           <div className="row rerun">
             <button className="mini" onClick={() => s.reanalyze()}>
-              녹음 정밀 재분석
+              {ui('녹음 정밀 재분석')}
             </button>
             <small>
-              현재 입력 기준으로 녹음의 첫 부분과 끝을 포함해 16 ms마다 피치를 다시 계산합니다. 저장한 녹음의
-              분석값도 갱신됩니다.
+              {ui(
+                '현재 입력 기준으로 녹음의 첫 부분과 끝을 포함해 16 ms마다 피치를 다시 계산합니다. 저장한 녹음의 분석값도 갱신됩니다.',
+              )}
             </small>
           </div>
         )}
-        {s.demo && <p>예시는 합성음입니다. 직접 녹음하거나 파일을 열면 학습 모델 점수를 볼 수 있습니다.</p>}
+        {s.demo && (
+          <p>{ui('예시는 합성음입니다. 직접 녹음하거나 파일을 열면 학습 모델 점수를 볼 수 있습니다.')}</p>
+        )}
         <p>
-          한 목소리에서 트왱과 벨팅처럼 함께 들리는 특징을 모두 표시합니다. 클린과 언클린은 둘 중 하나만
-          표시합니다. 왜곡 점수가 70%를 넘고 주기성이 88% 미만이면 언클린으로 봅니다. 왜곡 점수가 95%를 넘으면
-          주기성 기준을 96% 미만으로 넓힙니다.
+          {ui(
+            '한 목소리에서 트왱과 벨팅처럼 함께 들리는 특징을 모두 표시합니다. 클린과 언클린은 둘 중 하나만 표시합니다. 왜곡 점수가 70%를 넘고 주기성이 88% 미만이면 언클린으로 봅니다. 왜곡 점수가 95%를 넘으면 주기성 기준을 96% 미만으로 넓힙니다.',
+          )}
         </p>
         <p>
-          트왱은 저음과 고음 대역에 소리가 어떻게 분포하는지, 주기성과 밝기, 기식성을 함께 봅니다. 벨팅과
-          브레시는 기본 모델과 두 특징을 각각 평가하는 보조 모델의 점수를 참고합니다. 점수는 해당 음색과의
-          유사도를 나타냅니다. 비브라토는 음높이가 규칙적으로 오르내리는 속도로 측정합니다.
+          {ui(
+            '트왱은 저음과 고음 대역에 소리가 어떻게 분포하는지, 주기성과 밝기, 기식성을 함께 봅니다. 벨팅과 브레시는 기본 모델과 두 특징을 각각 평가하는 보조 모델의 점수를 참고합니다. 점수는 해당 음색과의 유사도를 나타냅니다. 비브라토는 음높이가 규칙적으로 오르내리는 속도로 측정합니다.',
+          )}
         </p>
         <div className="row calibrate">
           <BookMarked />
-          <strong>맞춤 음색 예시</strong>
-          <select aria-label="추가할 음색" value={name} onChange={(e) => rename(e.target.value)}>
+          <strong>{ui('맞춤 음색 예시')}</strong>
+          <select aria-label={ui('추가할 음색')} value={name} onChange={(e) => rename(e.target.value)}>
             {techniques.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>
+                {term(t)}
+              </option>
             ))}
           </select>
           <button className="mini" onClick={calibrate}>
-            현재 발성 추가
+            {ui('현재 발성 추가')}
           </button>
         </div>
         <p>
-          실제 음성에서 두 종류 이상 저장하면 가장 가까운 음색이 뚜렷할 때 해당 이름에 ‘맞춤’이 붙습니다. 다른
-          특징도 함께 표시합니다. 현재 프로필에만 적용됩니다.
+          {ui(
+            '실제 음성에서 두 종류 이상 저장하면 가장 가까운 음색이 뚜렷할 때 해당 이름에 ‘맞춤’이 붙습니다. 다른 특징도 함께 표시합니다. 현재 프로필에만 적용됩니다.',
+          )}
         </p>
         <div className="row tags">
           {s.shown.map((e, i) => (
             <button className="mini" key={i} onClick={() => s.setExamples(s.shown.filter((_, j) => i !== j))}>
-              {e.label} <Trash2 />
+              {term(e.label)} <Trash2 />
             </button>
           ))}
         </div>
       </details>
       <details className="more">
-        <summary>분석 방법과 해석</summary>
+        <summary>{ui('분석 방법과 해석')}</summary>
         <p>
-          파형의 바깥쪽은 표본의 최솟값과 최댓값, 안쪽은 실효값(RMS) 범위입니다. 빨간 끝은 최대 진폭에 도달한
-          표본입니다. 파형의 세로축은 두 트랙에 같은 배율을 적용합니다. 넓은 화면의 작은 파형은 재생선이나
-          마우스 직전 12 ms를 함께 확대한 모습입니다.
+          {ui(
+            '파형의 바깥쪽은 표본의 최솟값과 최댓값, 안쪽은 실효값(RMS) 범위입니다. 빨간 끝은 최대 진폭에 도달한 표본입니다. 파형의 세로축은 두 트랙에 같은 배율을 적용합니다. 넓은 화면의 작은 파형은 재생선이나 마우스 직전 12 ms를 함께 확대한 모습입니다.',
+          )}
         </p>
         <p>
-          스펙트로그램 아래 색 띠는 위에서부터 클린 또는 언클린, 트왱, 브레시, 벨팅, 비브라토 순서입니다. 같은
-          위치에 색이 여러 줄이면 그 특징이 함께 검출된 구간입니다. 색이 없으면 무음이거나 판정이
-          불확실합니다.
+          {ui(
+            '스펙트로그램 아래 색 띠는 위에서부터 클린 또는 언클린, 트왱, 브레시, 벨팅, 비브라토 순서입니다. 같은 위치에 색이 여러 줄이면 그 특징이 함께 검출된 구간입니다. 색이 없으면 무음이거나 판정이 불확실합니다.',
+          )}
         </p>
         <p>
-          같은 색상·감도·주파수 축을 두 트랙에 사용합니다. 재생 위치 전후 100 ms 구간에서{' '}
-          {(values[0] ?? values[1])?.engine ?? '분석 엔진'}의 Burg 포먼트(상한 5,500 Hz), 교차상관 HNR,
-          시간·퀘프런시 평활화를 끈 CPP를 계산합니다. 무성음과 고음에서 포먼트 추정은 불안정합니다.
+          {ui('같은 색상·감도·주파수 축을 두 트랙에 사용합니다. 재생 위치 전후 100 ms 구간에서')}{' '}
+          {(values[0] ?? values[1])?.engine ?? ui('분석 엔진')}
+          {ui(
+            '의 Burg 포먼트(상한 5,500 Hz), 교차상관 HNR, 시간·퀘프런시 평활화를 끈 CPP를 계산합니다. 무성음과 고음에서 포먼트 추정은 불안정합니다.',
+          )}
         </p>
         <p>
-          틸트는 125 Hz부터 약 5 kHz까지 ⅓옥타브별 평균 파워의 기울기입니다. 배음과 분수배의 값은 해당 주파수
-          근방의 피크입니다. 점선은 예상 위치이며 성분의 존재를 보장하지 않습니다. 기본음의 배수 오류가
-          의심되면 기준 F0를 지정하고 FFT 크기를 키워 확인하세요.
+          {ui(
+            '틸트는 125 Hz부터 약 5 kHz까지 ⅓옥타브별 평균 파워의 기울기입니다. 배음과 분수배의 값은 해당 주파수 근방의 피크입니다. 점선은 예상 위치이며 성분의 존재를 보장하지 않습니다. 기본음의 배수 오류가 의심되면 기준 F0를 지정하고 FFT 크기를 키워 확인하세요.',
+          )}
         </p>
       </details>
     </section>

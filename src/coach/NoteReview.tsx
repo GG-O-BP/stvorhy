@@ -1,3 +1,4 @@
+import { ui, format, term } from '../i18n/index.ts'
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react'
 import { clamp, seconds, midi, noteName, type Segment, type Frame, type Track } from '../audio/core.ts'
@@ -26,7 +27,7 @@ type ReviewProps = Props & {
   select: (range: Segment) => void
 }
 const sign = (v: number) => (v > 0 ? '+' + v : String(v))
-const label = (n: Moment) => (n.extra ? '내 소리' : n.number + '음')
+const label = (n: Moment) => (n.extra ? ui('내 소리') : format('{}음', n.number ?? '—'))
 const id = (n: Moment) => n.start + '/' + n.extra
 const options = ['전체', '차이', '미대응', '확인', '보류']
 const noEdits: Edit[] = []
@@ -99,7 +100,7 @@ function Trace({
       className="note-trace"
       role="slider"
       tabIndex={0}
-      aria-label="시간순 음표 탐색"
+      aria-label={ui('시간순 음표 탐색')}
       aria-valuemin={1}
       aria-valuemax={items.length}
       aria-valuenow={index + 1}
@@ -112,7 +113,7 @@ function Trace({
         ' ' +
         name(focus.target ?? focus.heard) +
         ' ' +
-        focus.status
+        term(focus.status)
       }
       onKeyDown={(e) => {
         const dest: Record<string, number> = {
@@ -252,13 +253,13 @@ export function NoteReview({
           ? '듣고 확인'
           : ct === 0
             ? '중심 일치'
-            : Math.abs(ct) + ' ct ' + (ct < 0 ? '낮음' : '높음')))
+            : Math.abs(ct) + ' ct ' + ui(ct < 0 ? '낮음' : '높음')))
   const detail =
     measured && !free
       ? [
-          row.onset != null ? '진입 ' + sign(row.onset) + ' ms' : '지연 미확인',
-          row.release != null ? '끝 ' + sign(row.release) + ' ms' : '',
-          '길이 ' + sign(row.duration) + ' ms',
+          row.onset != null ? ui('진입') + ' ' + sign(row.onset) + ' ms' : ui('지연 미확인'),
+          row.release != null ? ui('끝') + ' ' + sign(row.release) + ' ms' : '',
+          ui('길이') + ' ' + sign(row.duration) + ' ms',
         ]
           .filter(Boolean)
           .join('  ·  ')
@@ -266,7 +267,7 @@ export function NoteReview({
         ? '자유 박자 · 시간 차이 보류'
         : '이 음을 앞뒤와 함께 들어 보세요.'
   return (
-    <div className="note-review" role="group" aria-label="음표 복습">
+    <div className="note-review" role="group" aria-label={ui('음표 복습')}>
       <div className="note-paper">
         <div className="note-head">
           <span>
@@ -274,9 +275,15 @@ export function NoteReview({
           </span>
           <span>
             <i />
-            {guide ? '목표' : '기준'}　{prior && <>┄ 이전　</>}
+            {guide ? ui('목표') : ui('기준')}　
+            {prior && (
+              <>
+                {ui('┄ 이전')}
+                {'　'}
+              </>
+            )}
             <i />
-            {s.demo ? '예시' : '이번'}
+            {s.demo ? ui('예시') : ui('이번')}
           </span>
         </div>
         <div className="note-caption" aria-live="polite" aria-atomic>
@@ -288,7 +295,7 @@ export function NoteReview({
                 ? '→ ' + name(focus.heard)
                 : ''}
           </span>
-          <b data-attention={focus.status !== '대응'}>{status}</b>
+          <b data-attention={focus.status !== '대응'}>{term(status)}</b>
         </div>
         <Trace
           voice={voice}
@@ -301,20 +308,22 @@ export function NoteReview({
           position={audible ? s.time : undefined}
           name={name}
         />
-        <div className="note-timing">{detail}</div>
+        <div className="note-timing">{term(detail)}</div>
         {measured && row.drift != null && Math.abs(row.drift) >= 10 && (
-          <div className="note-timing">앞 20% → 끝 20%　중심 이동 {sign(row.drift)} ct</div>
+          <div className="note-timing">
+            {ui('앞 20% → 끝 20%　중심 이동')} {sign(row.drift)} ct
+          </div>
         )}
         {vibration && !row?.over && (
           <div className="note-timing">
-            진동 추정 {vibration.rate.toFixed(2)} Hz · 폭 {Math.round(vibration.width)} ct · 기울기{' '}
-            {sign(Math.round(vibration.slope))} ct/s
+            {ui('진동 추정')} {vibration.rate.toFixed(2)} {ui('Hz · 폭')} {Math.round(vibration.width)}{' '}
+            {ui('ct · 기울기')} {sign(Math.round(vibration.slope))} ct/s
           </div>
         )}
       </div>
       <div className="note-nav">
         <select
-          aria-label="복습할 음"
+          aria-label={ui('복습할 음')}
           value={active}
           onChange={(e) => {
             const k = e.target.value
@@ -324,26 +333,26 @@ export function NoteReview({
         >
           {options.map((name, i) => (
             <option key={name} disabled={!lists[i].length} value={name}>
-              {name} {lists[i].length}
+              {term(name)} {lists[i].length}
             </option>
           ))}
         </select>
-        <button aria-label="앞 음" disabled={list.length < 2} onClick={() => move(-1)}>
+        <button aria-label={ui('앞 음')} disabled={list.length < 2} onClick={() => move(-1)}>
           <ChevronLeft size={19} />
         </button>
         <select
-          aria-label="선택한 음표"
+          aria-label={ui('선택한 음표')}
           value={id(focus)}
           onChange={(e) => choose(list[e.target.selectedIndex])}
         >
           {list.map((n) => (
             <option key={id(n)} value={id(n)}>
               {n.extra ? seconds(n.start, true) : label(n)} {n.syllable || name(n.target ?? n.heard)} ·{' '}
-              {n.mark ?? n.status}
+              {term(n.mark) || term(n.status)}
             </option>
           ))}
         </select>
-        <button aria-label="다음 음" disabled={list.length < 2} onClick={() => move(1)}>
+        <button aria-label={ui('다음 음')} disabled={list.length < 2} onClick={() => move(1)}>
           <ChevronRight size={19} />
         </button>
       </div>
@@ -351,7 +360,7 @@ export function NoteReview({
         {controls.map(([title, track]) => (
           <button
             key={title}
-            aria-label={title + ' 음 듣기'}
+            aria-label={term(title) + ' ' + ui('음 듣기')}
             aria-pressed={playing === title + ' 음 듣기'}
             onClick={() => play(title + ' 음 듣기', track, cut)}
           >
@@ -360,7 +369,7 @@ export function NoteReview({
             ) : (
               <Play size={13} fill="currentColor" />
             )}
-            {title}
+            {term(title)}
           </button>
         ))}
         <button
@@ -370,25 +379,25 @@ export function NoteReview({
             retry(cut)
           }}
         >
-          이 음 다시 부르기
+          {ui('이 음 다시 부르기')}
         </button>
       </div>
       <div className="note-settings">
         <select
-          aria-label="앞뒤 여유"
+          aria-label={ui('앞뒤 여유')}
           value={padding}
           onChange={(e) => {
             cancel()
             pad(+e.target.value)
           }}
         >
-          <option value={0}>한 음만</option>
-          <option value={0.32}>앞뒤 0.32초</option>
-          <option value={1}>앞뒤 1초</option>
+          <option value={0}>{ui('한 음만')}</option>
+          <option value={0.32}>{ui('앞뒤 0.32초')}</option>
+          <option value={1}>{ui('앞뒤 1초')}</option>
         </select>
         {r && guide && !original && !focus.extra && (
           <select
-            aria-label="강사 판정"
+            aria-label={ui('강사 판정')}
             value={focus.mark ?? ''}
             onChange={(e) => {
               const next = edits.filter(
@@ -405,9 +414,9 @@ export function NoteReview({
               void s.revise(next)
             }}
           >
-            <option value="">검토 전</option>
-            <option>확인</option>
-            <option>보류</option>
+            <option value="">{ui('검토 전')}</option>
+            <option value="확인">{ui('확인')}</option>
+            <option value="보류">{ui('보류')}</option>
           </select>
         )}
         <button
@@ -416,20 +425,21 @@ export function NoteReview({
             select(cut)
           }}
         >
-          검토 범위로
+          {ui('검토 범위로')}
         </button>
       </div>
       {r && <EarNote s={s} moment={focus} />}
       <details>
-        <summary>음표를 읽는 법</summary>
+        <summary>{ui('음표를 읽는 법')}</summary>
         <p>
-          선을 짚거나 화살표 키로 옮겨 보세요. 기준과 내 소리를 같은 높이와 시간에 그렸습니다. 끊긴 선은
-          추정할 수 없는 부분입니다. 미대응은 두 음을 연결하지 못한 곳입니다. 소리를 직접 확인하세요.
+          {ui(
+            '선을 짚거나 화살표 키로 옮겨 보세요. 기준과 내 소리를 같은 높이와 시간에 그렸습니다. 끊긴 선은 추정할 수 없는 부분입니다. 미대응은 두 음을 연결하지 못한 곳입니다. 소리를 직접 확인하세요.',
+          )}
         </p>
         <p>
-          중심 50 ct, 진입 110 ms, 끝이나 길이 140 ms를 넘는 차이를 표시합니다. 양수는 높거나 늦거나 더 긴
-          경우입니다. 기준과 연주 조건에 따라 비교를 보류합니다. 진동은 해당 음에서 처음 확인된 약 0.7초
-          구간의 추정값입니다.
+          {ui(
+            '중심 50 ct, 진입 110 ms, 끝이나 길이 140 ms를 넘는 차이를 표시합니다. 양수는 높거나 늦거나 더 긴 경우입니다. 기준과 연주 조건에 따라 비교를 보류합니다. 진동은 해당 음에서 처음 확인된 약 0.7초 구간의 추정값입니다.',
+          )}
         </p>
       </details>
     </div>
@@ -458,14 +468,15 @@ function EarNote({ s, moment }: Props & { moment: Moment }) {
   return (
     <details className="ear-note">
       <summary>
-        이 음의 레슨 노트{notes.length ? ' · ' + notes.length : ''}
-        {draft ? ' · 작성 중' : ''}
+        {ui('이 음의 레슨 노트')}
+        {notes.length ? ' · ' + notes.length : ''}
+        {draft ? ' ' + ui('· 작성 중') : ''}
       </summary>
       {notes.map((n, i) => (
         <p key={i}>{n.text}</p>
       ))}
       <label>
-        {seconds(t, true)}　{moment.syllable || label(moment)}에서 들은 차이
+        {seconds(t, true)}　{format('{}에서 들은 차이', moment.syllable || label(moment))}
         <textarea
           rows={2}
           maxLength={2000}
@@ -475,7 +486,7 @@ function EarNote({ s, moment }: Props & { moment: Moment }) {
         />
       </label>
       <button disabled={!draft.trim() || pending} onClick={() => void store()}>
-        이 음에 메모 저장
+        {ui('이 음에 메모 저장')}
       </button>
     </details>
   )

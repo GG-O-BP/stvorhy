@@ -1,3 +1,4 @@
+import { ui, format, locale } from '../i18n/index.ts'
 import { useState, useEffect, useRef } from 'react'
 import { Play, X } from 'lucide-react'
 import { ClipPlayer } from '../ClipPlayer.tsx'
@@ -10,9 +11,9 @@ import './delivery.css'
 
 export function takeLabel(record: Summary, number: number) {
   return [
-    number + '회차',
-    record.seconds.toFixed(1) + '초',
-    new Date(record.created).toLocaleString('ko-KR', {
+    format('{}회차', number),
+    record.seconds.toFixed(1) + ui('초'),
+    new Date(record.created).toLocaleString(locale, {
       month: 'numeric',
       day: 'numeric',
       hour: '2-digit',
@@ -62,14 +63,14 @@ export function ListenTake({ s, record }: Props & { record: Summary }) {
     <div className="take-listen">
       <button onClick={() => void preview()} disabled={busy} aria-expanded={!!url}>
         {url ? <X size={15} /> : <Play size={15} />}
-        {url ? '미리 듣기 닫기' : busy ? '불러오는 중' : '대표본 미리 듣기'}
+        {url ? ui('미리 듣기 닫기') : busy ? ui('불러오는 중') : ui('대표본 미리 듣기')}
       </button>
       {url && (
         <ClipPlayer
           player={player}
           autoPlay
           url={url}
-          label="선택한 대표본"
+          label={ui('선택한 대표본')}
           playing={(on) => {
             if (on)
               player.current
@@ -98,10 +99,16 @@ export function SubmissionHistory({ s, item }: Props & { item: Assignment }) {
   return (
     <details className="delivery-archive">
       <summary>
-        제출·답변 이력　이전 제출 {prior.length}건 · 답변 {answers.length}건
+        {ui('제출·답변 이력　이전 제출')} {prior.length}
+        {ui('건 · 답변')} {answers.length}
+        {ui('건')}
       </summary>
       {previous.map((v) => (
-        <p key={v.id}>수정 전 답변　{v.reply}</p>
+        <p key={v.id}>
+          {ui('수정 전 답변')}
+          {'　'}
+          {v.reply}
+        </p>
       ))}
       {[...prior].reverse().map((row, i) => {
         const record = rows.find((r) => r.id === row.take)
@@ -109,24 +116,37 @@ export function SubmissionHistory({ s, item }: Props & { item: Assignment }) {
         return (
           <div className="prior-turn" key={row.receipt}>
             <small>
-              이전 제출 {prior.length - i}　{row.at ? new Date(row.at).toLocaleString('ko-KR') : ''}
+              {ui('이전 제출')} {prior.length - i}　{row.at ? new Date(row.at).toLocaleString(locale) : ''}
             </small>
-            <b>{row.question || '질문 없음'}</b>
+            <b>{row.question || ui('질문 없음')}</b>
             {linked.length ? (
-              linked.map((v) => <p key={v.id}>강사 답변　{v.reply}</p>)
+              linked.map((v) => (
+                <p key={v.id}>
+                  {ui('강사 답변')}
+                  {'　'}
+                  {v.reply}
+                </p>
+              ))
             ) : (
-              <p>아직 답변이 없습니다.</p>
+              <p>{ui('아직 답변이 없습니다.')}</p>
             )}
             {record && (
               <button onClick={() => void s.recall(record)}>
-                이 제출본 열기　{record.seconds.toFixed(1)}초
+                {ui('이 제출본 열기')}
+                {'　'}
+                {record.seconds.toFixed(1)}
+                {ui('초')}
               </button>
             )}
           </div>
         )
       })}
       {retired.map((v) => (
-        <p key={v.id}>이전 제출본　{v.reply}</p>
+        <p key={v.id}>
+          {ui('이전 제출본')}
+          {'　'}
+          {v.reply}
+        </p>
       ))}
     </details>
   )

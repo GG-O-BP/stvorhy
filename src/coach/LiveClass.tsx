@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { SR, clamp } from '../audio/core.ts'
 import { drills, exercise } from '../audio/exercises.ts'
@@ -174,26 +175,26 @@ export function LiveClass({ s, link, root, bpm }: Props & { link: KeyLink; root:
     }
   }
   return (
-    <section className="lesson-broadcast" aria-label="실시간 교대 연습">
-      <h4>실시간 교대 연습</h4>
+    <section className="lesson-broadcast" aria-label={ui('실시간 교대 연습')}>
+      <h4>{ui('실시간 교대 연습')}</h4>
       {!session.current && (
         <>
           <div className="fields">
             <Pick
-              title="함께 할 음형"
+              title={ui('함께 할 음형')}
               value={drill.name}
               set={(v) => change({ ...plan, drill: drills.findIndex((d) => d.name === v) })}
               items={drills.map((d) => d.name)}
             />
             <Num
-              title="교대 시작음 (MIDI)"
+              title={ui('교대 시작음 (MIDI)')}
               min={36}
               max={84}
               value={plan.root}
               set={(root) => change({ ...plan, root })}
             />
             <Num
-              title="교대 BPM"
+              title={ui('교대 BPM')}
               min={40}
               max={220}
               value={plan.bpm}
@@ -201,8 +202,9 @@ export function LiveClass({ s, link, root, bpm }: Props & { link: KeyLink; root:
             />
           </div>
           <p>
-            상대가 수락하면 양쪽에서 두 박 뒤 시범을 재생합니다. 다음 두 박 후에 반주에 맞춰 부르세요. 각
-            기기의 조율과 통신 지연에 따라 차이가 생길 수 있습니다.
+            {ui(
+              '상대가 수락하면 양쪽에서 두 박 뒤 시범을 재생합니다. 다음 두 박 후에 반주에 맞춰 부르세요. 각 기기의 조율과 통신 지연에 따라 차이가 생길 수 있습니다.',
+            )}
           </p>
         </>
       )}
@@ -210,9 +212,11 @@ export function LiveClass({ s, link, root, bpm }: Props & { link: KeyLink; root:
         <TurnStrip cue={cue} style={s.coach.naming} turn={turn} state={state} />
       </div>
       <div className="tools">
-        {!session.current && <button onClick={() => request(false)}>교대 연습 제안</button>}
-        {state === '상대의 제안' && <button onClick={() => request(true)}>수락하고 함께 시작</button>}
-        {session.current && <button onClick={sendStop}>{turn ? '양쪽 재생 중지' : '교대 제안 취소'}</button>}
+        {!session.current && <button onClick={() => request(false)}>{ui('교대 연습 제안')}</button>}
+        {state === '상대의 제안' && <button onClick={() => request(true)}>{ui('수락하고 함께 시작')}</button>}
+        {session.current && (
+          <button onClick={sendStop}>{turn ? ui('양쪽 재생 중지') : ui('교대 제안 취소')}</button>
+        )}
       </div>
     </section>
   )
@@ -234,13 +238,13 @@ export function TurnStrip({
   return (
     <div className="cue-stage">
       <small>
-        {drill.name}　{name(cue.root)}　{cue.bpm} BPM
+        {term(drill.name)}　{name(cue.root)}　{cue.bpm} BPM
       </small>
-      <strong aria-live="polite">{turn?.label || state || '시범 → 내 차례'}</strong>
+      <strong aria-live="polite">{term(turn?.label) || term(state) || ui('시범 → 내 차례')}</strong>
       <b>
         {turn?.count || (turn && drill.seq[turn.index] != null ? name(cue.root + drill.seq[turn.index]) : '')}
       </b>
-      <svg viewBox="0 0 320 62" aria-label="교대 음형 진행">
+      <svg viewBox="0 0 320 62" aria-label={ui('교대 음형 진행')}>
         {drill.seq.map((n, i) => (
           <path
             key={i}
@@ -251,7 +255,7 @@ export function TurnStrip({
         ))}
         {turn && <path d={'M' + 320 * turn.position + ' 0v62'} strokeWidth="1.5" stroke="#fff" />}
       </svg>
-      <span>{drill.guide}</span>
+      <span>{term(drill.guide)}</span>
     </div>
   )
 }

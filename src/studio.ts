@@ -1,3 +1,5 @@
+import { notice, ui, type Notice } from './i18n/index.ts'
+import { drillIndex } from './audio/exercises.ts'
 import { Conductor } from './coach/follow.ts'
 import { evaluate } from './coach/performance.ts'
 import {
@@ -68,6 +70,7 @@ function emptyPractice(): Song {
 }
 const pendingSong = 'stvorhy-pending-song'
 const defaults = {
+  technicalCsv: false,
   a4: 440,
   gate: -55,
   latency: 0,
@@ -135,8 +138,8 @@ export class Studio {
   stage?: Status
   abort?: AbortController
   processing?: Processing
-  private returnNotice = ''
-  toast = ''
+  private returnNotice: Notice = ''
+  toast: Notice = ''
   timeout = 0
   records: Summary[] = []
   current?: Summary
@@ -239,7 +242,7 @@ export class Studio {
     this.modal = m
     this.emit()
   }
-  notify = (message: string) => {
+  notify = (message: Notice) => {
     if (document.hidden && this.stage) {
       this.returnNotice = message
       return
@@ -630,7 +633,7 @@ export class Studio {
         await this.updateLyrics({ ...lyrics, cues })
       }
       this.coach.show(voice ? '복습' : '곡 연습')
-      this.notify('모음 ' + count + '개 추정 · 직접 입력한 위치는 유지했습니다.')
+      this.notify(notice('모음 {}개 추정 · 직접 입력한 위치는 유지했습니다.', count))
     }, '발음 경계 정렬')
   }
   async reanalyze() {
@@ -997,12 +1000,16 @@ export class Studio {
                   : 0)
           : 0,
       )
-      if (mode === 'record' && !this.coach.run?.check) recordMovies(this)
+      // Android WebView can crash when an active VideoEncoder worker is torn
+      // down after a take. Render the requested layouts on export instead.
+      if (!androidApp && mode === 'record' && !this.coach.run?.check) recordMovies(this)
       void this.lock()
       this.tick()
     } catch (e) {
       this.stop()
-      this.error(e instanceof DOMException ? Error('입력 장치나 마이크 권한을 확인하세요. ' + e.name) : e)
+      this.error(
+        e instanceof DOMException ? Error(ui('입력 장치나 마이크 권한을 확인하세요.') + ' ' + e.name) : e,
+      )
     } finally {
       this.waiting = false
       this.emit()
@@ -1433,6 +1440,7 @@ export class Studio {
       alias: prev?.alias,
       folder: prev?.folder,
       source: this.song.uid,
+      kind: this.song.kind,
       role: prev?.role ?? this.role,
       link: prev?.link ?? this.link,
       conditions,
@@ -1464,7 +1472,7 @@ export class Studio {
       summary.low = Infinity
       summary.high = -Infinity
     }
-    if (this.song.name === '비브라토' || (conditions?.intent && conditions.intent !== '따라 부르기'))
+    if (drillIndex(this.song) === 5 || (conditions?.intent && conditions.intent !== '따라 부르기'))
       summary.match = null
     this.current = summary
     try {

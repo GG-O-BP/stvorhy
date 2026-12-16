@@ -1,3 +1,4 @@
+import { ui } from '../i18n/index.ts'
 import { midi, clamp, step, type Frame, type Segment } from '../audio/core.ts'
 import { voiced, within, percentile } from './analysis.ts'
 import { stamp } from './SongPractice.tsx'
@@ -39,7 +40,7 @@ export function Plot({
               <svg
                 viewBox="0 0 480 56"
                 preserveAspectRatio="none"
-                aria-label={name + (level ? ' 음량' : ' 음높이')}
+                aria-label={name + (level ? ' ' + ui('음량') : ' ' + ui('음높이'))}
               >
                 <path
                   d={d}
@@ -50,13 +51,14 @@ export function Plot({
                 />
               </svg>
             ) : (
-              <small>유효한 구간 없음</small>
+              <small>{ui('유효한 구간 없음')}</small>
             )}
           </div>
         )
       })}
       <small>
-        {stamp(range)} · 같은 축 · {level ? '상대 음량 (dBFS)' : '음높이'} · 공백은 미검출 또는 제외
+        {stamp(range)} {ui('· 같은 축 ·')} {level ? ui('상대 음량 (dBFS)') : ui('음높이')}{' '}
+        {ui('· 공백은 미검출 또는 제외')}
       </small>
     </div>
   )

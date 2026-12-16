@@ -1,3 +1,4 @@
+import { ui } from '../i18n/index.ts'
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
 import type { Props } from './fields.tsx'
 import type { Pattern } from './book.ts'
@@ -22,7 +23,7 @@ export function PhrasePreview({
     { pattern, tones } = delivery,
     { root, score, bpm } = pattern
   const style = c.book.naming,
-    name = '받은 음형 · ' + keyLabel(root, style) + ' · ' + bpm + ' BPM'
+    name = ui('받은 음형 ·') + ' ' + keyLabel(root, style) + ' · ' + bpm + ' BPM'
   const [playing, play] = useState(false)
   const [applied, mark] = useState(false)
   const stop = useRef<(() => void) | undefined>(undefined)
@@ -112,17 +113,21 @@ export function PhrasePreview({
     })
   }
   return (
-    <section className="received-score" aria-label="받은 음형">
+    <section className="received-score" aria-label={ui('받은 음형')}>
       <div className="phrase-title">
-        <strong>받은 음형</strong>
+        <strong>{ui('받은 음형')}</strong>
         <span>
-          {keyLabel(root, style)}　{bpm} BPM　{Number(plot.beats.toFixed(3))}박
+          {keyLabel(root, style)}　{bpm} BPM　{Number(plot.beats.toFixed(3))}
+          {ui('박')}
         </span>
-        <button onClick={discard} aria-label={remaining ? '받은 음형 닫고 다음 보기' : '받은 음형 닫기'}>
-          {remaining ? '다음 ' + remaining + '개' : '닫기'}
+        <button
+          onClick={discard}
+          aria-label={remaining ? ui('받은 음형 닫고 다음 보기') : ui('받은 음형 닫기')}
+        >
+          {remaining ? ui('다음') + ' ' + remaining + ui('개') : ui('닫기')}
         </button>
       </div>
-      <div ref={pane} className="phrase-scroll" tabIndex={0} role="region" aria-label="받은 음형 악보">
+      <div ref={pane} className="phrase-scroll" tabIndex={0} role="region" aria-label={ui('받은 음형 악보')}>
         <svg
           style={{ width: plot.width, height: 116 }}
           height={116}
@@ -132,7 +137,10 @@ export function PhrasePreview({
           aria-label={plot.tokens
             .map(
               ({ note, accent, length }) =>
-                (note == null ? '쉼' : (accent ? '강세 ' : '') + keyLabel(note, style)) + ' ' + length + '박',
+                (note == null ? ui('쉼') : (accent ? ui('강세') + ' ' : '') + keyLabel(note, style)) +
+                ' ' +
+                length +
+                ui('박'),
             )
             .join(', ')}
         >
@@ -171,7 +179,7 @@ export function PhrasePreview({
                 )}
                 {w >= (note == null ? 16 : 19) && (
                   <text x={x + 2} y={y + 16} fill="#193e31" fontSize={w < 28 ? 10 : 12}>
-                    {note == null ? '쉼' : keyLabel(note, style)}
+                    {note == null ? ui('쉼') : keyLabel(note, style)}
                   </text>
                 )}
               </g>
@@ -188,7 +196,7 @@ export function PhrasePreview({
         </svg>
       </div>
       <div className="tools">
-        <button onClick={audition}>{playing ? '미리 듣기 중지' : '미리 듣기'}</button>
+        <button onClick={audition}>{playing ? ui('미리 듣기 중지') : ui('미리 듣기')}</button>
         <button
           disabled={!apply}
           onClick={() => {
@@ -196,7 +204,7 @@ export function PhrasePreview({
             mark(true)
           }}
         >
-          내 음형에 적용
+          {ui('내 음형에 적용')}
         </button>
         <button
           disabled={saved}
@@ -204,15 +212,15 @@ export function PhrasePreview({
             c.update({ patterns: [{ ...patternDefault, ...pattern, name }, ...c.book.patterns] })
           }
         >
-          {saved ? '교재에 저장됨' : '교재로 저장'}
+          {saved ? ui('교재에 저장됨') : ui('교재로 저장')}
         </button>
       </div>
       <small aria-live="polite">
         {applied
-          ? '시작음과 빠르기, 음형을 편집기에 적용했습니다.'
+          ? ui('시작음과 빠르기, 음형을 편집기에 적용했습니다.')
           : saved
-            ? '저장한 음형을 아래 교재에서 다시 열 수 있습니다.'
-            : '내 음형에 적용하면 편집 중인 음을 한 차례 분량으로 바꿉니다.'}
+            ? ui('저장한 음형을 아래 교재에서 다시 열 수 있습니다.')
+            : ui('내 음형에 적용하면 편집 중인 음을 한 차례 분량으로 바꿉니다.')}
       </small>
     </section>
   )

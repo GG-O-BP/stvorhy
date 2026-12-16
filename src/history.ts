@@ -21,6 +21,7 @@ export interface Summary {
   coverage?: number | null
   observation?: import('./coach/performance.ts').Observation
   source?: string
+  kind?: Song['kind']
   role?: '강사 시범' | '낭독' | '실전' | '수강생' | '화음' | '더블링'
   conditions?: {
     key: number
@@ -110,7 +111,21 @@ async function query<T>(store: string, id?: string) {
     }
   })
 }
-export const list = async () => (await query<Summary[]>('index')).sort((a, b) => b.created - a.created)
+// Older index rows have no kind. Resolve ambiguous default titles once,
+// without rewriting any audio, profile, or backup data.
+const legacyKinds = new Map<string, string>()
+export async function list() {
+  const entries = await query<Summary[]>('index')
+  for (const r of entries) {
+    if (r.kind || r.title !== '자유 연습') continue
+    if (!legacyKinds.has(r.id)) {
+      const song = await read(r.id).catch(() => undefined)
+      if (song) legacyKinds.set(r.id, song.kind)
+    }
+    r.kind = legacyKinds.get(r.id)
+  }
+  return entries.sort((a, b) => b.created - a.created)
+}
 export const read = (id: string) => query<Song>('audio', id)
 
 // Media and assignment snapshots have their own namespace, outside the list of takes.

@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 
 def exercise(browser, width, height):
     page = browser.new_page(
+        locale="ko-KR",
         permissions=["microphone"],
         viewport={"width": width, "height": height},
         service_workers="block",

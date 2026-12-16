@@ -1,3 +1,4 @@
+import { locale, term } from '../i18n/index.ts'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import type { Status } from './io.ts'
 
@@ -35,7 +36,7 @@ export class Processing {
         action: 'begin',
         token: this.token,
         events,
-        status: { stage, downloading },
+        status: { language: locale, stage: term(stage), downloading },
       })
       if (this.state === 'starting') {
         this.state = 'active'
@@ -66,18 +67,25 @@ export class Processing {
       ? downloads.reduce((sum, item) => sum + item.percent, 0) / (100 * downloads.length)
       : progress
     const percent = fraction > 0 ? Math.min(100, Math.floor(fraction * 100)) : -1
-    const time = performance.now()
+    const time = performance.now(),
+      localized = term(stage)
     if (
-      this.last?.stage === stage &&
+      this.last?.stage === localized &&
       this.last.cancellable === cancellable &&
       (percent === this.last.percent || (percent < 100 && time - this.last.time < 700))
     )
       return
-    this.last = { stage, percent, cancellable, time }
+    this.last = { stage: localized, percent, cancellable, time }
     void invoke('android_processing', {
       action: 'update',
       token: this.token,
-      status: { stage, percent, cancellable, downloading: !!downloads?.length },
+      status: {
+        language: locale,
+        stage: term(stage),
+        percent,
+        cancellable,
+        downloading: !!downloads?.length,
+      },
     }).catch(() => {
       if (this.state === 'active') {
         this.state = 'restricted'

@@ -44,6 +44,7 @@ with sync_playwright() as play:
             ],
         )
         p = browser.new_page(
+            locale="ko-KR",
             service_workers="block", viewport={"width": 390, "height": 840}
         )
         p.on("pageerror", lambda e: errors.append(str(e)))

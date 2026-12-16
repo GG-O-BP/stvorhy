@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         args=["--mute-audio"],
     )
     shots = Path(os.getenv("STVORHY_SHOTS", td))
-    p = b.new_page(viewport={"width": 390, "height": 844}, service_workers="block")
+    p = b.new_page(locale="ko-KR", viewport={"width": 390, "height": 844}, service_workers="block")
     p.set_default_timeout(10000)
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))

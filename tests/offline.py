@@ -44,7 +44,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server, sync_playwright() 
     b = pw.chromium.launch(
         executable_path=shutil.which("google-chrome") or shutil.which("chromium")
     )
-    ctx = b.new_context()
+    ctx = b.new_context(locale="ko-KR")
     p = ctx.new_page()
     p.goto(url)
     p.get_by_title("환경 설정", exact=True).click()
@@ -81,6 +81,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server, sync_playwright() 
     # The activate event only completes after cache cleanup and clients.claim().
     new.wait_for_function("navigator.serviceWorker.controller?.state === 'activated'")
     assert new.evaluate("caches.keys()") == [next_version]
+    new.locator("header .settings").click()
+    for code, title in [("ja", "設定"), ("en", "Settings"), ("ko", "환경 설정")]:
+        new.locator("#ui-language").select_option(code)
+        expect(new.locator("html")).to_have_attribute("lang", code)
+        expect(new.locator("#dialog-title")).to_have_text(title)
+        assert new.evaluate("fetch(document.querySelector('link[rel=manifest]').href).then(r=>r.ok)")
+    new.keyboard.press("Escape")
     new.get_by_role("tab", name="통합", exact=True).click()
     expect(new.locator(".plot canvas")).to_be_visible()
     expect(new.locator(".spectrogram").last).to_be_visible()

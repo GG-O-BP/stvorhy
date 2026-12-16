@@ -31,6 +31,7 @@ window.__TAURI_INTERNALS__ = {
             return null
         }
         if (command !== 'android_processing') throw Error(command)
+        if (args.action === 'language') return {system:'ko-KR'}
         calls.push(args)
         if (args.action === 'begin' && window.restricted) throw Error('restricted')
         if (args.action === 'update' && args.status.cancellable === false && window.cancelAtSave) {
@@ -207,6 +208,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     )
     expect.set_options(timeout=30000)
     verify(browser.new_page(
+        locale="ko-KR",
         user_agent="Android WebView", is_mobile=True, has_touch=True,
         viewport={"width": 360, "height": 780}, service_workers="block",
     ), path)

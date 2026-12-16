@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import type { DelayReport } from './calibration.ts'
 import type { Props } from './fields.tsx'
 
@@ -18,39 +19,46 @@ export function DelayTrace({ s, report }: Props & { report: DelayReport }) {
   return (
     <div className="return-trace">
       <strong>
-        {delay == null ? '보정 보류' : applied ? '보정 적용 중' : '추가 보정 제안'}
+        {delay == null ? ui('보정 보류') : applied ? ui('보정 적용 중') : ui('추가 보정 제안')}
         {delay != null && <b>{delay} ms</b>}
       </strong>
       {times.length > 0 && (
         <>
           <div className="return-line" aria-hidden="true">
-            <small>회차</small>
+            <small>{ui('회차')}</small>
             <div>
               <small>{start}</small>
               <small>{end} ms</small>
             </div>
-            <small>첫 도착</small>
+            <small>{ui('첫 도착')}</small>
           </div>
           {attempts.map(({ lag, later, clipped }, i) => (
             <div className="return-line" key={i}>
-              <span>{i + 1}회</span>
+              <span>
+                {i + 1}
+                {ui('회')}
+              </span>
               <div aria-hidden="true">
                 {lag != null && <i style={position(lag)} />}
                 {later != null && <i className="late" style={position(later)} />}
               </div>
-              <span>{lag != null ? lag.toFixed(1) + ' ms' : clipped ? '과부하' : '미검출'}</span>
+              <span>{lag != null ? lag.toFixed(1) + ' ms' : clipped ? ui('과부하') : ui('미검출')}</span>
             </div>
           ))}
-          {spread != null && <small>세 번의 최대 차이 {spread.toFixed(1)} ms · 허용 8 ms</small>}
+          {spread != null && (
+            <small>
+              {ui('세 번의 최대 차이')} {spread.toFixed(1)} {ui('ms · 허용 8 ms')}
+            </small>
+          )}
           {attempts.some((a) => a.later != null) && (
-            <small>점선은 뒤에 온 더 큰 신호입니다. 반사음일 수 있어 제외했습니다.</small>
+            <small>{ui('점선은 뒤에 온 더 큰 신호입니다. 반사음일 수 있어 제외했습니다.')}</small>
           )}
         </>
       )}
-      {report.reason && <p>{reason[report.reason]}</p>}
+      {report.reason && <p>{term(reason[report.reason])}</p>}
       {delay != null && !applied && (
         <button className="primary" onClick={() => s.set({ latency: delay, checked: true })}>
-          측정값 {delay} ms 적용
+          {ui('측정값')} {delay} {ui('ms 적용')}
         </button>
       )}
     </div>

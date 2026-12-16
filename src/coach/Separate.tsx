@@ -1,3 +1,6 @@
+import { csvHeader } from '../i18n/csv.ts'
+import { songTitle } from '../i18n/display.ts'
+import { ui } from '../i18n/index.ts'
 import { useEffect, useState } from 'react'
 import { SR, seconds, type Track } from '../audio/core.ts'
 import { saveFile, separateChoir } from '../audio/io.ts'
@@ -46,24 +49,27 @@ export function Separate({ s }: Props) {
   const listen = (part: Track, i: number) => {
     s.stop()
     s.coach.referenceId = undefined
-    s.coach.comparisonName = '추정 성부 ' + (i + 1)
+    s.coach.comparisonName = ui('추정 성부') + ' ' + (i + 1)
     s.comparison = part
     s.setLoop([part.start, Math.min(s.duration, part.start + part.samples.length / SR)], true)
     s.auditionTrack('reference')
   }
   return (
     <Box
-      title="한 마이크로 녹음한 합창"
-      detail="반주 없는 합창에서 최대 다섯 성부를 추정합니다. 겹친 음·비슷한 음색은 서로 바뀔 수 있어 개인 평가는 보류합니다."
+      title={ui('한 마이크로 녹음한 합창')}
+      detail={ui(
+        '반주 없는 합창에서 최대 다섯 성부를 추정합니다. 겹친 음·비슷한 음색은 서로 바뀔 수 있어 개인 평가는 보류합니다.',
+      )}
     >
       <details open={available || !!tr.parts}>
-        <summary>M0TET와 VESPA · 기기 내 선택 모델</summary>
+        <summary>{ui('M0TET와 VESPA · 기기 내 선택 모델')}</summary>
         <p>
-          분리하면 녹음을 합창으로 저장하고 개인 점수는 비웁니다. 비상업용 가중치입니다. 연구자 공개본을
-          로컬에서 변환한 ZIP을 직접 선택하세요. 음원은 외부로 전송하지 않습니다.
+          {ui(
+            '분리하면 녹음을 합창으로 저장하고 개인 점수는 비웁니다. 비상업용 가중치입니다. 연구자 공개본을 로컬에서 변환한 ZIP을 직접 선택하세요. 음원은 외부로 전송하지 않습니다.',
+          )}
         </p>
         <label>
-          변환한 합창 모델 ZIP
+          {ui('변환한 합창 모델 ZIP')}
           <input
             type="file"
             accept=".zip"
@@ -77,24 +83,27 @@ export function Separate({ s }: Props) {
         {available && (
           <div className="tools">
             <button className="primary" onClick={() => void analyze()}>
-              선택 구간 성부 분리
+              {ui('선택 구간 성부 분리')}
             </button>
-            <button onClick={() => void load().catch(s.error)}>저장한 모델 제거</button>
+            <button onClick={() => void load().catch(s.error)}>{ui('저장한 모델 제거')}</button>
           </div>
         )}
         {tr.parts && (
           <>
-            <Plot data={tr.parts.map((t, i) => ['추정 ' + (i + 1), t.frames])} range={c.range} />
+            <Plot
+              data={tr.parts.map((t, i) => [ui('추정 성부') + ' ' + (i + 1), t.frames])}
+              range={c.range}
+            />
             {tr.parts.map((track, i) => (
               <div key={i} className="coach-item">
                 <span>
-                  성부 {i + 1} · {seconds(track.start, true)}
+                  {ui('성부')} {i + 1} · {seconds(track.start, true)}
                 </span>
-                <button onClick={() => listen(track, i)}>분리음 듣기</button>
+                <button onClick={() => listen(track, i)}>{ui('분리음 듣기')}</button>
                 <button
                   onClick={() =>
                     void saveFile(
-                      s.song.name + '-성부' + (i + 1) + '.wav',
+                      songTitle(s.song) + ui('-성부') + (i + 1) + '.wav',
                       wave(track.samples),
                       'audio/wav',
                     ).catch(s.error)
@@ -105,9 +114,10 @@ export function Separate({ s }: Props) {
                 <button
                   onClick={() =>
                     void saveFile(
-                      s.song.name + '-성부' + (i + 1) + '.csv',
+                      songTitle(s.song) + ui('-성부') + (i + 1) + '.csv',
                       new TextEncoder().encode(
-                        'time_s,f0_Hz,voicing\n' +
+                        csvHeader('time_s,f0_Hz,voicing', s.prefs.technicalCsv) +
+                          '\n' +
                           track.frames.map((f) => [f.t, f.hz, f.confidence].join(',')).join('\n'),
                       ),
                       'text/csv',

@@ -87,6 +87,7 @@ with sync_playwright() as pw:
             args=["--use-fake-device-for-media-stream", "--mute-audio"],
         )
         p = browser.new_page(
+            locale="ko-KR",
             viewport={"width": width, "height": 820}, service_workers="block"
         )
         p.set_default_timeout(9000)

@@ -1,3 +1,5 @@
+import { songTitle } from '../i18n/display.ts'
+import { ui } from '../i18n/index.ts'
 import { useState, useEffect, useRef } from 'react'
 import { seconds } from '../audio/core.ts'
 import { saveFile } from '../audio/io.ts'
@@ -84,12 +86,14 @@ export function ScoreFiles({ s }: Props) {
   }
   return (
     <Box
-      title="악보와 시간 가사"
-      detail="MIDI 0·1, MusicXML·MXL의 성부를 나눠 연습하세요. LRC는 기존 가사를 교체합니다. PDF는 현재 위치와 쪽을 연결합니다."
+      title={ui('악보와 시간 가사')}
+      detail={ui(
+        'MIDI 0·1, MusicXML·MXL의 성부를 나눠 연습하세요. LRC는 기존 가사를 교체합니다. PDF는 현재 위치와 쪽을 연결합니다.',
+      )}
     >
-      <Num title="PDF 쪽" min={1} max={999} value={page} set={set} />
+      <Num title={ui('PDF 쪽')} min={1} max={999} value={page} set={set} />
       <label>
-        자료 추가
+        {ui('자료 추가')}
         <input
           type="file"
           accept=".mid,.midi,.musicxml,.xml,.mxl,.pdf,.lrc"
@@ -118,9 +122,11 @@ export function ScoreFiles({ s }: Props) {
             })
           }
         >
-          빈 악보에서 시작
+          {ui('빈 악보에서 시작')}
         </button>
-        {s.song.sheet && <button onClick={() => create(s.song.sheet!)}>곡에 저장한 악보 불러오기</button>}
+        {s.song.sheet && (
+          <button onClick={() => create(s.song.sheet!)}>{ui('곡에 저장한 악보 불러오기')}</button>
+        )}
       </div>
       {draft && (
         <div ref={target} style={{ scrollMarginTop: 70 }}>
@@ -131,7 +137,7 @@ export function ScoreFiles({ s }: Props) {
         <button
           onClick={() =>
             void saveFile(
-              s.song.name + '.lrc',
+              songTitle(s.song) + '.lrc',
               new TextEncoder().encode(
                 s.song.lyrics!.cues.map((v) => '[' + seconds(v.t, true) + ']' + v.text).join('\n'),
               ),
@@ -139,7 +145,7 @@ export function ScoreFiles({ s }: Props) {
             ).catch(s.error)
           }
         >
-          시간 가사 내보내기
+          {ui('시간 가사 내보내기')}
         </button>
       )}
       {b.sheets
@@ -148,7 +154,7 @@ export function ScoreFiles({ s }: Props) {
           <div key={m.id}>
             <div className="coach-item">
               <button onClick={() => view(m.id === pdf ? '' : m.id)}>
-                {m.id === pdf ? '닫기' : '악보 보기'}
+                {m.id === pdf ? ui('닫기') : ui('악보 보기')}
               </button>
               <button
                 onClick={() => {
@@ -156,7 +162,8 @@ export function ScoreFiles({ s }: Props) {
                   s.open(null)
                 }}
               >
-                {seconds((m.t * (m.tempo ?? c.tempo)) / c.tempo)} · {m.name} {m.page}쪽
+                {seconds((m.t * (m.tempo ?? c.tempo)) / c.tempo)} · {m.name} {m.page}
+                {ui('쪽')}
               </button>
               <button
                 onClick={() =>
@@ -167,7 +174,7 @@ export function ScoreFiles({ s }: Props) {
                     .catch(s.error)
                 }
               >
-                원본 PDF 저장
+                {ui('원본 PDF 저장')}
               </button>
               <button
                 onClick={() => {
@@ -175,7 +182,7 @@ export function ScoreFiles({ s }: Props) {
                     void putAsset(p, m.id, null).catch(s.error)
                 }}
               >
-                삭제
+                {ui('삭제')}
               </button>
             </div>
             {m.id === pdf && <PdfPage s={s} id={m.id} page={m.page} />}

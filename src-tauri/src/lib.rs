@@ -106,7 +106,7 @@ async fn android_processing(
 ) -> Result<serde_json::Value, String> {
     if !matches!(
         action.as_str(),
-        "begin" | "update" | "finish" | "notifications"
+        "begin" | "update" | "finish" | "notifications" | "language"
     ) {
         return Err("지원하지 않는 작업 명령입니다.".into());
     }

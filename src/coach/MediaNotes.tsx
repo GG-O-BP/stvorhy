@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { ClipPlayer } from '../ClipPlayer.tsx'
 import { Reading } from './Sight.tsx'
 import { currentCue } from '../phrase.ts'
@@ -70,8 +71,8 @@ export function Clip({ s, note, compact = false }: { note: Comment; compact?: bo
   }, [c.profile, note.id])
   if (compact && url && note.media === 'video')
     return <video src={url} controls playsInline preload="metadata" />
-  if (!url) return <small>첨부 확인 중</small>
-  if (note.media === 'audio') return <ClipPlayer key={url} url={url} label="첨부 음성" />
+  if (!url) return <small>{ui('첨부 확인 중')}</small>
+  if (note.media === 'audio') return <ClipPlayer key={url} url={url} label={ui('첨부 음성')} />
   return (
     <>
       <video
@@ -107,21 +108,21 @@ export function Clip({ s, note, compact = false }: { note: Comment; compact?: bo
               }
             }}
           >
-            영상 {v}×
+            {ui('영상')} {v}×
           </button>
         ))}
-        <button onClick={() => start(time)}>여기부터</button>
-        <button onClick={() => end(time)}>여기까지</button>
+        <button onClick={() => start(time)}>{ui('여기부터')}</button>
+        <button onClick={() => end(time)}>{ui('여기까지')}</button>
       </div>
       <small>
-        영상 {seconds(time, true)} · 곡 {seconds(pos, true)}　{cue?.original || cue?.text}
+        {ui('영상')} {seconds(time, true)} {ui('· 곡')} {seconds(pos, true)}　{cue?.original || cue?.text}
       </small>
       <div className="fields">
-        <Num title="영상 반복 시작" min={0} max={duration || 86400} step={0.01} value={a} set={start} />
-        <Num title="영상 반복 끝" min={0} max={duration || 86400} step={0.01} value={z} set={end} />
+        <Num title={ui('영상 반복 시작')} min={0} max={duration || 86400} step={0.01} value={a} set={start} />
+        <Num title={ui('영상 반복 끝')} min={0} max={duration || 86400} step={0.01} value={z} set={end} />
       </div>
       <Check
-        title="영상 구간 반복"
+        title={ui('영상 구간 반복')}
         value={repeat}
         set={(v) => {
           if (v && z - a < 0.1) return
@@ -134,10 +135,10 @@ export function Clip({ s, note, compact = false }: { note: Comment; compact?: bo
       />
       <div className="tools">
         <button onClick={() => update({ sync: note.range[0] - time })}>
-          현재 프레임을 구간 시작에 맞추기
+          {ui('현재 프레임을 구간 시작에 맞추기')}
         </button>
         <button disabled={z - a < 0.1} onClick={() => update({ loop: [a, z] })}>
-          영상 반복점 저장
+          {ui('영상 반복점 저장')}
         </button>
         <button
           disabled={pos < 0 || pos >= s.duration}
@@ -147,12 +148,12 @@ export function Clip({ s, note, compact = false }: { note: Comment; compact?: bo
             s.open(null)
           }}
         >
-          이 순간의 녹음으로
+          {ui('이 순간의 녹음으로')}
         </button>
       </div>
       {s.song.sheet && <Reading s={s} time={pos} jump={jump} />}
 
-      <Field title="시선·동작·마이크 메모" value={text} set={write} />
+      <Field title={ui('시선·동작·마이크 메모')} value={text} set={write} />
       <button
         onClick={() => {
           const mark = { t: video.current?.currentTime ?? 0, text }
@@ -163,7 +164,7 @@ export function Clip({ s, note, compact = false }: { note: Comment; compact?: bo
           })
         }}
       >
-        영상의 지금 위치에 표시
+        {ui('영상의 지금 위치에 표시')}
       </button>
       {note.marks?.map((mark, i) => (
         <button
@@ -273,7 +274,7 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
   return (
     <>
       <Pick
-        title="메모 종류"
+        title={ui('메모 종류')}
         value={author}
         set={by}
         items={[
@@ -291,9 +292,9 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
       />
       {buddies.length > 0 && (
         <label>
-          이어서 답할 메모
-          <select aria-label="이어서 답할 메모" value={parent} onChange={(e) => pair(e.target.value)}>
-            <option value="">새 이야기</option>
+          {ui('이어서 답할 메모')}
+          <select aria-label={ui('이어서 답할 메모')} value={parent} onChange={(e) => pair(e.target.value)}>
+            <option value="">{ui('새 이야기')}</option>
             {buddies.map((v) => (
               <option value={v.id} key={v.id}>
                 {v.author} · {seconds(v.range[0], true)} {v.text.slice(0, 42)}
@@ -302,7 +303,7 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
           </select>
         </label>
       )}
-      <Field title="이 구간에서 들은 차이" value={text} set={write} multi />
+      <Field title={ui('이 구간에서 들은 차이')} value={text} set={write} multi />
       <video ref={preview} hidden={record !== '영상 녹화 중'} muted playsInline autoPlay />
       {record ? (
         <button
@@ -312,13 +313,13 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
             set('')
           }}
         >
-          {record} · 중지
+          {term(record)} {ui('· 중지')}
         </button>
       ) : (
         <>
           <div className="tools">
             <button disabled={!text.trim()} onClick={() => void save().catch(s.error)}>
-              메모 저장
+              {ui('메모 저장')}
             </button>
             {[false, true].map((video) => (
               <button
@@ -331,16 +332,17 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
                   })
                 }
               >
-                {video ? '공연 영상 녹화' : '음성 코멘트 녹음'}
+                {video ? ui('공연 영상 녹화') : ui('음성 코멘트 녹음')}
               </button>
             ))}
           </div>
           <small>
-            카메라와 마이크는 선택한 때만 켜집니다. 영상 시작을 구간 시작으로 간주합니다. 첨부는 이 기기에
-            보관됩니다.
+            {ui(
+              '카메라와 마이크는 선택한 때만 켜집니다. 영상 시작을 구간 시작으로 간주합니다. 첨부는 이 기기에 보관됩니다.',
+            )}
           </small>
           <label>
-            녹화·녹음 파일 첨부
+            {ui('녹화·녹음 파일 첨부')}
             <input
               type="file"
               accept="video/*,audio/*"
@@ -361,7 +363,7 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
               {m.author} · {stamp(m.range)}
             </button>
             {m.parent && buddies.find((v) => v.id === m.parent) && (
-              <small>↳ {buddies.find((v) => v.id === m.parent)?.text || '첨부에 대한 답변'}</small>
+              <small>↳ {buddies.find((v) => v.id === m.parent)?.text || ui('첨부에 대한 답변')}</small>
             )}
             <p>{m.text}</p>
             {m.media && <Clip s={s} note={m} />}
@@ -371,7 +373,7 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
                   void putAsset(p, m.id, null).catch(s.error)
               }}
             >
-              메모 삭제
+              {ui('메모 삭제')}
             </button>
           </article>
         ))}

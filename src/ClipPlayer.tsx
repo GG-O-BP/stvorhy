@@ -1,3 +1,4 @@
+import { ui } from './i18n/index.ts'
 import { useRef, useState, type RefObject } from 'react'
 import { Pause, Play, SlidersHorizontal } from 'lucide-react'
 import { seconds } from './audio/core.ts'
@@ -55,7 +56,7 @@ export function ClipPlayer({
       <div className="clip-transport" role="group" aria-label={label}>
         <button
           disabled={!url}
-          aria-label={label + (on ? ' 일시정지' : ' 재생')}
+          aria-label={label + (on ? ' ' + ui('일시정지') : ' ' + ui('재생'))}
           onClick={() => {
             const el = ref.current!
             if (el.paused)
@@ -69,7 +70,7 @@ export function ClipPlayer({
         </button>
         <input
           type="range"
-          aria-label={label + ' 재생 위치'}
+          aria-label={label + ' ' + ui('재생 위치')}
           min={0}
           step={0.01}
           max={duration || 1}
@@ -85,15 +86,17 @@ export function ClipPlayer({
           {seconds(time)} / {seconds(duration)}
         </span>
         <button
-          aria-label={label + ' 기기 기본 조작부'}
-          title="음량과 추가 재생 설정"
+          aria-label={label + ' ' + ui('기기 기본 조작부')}
+          title={ui('음량과 추가 재생 설정')}
           aria-expanded={native}
           onClick={() => show(!native)}
         >
           <SlidersHorizontal />
         </button>
       </div>
-      {failed && <small role="alert">소리를 재생할 수 없습니다. 파일과 기기 설정을 확인하세요.</small>}
+      {failed && (
+        <small role="alert">{ui('소리를 재생할 수 없습니다. 파일과 기기 설정을 확인하세요.')}</small>
+      )}
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { notice, ui } from '../i18n/index.ts'
 import { Accompanist } from './follow.ts'
 import { SR, type Segment, type Song, type Track } from '../audio/core.ts'
 import { exercise } from '../audio/exercises.ts'
@@ -290,7 +291,7 @@ export class Session {
       ...item,
       id: crypto.randomUUID(),
       due: '',
-      goal: item.goal + ' · 다시 확인',
+      goal: item.goal + ' ' + ui('· 다시 확인'),
       prior: undefined,
       submittedAt: undefined,
       answeredAt: undefined,
@@ -362,7 +363,7 @@ export class Session {
     s.goal = item.goal
     this.taskId = item.id
     await this.loadSetting(item)
-    s.notify('과제 · ' + item.goal + ' · ' + item.repeats + '회')
+    s.notify(notice('과제 · {} · {}회', item.goal, item.repeats))
   }
   async reference(r: Summary, layer = false) {
     const s = this.s

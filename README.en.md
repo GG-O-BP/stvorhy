@@ -33,7 +33,7 @@ The combined view aligns pitch, volume, spectrograms, and waveforms on one timel
   <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">Pitch</a> · <a href="docs/showcase/desktop-spectrum.png">Waveform</a> · <a href="docs/showcase/desktop-download.png">Export</a>
 </p>
 
-Lavender shows the guide vocal isolated from the song preview. Lime shows a synthetic practice take. The controls are in Korean. Japanese syllables appear in Hangul, with a few pronunciation and timing corrections made by hand.
+Lavender shows the guide vocal isolated from the song preview. Lime shows a synthetic practice take. This example uses the Korean interface. Japanese syllables appear in Hangul, with a few pronunciation and timing corrections made by hand.
 
 ### Switch between graphs on Android
 
@@ -60,15 +60,21 @@ These silent clips step through screen captures from the Linux app and an Androi
 
 ## First take
 
-Both [desktop](docs/showcase/desktop-start.png) and [Android](docs/showcase/android-start.png) open in free practice. Check your input with **Monitor (모니터)**. To explore without a microphone, open the synthetic example under **트레이닝 → 합성 예시 열기**.
+Both [desktop](docs/showcase/desktop-start.png) and [Android](docs/showcase/android-start.png) open in free practice. Check your input with **Monitor**. To explore without a microphone, open the synthetic example under **Training → Open synthetic demo**.
 
-1. **Choose a phrase that ends on a sustained note.** Open a track you have permission to use with **Import song (곡 불러오기)**. Drag across the graph to select the phrase. Leave room for a breath before you come in and a beat after you release the note.
+1. **Choose a phrase that ends on a sustained note.** Open a track you have permission to use with **Import song**. Drag across the graph to select the phrase. Leave room for a breath before you come in and a beat after you release the note.
 2. **Record two takes.** In the first, keep the last note at an even volume. In the second, gradually taper the volume over the second half of that note. Aim for the same pitch and duration both times.
-3. **Listen to each take with the backing track.** Which ending brings out the meaning of the lyric? Use **레슨 기록 → 비교** to overlay the first take on the second. Trace your pitch from the point where you started to sing more softly.
+3. **Listen to each take with the backing track.** Which ending brings out the meaning of the lyric? Use **Lesson history → Compare** to overlay the first take on the second. Trace your pitch from the point where you started to sing more softly.
 
-Use **Lesson notes (레슨 노트)** to jot down one change to try next. Export a WAV or choose from three video layouts. If the track has pronunciation cues, they appear in a [caption strip below the graphs](docs/showcase/captions.png).
+Use **Lesson notes** to jot down one change to try next. Export a WAV or choose from three video layouts. If the track has pronunciation cues, they appear in a [caption strip below the graphs](docs/showcase/captions.png).
 
 Audio analysis and AI inference run on your device. Songs and recordings do not sync automatically. Back up your work before clearing app or browser data.
+
+## Display language
+
+In **Settings → Display language**, choose 한국어, 日本語 or English. The default, **Use system language**, selects the first supported language in your device’s list. If none match, the app uses Korean. Your choice is saved on this device.
+
+You can switch languages during a take without reloading. The guide analysis language, Hangul pronunciation, note names and your notes stay as you set them. All three translations are available offline. For existing analysis scripts, turn on **Export → Use original column IDs for all CSV files**.
 
 ## Build and test
 
@@ -84,7 +90,7 @@ npm run build
 npm start
 ```
 
-Use `npm run dev` for the development server. On the web, **환경 설정 → 오프라인 사용 준비** caches models and teaching materials. YouTube imports in the desktop apps and on the local web server require Python 3.10 or newer and an internet connection.
+Use `npm run dev` for the development server. On the web, **Settings → Set up offline use** caches models and teaching materials. YouTube imports in the desktop apps and on the local web server require Python 3.10 or newer and an internet connection.
 
 </details>
 

@@ -27,6 +27,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
 
     def view(teacher, width):
         p = b.new_page(
+            locale="ko-KR",
             viewport=dict(width=width, height=840),
             permissions=["microphone", "camera"] if teacher else [],
             service_workers="block",

@@ -1,3 +1,4 @@
+import { ui, term, notice } from '../i18n/index.ts'
 import {
   handIn,
   keepReply,
@@ -533,7 +534,7 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
         assets: file && response ? [[response.id, file]] : [],
       }),
     )
-    if (p === c.profile) await saveFile('Stvorhy-피드백.stv', bytes, 'application/octet-stream')
+    if (p === c.profile) await saveFile(ui('Stvorhy-피드백.stv'), bytes, 'application/octet-stream')
     return
   }
   if (mode === '교재') {
@@ -675,7 +676,7 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
   }
   if (c.profile !== p) return
   const bytes = await pack(validate({ version: 1, mode, book, response, entries, assets }))
-  if (c.profile === p) await saveFile('Stvorhy-' + mode + '.stv', bytes, 'application/octet-stream')
+  if (c.profile === p) await saveFile('Stvorhy-' + term(mode) + '.stv', bytes, 'application/octet-stream')
 }
 export async function inspectFile(f: File) {
   if (f.size > limit) throw invalid()
@@ -821,5 +822,5 @@ export async function restore(c: Session, input: Archive) {
   }
   s.set({ profiles: [...s.prefs.profiles, name] })
   await s.sync()
-  s.notify(name + ' 수강생에 추가했습니다. 수강생 관리에서 전환하세요.')
+  s.notify(notice('{} 수강생에 추가했습니다. 수강생 관리에서 전환하세요.', name))
 }

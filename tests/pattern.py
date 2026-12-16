@@ -13,6 +13,7 @@ with sync_playwright() as pw:
         args=["--use-fake-device-for-media-stream", "--mute-audio"],
     )
     p = b.new_page(
+        locale="ko-KR",
         permissions=["microphone"],
         viewport={"width": 320, "height": 640},
         service_workers="block",

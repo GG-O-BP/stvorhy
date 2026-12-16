@@ -1,3 +1,4 @@
+import { ui, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { frame, PitchState } from '../audio/dsp.ts'
 import { clamp, midi, type Frame } from '../audio/core.ts'
@@ -14,24 +15,27 @@ function Timing({ alignment: { count, lag, change, span, unstable } }: { alignme
   return (
     <>
       <strong>
-        입력 2의 시차　
+        {ui('입력 2의 시차')}
         {lag == null
-          ? '대기'
+          ? ui('대기')
           : Math.abs(lag) < 0.05
             ? '0.0 ms'
-            : Math.abs(lag).toFixed(1) + ' ms ' + (lag > 0 ? '늦음' : '빠름')}
+            : Math.abs(lag).toFixed(1) + ' ms ' + (lag > 0 ? ui('늦음') : ui('빠름'))}
       </strong>
       <p>
-        {count}회 감지 · {span.toFixed(1)}초
+        {count}
+        {ui('회 감지 ·')} {span.toFixed(1)}
+        {ui('초')}
         {unstable
-          ? ' · 시차가 불안정합니다.'
+          ? ' ' + ui('· 시차가 불안정합니다.')
           : change == null
-            ? ' · 5초 이상, 6회 이상 필요'
-            : ' · 시차 변화 ' + signed(Math.round(change * 10) / 10) + ' ms'}
+            ? ' ' + ui('· 5초 이상, 6회 이상 필요')
+            : ' ' + ui('· 시차 변화') + ' ' + signed(Math.round(change * 10) / 10) + ' ms'}
       </p>
       <small>
-        두 마이크를 고정하고 같은 자리에서 가볍게 손뼉을 여러 번 쳐 보세요. 공통 소리의 도착 차이로, 노래의
-        박자 차이를 뜻하지 않습니다.
+        {ui(
+          '두 마이크를 고정하고 같은 자리에서 가볍게 손뼉을 여러 번 쳐 보세요. 공통 소리의 도착 차이로, 노래의 박자 차이를 뜻하지 않습니다.',
+        )}
       </small>
     </>
   )
@@ -60,19 +64,21 @@ function Separation({ pair, gate }: { pair: Frame[][]; gate: number }) {
               begin(now)
             }}
           >
-            성부 {i + 1}만 노래
+            {ui('성부')} {i + 1}
+            {ui('만 노래')}
           </button>
         ))}
       </div>
       <strong>
         {value == null
-          ? '한 사람의 소리를 기다립니다'
-          : (part === 0 ? '입력 1이 ' : '입력 2가 ') +
-            (value === 0 ? '같은 크기' : Math.abs(value) + ' dB ' + (value > 0 ? '큼' : '작음'))}
+          ? ui('한 사람의 소리를 기다립니다')
+          : (part === 0 ? ui('입력 1이') + ' ' : ui('입력 2가') + ' ') +
+            (value === 0 ? ui('같은 크기') : Math.abs(value) + ' dB ' + (value > 0 ? ui('큼') : ui('작음')))}
       </strong>
       <small>
-        선택한 사람만 한 음을 내세요. 최근 1.5초간 두 입력의 음량 차이입니다. 크기가 비슷하면 마이크 위치와
-        배선을 확인하세요.
+        {ui(
+          '선택한 사람만 한 음을 내세요. 최근 1.5초간 두 입력의 음량 차이입니다. 크기가 비슷하면 마이크 위치와 배선을 확인하세요.',
+        )}
       </small>
     </>
   )
@@ -250,13 +256,15 @@ export function Duo({ s }: Props) {
   const error = interval == null ? undefined : Math.round(100 * (interval - goal))
   return (
     <Box
-      title="두 사람의 실시간 화음"
-      detail="좌우에 한 사람씩 연결한 인터페이스 또는 별도 입력 두 개를 사용하세요. 한 마이크의 혼합음은 복습에서 분석합니다."
+      title={ui('두 사람의 실시간 화음')}
+      detail={ui(
+        '좌우에 한 사람씩 연결한 인터페이스 또는 별도 입력 두 개를 사용하세요. 한 마이크의 혼합음은 복습에서 분석합니다.',
+      )}
     >
       {!running && (
         <>
           <Pick
-            title="동시 입력"
+            title={ui('동시 입력')}
             value={mode}
             set={(v) => {
               set(v as Source)
@@ -267,19 +275,19 @@ export function Duo({ s }: Props) {
           <div className="fields">
             {[a, ...(mode === '두 장치' ? [b] : [])].map((v, i) => (
               <label key={i}>
-                입력 {i + 1}
+                {ui('입력')} {i + 1}
                 <select
-                  aria-label={'입력 ' + (i + 1)}
+                  aria-label={ui('입력') + ' ' + (i + 1)}
                   value={v}
                   onChange={(e) => (i ? right : left)(e.target.value)}
                 >
-                  <option value="">{mode === '두 장치' ? '선택' : '기본 입력'}</option>
+                  <option value="">{mode === '두 장치' ? ui('선택') : ui('기본 입력')}</option>
                   {v && !devices.some((d) => d.deviceId === v) && (
-                    <option value={v}>연결되지 않은 마이크</option>
+                    <option value={v}>{ui('연결되지 않은 마이크')}</option>
                   )}
                   {devices.map((d, j) => (
                     <option value={d.deviceId} key={d.deviceId}>
-                      {d.label || '장치 ' + (j + 1)}
+                      {d.label || ui('장치') + ' ' + (j + 1)}
                     </option>
                   ))}
                 </select>
@@ -297,30 +305,30 @@ export function Duo({ s }: Props) {
               }
             }}
           >
-            오디오 장치 확인
+            {ui('오디오 장치 확인')}
           </button>
         </>
       )}
       <div className={running ? 'duo-head' : 'tools'}>
-        <Num title="둘째 성부 간격 (반음)" min={-24} max={24} value={goal} set={aim} />
+        <Num title={ui('둘째 성부 간격 (반음)')} min={-24} max={24} value={goal} set={aim} />
         {running ? (
           <button className="primary" onClick={stop}>
-            화음 측정 중지
+            {ui('화음 측정 중지')}
           </button>
         ) : (
           <button disabled={mode === '두 장치' && (!a || !b || a === b)} onClick={begin}>
-            저장 없이 두 성부 듣기
+            {ui('저장 없이 두 성부 듣기')}
           </button>
         )}
       </div>
-      <p role="status">{message}</p>
+      <p role="status">{term(message)}</p>
       {first && second && (
         <div ref={result} className="duo-monitor">
           {running && (
             <div className="duo-controls">
               {(['화음', '분리 점검', '시차 점검'] as const).map((m) => (
                 <button key={m} aria-pressed={monitor === m} onClick={() => switchTo(m)}>
-                  {m}
+                  {term(m)}
                 </button>
               ))}
             </div>
@@ -329,9 +337,13 @@ export function Duo({ s }: Props) {
             {[first, second].map((v, i) => (
               <div key={i}>
                 <small>
-                  성부 {i + 1}
+                  {ui('성부')} {i + 1}
                   <span>
-                    {v.peak >= -0.5 ? '과부하' : v.level < -90 ? '무음' : Math.round(v.level) + ' dBFS'}
+                    {v.peak >= -0.5
+                      ? ui('과부하')
+                      : v.level < -90
+                        ? ui('무음')
+                        : Math.round(v.level) + ' dBFS'}
                   </span>
                 </small>
                 <strong>{voiced(v) ? keyLabel(midi(v.hz, s.prefs.a4), s.coach.naming) : '–'}</strong>
@@ -350,18 +362,22 @@ export function Duo({ s }: Props) {
             <>
               <div className="duo-delta" data-hold={held}>
                 {held ? (
-                  <strong>간격 보류 · 두 입력의 파형이 매우 비슷합니다</strong>
+                  <strong>{ui('간격 보류 · 두 입력의 파형이 매우 비슷합니다')}</strong>
                 ) : interval != null && error != null ? (
                   <>
-                    <span>{(Math.round(interval * 100) / 100).toFixed(2)} 반음</span>
-                    <strong>목표 대비 {signed(error)} ct</strong>
+                    <span>
+                      {(Math.round(interval * 100) / 100).toFixed(2)} {ui('반음')}
+                    </span>
+                    <strong>
+                      {ui('목표 대비')} {signed(error)} ct
+                    </strong>
                   </>
                 ) : (
-                  '두 음이 함께 들릴 때 간격을 표시합니다.'
+                  ui('두 음이 함께 들릴 때 간격을 표시합니다.')
                 )}
               </div>
               {held ? (
-                <small>같은 소리가 겹쳤을 수 있어요. 분리 점검에서 한 사람씩 불러 보세요.</small>
+                <small>{ui('같은 소리가 겹쳤을 수 있어요. 분리 점검에서 한 사람씩 불러 보세요.')}</small>
               ) : (
                 <div className="duo-tuning" aria-hidden="true">
                   <span>−50</span>
@@ -371,7 +387,7 @@ export function Duo({ s }: Props) {
               )}
               <Plot
                 cadence={poll / 1000}
-                data={pair.map((r, i) => ['성부 ' + (i + 1), r])}
+                data={pair.map((r, i) => [ui('성부') + ' ' + (i + 1), r])}
                 range={[Math.max(0, first.t - 4.2), first.t + 0.01]}
               />
             </>

@@ -14,6 +14,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     )
     shots = Path(os.getenv("STVORHY_SHOTS", tmp))
     p = b.new_page(
+        locale="ko-KR",
         viewport={"width": 390, "height": 844},
         permissions=["microphone"],
         service_workers="block",

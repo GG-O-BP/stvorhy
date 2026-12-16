@@ -4,7 +4,7 @@ const nativeMidi = typeof window !== 'undefined' && isTauri() && /Linux|Android/
 const android = nativeMidi && /Android/.test(navigator.userAgent)
 export const hasMidi = nativeMidi || typeof navigator.requestMIDIAccess === 'function'
 
-export type MidiPort = { id: string; label: string }
+export type MidiPort = { id: string; number: string | number; name?: string | null }
 export type MidiRoute = { port: string; channel: number; reverse: boolean }
 export const midiDefault: MidiRoute = { port: '', channel: 0, reverse: false }
 type Trigger = (id: string, note: number, velocity: number, when?: number) => void
@@ -127,7 +127,7 @@ export function attachMidi(keys: MidiKeys, status: (count?: number, ports?: Midi
         ports = connected
         status(
           ports.length,
-          ports.map((id) => ({ id, label: '입력 ' + id })),
+          ports.map((id) => ({ id, number: id })),
         )
       } else if (tag === 1) keys.input(String(port), cmd, n, v)
       else if (tag === 3) keys.remove(String(port))
@@ -180,7 +180,8 @@ export function attachMidi(keys: MidiKeys, status: (count?: number, ports?: Midi
             wired.size,
             Array.from(wired.values(), ({ id, name }, i) => ({
               id,
-              label: name ? i + 1 + ' · ' + name : '입력 ' + (i + 1),
+              number: i + 1,
+              name,
             })),
           )
         }

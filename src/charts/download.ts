@@ -1,3 +1,5 @@
+import { ui, term, format, locale } from '../i18n/index.ts'
+import { songTitle } from '../i18n/display.ts'
 import { layoutNames, type Layout } from './layout.ts'
 import {
   ALL_FORMATS,
@@ -210,25 +212,27 @@ async function videoFile(
 
 export async function downloadTake(s: Studio, choices: Choice[], signal: AbortSignal) {
   signal.throwIfAborted()
-  const { student, guide, lyrics, name } = s.song
+  const { student, guide, lyrics } = s.song
   if (!student?.samples.length || !choices.length) throw Error('저장할 녹음과 형식을 선택하세요.')
   const pcm = takeMix(s.song, s.mix, s.offset)
-  const base = (name || '녹음') + (s.demo ? '-합성예시' : '')
+  const settings = movieSettings(s)
+  const language = locale
+  const base = (songTitle(s.song) || ui('녹음')) + (s.demo ? ui('-합성예시') : '')
   const files: Record<string, Uint8Array> = {}
   for (const [index, id] of choices.entries()) {
     signal.throwIfAborted()
     const progress = (v: number) =>
       s.progress({
-        stage: titles[id] + (id === 'audio' ? '' : ' 영상') + ' 내보내기',
+        stage: id === 'audio' ? ui('오디오 내보내기') : format('{} 영상 내보내기', term(titles[id])),
         progress: (index + v) / choices.length,
       })
     progress(0)
     const file =
       id === 'audio'
         ? { data: wave(pcm), ext: 'wav', mime: 'audio/wav' }
-        : await videoFile({ student, guide, lyrics }, movieSettings(s), id, pcm, signal, progress)
+        : await videoFile({ student, guide, lyrics }, settings, id, pcm, signal, progress)
     signal.throwIfAborted()
-    const filename = base + '-' + titles[id] + '.' + file.ext
+    const filename = base + '-' + term(titles[id], language) + '.' + file.ext
     if (choices.length === 1) {
       await s.prepareDownload(signal)
       return saveFile(filename, file.data, file.mime)
