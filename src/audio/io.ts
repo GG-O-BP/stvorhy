@@ -1,3 +1,5 @@
+import { serviceJob, taskPorts, taskWorker, type TaskWorker } from './taskWorker.ts'
+import { ExportWriter, withExport } from './androidExport.ts'
 import { Channel, isTauri, invoke } from '@tauri-apps/api/core'
 import { SR, type Frame, type GuidePitch, type GuideMethod, type Cue, type LyricLanguage } from './core.ts'
 
@@ -86,6 +88,7 @@ export async function mono(data: ArrayBuffer | File, signal: AbortSignal) {
 export type Status = {
   stage: string
   progress: number
+  serviceReported?: boolean
   downloads?: (Download & { name: string })[]
 }
 export function analyze(
@@ -102,7 +105,7 @@ export function analyze(
   quick = false,
 ) {
   return runWorker<{ guide: Float32Array; backing?: Float32Array; frames: Frame[]; pitch?: GuidePitch }>(
-    new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
+    taskWorker('analyze', signal),
     signal,
     progress,
     (worker) =>
@@ -120,11 +123,8 @@ export function adjustBacking(
   signal: AbortSignal,
   progress: (state: Status) => void,
 ) {
-  return runWorker<{ backing: Float32Array }>(
-    new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
-    signal,
-    progress,
-    (worker) => worker.postMessage({ backingOnly: samples, tempo, key }),
+  return runWorker<{ backing: Float32Array }>(taskWorker('analyze', signal), signal, progress, (worker) =>
+    worker.postMessage({ backingOnly: samples, tempo, key }),
   )
 }
 export async function recognizeLyrics(
@@ -133,33 +133,38 @@ export async function recognizeLyrics(
   signal: AbortSignal,
   progress: (s: Status) => void,
 ) {
+  if (taskPorts.has(signal)) {
+    const samples = guide.slice()
+    return serviceJob<{ language: LyricLanguage; cues: Cue[] }>(
+      signal,
+      'lyrics',
+      { samples, language },
+      progress,
+      [samples.buffer],
+    )!
+  }
   const duration = guide.length / SR
   // Terminate the ZIPA worker (and its WASM heap) before loading HuBERT.
   // Only compact per-block phone events cross the boundary between passes.
   function pass<T>(anchors?: Cue[][]) {
-    return runWorker<T>(
-      new Worker(new URL('./lyrics.worker.ts', import.meta.url), { type: 'module' }),
-      signal,
-      progress,
-      (worker, start) => {
-        const ratio = start / duration
-        progress(
-          language !== 'ja'
-            ? { stage: '가이드 한글 발음 분석', progress: ratio }
-            : anchors
-              ? { stage: 'RomajiASR · 한글 발음과 시작 시각 맞추기', progress: 0.4 + 0.6 * ratio }
-              : { stage: 'ZIPA · 일본어 소리의 시작 시각 찾기', progress: 0.4 * ratio },
-        )
-        const end = Math.min(start + 12, duration)
-        const first = (start - 1) * SR,
-          last = Math.round((end + 1) * SR)
-        const samples = new Float32Array(last - first)
-        samples.set(guide.subarray(Math.max(0, first), last), Math.max(0, -first))
-        worker.postMessage({ samples, start, end, duration, language, anchors: anchors?.[start / 12] }, [
-          samples.buffer,
-        ])
-      },
-    )
+    return runWorker<T>(taskWorker('lyrics', signal), signal, progress, (worker, start) => {
+      const ratio = start / duration
+      progress(
+        language !== 'ja'
+          ? { stage: '가이드 한글 발음 분석', progress: ratio }
+          : anchors
+            ? { stage: 'RomajiASR · 한글 발음과 시작 시각 맞추기', progress: 0.4 + 0.6 * ratio }
+            : { stage: 'ZIPA · 일본어 소리의 시작 시각 찾기', progress: 0.4 * ratio },
+      )
+      const end = Math.min(start + 12, duration)
+      const first = (start - 1) * SR,
+        last = Math.round((end + 1) * SR)
+      const samples = new Float32Array(last - first)
+      samples.set(guide.subarray(Math.max(0, first), last), Math.max(0, -first))
+      worker.postMessage({ samples, start, end, duration, language, anchors: anchors?.[start / 12] }, [
+        samples.buffer,
+      ])
+    })
   }
   const first = language === 'ja' ? await pass<{ blocks: Cue[][] }>() : undefined
   signal.throwIfAborted()
@@ -168,14 +173,24 @@ export async function recognizeLyrics(
   return { language, cues }
 }
 export async function alignDiction(
-  track: import('./core.ts').Track,
+  track: Pick<import('./core.ts').Track, 'start' | 'samples'>,
   cues: Cue[],
   signal: AbortSignal,
   progress: (s: Status) => void,
 ) {
+  if (taskPorts.has(signal)) {
+    const samples = track.samples.slice()
+    return serviceJob<(import('./articulation.ts').Diction | null)[]>(
+      signal,
+      'diction',
+      { samples, start: track.start, cues },
+      progress,
+      [samples.buffer],
+    )!
+  }
   const duration = track.samples.length / SR
   const { aligned } = await runWorker<{ aligned: (import('./articulation.ts').Diction | null)[] }>(
-    new Worker(new URL('./lyrics.worker.ts', import.meta.url), { type: 'module' }),
+    taskWorker('lyrics', signal),
     signal,
     progress,
     (worker, start) => {
@@ -215,7 +230,7 @@ export async function analyzeStructure(
   const x = (await ctx.startRendering()).getChannelData(0).slice()
   signal.throwIfAborted()
   const { result } = await runWorker<{ result: import('./structure.ts').Sections }>(
-    new Worker(new URL('./structure.worker.ts', import.meta.url), { type: 'module' }),
+    taskWorker('structure', signal),
     signal,
     progress,
     (worker) => worker.postMessage({ x, bpm }, [x.buffer]),
@@ -224,10 +239,10 @@ export async function analyzeStructure(
 }
 
 function runWorker<T>(
-  worker: Worker,
+  worker: TaskWorker,
   signal: AbortSignal,
   progress: (s: Status) => void,
-  send: (worker: Worker, start: number) => void,
+  send: (worker: TaskWorker, start: number) => void,
   warn?: (msg: string) => void,
 ) {
   return new Promise<T>((ok, fail) => {
@@ -258,7 +273,7 @@ function runWorker<T>(
         ok(data)
       }
     }
-    worker.onerror = () => {
+    worker.onerror = worker.onmessageerror = () => {
       close()
       fail(Error('분석 작업을 시작할 수 없습니다.'))
     }
@@ -274,6 +289,15 @@ export function exportFilename(name: string) {
 export async function saveFile(name: string, data: Uint8Array, mime: string) {
   name = exportFilename(name)
   if (isTauri()) {
+    if (/Android/i.test(navigator.userAgent)) {
+      return withExport(crypto.randomUUID(), async (send) => {
+        const writer = new ExportWriter(send, new AbortController().signal)
+        await writer.write(data)
+        await writer.seal(name)
+        await send({ operation: 'prepare' })
+        await send({ operation: 'save', name, mime })
+      })
+    }
     const { save } = await import('@tauri-apps/plugin-dialog')
     const { writeFile } = await import('@tauri-apps/plugin-fs')
     const path = await save({
@@ -299,7 +323,7 @@ export async function separateChoir(
 ) {
   return (
     await runWorker<{ tracks: import('./core.ts').Track[] }>(
-      new Worker(new URL('./choir.worker.ts', import.meta.url), { type: 'module' }),
+      taskWorker('choir', signal),
       signal,
       progress,
       (worker) => worker.postMessage({ pack, samples, start }, [samples.buffer]),

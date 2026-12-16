@@ -1,8 +1,10 @@
+import { taskWorker } from '../audio/taskWorker.ts'
 import type { Layout } from './layout.ts'
 import { SR, type Track } from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
 import { fps, movieSettings, windowSources, type Block, type Packet, type Sources } from './movie.ts'
 
+type Consume = (frames: Packet[]) => Promise<void>
 type Movies = Partial<Record<Layout, Packet[]>>
 type Capture = {
   frames: Track['frames']
@@ -21,17 +23,21 @@ function render(
   signal: AbortSignal,
   progress?: (fraction: number) => void,
   live?: Studio,
+  consume?: Consume,
 ) {
   return new Promise<Movies>((resolve, reject) => {
     signal.throwIfAborted()
-    const worker = new Worker(new URL('./movie.worker.ts', import.meta.url), { type: 'module' })
+    const worker = taskWorker('movie', signal)
     const movies: Movies = {}
     const { student } = sources
     const frames = student.frames
     let first = 0,
       bytes = 0,
-      timer = 0
+      timer = 0,
+      closed = false
     function finish(error?: unknown) {
+      if (closed) return
+      closed = true
       clearTimeout(timer)
       worker.terminate()
       signal.removeEventListener('abort', abort)
@@ -46,7 +52,13 @@ function render(
       if (data.error) return finish(Error(data.error))
       if (data.ready) {
         clearTimeout(timer)
-        return next()
+        if (!consume) return next()
+        const batch = movies[layouts[0]]
+        if (!batch?.length) return finish(Error('누락된 영상 프레임'))
+        delete movies[layouts[0]]
+        // A worker may not produce the next block until audio, mux and any
+        // pending file write for this block have all accepted their inputs.
+        return void consume(batch).then(next, finish)
       }
       const { layout, frames }: { layout: Layout; frames: Packet[] } = data
       for (const packet of frames) bytes += packet.data.byteLength
@@ -56,6 +68,7 @@ function render(
       packets.push(...frames)
     }
     function next() {
+      if (closed) return
       try {
         if (
           live &&
@@ -120,6 +133,7 @@ export async function moviePackets(
   layout: Layout,
   signal: AbortSignal,
   progress: (fraction: number) => void,
+  consume: Consume,
 ) {
   const { student, guide, lyrics } = sources
   const capture = captures.get(student)
@@ -136,8 +150,15 @@ export async function moviePackets(
     const cached = await capture.result
     signal.removeEventListener('abort', cancel)
     signal.throwIfAborted()
-    if (cached?.[layout]?.length === Math.ceil((student.samples.length * fps) / SR)) return cached[layout]
+    const frames = cached?.[layout]
+    if (frames?.length === Math.ceil((student.samples.length * fps) / SR)) {
+      for (let i = 0; i < frames.length; i += fps / 2) {
+        signal.throwIfAborted()
+        await consume(frames.slice(i, i + fps / 2))
+        progress(Math.min(1, (i + fps / 2) / frames.length))
+      }
+      return
+    }
   }
-  const movies = await render(sources, settings, [layout], signal, progress)
-  return movies[layout]!
+  await render(sources, settings, [layout], signal, progress, undefined, consume)
 }

@@ -1,0 +1,88 @@
+package com.ggobp.stvorhy
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebMessage
+import android.webkit.WebMessagePort
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONObject
+
+// Dedicated worker owner for the lifetime of one foreground job. Wry pauses
+// the Activity WebView on every app switch. This WebView has no Activity,
+// window, UI, native JS interface or access to an external origin.
+internal class ProcessingHost(
+    context: Context,
+    private val exports: ExportStore,
+    private val token: String,
+    private val status: (JSONObject) -> Unit,
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private var control: WebMessagePort? = null
+    private val engine = WebView(context)
+    private val origin = Uri.parse("https://tauri.localhost")
+    private val page = "$origin/processing.html"
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun connect(studio: RustWebView) {
+        require(studio.url?.startsWith("$origin/") == true)
+        val id = studio.id
+        val ports = engine.createWebMessageChannel()
+        val commands = engine.createWebMessageChannel()
+        control = commands[0]
+        commands[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+            override fun onMessage(port: WebMessagePort, message: WebMessage) {
+                if (control == null) return
+                val args = runCatching { JSONObject(requireNotNull(message.data)) }.getOrNull() ?: return
+                if (args.has("operation")) {
+                    exports.command(args.put("token", token)) { ok ->
+                        main.post { control?.postMessage(WebMessage(if (ok) "ok" else "error")) }
+                    }
+                } else status(args)
+            }
+        })
+        engine.settings.apply {
+            domStorageEnabled = true
+            javaScriptEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+            blockNetworkLoads = true
+        }
+        engine.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                val url = request.url
+                val path = url.path.orEmpty()
+                if (request.method == "GET" && url.scheme == origin.scheme && url.authority == origin.authority &&
+                    (url.toString() == page || path.startsWith("/assets/") ||
+                        path.startsWith("/models/") || path.startsWith("/runtime/"))) {
+                    // Use the same offline, versioned asset bundle as the app.
+                    Rust.handleRequest(id, request, true)?.let { return it }
+                }
+                return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), null)
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url == page) {
+                    view.postWebMessage(WebMessage("stvorhy-work", arrayOf(ports[1], commands[1])), origin)
+                }
+            }
+        }
+        studio.postWebMessage(WebMessage("stvorhy-$token", arrayOf(ports[0])), origin)
+        engine.loadUrl(page)
+    }
+
+    fun close() {
+        control?.close()
+        control = null
+        engine.stopLoading()
+        engine.destroy()
+    }
+}

@@ -4,23 +4,25 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.LocaleManager
-import android.content.res.Configuration
-import android.os.LocaleList
-import java.util.Locale
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.PowerManager
+import android.webkit.WebView
+import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import app.tauri.PermissionState
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
@@ -30,6 +32,7 @@ import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.util.Locale
 
 @InvokeArg
 class ProcessingArgs {
@@ -44,9 +47,9 @@ class ProcessingArgs {
 }
 
 // The foreground service and Studio's WebView run in the same app process.
-// Keep just one job on the Android main looper. No audio, filenames, URLs or
-// student identities cross this bridge. Late updates must not affect a new job.
-private class Job(var state: ProcessingArgs, var start: Invoke?) {
+// Keep one job on the main looper. Notification state carries no audio, file
+// names or student identities. Late updates must not affect a new job.
+private class Job(var state: ProcessingArgs, var start: Invoke?, val studio: RustWebView, val exports: ExportStore) {
     val token = state.token
     val events = requireNotNull(state.events)
     var service: ProcessingService? = null
@@ -64,6 +67,12 @@ private fun NotificationManager.canShowProgress() = areNotificationsEnabled() &&
 @TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")])
 class ProcessingPlugin(private val host: Activity) : Plugin(host) {
     private var owner: String? = null
+    private var studio: RustWebView? = null
+    private val exports = ExportStore(host.applicationContext)
+
+    override fun load(webView: WebView) {
+        studio = webView as? RustWebView
+    }
 
     @Command
     fun language(invoke: Invoke) {
@@ -90,12 +99,13 @@ class ProcessingPlugin(private val host: Activity) : Plugin(host) {
     fun begin(invoke: Invoke) {
         val state = invoke.parseArgs(ProcessingArgs::class.java)
         host.runOnUiThread {
-            if (host.isDestroyed || active != null || state.events == null) {
+            val view = studio
+            if (host.isDestroyed || active != null || state.events == null || view == null) {
                 invoke.reject("백그라운드 작업을 시작할 수 없습니다.")
                 return@runOnUiThread
             }
             owner = state.token
-            active = Job(state, invoke)
+            active = Job(state, invoke, view, exports)
             try {
                 ContextCompat.startForegroundService(host,
                     Intent(host, ProcessingService::class.java).putExtra("token", state.token))
@@ -125,6 +135,41 @@ class ProcessingPlugin(private val host: Activity) : Plugin(host) {
     }
 
     @Command
+    fun exportFile(invoke: Invoke) {
+        val args = invoke.getArgs()
+        if (args.getString("operation") != "save") {
+            exports.command(args) { ok ->
+                if (ok) invoke.resolve() else invoke.reject("파일을 저장하지 못했습니다.")
+            }
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(args.getString("mime"))
+            .putExtra(Intent.EXTRA_TITLE, args.getString("name"))
+        host.runOnUiThread {
+            try {
+                startActivityForResult(invoke, intent, "onExportLocation")
+            } catch (error: RuntimeException) {
+                invoke.reject("파일을 저장하지 못했습니다.", error)
+            }
+        }
+    }
+
+    @ActivityCallback
+    fun onExportLocation(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            invoke.resolve(JSObject().put("saved", false))
+            return
+        }
+        exports.copy(invoke.getArgs().getString("token"), uri) { ok ->
+            if (ok) invoke.resolve(JSObject().put("saved", true))
+            else invoke.reject("파일을 저장하지 못했습니다.")
+        }
+    }
+
+    @Command
     fun notifications(invoke: Invoke) {
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
             requestPermissionForAlias("notifications", invoke, "afterPermission")
@@ -145,12 +190,14 @@ class ProcessingPlugin(private val host: Activity) : Plugin(host) {
     }
 
     override fun onDestroy(activity: AppCompatActivity) {
+        studio = null
         active?.takeIf { it.token == owner }?.let { job ->
             job.service?.finish("") ?: run {
                 active = null
                 job.start?.reject("작업 화면이 종료되었습니다.")
             }
         }
+        exports.close()
     }
 }
 
@@ -159,6 +206,7 @@ class ProcessingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var lock: PowerManager.WakeLock? = null
     private var foregroundType = -1
+    private var workers: ProcessingHost? = null
 
     override fun onBind(intent: Intent?) = null
 
@@ -202,7 +250,26 @@ class ProcessingService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Stvorhy:Processing")
                 .apply { acquire(limit) }
             handler.postDelayed({ interrupt("timeout") }, limit)
-            job.start?.resolve(JSObject().put("enabled", manager.canShowProgress()))
+            val engine = ProcessingHost(this, job.exports, job.token) { message ->
+                if (active !== job) return@ProcessingHost
+                if (message.has("result")) {
+                    // A hidden Activity may already be frozen. Commit and notify
+                    // without waiting for the Studio page to handle its reply.
+                    if (job.studio.windowVisibility != android.view.View.VISIBLE)
+                        finish(message.getString("result"))
+                } else {
+                    update(ProcessingArgs().apply {
+                        token = job.token
+                        language = job.state.language
+                        stage = message.getString("stage")
+                        percent = message.getInt("percent")
+                        cancellable = message.getBoolean("cancellable")
+                    })
+                }
+            }
+            workers = engine
+            engine.connect(job.studio)
+            job.start?.resolve(JSObject().put("enabled", manager.canShowProgress()).put("workers", true))
             job.start = null
         } catch (error: RuntimeException) {
             job.start?.reject("백그라운드 작업을 시작할 수 없습니다.", error)
@@ -253,6 +320,7 @@ class ProcessingService : Service() {
     private fun interrupt(reason: String) {
         val job = active?.takeIf { it.service === this } ?: return
         try {
+            job.exports.discard(job.token)
             job.events.send(JSObject().put("reason", reason))
         } finally {
             finish("")
@@ -263,6 +331,8 @@ class ProcessingService : Service() {
         handler.removeCallbacksAndMessages(null)
         lock?.let { if (it.isHeld) it.release() }
         lock = null
+        workers?.close()
+        workers = null
         foregroundType = -1
     }
 

@@ -26,11 +26,19 @@ window.__TAURI_INTERNALS__ = {
             setTimeout(() => callbacks[args.title.id]({index:0, message:title}), 50)
             return Uint8Array.from(atob(window.audio), c => c.charCodeAt(0)).buffer
         }
-        if (command === 'plugin:dialog|save') {
-            window.saves.push(document.hidden)
+        if (command !== 'android_processing') throw Error(command)
+        if (args.action === 'exportFile') {
+            const {operation, position, data, size} = args.status
+            if (operation === 'begin') window.exportBytes = 0
+            if (operation === 'write') {
+                if (data.length > 262144 || position !== exportBytes) throw Error('oversized or skipped piece')
+                window.exportBytes += atob(data).length
+            }
+            if (operation === 'seal' && (size !== exportBytes || !size)) throw Error('incomplete file')
+            if (operation === 'save') window.saves.push(document.hidden)
+            if (operation === 'discard') window.discarded = true
             return null
         }
-        if (command !== 'android_processing') throw Error(command)
         if (args.action === 'language') return {system:'ko-KR'}
         calls.push(args)
         if (args.action === 'begin' && window.restricted) throw Error('restricted')
@@ -153,6 +161,7 @@ def verify(page, path):
     page.evaluate("setHidden(false); setHidden(false)")
     expect(progress).to_have_count(0)
     assert page.evaluate("saves") == [False]
+    assert page.evaluate("discarded && exportBytes > 196608")
     assert page.evaluate("calls.filter(c => c.action === 'finish').length") == 1
 
     page.evaluate("window.restricted = true")
@@ -194,6 +203,108 @@ def verify(page, path):
     print("background import, cancel/retry, restore once, profile, save picker, decode error and YouTube titles OK")
 
 
+# Use the production processing page. Delay all replies to Studio, including
+# progress, until after the service has committed the song or sealed the file.
+HOST = """
+const invoke = __TAURI_INTERNALS__.invoke
+window.saves = []
+window.results = []
+window.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+    const result = await invoke(cmd, args)
+    if (cmd !== 'android_processing' || args.action !== 'begin') return result
+    const page = document.createElement('iframe')
+    page.hidden = true
+    page.src = '/processing.html'
+    await new Promise(resolve => {page.onload = resolve; document.body.append(page)})
+    const studio = new MessageChannel(), host = new page.contentWindow.MessageChannel(), control = new MessageChannel()
+    const paused = new Promise(resolve => window.resumeStudio = resolve)
+    studio.port2.onmessage = e => {
+        const relay = new MessageChannel()
+        relay.port1.onmessage = async msg => {
+            await paused
+            e.ports[0].postMessage(msg.data)
+        }
+        host.port1.postMessage(e.data, [relay.port2])
+    }
+    host.port1.onmessage = e => studio.port2.postMessage(e.data)
+    window.pieces = []
+    window.updates = []
+    control.port1.onmessage = ({data}) => {
+        const msg = JSON.parse(data)
+        if (msg.result) return results.push(msg.result)
+        if (msg.stage) return updates.push(msg)
+        if (msg.operation === 'write') {
+            const piece = Uint8Array.from(atob(msg.data), c => c.charCodeAt(0))
+            if (piece.length > 196608 || msg.position > exportBytes) throw Error('invalid write')
+            pieces.push([msg.position, piece])
+            window.exportBytes = Math.max(exportBytes, msg.position + piece.length)
+        } else if (msg.operation === 'seal') {
+            if (msg.size !== exportBytes || !msg.name.endsWith('.webm')) throw Error('incomplete WebM')
+            window.file = new Uint8Array(msg.size)
+            for (const [position, piece] of pieces) file.set(piece, position)
+        } else if (msg.operation !== 'prepare' || !window.file) throw Error('unexpected export operation')
+        control.port1.postMessage('ok')
+    }
+    page.contentWindow.dispatchEvent(new MessageEvent('message', {
+        data:'stvorhy-work', ports:[host.port2, control.port2]
+    }))
+    window.dispatchEvent(new MessageEvent('message', {
+        data:'stvorhy-' + args.token, ports:[studio.port1]
+    }))
+    return {enabled:true, workers:true}
+}
+"""
+
+
+def verify_service(page, path):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script("if (window === top) {" + BRIDGE + HOST + "}")
+    page.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))
+    button = lambda name: page.get_by_role("button", name=name, exact=True)
+    button("곡 불러오기").click()
+    page.locator("dialog select").select_option("solo")
+    page.locator("dialog input[type=file]").first.set_input_files(path)
+    button("불러오기").click()
+    page.evaluate("setHidden(true)")
+    page.wait_for_function("results.length === 1", timeout=120000)
+    assert page.evaluate("results[0] === 'done' && updates.some(s => !s.cancellable)")
+    assert page.evaluate("!!localStorage.getItem('stvorhy-pending-song')")
+    expect(page.locator("h1 strong")).to_have_text("자유 연습")
+    page.evaluate("setHidden(false); resumeStudio()")
+    expect(page.locator("h1 strong")).to_have_text(path.stem)
+    expect(page.locator(".now .saved")).to_be_visible()
+    assert not page.evaluate("localStorage.getItem('stvorhy-pending-song')")
+
+    button("트레이닝").click()
+    button("합성 예시 열기").click()
+    page.get_by_title("내보내기", exact=True).click()
+    choices = page.locator(".take-export input[type=checkbox]")
+    choices.first.uncheck()
+    choices.last.check()
+    page.locator(".take-export button.primary").click()
+    page.evaluate("setHidden(true)")
+    page.wait_for_function("results.length === 2", timeout=180000)
+    assert page.evaluate("results[1] === 'save' && pieces.length > 1 && !saves.length")
+    page.evaluate("resumeStudio()")
+    expect(page.locator(".loading")).to_contain_text("저장 위치 선택")
+    page.evaluate("setHidden(false)")
+    expect(page.locator(".loading")).to_have_count(0)
+    assert page.evaluate("saves") == [False]
+    assert page.evaluate("""async () => {
+        const url = URL.createObjectURL(new Blob([file], {type:'video/webm'}))
+        const v = document.createElement('video')
+        v.muted = true
+        v.src = url
+        await new Promise((ok, fail) => {v.onloadeddata = ok; v.onerror = fail})
+        await new Promise((ok, fail) => {v.onseeked = ok; v.onerror = fail; v.currentTime = v.duration - .3})
+        URL.revokeObjectURL(url)
+        return isFinite(v.duration) && v.duration > 1 && v.videoWidth === 960 && v.videoHeight === 1080
+    }""")
+    assert not errors, errors
+    print("Service completed song and seekable combined WebM before Studio resumed")
+
+
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     path = Path(tmp) / "test-background.wav"
     with wave.open(str(path), "wb") as audio:
@@ -207,9 +318,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         args=["--disable-gpu"],
     )
     expect.set_options(timeout=30000)
-    verify(browser.new_page(
-        locale="ko-KR",
-        user_agent="Android WebView", is_mobile=True, has_touch=True,
-        viewport={"width": 360, "height": 780}, service_workers="block",
-    ), path)
+
+    def new_page():
+        return browser.new_page(
+            locale="ko-KR",
+            user_agent="Android WebView", is_mobile=True, has_touch=True,
+            viewport={"width": 360, "height": 780}, service_workers="block",
+        )
+
+    verify(new_page(), path)
+    verify_service(new_page(), path)
     browser.close()

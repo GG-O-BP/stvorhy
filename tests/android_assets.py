@@ -18,12 +18,13 @@ def expected_assets():
     # Gradle can pick up a library from a previous build of another ABI.
     # Check the hashed entries referenced by the current frontend as well.
     dist = Path("dist")
-    html = (dist / "index.html").read_text()
-    entries = re.findall(r'(?:src|href)="/(assets/[^"]+\.(?:js|css))"', html)
-    if not any(name.endswith(".js") for name in entries):
-        raise SystemExit("Missing frontend entry in dist/index.html")
-    for name in entries:
-        hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
+    for page in ("index.html", "processing.html"):
+        html = (dist / page).read_text()
+        entries = re.findall(r'(?:src|href)="/(assets/[^"]+\.(?:js|css))"', html)
+        if not any(name.endswith(".js") for name in entries):
+            raise SystemExit(f"Missing frontend entry in dist/{page}")
+        for name in entries:
+            hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
     for pattern in (
         "analyze.worker-*.js",
         "stretch-*.js",

@@ -1,4 +1,4 @@
-import { ui, term, format, locale } from '../i18n/index.ts'
+import { ui, term, locale } from '../i18n/index.ts'
 import { songTitle } from '../i18n/display.ts'
 import { layoutNames, type Layout } from './layout.ts'
 import {
@@ -10,12 +10,18 @@ import {
   AudioSample,
   AudioSampleSource,
   BufferTarget,
+  StreamTarget,
+  type StreamTargetChunk,
   EncodedPacket,
   EncodedVideoPacketSource,
   Output,
   WebMOutputFormat,
   canEncodeAudio,
 } from 'mediabunny'
+import { androidApp } from '../audio/android.ts'
+import { chunkSize, ExportError, ExportWriter, withExport } from '../audio/androidExport.ts'
+import { serviceJob, taskPorts } from '../audio/taskWorker.ts'
+import type { Status } from '../audio/io.ts'
 import { SR } from '../audio/core.ts'
 import { exportFilename, saveFile } from '../audio/io.ts'
 import { takeMix, wave } from '../audio/mix.ts'
@@ -24,18 +30,30 @@ import { fps, height, width, moviePainter, movieSettings, type Packet, type Sour
 import { moviePackets } from './recording.ts'
 
 type Progress = (fraction: number) => void
-type FileData = { data: Uint8Array; ext: string; mime: string }
+type FileData = { data?: Uint8Array; ext: string; mime: string }
 const titles = { audio: '오디오', ...layoutNames }
 export type Choice = keyof typeof titles
 
+function targetFor(writer?: ExportWriter) {
+  if (!writer) return new BufferTarget()
+  return new StreamTarget(
+    new WritableStream<StreamTargetChunk>({
+      write: ({ data, position }) => writer.write(data, position),
+    }),
+    { chunked: true, chunkSize },
+  )
+}
+
 async function mux(
+  sources: Sources,
+  settings: ReturnType<typeof movieSettings>,
   layout: Layout,
-  frames: Packet[],
   pcm: Float32Array,
   signal: AbortSignal,
   progress: Progress,
+  writer?: ExportWriter,
 ): Promise<FileData> {
-  const target = new BufferTarget()
+  const target = targetFor(writer)
   const output = new Output({ target, format: new WebMOutputFormat() })
   const video = new EncodedVideoPacketSource('vp8')
   const audio = new AudioSampleSource({ codec: 'opus', bitrate: 128000 })
@@ -44,11 +62,11 @@ async function mux(
   const decoderConfig = { codec: 'vp8', codedWidth: width, codedHeight: height(layout) }
   try {
     await output.start()
-    // Interleave small blocks to bound muxer backpressure for long recordings.
-    let index = 0
-    for (let pos = 0; pos < pcm.length; pos += SR / 2) {
+    let index = 0,
+      pos = 0
+    const consume = async (frames: Packet[]) => {
       signal.throwIfAborted()
-      const end = Math.min(pos + SR / 2, pcm.length)
+      const end = Math.min(Math.round(((index + frames.length) * SR) / fps), pcm.length)
       const sample = new AudioSample({
         data: pcm.subarray(pos, end),
         format: 'f32-planar',
@@ -61,20 +79,28 @@ async function mux(
       } finally {
         sample.close()
       }
-      while (index < frames.length && frames[index].timestamp < (1e6 * end) / SR) {
-        const { data, type, timestamp, duration } = frames[index]
+      pos = end
+      for (const { data, type, timestamp, duration } of frames) {
+        signal.throwIfAborted()
+        if (timestamp !== Math.round((index * 1e6) / fps)) throw Error('누락된 영상 프레임')
         await video.add(
           new EncodedPacket(data, type, timestamp / 1e6, duration / 1e6),
           index === 0 ? { decoderConfig } : undefined,
         )
         index++
       }
-      progress(end / pcm.length)
     }
+    await moviePackets(sources, settings, layout, signal, progress, consume)
+    signal.throwIfAborted()
+    if (pos !== pcm.length || index !== Math.ceil((pcm.length * fps) / SR)) throw Error('누락된 영상 프레임')
     video.close()
     audio.close()
     await output.finalize()
-    return { data: new Uint8Array(target.buffer!), ext: 'webm', mime: 'video/webm' }
+    return {
+      data: target instanceof BufferTarget ? new Uint8Array(target.buffer!) : undefined,
+      ext: 'webm',
+      mime: 'video/webm',
+    }
   } catch (error) {
     await output.cancel()
     throw error
@@ -83,10 +109,16 @@ async function mux(
 
 // MediaRecorder often emits a live WebM with no seek index or duration.
 // Copy the original compressed tracks into a finalized, seekable container.
-async function finalizeStream(blob: Blob, mime: string, duration: number, signal: AbortSignal) {
+async function finalizeStream(
+  blob: Blob,
+  mime: string,
+  duration: number,
+  signal: AbortSignal,
+  writer?: ExportWriter,
+) {
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
   try {
-    const target = new BufferTarget()
+    const target = targetFor(writer)
     const output = new Output({
       target,
       format: mime === 'video/webm' ? new WebMOutputFormat() : new Mp4OutputFormat(),
@@ -104,7 +136,7 @@ async function finalizeStream(blob: Blob, mime: string, duration: number, signal
       await copy.cancel()
       signal.throwIfAborted()
     }
-    return new Uint8Array(target.buffer!)
+    return target instanceof BufferTarget ? new Uint8Array(target.buffer!) : undefined
   } finally {
     input.dispose()
   }
@@ -119,6 +151,7 @@ async function streamMovie(
   pcm: Float32Array,
   signal: AbortSignal,
   progress: Progress,
+  sink?: ExportWriter,
 ): Promise<FileData> {
   const canvas = document.createElement('canvas')
   const mimeType =
@@ -174,7 +207,7 @@ async function streamMovie(
     })
     if (!parts.length) throw Error('저장할 영상이 없습니다.')
     const mime = mimeType.split(';')[0]
-    const data = await finalizeStream(new Blob(parts), mime, pcm.length / SR, signal)
+    const data = await finalizeStream(new Blob(parts), mime, pcm.length / SR, signal, sink)
     return { data, ext: mime.split('/')[1], mime }
   } finally {
     clearTimeout(tick)
@@ -192,6 +225,7 @@ async function videoFile(
   pcm: Float32Array,
   signal: AbortSignal,
   progress: Progress,
+  writer?: ExportWriter,
 ) {
   if (
     typeof VideoEncoder !== 'undefined' &&
@@ -199,50 +233,107 @@ async function videoFile(
     (await canEncodeAudio('opus', { sampleRate: SR, numberOfChannels: 1, bitrate: 128000 }))
   ) {
     try {
-      const frames = await moviePackets(sources, settings, layout, signal, (v) => progress(v * 0.85))
-      signal.throwIfAborted()
-      return await mux(layout, frames, pcm, signal, (v) => progress(0.85 + v * 0.15))
+      return await mux(sources, settings, layout, pcm, signal, progress, writer)
     } catch (error) {
       signal.throwIfAborted()
+      if (error instanceof ExportError) throw error
+      await writer?.reset()
       console.info('기기 영상 녹화기로 재시도합니다.', error)
     }
   }
-  return streamMovie(sources, settings, layout, pcm, signal, progress)
+  return streamMovie(sources, settings, layout, pcm, signal, progress, writer)
 }
 
-export async function downloadTake(s: Studio, choices: Choice[], signal: AbortSignal) {
-  signal.throwIfAborted()
-  const { student, guide, lyrics } = s.song
-  if (!student?.samples.length || !choices.length) throw Error('저장할 녹음과 형식을 선택하세요.')
-  const pcm = takeMix(s.song, s.mix, s.offset)
-  const settings = movieSettings(s)
-  const language = locale
-  const base = (songTitle(s.song) || ui('녹음')) + (s.demo ? ui('-합성예시') : '')
+export type TakeRequest = {
+  choices: Choice[]
+  sources: Sources
+  settings: ReturnType<typeof movieSettings>
+  language: typeof locale
+  base: string
+  pcm: Float32Array
+}
+
+export async function renderTake(
+  { choices, sources, settings, language, base, pcm }: TakeRequest,
+  signal: AbortSignal,
+  update: (status: Status) => void,
+  writer?: ExportWriter,
+) {
   const files: Record<string, Uint8Array> = {}
+  let name = '',
+    mime = ''
   for (const [index, id] of choices.entries()) {
     signal.throwIfAborted()
     const progress = (v: number) =>
-      s.progress({
-        stage: id === 'audio' ? ui('오디오 내보내기') : format('{} 영상 내보내기', term(titles[id])),
+      update({
+        stage:
+          id === 'audio'
+            ? ui('오디오 내보내기', language)
+            : ui('{} 영상 내보내기', language).replace('{}', term(titles[id], language)),
         progress: (index + v) / choices.length,
       })
     progress(0)
     const file =
       id === 'audio'
         ? { data: wave(pcm), ext: 'wav', mime: 'audio/wav' }
-        : await videoFile({ student, guide, lyrics }, settings, id, pcm, signal, progress)
+        : await videoFile(sources, settings, id, pcm, signal, progress, writer)
     signal.throwIfAborted()
-    const filename = base + '-' + term(titles[id], language) + '.' + file.ext
-    if (choices.length === 1) {
-      await s.prepareDownload(signal)
-      return saveFile(filename, file.data, file.mime)
-    }
-    files[exportFilename(filename)] = file.data
+    name = exportFilename(base + '-' + term(titles[id], language) + '.' + file.ext)
+    mime = file.mime
+    if (writer) {
+      if (file.data) await writer.write(file.data)
+      await writer.seal(name)
+    } else files[name] = file.data!
+    progress(1)
   }
-  s.progress({ stage: 'ZIP 파일로 묶는 중', progress: 1 })
-  const { zipSync } = await import('fflate')
+  if (choices.length > 1) {
+    update({ stage: 'ZIP 파일로 묶는 중', progress: 1 })
+    name = exportFilename(base + '.zip')
+    mime = 'application/zip'
+    if (!writer) {
+      const { zipSync } = await import('fflate')
+      signal.throwIfAborted()
+      return { name, mime, data: zipSync(files, { level: 0 }) }
+    }
+  }
+  if (writer) await writer.send({ operation: 'prepare' })
+  return { name, mime, data: files[name] }
+}
+
+export async function downloadTake(s: Studio, choices: Choice[], signal: AbortSignal) {
   signal.throwIfAborted()
-  const archive = zipSync(files, { level: 0 })
-  await s.prepareDownload(signal)
-  await saveFile(base + '.zip', archive, 'application/zip')
+  const { student, guide, lyrics } = s.song
+  if (!student?.samples.length || !choices.length) throw Error('저장할 녹음과 형식을 선택하세요.')
+  const request: TakeRequest = {
+    choices,
+    sources: { student, guide, lyrics },
+    settings: movieSettings(s),
+    language: locale,
+    base: (songTitle(s.song) || ui('녹음')) + (s.demo ? ui('-합성예시') : ''),
+    pcm: takeMix(s.song, s.mix, s.offset),
+  }
+  if (!androidApp) {
+    const file = await renderTake(request, signal, s.progress)
+    signal.throwIfAborted()
+    return saveFile(file.name, file.data, file.mime)
+  }
+  await withExport(s.processing?.token ?? crypto.randomUUID(), async (send) => {
+    const transfer: Transferable[] = [request.pcm.buffer]
+    if (taskPorts.has(signal) && choices.some((c) => c !== 'audio')) {
+      // The transport retains its originals. Transfer only the two graph inputs,
+      // never the backing, unedited tracks, history or other Studio state.
+      const copy = (track: typeof student) => {
+        const samples = track.samples.slice()
+        transfer.push(samples.buffer)
+        return { samples, start: track.start, frames: track.frames }
+      }
+      request.sources = { student: copy(student), guide: guide && copy(guide), lyrics }
+    }
+    const { name, mime } = await (choices.some((c) => c !== 'audio') && taskPorts.has(signal)
+      ? serviceJob<{ name: string; mime: string }>(signal, 'export', request, s.progress, transfer)!
+      : renderTake(request, signal, s.progress, new ExportWriter(send, signal)))
+    signal.throwIfAborted()
+    await s.prepareDownload(signal)
+    await send({ operation: 'save', name, mime })
+  })
 }

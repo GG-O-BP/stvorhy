@@ -38,10 +38,13 @@ function stream(layout: Layout) {
       } finally {
         frame.close()
       }
+      // Bound outstanding full-resolution frames on slow mobile encoders.
+      if (encoder.encodeQueueSize >= 4) await encoder.flush()
     }
     await encoder.flush()
     if (failure) throw failure
     if (packets.length !== end - first) throw Error('누락된 영상 프레임')
+    if (!recording && end >= duration * fps - 1e-6) encoder.close()
     const frames = packets.splice(0)
     self.postMessage({ layout, frames }, { transfer: frames.map((p) => p.data.buffer) })
   }

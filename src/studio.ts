@@ -1,3 +1,5 @@
+import { importSong, pendingSong, type ImportedSong } from './audio/importSong.ts'
+import { serviceJob } from './audio/taskWorker.ts'
 import { notice, ui, type Notice } from './i18n/index.ts'
 import { drillIndex } from './audio/exercises.ts'
 import { Conductor } from './coach/follow.ts'
@@ -68,7 +70,6 @@ function preference<T>(name: string, fallback: T): T {
 function emptyPractice(): Song {
   return { uid: crypto.randomUUID(), kind: '자유 연습', name: '자유 연습', duration: 0 }
 }
-const pendingSong = 'stvorhy-pending-song'
 const defaults = {
   technicalCsv: false,
   a4: 440,
@@ -452,7 +453,10 @@ export class Studio {
   }
   progress = (status: Status) => {
     if (this.abort?.signal.aborted) return
-    this.processing?.update(status, this.library?.state !== 'saving')
+    this.processing?.update(
+      status,
+      this.library?.state !== 'saving' && status.stage !== '곡 보관함에 저장 중',
+    )
     this.stage = status
     this.emit()
   }
@@ -516,18 +520,10 @@ export class Studio {
           await this.keepSong(true)
           return
         }
-        const { left, right } = await decode(data, signal)
-        const result = await analyze(
-          left,
-          right,
-          mode,
-          mode === 'solo' ? -55 : this.prefs.gate,
-          signal,
-          this.progress,
-          this.notify,
-        )
-        const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
         if (mode === 'student') {
+          const { left, right } = await decode(data, signal)
+          const result = await analyze(left, right, mode, this.prefs.gate, signal, this.progress, this.notify)
+          const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
           this.song.student = track
           this.role = '수강생'
           this.captured = this.importedConditions(track)
@@ -544,35 +540,35 @@ export class Studio {
           this.notify('수강생 음성을 비교 트랙에 추가했습니다.')
           return
         }
-        if (bedTrack) this.progress({ stage: '반주 준비', progress: 0 })
-        const backing = bedTrack ? await mono(bedTrack.data, signal) : result.backing
-        let lyrics: Song['lyrics']
-        let warning = ''
-        if (language) {
-          try {
-            lyrics = await recognizeLyrics(track.samples, language, signal, this.progress)
-          } catch (e) {
-            warning = e instanceof Error ? e.message : String(e)
-          }
+        const request = {
+          data,
+          title,
+          bed: bedTrack,
+          mode,
+          language,
+          gate: this.prefs.gate,
+          profile: this.prefs.profile,
         }
-        if (signal.aborted) return
-        this.reset({
-          name: title,
-          kind: file ? '내 파일' : 'YouTube',
-          duration: result.guide.length / SR,
-          guide: track,
-          lyrics,
-          backing,
-          separated: (mode === 'split' || mode === 'rmvpe') && !bed,
-          bedName:
-            bed instanceof File ? bed.name : (bedTrack?.title ?? (backing ? '분리한 반주' : undefined)),
-        })
-        if (backing) {
+        const transfer = [data, bedTrack?.data].filter((v): v is ArrayBuffer => v instanceof ArrayBuffer)
+        const { song, library, warning } = await (serviceJob<ImportedSong>(
+          signal,
+          'import',
+          request,
+          this.progress,
+          transfer,
+        ) ?? importSong(request, signal, this.progress))
+        signal.throwIfAborted()
+        this.reset(song)
+        if (song.backing) {
           this.mix.guide = 0
           if (!warning) this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')
         }
         if (warning) this.notify(warning)
-        await this.keepSong(true)
+        if (library) {
+          this.library = library
+          if (!document.hidden && preference(pendingSong, '') === library.id)
+            localStorage.removeItem(pendingSong)
+        } else await this.keepSong(true)
       },
       file ? '파일 읽기' : mode === 'bed' ? 'YouTube 반주 가져오기' : 'YouTube 오디오 가져오기',
       { downloading: !file || (!!bed && !(bed instanceof File)) },

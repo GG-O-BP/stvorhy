@@ -530,7 +530,7 @@ function Loading() {
                 : ui('백그라운드 실행 준비 중')}
           </small>
         )}
-        {s.library?.state !== 'saving' && (
+        {s.library?.state !== 'saving' && stage !== '곡 보관함에 저장 중' && (
           <div className="row">
             {s.processing?.offerNotifications && s.processing.state === 'active' && (
               <button className="primary" onClick={() => void s.processing?.notifications()}>

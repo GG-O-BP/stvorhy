@@ -29,5 +29,9 @@ export default defineConfig({
   server,
   preview: { ...server, port: 1421 },
   worker: { format: 'es' },
-  build: { target: 'es2022', assetsInlineLimit: 0 },
+  build: {
+    target: 'es2022',
+    assetsInlineLimit: 0,
+    rolldownOptions: { input: ['index.html', 'processing.html'] },
+  },
 })

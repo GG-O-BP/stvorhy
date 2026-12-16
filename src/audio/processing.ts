@@ -1,15 +1,16 @@
 import { locale, term } from '../i18n/index.ts'
 import { Channel, invoke } from '@tauri-apps/api/core'
+import { taskPorts } from './taskWorker.ts'
 import type { Status } from './io.ts'
 
 type Outcome = 'done' | 'error' | 'save' | ''
 type Interrupt = { reason: 'cancel' | 'timeout' | 'unavailable' }
-type NotificationState = { enabled: boolean }
+type NotificationState = { enabled: boolean; workers?: boolean }
 
-// Audio and the job's promise stay in Studio. Only stage names and percentages
-// go to the Android service. A new token isolates late taps from a previous job.
+// Tokens isolate late messages from earlier jobs. Audio crosses directly
+// between web workers and Studio, never through the notification bridge.
 export class Processing {
-  private readonly token = crypto.randomUUID()
+  readonly token = crypto.randomUUID()
   private last?: { stage: string; percent: number; time: number; cancellable: boolean }
   state: 'starting' | 'active' | 'restricted' | 'finished' = 'starting'
   offerNotifications = false
@@ -25,19 +26,47 @@ export class Processing {
       if (this.state === 'finished') return
       this.state = 'restricted'
       this.changed()
-      if (reason === 'unavailable' || this.last?.cancellable === false) return
+      if (reason === 'cancel' && this.last?.cancellable === false) return
+      if (reason === 'unavailable' && !taskPorts.has(this.controller.signal)) return
       this.controller.abort()
       this.notify(
-        reason === 'cancel' ? '작업을 취소했습니다.' : 'Android의 백그라운드 실행 시간이 끝났습니다.',
+        reason === 'unavailable'
+          ? '백그라운드 실행이 제한되었습니다.'
+          : reason === 'cancel'
+            ? '작업을 취소했습니다.'
+            : 'Android의 백그라운드 실행 시간이 끝났습니다.',
       )
     }
+    const { signal } = this.controller
+    let connect!: (port?: MessagePort) => void
+    const ready = new Promise<MessagePort | undefined>((resolve) => (connect = resolve))
+    let port: MessagePort | undefined
+    const receive = (event: MessageEvent) => {
+      if (port || event.data !== 'stvorhy-' + this.token || !event.ports[0]) return
+      port = event.ports[0]
+      port.onmessage = ({ data }) => {
+        if (data === 'ready') connect(port)
+      }
+    }
+    const cancel = () => connect()
+    window.addEventListener('message', receive)
+    signal.addEventListener('abort', cancel, { once: true })
+    let timer = 0
     try {
-      const { enabled } = await invoke<NotificationState>('android_processing', {
+      const { enabled, workers } = await invoke<NotificationState>('android_processing', {
         action: 'begin',
         token: this.token,
         events,
         status: { language: locale, stage: term(stage), downloading },
       })
+      if (workers && !signal.aborted) {
+        timer = window.setTimeout(cancel, 30000)
+        const channel = await ready
+        if (!channel || this.state !== 'starting') {
+          await invoke('android_processing', { action: 'finish', token: this.token })
+          this.state = 'restricted'
+        } else taskPorts.set(signal, channel)
+      }
       if (this.state === 'starting') {
         this.state = 'active'
         this.offerNotifications = !enabled
@@ -45,6 +74,11 @@ export class Processing {
     } catch {
       // A device policy or exhausted background quota must not block a foreground import.
       this.state = 'restricted'
+    } finally {
+      clearTimeout(timer)
+      window.removeEventListener('message', receive)
+      signal.removeEventListener('abort', cancel)
+      if (!taskPorts.has(signal)) port?.close()
     }
     this.changed()
   }
@@ -61,7 +95,7 @@ export class Processing {
     }
   }
 
-  update({ stage, progress, downloads }: Status, cancellable: boolean) {
+  update({ stage, progress, downloads, serviceReported }: Status, cancellable: boolean) {
     if (this.state !== 'active' || this.controller.signal.aborted) return
     const fraction = downloads?.length
       ? downloads.reduce((sum, item) => sum + item.percent, 0) / (100 * downloads.length)
@@ -76,6 +110,9 @@ export class Processing {
     )
       return
     this.last = { stage: localized, percent, cancellable, time }
+    // The Activity may receive old progress after resuming. Never send it
+    // back over the authoritative service state or re-enable cancellation.
+    if (serviceReported) return
     void invoke('android_processing', {
       action: 'update',
       token: this.token,
@@ -97,6 +134,8 @@ export class Processing {
   async finish(result: Outcome) {
     if (this.state === 'finished') return
     this.state = 'finished'
+    taskPorts.get(this.controller.signal)?.close()
+    taskPorts.delete(this.controller.signal)
     this.changed()
     await invoke('android_processing', {
       action: 'finish',
