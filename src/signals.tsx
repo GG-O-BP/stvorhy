@@ -87,7 +87,7 @@ function SignalPair({
   const name = vocal ? (s.demo ? '예시 보컬' : '내 보컬') : s.comparison ? '이전 녹음' : '가이드'
   const ink = vocal ? voiceColor : s.comparison ? priorColor : guideColor
   const events = pointer(s, left, right)
-  const cache = useMemo(() => new Map<number, Uint8ClampedArray>(), [cfg, track, track?.frames, s.zoom])
+  const cache = useMemo(() => new Map<number, Uint32Array>(), [cfg, track, track?.frames, s.zoom])
   const buffer = useMemo(() => document.createElement('canvas'), [])
   const read = useMemo(() => track && waveReader(track.samples), [track?.samples, track?.frames])
   const available = live ? s.head : (track?.samples.length ?? 0)

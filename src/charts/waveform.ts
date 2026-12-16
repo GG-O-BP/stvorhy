@@ -67,7 +67,19 @@ export function drawWaveform(
   left: number,
   right: number,
   available: number,
-  { ink, name, decibels, ruler }: { ink: string; name: string; decibels: boolean; ruler: boolean },
+  {
+    ink,
+    name,
+    decibels,
+    ruler,
+    pixelColumns,
+  }: {
+    ink: string
+    name: string
+    decibels: boolean
+    ruler: boolean
+    pixelColumns?: boolean
+  },
 ) {
   const [a, b] = s.bounds,
     gw = w - left - right,
@@ -133,7 +145,11 @@ export function drawWaveform(
       const peaks = new Path2D(),
         body = new Path2D(),
         overload = new Path2D()
-      const dx = gw / columns
+      // On a software movie canvas a compound path of thousands of touching
+      // rectangles is expensive to antialias. Each column is one output pixel.
+      const bars = pixelColumns ? new Float32Array(columns * 2) : undefined
+      const dx = bars ? 1 / density : gw / columns
+      c.fillStyle = ink + '60'
       const first = Math.max(0, Math.floor(-origin / samplesPerColumn))
       for (let j = first; j < columns; j++) {
         const from = Math.max(0, Math.ceil(origin + j * samplesPerColumn))
@@ -146,15 +162,18 @@ export function drawWaveform(
         const xx = left + j * dx,
           top = y(high),
           bottom = y(low)
-        peaks.rect(xx, top, dx + 0.1, Math.max(0.75, bottom - top))
+        if (bars) c.fillRect(xx, top, dx, Math.max(0.75, bottom - top))
+        else peaks.rect(xx, top, dx + 0.1, Math.max(0.75, bottom - top))
         const above = y(Math.min(rms, high)),
           below = y(Math.max(-rms, low))
-        if (below > above) body.rect(xx, above, dx, below - above)
+        if (bars) {
+          bars[2 * j] = above
+          bars[2 * j + 1] = below
+        } else if (below > above) body.rect(xx, above, dx, below - above)
         if (high >= 1) overload.rect(xx, 0, Math.max(dx, 1.5), 3)
         if (low <= -1) overload.rect(xx, gh - 3, Math.max(dx, 1.5), 3)
       }
-      c.fillStyle = ink + '60'
-      c.fill(peaks)
+      if (!bars) c.fill(peaks)
       const depth = c.createLinearGradient(0, 0, 0, gh)
       depth.addColorStop(0, ink)
       depth.addColorStop(0.18, ink)
@@ -164,7 +183,13 @@ export function drawWaveform(
       depth.addColorStop(0.82, ink)
       depth.addColorStop(1, ink)
       c.fillStyle = depth
-      c.fill(body)
+      if (bars) {
+        for (let j = first; j < columns; j++) {
+          const top = bars[2 * j],
+            bottom = bars[2 * j + 1]
+          if (bottom > top) c.fillRect(left + j * dx, top, dx, bottom - top)
+        }
+      } else c.fill(body)
       c.fillStyle = '#091522b0'
       c.fillRect(left, Math.floor(mid), gw, 1)
       c.fillStyle = '#ff8174'

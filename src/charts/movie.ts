@@ -78,11 +78,18 @@ export function windowSources(
 function canvas() {
   return typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')
 }
-const cache = (): SpectralCache => ({ cache: new Map(), buffer: canvas() })
 export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanvasElement = canvas()) {
   surface.width = width
   surface.height = height(layout)
-  const c = surface.getContext('2d', { alpha: false })!
+  // The Android worker reads every frame back for VP8. Keep its two source
+  // bitmaps on the same side of the GPU boundary as the destination canvas.
+  const readback = typeof document === 'undefined' && /Android/i.test(navigator.userAgent)
+  const c = surface.getContext('2d', { alpha: false, willReadFrequently: readback })!
+  function cache(): SpectralCache {
+    const buffer = canvas()
+    if (readback) buffer.getContext('2d', { willReadFrequently: true })
+    return { cache: new Map(), buffer }
+  }
   const guideCache = cache(),
     voiceCache = cache()
   const readers = new WeakMap<Float32Array, WaveReader>()
@@ -164,6 +171,7 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
             ink,
             ruler: vocal,
             decibels: settings.decibels,
+            pixelColumns: readback,
           }),
         )
       }

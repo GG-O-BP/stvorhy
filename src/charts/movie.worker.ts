@@ -5,6 +5,7 @@ function stream(layout: Layout) {
   const paint = moviePainter(layout)
   const packets: Packet[] = []
   let failure: Error | undefined
+  let resume: (() => void) | undefined
   const encoder = new VideoEncoder({
     output(chunk) {
       const data = new Uint8Array(chunk.byteLength)
@@ -13,8 +14,16 @@ function stream(layout: Layout) {
     },
     error(error) {
       failure = error
+      resume?.()
     },
   })
+  const queueLimit = 4
+  const hasDequeue = Reflect.has(encoder, 'ondequeue')
+  if (hasDequeue) {
+    encoder.ondequeue = () => {
+      if (encoder.encodeQueueSize < queueLimit) resume?.()
+    }
+  }
   encoder.configure({
     codec: 'vp8',
     width,
@@ -38,8 +47,15 @@ function stream(layout: Layout) {
       } finally {
         frame.close()
       }
-      // Bound outstanding full-resolution frames on slow mobile encoders.
-      if (encoder.encodeQueueSize >= 4) await encoder.flush()
+      // Keep at most four frames queued. Wait for one free slot instead of
+      // draining the codec in the middle of a block.
+      if (i + 1 < end && encoder.encodeQueueSize >= queueLimit) {
+        if (hasDequeue) {
+          await new Promise<void>((resolve) => (resume = resolve))
+          resume = undefined
+        } else await encoder.flush()
+        if (failure) throw failure
+      }
     }
     await encoder.flush()
     if (failure) throw failure

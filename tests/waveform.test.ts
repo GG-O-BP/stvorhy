@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { amplitude, waveReader } from '../src/charts/waveform.ts'
-import { windowSources, type Block } from '../src/charts/movie.ts'
-import { initial } from '../src/charts/spectral.ts'
+import { fps, windowSources, type Block } from '../src/charts/movie.ts'
+import { initial, spectralWidth } from '../src/charts/spectral.ts'
 import { SR } from '../src/audio/core.ts'
 
 test('asymmetric peaks and energy are exact at fractional pixel boundaries', () => {
@@ -43,6 +43,22 @@ test('both waveform scales preserve polarity, zero and full scale', () => {
   }
   assert.equal(amplitude(0.25, false), 0.25)
   assert.equal(amplitude(10 ** (-24 / 20), true), 0.5)
+})
+test('the spectrogram keeps a fixed FFT grid through a 3:30 movie, including fractional take starts', () => {
+  for (const start of [0, 17.32]) {
+    for (const [span, width] of [
+      [7, 672],
+      [4, 384],
+      [8, 736],
+      [3.123, 300],
+    ]) {
+      for (let frame = 0; frame < 210 * fps; frame++) {
+        const a = Math.max(start, start + frame / fps - span * 0.68)
+        assert.equal(spectralWidth(736, a, a + span), width)
+      }
+    }
+  }
+  assert.equal(spectralWidth(736, 0, 7.0001), 673)
 })
 test('a moving movie window keeps PCM transients on the same clock and keeps cue-free rests', () => {
   const guide = { samples: new Float32Array(SR * 14), frames: [], start: 0 }
