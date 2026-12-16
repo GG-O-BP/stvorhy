@@ -5,19 +5,29 @@
 </p>
 
 <p align="center">
-  <strong>Which syllable did your pitch slip on?</strong><br>
-  See your voice against a guide track, tap the syllable, and sing it again.
+  <strong>Stvorhy · Recording and analysis for vocal practice and lessons</strong><br>
+  Compare your pitch with a guide vocal as you sing, then listen back to different takes of the same phrase.
 </p>
 
 <p align="center">
   <a href="#first-take">First&nbsp;take</a> · <a href="#build-and-test">Run</a> · <a href="docs/guide.ko.md">Guide&nbsp;(KO)</a> · <a href="#license">License</a>
 </p>
 
-## [スキスキ星人](https://www.youtube.com/watch?v=FmG1Sbb2n0A) · すとぷり
+## Features
 
-Find the second “su” in the chorus of Strawberry Prince’s **Suki Suki Seijin**. Follow the white playhead down to see the volume, harmonics, and waveform at the moment the voice reaches **F4**.
+| Practice task | What you can do in Stvorhy |
+| --- | --- |
+| Vocal exercises | Set a starting pitch and tempo for scales, octave jumps, or sustained notes. Play a reference pitch on the keyboard and sing it back. |
+| Song preparation | Separate vocals from accompaniment or load a backing track. Change the key to suit your range and slow down fast passages. |
+| Recording | Select a phrase on the graph and leave room before and after it. Adjust the guide and backing track independently as you learn to sing with less help from the guide. |
+| Take comparison | Overlay two takes of the same passage. Compare where you enter against the beat, how long you hold the last note, and how you shape the dynamics. |
+| Lessons and review | Keep recordings and time-stamped notes for each student, exchange assignments and feedback, and export WAV files or videos with graphs. |
 
-[![Linux desktop in combined view, with all four graphs aligned on the second “su” at 3.59 seconds](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
+## Compare your voice with a guide
+
+The combined view aligns pitch, volume, spectrograms, and waveforms on one timeline. Place the playhead at a note change to compare when each voice reaches the new pitch and how the volume changes through the transition.
+
+[![Combined view on Linux with pitch, volume, spectrograms, and waveforms aligned at the playhead](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
   <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">Pitch</a> · <a href="docs/showcase/desktop-spectrum.png">Waveform</a> · <a href="docs/showcase/desktop-download.png">Export</a>
@@ -25,17 +35,17 @@ Find the second “su” in the chorus of Strawberry Prince’s **Suki Suki Seij
 
 Lavender shows the guide vocal isolated from the song preview. Lime shows a synthetic practice take. The controls are in Korean. Japanese syllables appear in Hangul, with a few pronunciation and timing corrections made by hand.
 
-### The same moment on Android
+### Switch between graphs on Android
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Pitch and volume. Compare the guide and the take syllable by syllable"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Pitch and volume of the guide and the synthetic vocal through the chorus"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Spectrogram and waveform. Compare the harmonics and amplitude of the two voices"></a>
   <a href="docs/showcase/android-combined.png"><img width="32%" src="docs/showcase/android-combined.png" alt="Combined view with all four plots and recording controls"></a>
 </p>
 
 From left to right, the tabs show **pitch and volume**, **spectrogram and waveform**, and **all four graphs**. Syllables appear only on the pitch graph. You can start and stop recording in [full screen](docs/showcase/android-full.png).
 
-### Follow the phrase on both devices
+### Desktop and mobile walkthroughs
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Moving through the chorus and switching views on Linux"></a>
@@ -50,9 +60,13 @@ These silent clips step through screen captures from the Linux app and an Androi
 
 ## First take
 
-1. **Check your microphone.** Both [desktop](docs/showcase/desktop-start.png) and [Android](docs/showcase/android-start.png) open with an empty workspace. Check your input with Monitor (모니터), then press Record (녹음). To explore without a microphone, open the synthetic example under **트레이닝 → 합성 예시 열기**.
-2. **Sing one syllable again.** Open a track you have permission to use with Import song (곡 불러오기) and turn on syllables. Tap a syllable to jump to its onset, or drag across the graph to loop a section.
-3. **Compare two takes.** Overlay the same passage in Lesson history (레슨 기록) and add a note. Export a WAV or choose from three video layouts. All three place syllables in a [caption strip below the graphs](docs/showcase/captions.png).
+Both [desktop](docs/showcase/desktop-start.png) and [Android](docs/showcase/android-start.png) open in free practice. Check your input with **Monitor (모니터)**. To explore without a microphone, open the synthetic example under **트레이닝 → 합성 예시 열기**.
+
+1. **Choose a phrase that ends on a sustained note.** Open a track you have permission to use with **Import song (곡 불러오기)**. Drag across the graph to select the phrase. Leave room for a breath before you come in and a beat after you release the note.
+2. **Record two takes.** In the first, keep the last note at an even volume. In the second, gradually taper the volume over the second half of that note. Aim for the same pitch and duration both times.
+3. **Listen to each take with the backing track.** Which ending brings out the meaning of the lyric? Use **레슨 기록 → 비교** to overlay the first take on the second. Trace your pitch from the point where you started to sing more softly.
+
+Use **Lesson notes (레슨 노트)** to jot down one change to try next. Export a WAV or choose from three video layouts. If the track has pronunciation cues, they appear in a [caption strip below the graphs](docs/showcase/captions.png).
 
 Audio analysis and AI inference run on your device. Songs and recordings do not sync automatically. Back up your work before clearing app or browser data.
 
@@ -70,7 +84,21 @@ npm run build
 npm start
 ```
 
-Use `npm run dev` for the development server. On the web, **환경 설정 → 오프라인 사용 준비** caches models and teaching materials. YouTube imports on Linux and the local web server require Python 3.10 or newer and an internet connection.
+Use `npm run dev` for the development server. On the web, **환경 설정 → 오프라인 사용 준비** caches models and teaching materials. YouTube imports in the desktop apps and on the local web server require Python 3.10 or newer and an internet connection.
+
+</details>
+
+<details>
+<summary><b>Build the Windows executable</b>　·　Rust / Tauri</summary>
+
+Install Node.js 24, the [Windows prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/) including Microsoft C++ Build Tools and WebView2, the MSVC toolchain for Rust, and Tauri CLI 2. Run these commands in the project root to build the executable without an installer.
+
+```cmd
+npm ci
+cargo tauri build --no-bundle
+```
+
+For YouTube imports, check that both `python --version` and `node --version` work.
 
 </details>
 

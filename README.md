@@ -5,37 +5,47 @@
 </p>
 
 <p align="center">
-  <strong>어느 음절에서 흔들렸을까?</strong><br>
-  가이드와 내 목소리를 겹쳐 보고, 한 음절씩 다시 불러 보세요.
+  <strong>스토보리 · 보컬 연습과 레슨을 위한 녹음·분석 앱</strong><br>
+  노래하면서 가이드와 내 목소리의 음정을 실시간으로 비교하고, 같은 구절을 다르게 부른 녹음을 번갈아 들어 보세요.
 </p>
 
 <p align="center">
   <a href="#첫-녹음">첫&nbsp;녹음</a> · <a href="#빌드와-검증">실행</a> · <a href="docs/guide.ko.md">사용법</a> · <a href="#라이선스">라이선스</a>
 </p>
 
-## [スキスキ星人](https://www.youtube.com/watch?v=FmG1Sbb2n0A) · すとぷり
+## 주요 기능
 
-「**좋아좋아성인**」의 후렴에서 두 번째 ‘스’를 짚었습니다. 흰색 재생선을 따라 내려가면 **F4**에 닿은 순간의 음량과 배음, 파형을 차례로 볼 수 있습니다.
+| 연습 과정 | 스토보리에서 할 수 있는 일 |
+| --- | --- |
+| 발성 훈련 | 시작음과 템포를 정해 스케일, 옥타브, 롱톤을 연습합니다. 건반으로 기준음을 듣고 내 목소리로 따라 부를 수 있습니다. |
+| 곡 준비 | 음원에서 보컬과 반주를 분리하거나 별도 반주를 불러옵니다. 음역에 맞춰 키를 바꾸고 빠른 구절은 속도를 낮춰 연습합니다. |
+| 구간 녹음 | 그래프에서 프레이즈 앞뒤로 여유를 두고 구간을 선택합니다. 반주 음량은 유지하면서 가이드만 조금씩 줄여 가며 녹음할 수 있습니다. |
+| 테이크 비교 | 같은 구간의 두 녹음을 겹쳐 보고, 첫 소리가 박자에 들어오는 시점과 끝음의 길이, 강약의 변화를 비교합니다. |
+| 레슨과 복습 | 수강생마다 녹음을 보관하고 원하는 시점에 메모를 남깁니다. 과제와 피드백을 주고받고 연습 결과를 WAV나 그래프 영상으로 내보냅니다. |
 
-[![Linux 데스크톱 통합 보기. 3.59초의 ‘스’에 맞춘 피치, 볼륨, 스펙트로그램, 파형](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
+## 가이드와 내 목소리 비교하기
+
+**통합** 화면에서는 음높이, 음량, 스펙트로그램, 파형이 같은 시간축을 공유합니다. 음이 바뀌는 곳에 재생선을 놓으면 가이드와 내 목소리가 다음 음에 도달하는 시점과 그때의 음량을 함께 확인할 수 있습니다.
+
+[![Linux 통합 보기에서 재생선에 맞춰 정렬된 피치, 볼륨, 스펙트로그램, 파형](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
   <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">피치</a> · <a href="docs/showcase/desktop-spectrum.png">파형</a> · <a href="docs/showcase/desktop-download.png">내보내기</a>
 </p>
 
-연보라색은 공개 미리듣기에서 분리해 분석한 가이드이고, 연두색은 비교용 합성 보컬입니다. 일본어 발음은 한글로 적고 일부 음절과 시작 시점을 보정했습니다.
+이 화면의 연보라색 띠는 공개 미리듣기에서 분리한 가이드, 연두색 선은 비교용 합성 보컬입니다. 가이드의 일본어 발음은 한글로 표시하고 일부 발음과 시작 시점을 직접 보정했습니다.
 
-### Android에서 같은 순간 보기
+### Android에서 그래프 전환하기
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="피치와 볼륨. 음절별로 가이드와 보컬 비교"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="피치와 볼륨. 후렴에서 가이드와 합성 보컬의 음높이와 음량 변화"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="스펙트로그램과 파형. 두 소리의 배음과 세기 비교"></a>
   <a href="docs/showcase/android-combined.png"><img width="32%" src="docs/showcase/android-combined.png" alt="통합 보기. 네 그래프와 녹음 버튼을 한 화면에 표시"></a>
 </p>
 
 왼쪽부터 **피치-볼륨**, **스펙트로그램-파형**, **통합**입니다. 발음은 피치선 위에만 표시합니다. [꽉 찬 화면](docs/showcase/android-full.png)에서도 녹음을 바로 시작하거나 멈출 수 있습니다.
 
-### 한 소절을 따라가는 두 화면
+### 데스크톱과 모바일 조작 영상
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux 앱에서 후렴을 따라 세 탭을 거쳐 꽉 찬 화면으로"></a>
@@ -50,9 +60,13 @@ Linux 앱과 Android 15 에뮬레이터에서 재생 위치를 옮겨 가며 캡
 
 ## 첫 녹음
 
-1. **마이크를 켜세요.** [데스크톱](docs/showcase/desktop-start.png)과 [Android](docs/showcase/android-start.png) 모두 빈 자유 연습 화면에서 시작합니다. 모니터로 입력을 확인하고 녹음을 누르세요. 마이크 없이 둘러보려면 **트레이닝 → 합성 예시 열기**를 선택하세요.
-2. **한 음절을 다시 불러 보세요.** 곡 불러오기에서 사용 권한이 있는 음원을 열고 발음을 표시하세요. 음절을 누르면 그 위치로 이동합니다. 그래프를 드래그하면 선택한 구간을 반복할 수 있습니다.
-3. **두 녹음을 비교하세요.** 레슨 기록에서 같은 대목을 겹쳐 듣고 노트를 남기세요. WAV와 세 가지 그래프 영상으로 저장할 수 있습니다. 영상에서는 발음이 [그래프 아래 자막](docs/showcase/captions.png)으로 이동합니다.
+[데스크톱](docs/showcase/desktop-start.png)과 [Android](docs/showcase/android-start.png) 모두 자유 연습 화면에서 시작합니다. **모니터**로 마이크 입력을 확인하세요. 마이크 없이 둘러보려면 **트레이닝 → 합성 예시 열기**를 선택하세요.
+
+1. **끝음을 길게 끄는 구절을 고르세요.** ‘곡 불러오기’에서 사용 권한이 있는 음원을 여세요. 첫 소리 전에 숨을 들이쉴 여유를 두고, 끝음을 놓은 뒤까지 그래프를 드래그해 구간을 잡습니다.
+2. **같은 프레이즈를 두 번 녹음하세요.** 처음에는 끝음의 크기를 일정하게 유지합니다. 두 번째는 같은 높이와 길이를 목표로 하되, 끝음의 후반부에서 소리를 서서히 줄여 보세요.
+3. **반주와 함께 번갈아 들어 보세요.** 어느 쪽이 가사의 여운을 더 잘 살리나요? **레슨 기록 → 비교**에서 첫 녹음을 겹쳐 보고, 소리를 줄이기 시작한 지점부터 음높이가 어떻게 달라졌는지 확인하세요.
+
+**레슨 노트**에 다음 녹음에서 바꿔 볼 점을 남기세요. 녹음은 WAV나 세 가지 그래프 영상으로 내보낼 수 있습니다. 발음이 있는 곡은 [그래프 아래에 자막](docs/showcase/captions.png)이 표시됩니다.
 
 음원 분석과 AI 추론은 기기 안에서 이루어집니다. 녹음과 곡은 자동으로 동기화되지 않으니 앱이나 브라우저 데이터를 지우기 전에 백업하세요.
 
@@ -70,7 +84,21 @@ npm run build
 npm start
 ```
 
-개발 서버는 `npm run dev`로 실행합니다. 웹에서는 **환경 설정 → 오프라인 사용 준비**로 모델과 교재를 보관할 수 있습니다. 로컬 웹과 Linux의 YouTube 가져오기에는 Python 3.10 이상과 인터넷 연결이 필요합니다.
+개발 서버는 `npm run dev`로 실행합니다. 웹에서는 **환경 설정 → 오프라인 사용 준비**로 모델과 교재를 보관할 수 있습니다. 로컬 웹과 데스크톱 앱의 YouTube 가져오기에는 Python 3.10 이상과 인터넷 연결이 필요합니다.
+
+</details>
+
+<details>
+<summary><b>Windows 실행 파일 빌드</b>　·　Rust / Tauri</summary>
+
+Node.js 24와 [Windows용 Tauri 개발 환경](https://v2.tauri.app/start/prerequisites/)을 준비하세요. Microsoft C++ Build Tools, WebView2, Rust의 MSVC 도구 모음과 Tauri CLI 2가 필요합니다. 프로젝트 루트에서 다음 명령을 실행하면 설치 패키지를 만들지 않고 실행 파일을 빌드합니다.
+
+```cmd
+npm ci
+cargo tauri build --no-bundle
+```
+
+YouTube에서 곡을 가져오려면 `python --version`과 `node --version`으로 두 명령을 실행할 수 있는지 확인하세요.
 
 </details>
 

@@ -62,7 +62,7 @@ export function Notebook({ id, s }: { id: string } & Props) {
           value={row.note}
           maxLength={2000}
           rows={2}
-          placeholder="어느 음절에서 무엇이 달라졌나요?"
+          placeholder="어떤 표현이 들렸나요? 내 노래에 적용해 볼 점을 적어 보세요."
           onChange={(e) => change({ note: e.target.value })}
         />
       </label>

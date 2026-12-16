@@ -5,19 +5,29 @@
 </p>
 
 <p align="center">
-  <strong>どの音で、音程が揺れたんだろう？</strong><br>
-  お手本と自分の声を重ねて見ながら、気になる一音から歌い直せるボーカル練習アプリです。
+  <strong>すとぼり · ボーカル練習とレッスンのための録音・分析アプリ</strong><br>
+  歌いながらお手本と自分の音程をリアルタイムで見比べ、同じフレーズを違う歌い方で録音して聴き比べられます。
 </p>
 
 <p align="center">
   <a href="#初めての録音">録音</a> · <a href="#ビルドとテスト">起動</a> · <a href="docs/guide.ko.md">使い方（韓）</a> · <a href="#ライセンス">ライセンス</a>
 </p>
 
-## [スキスキ星人](https://www.youtube.com/watch?v=FmG1Sbb2n0A) · すとぷり
+## 主な機能
 
-サビの二つ目の「ス」にカーソルを合わせました。白い線を上からたどると、**F4** に届いた瞬間の音量、倍音、波形を順に確認できます。
+| 練習の場面 | すとぼりでできること |
+| --- | --- |
+| 発声練習 | 開始音とテンポを決めて、音階、オクターブの跳躍、ロングトーンを練習します。鍵盤で基準音を聴いてから、同じ高さで歌えます。 |
+| 曲の準備 | 音源からボーカルと伴奏を分離したり、別の伴奏を読み込んだりできます。声域に合わせてキーを変え、速いパッセージはテンポを落として練習できます。 |
+| 区間録音 | グラフ上でフレーズの前後に余裕を持たせて範囲を選びます。伴奏の音量を保ったまま、ガイドの音量を少しずつ下げて録音できます。 |
+| テイクの比較 | 同じ区間の録音を重ねて、拍に対する歌い出しのタイミング、最後の音の長さ、強弱の変化を比べます。 |
+| レッスンと復習 | 生徒ごとに録音と時刻付きのメモを保存し、課題やフィードバックをやり取りできます。録音は WAV やグラフ付きの動画で書き出せます。 |
 
-[![Linux デスクトップの統合表示。3.59 秒の「ス」で揃えた音程、音量、スペクトログラム、波形](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
+## お手本と自分の声を比べる
+
+統合表示では、音程、音量、スペクトログラム、波形が同じ時間軸に並びます。音が切り替わるところに再生位置を合わせると、それぞれの声が次の音に届くタイミングと、そのときの音量を確認できます。
+
+[![Linux の統合表示で再生位置に揃えた音程、音量、スペクトログラム、波形](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
   <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">音程</a> · <a href="docs/showcase/desktop-spectrum.png">波形</a> · <a href="docs/showcase/desktop-download.png">書き出し</a>
@@ -25,17 +35,17 @@
 
 薄紫は試聴音源からボーカルを分離して解析したお手本、黄緑は比較用の合成音声です。画面の操作項目は韓国語です。日本語の発音をハングルで表記し、一部の音節とタイミングを手動で調整しました。
 
-### Android で同じ瞬間を見る
+### Android でグラフを切り替える
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="音程と音量。音節ごとにお手本と自分の声を比較"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="サビでのお手本と合成音声の音程と音量の変化"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="スペクトログラムと波形。二つの声の倍音と強さを比較"></a>
   <a href="docs/showcase/android-combined.png"><img width="32%" src="docs/showcase/android-combined.png" alt="統合表示。四つのグラフと録音ボタンを一画面に表示"></a>
 </p>
 
 左から **音程と音量**、**スペクトログラムと波形**、**統合** です。発音は音程グラフのみに表示されます。[全画面表示](docs/showcase/android-full.png)でも録音の開始と停止ができます。
 
-### 二つの画面でフレーズをたどる
+### デスクトップとモバイルの操作動画
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Linux アプリでサビをたどりながら三つのタブを切り替え、全画面表示にする様子"></a>
@@ -50,9 +60,13 @@ Linux アプリと Android 15 エミュレーターで再生位置を少しず�
 
 ## 初めての録音
 
-1. **マイクをオンにする。** [デスクトップ](docs/showcase/desktop-start.png)も [Android](docs/showcase/android-start.png) も、起動時は空の自由練習画面です。「모니터」で入力を確認して「녹음」を押します。マイクなしで試すには **트레이닝 → 합성 예시 열기** で合成サンプルを開きます。
-2. **一音だけ歌い直す。** 「곡 불러오기」で利用許諾のある音源を開き、発音を表示します。音節をタップするとその位置に移動します。グラフをドラッグすると、選んだ範囲を繰り返せます。
-3. **録音を聴き比べる。** 「레슨 기록」で同じ箇所を重ねて聴き、メモを残せます。WAV と三種類のグラフ動画を書き出せます。動画では発音を[グラフの下の字幕](docs/showcase/captions.png)に表示します。
+[デスクトップ](docs/showcase/desktop-start.png)も [Android](docs/showcase/android-start.png) も、起動すると自由練習画面が開きます。「모니터」でマイク入力を確認します。マイクなしで試すには **트레이닝 → 합성 예시 열기** で合成サンプルを開きます。
+
+1. **最後の音を長く伸ばすフレーズを選びます。** 「곡 불러오기」で使用許可のある音源を開きます。歌い出しの前に息を吸う余裕を取り、最後の音を離した後までグラフをドラッグして範囲を決めます。
+2. **同じフレーズを二度録音します。** 一度目は最後の音を一定の音量で伸ばします。二度目は音の高さと長さを保ちながら、伸ばした音の後半で少しずつ声を弱めてみましょう。
+3. **伴奏に合わせて二つの録音を聴き比べます。** どちらの歌い終わりが歌詞の余韻を引き立てますか？ 「레슨 기록 → 비교」で一度目の録音を重ね、声を弱め始めたところから音程がどう変わったかを確認します。
+
+次に試したいことを「레슨 노트」に書き留めておきましょう。録音は WAV または三種類のグラフ動画で書き出せます。発音データがある曲では[グラフの下に字幕](docs/showcase/captions.png)が付きます。
 
 音声解析と AI 推論は端末内で行います。録音や曲は自動で同期されないため、アプリやブラウザーのデータを削除する前にバックアップしてください。
 
@@ -70,7 +84,21 @@ npm run build
 npm start
 ```
 
-開発サーバーは `npm run dev` で起動します。Web 版では **환경 설정 → 오프라인 사용 준비** でモデルと教材を端末に保存できます。ローカル Web 版と Linux 版で YouTube から読み込むには Python 3.10 以上とインターネット接続が必要です。
+開発サーバーは `npm run dev` で起動します。Web 版では **환경 설정 → 오프라인 사용 준비** でモデルと教材を端末に保存できます。ローカル Web 版とデスクトップ版で YouTube から読み込むには Python 3.10 以上とインターネット接続が必要です。
+
+</details>
+
+<details>
+<summary><b>Windows 用実行ファイルのビルド</b>　·　Rust / Tauri</summary>
+
+Node.js 24 と [Windows 用の Tauri 開発環境](https://v2.tauri.app/start/prerequisites/)を用意します。Microsoft C++ Build Tools、WebView2、Rust の MSVC ツールチェーン、Tauri CLI 2 が必要です。プロジェクトのルートで次のコマンドを実行すると、インストーラーの作成を省いて実行ファイルをビルドできます。
+
+```cmd
+npm ci
+cargo tauri build --no-bundle
+```
+
+YouTube から曲を読み込む場合は、`python --version` と `node --version` の両方が実行できることを確認してください。
 
 </details>
 
