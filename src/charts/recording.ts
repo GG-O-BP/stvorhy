@@ -2,7 +2,15 @@ import { taskWorker } from '../audio/taskWorker.ts'
 import type { Layout } from './layout.ts'
 import { SR, type Track } from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
-import { fps, movieSettings, windowSources, type Block, type Packet, type Sources } from './movie.ts'
+import {
+  fps,
+  movieCursor,
+  movieSettings,
+  windowSources,
+  type Block,
+  type Packet,
+  type Sources,
+} from './movie.ts'
 
 type Consume = (frames: Packet[]) => Promise<void>
 type Movies = Partial<Record<Layout, Packet[]>>
@@ -28,6 +36,7 @@ function render(
   return new Promise<Movies>((resolve, reject) => {
     signal.throwIfAborted()
     const worker = taskWorker('movie', signal)
+    const sent = movieCursor(layouts, !!live)
     const movies: Movies = {}
     const { student } = sources
     const frames = student.frames
@@ -93,7 +102,7 @@ function render(
           duration,
           layouts,
           settings,
-          sources: windowSources(sources, settings, first, end, head),
+          sources: windowSources(sources, settings, first, end, head, sent),
         }
         const transfer = [block.sources.student.samples.buffer]
         if (block.sources.guide) transfer.push(block.sources.guide.samples.buffer)

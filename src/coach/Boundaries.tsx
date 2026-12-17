@@ -4,15 +4,22 @@ import { noteName, seconds, step, type Frame, type Segment } from '../audio/core
 import type { Audition } from './useAudition.ts'
 import { framesIn } from './listening.ts'
 import { corrected } from './analysis.ts'
-import { passages } from './performance.ts'
+import { passages, type evaluate } from './performance.ts'
 import { Pick, Num, type Props } from './fields.tsx'
 export function Boundaries({
   s,
   voice,
   guide,
+  goals,
   range,
   audition,
-}: Props & { audition: Audition; voice: Frame[]; guide: Frame[]; range: Segment }) {
+}: Props & {
+  audition: Audition
+  voice: Frame[]
+  guide: Frame[]
+  range: Segment
+  goals?: ReturnType<typeof evaluate>['notes']
+}) {
   const [layer, change] = useState(guide.length ? '목표 음표' : '내 음표')
   const action = layer === '목표 음표' && guide.length ? '목표 음표' : '내 음표'
   const [edit, set] = useState<Segment>()
@@ -22,16 +29,26 @@ export function Boundaries({
     stop()
     set(value)
   }
+  const data = action === '목표 음표' ? guide : voice
   const notes = useMemo(
-    () => passages(action === '목표 음표' ? guide : voice, range),
-    [action, guide, voice, range],
+    () => (action === '목표 음표' && goals ? goals.map((n) => n.goal) : passages(data, range)),
+    [action, data, range, goals],
   )
   const r = s.current!
+  const offset = 12 * Math.log2(440 / (r.conditions?.a4 ?? 440))
+  const options = useMemo(
+    () =>
+      notes.map((n, i) => (
+        <option key={i} value={i}>
+          {i + 1}　{noteName(n.pitch + offset)}　{seconds(n.start, true)} ~ {seconds(n.end, true)}
+        </option>
+      )),
+    [notes, offset],
+  )
   const pos: Segment = edit ?? [notes[0]?.start ?? range[0], Math.min(range[1], notes[0]?.end ?? range[1])]
   const valid = pos[0] >= range[0] && pos[1] <= range[1] + 0.0001 && pos[1] - pos[0] >= 0.075
   const at = notes.findIndex((n) => Math.abs(n.start - pos[0]) < 0.0001)
   const next = at >= 0 ? notes[at + 1] : undefined
-  const data = action === '목표 음표' ? guide : voice
   const start = pos[0],
     end = pos[1]
   const preview = useMemo(() => {
@@ -79,12 +96,7 @@ export function Boundaries({
             }}
           >
             <option value="-1">{ui('경계 직접 지정')}</option>
-            {notes.map((n, i) => (
-              <option key={i} value={i}>
-                {i + 1}　{noteName(n.pitch + 12 * Math.log2(440 / (r.conditions?.a4 ?? 440)))}　
-                {seconds(n.start, true)} ~ {seconds(n.end, true)}
-              </option>
-            ))}
+            {options}
           </select>
         </label>
       )}

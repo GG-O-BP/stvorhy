@@ -18,7 +18,10 @@ export function syncAndroidLanguage() {
     }).catch(() => undefined)
     if (!result || serial !== id) return
     last = result.preference ?? preference
-    if (result.preference && preference !== result.preference) choose(result.preference)
+    if (result.preference && preference !== result.preference) {
+      await choose(result.preference).catch(() => {})
+      if (serial !== id) return
+    }
     if (result.system) systemChanged(result.system)
   }
   const stop = subscribe(() => {

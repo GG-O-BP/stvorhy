@@ -16,49 +16,52 @@ import {
   techniques,
   describe,
 } from './audio/core.ts'
-import type { Acoustics } from './audio/acoustics.ts'
+import { copyAnalysisWindow, type Acoustics } from './audio/acoustics.ts'
 import { Monitor, useCanvas, canvas2d, Zoom } from './graphs'
 import { SignalTracks, WaveScale } from './signals.tsx'
 import { colors, palettes, position, frequency, spectrumSettings, type Config } from './charts/spectral.ts'
 function Spectrum({ cfg, a, b }: { cfg: Config; a?: Acoustics; b?: Acoustics }) {
-  const ref = useCanvas((el) => {
-    const { ctx: c, w, h } = canvas2d(el)
-    c.font = '10px sans-serif'
-    c.textAlign = 'left'
-    for (let i = 0; i <= 4; i++) {
-      const y = ((h - 22) * i) / 4
-      c.fillStyle = '#e8ecf2'
-      c.fillRect(29, y, w - 30, 1)
-      c.fillStyle = '#556375'
-      c.fillText(String(-i * 25), 0, y + 9)
-    }
-    const x = (hz: number) => 30 + position(hz, cfg) * (w - 40)
-    for (let i = 0; i < 6; i++) {
-      const f = frequency(i / 6, cfg)
-      c.fillText(String(Math.round(f)), x(f), h - 3)
-    }
-    for (const [item, color] of [
-      [a, '#7052bd'],
-      [b, '#00705a'],
-    ] as const) {
-      if (!item) continue
-      c.beginPath()
-      c.lineWidth = 1.6
-      c.setLineDash(item === a ? [5, 3] : [])
-      c.strokeStyle = color
-      for (
-        let j = Math.max(1, Math.ceil((cfg.min * cfg.n) / SR));
-        j < Math.min(item.bins.length, (cfg.max * cfg.n) / SR);
-        j++
-      )
-        c.lineTo(x((j * SR) / cfg.n), clamp(-(item.bins[j] + cfg.boost) / 100, 0, 1) * (h - 22))
-      c.stroke()
-      c.fillStyle = color
-      item.formants.forEach((f, i) => {
-        if (f > cfg.min && f < cfg.max) c.fillText('F' + (i + 1), x(f), item === a ? 12 : 25)
-      })
-    }
-  })
+  const ref = useCanvas(
+    (el) => {
+      const { ctx: c, w, h } = canvas2d(el)
+      c.font = '10px sans-serif'
+      c.textAlign = 'left'
+      for (let i = 0; i <= 4; i++) {
+        const y = ((h - 22) * i) / 4
+        c.fillStyle = '#e8ecf2'
+        c.fillRect(29, y, w - 30, 1)
+        c.fillStyle = '#556375'
+        c.fillText(String(-i * 25), 0, y + 9)
+      }
+      const x = (hz: number) => 30 + position(hz, cfg) * (w - 40)
+      for (let i = 0; i < 6; i++) {
+        const f = frequency(i / 6, cfg)
+        c.fillText(String(Math.round(f)), x(f), h - 3)
+      }
+      for (const [item, color] of [
+        [a, '#7052bd'],
+        [b, '#00705a'],
+      ] as const) {
+        if (!item) continue
+        c.beginPath()
+        c.lineWidth = 1.6
+        c.setLineDash(item === a ? [5, 3] : [])
+        c.strokeStyle = color
+        for (
+          let j = Math.max(1, Math.ceil((cfg.min * cfg.n) / SR));
+          j < Math.min(item.bins.length, (cfg.max * cfg.n) / SR);
+          j++
+        )
+          c.lineTo(x((j * SR) / cfg.n), clamp(-(item.bins[j] + cfg.boost) / 100, 0, 1) * (h - 22))
+        c.stroke()
+        c.fillStyle = color
+        item.formants.forEach((f, i) => {
+          if (f > cfg.min && f < cfg.max) c.fillText('F' + (i + 1), x(f), item === a ? 12 : 25)
+        })
+      }
+    },
+    [a, b, cfg],
+  )
   return <canvas className="spectrum" ref={ref} aria-label={ui('보컬 주파수 스펙트럼')} />
 }
 const pc = (x?: number) => (x == null ? '—' : Math.round(x * 100) + '%')
@@ -275,7 +278,7 @@ export function Expert({ s }: { s: Studio }) {
   const values = measured?.results ?? []
   const revision = useRef(0)
   const [error, fail] = useState('')
-  const pending = useRef<object | null>(null),
+  const pending = useRef<{ message: object; transfer: ArrayBuffer[] } | null>(null),
     ready = useRef(true),
     engine = useRef<Worker | null>(null),
     last = useRef(0)
@@ -293,7 +296,7 @@ export function Expert({ s }: { s: Studio }) {
       else if (data.revision === revision.current) set(data)
       if (pending.current && !data.error) {
         ready.current = false
-        worker.postMessage(pending.current)
+        worker.postMessage(pending.current.message, pending.current.transfer)
         pending.current = null
       }
     }
@@ -311,23 +314,22 @@ export function Expert({ s }: { s: Studio }) {
     last.current = performance.now()
     // Live analysis needs a full 200 ms voice window and the selected FFT window.
     const time = s.liveOn && fb ? Math.max(b?.start ?? 0, fb.t - Math.max(0.1, cfg.n / (2 * SR))) : s.time
+    const transfer: ArrayBuffer[] = []
     const parts = [a, b].map((track) => {
       const point = at(track?.frames, time)
       if (!track || !point || point.level <= s.prefs.gate) return null
-      const wave = new Float32Array(10000 * 2)
-      const mid = Math.round((point.t - track.start) * SR),
-        start = mid - 10000
-      wave.set(track.samples.subarray(Math.max(0, start), mid + 10000), Math.max(0, -start))
+      const wave = copyAnalysisWindow(track.samples, (point.t - track.start) * SR, cfg.n)
+      transfer.push(wave.buffer)
       return { wave, hz: cfg.f0 || point.hz }
     })
     const message = { parts, n: cfg.n, time, revision: revision.current }
     if (!ready.current) {
-      pending.current = message
+      pending.current = { message, transfer }
       return
     }
     ready.current = false
-    engine.current.postMessage(message)
-  }, [s.time, cfg, s.mode, a, b, b?.frames, error, s.prefs.gate])
+    engine.current.postMessage(message, transfer)
+  }, [s.time, cfg.n, cfg.f0, s.mode, a, b, b?.frames, error, s.prefs.gate])
   const update = (c: Partial<Config>) => {
     const next = { ...cfg, ...c }
     change(next)

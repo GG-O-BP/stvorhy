@@ -1,6 +1,7 @@
 import { SR, type GuidePitch } from './core.ts'
 import { sample16 } from './dsp.ts'
 import { loadModel, predict } from './models.ts'
+import { sameSamples } from './blocks.ts'
 
 const bins = 360
 const hop = 160
@@ -49,6 +50,7 @@ export async function rmvpeBlocks(
   }
   // The graph includes its own centred STFT. Align the pooling grid (32
   // frames), give both directions of the GRU context and keep only the core.
+  let previous: { pcm: Float32Array; first: number; offset: number; size: number } | undefined
   for (let first = 0; first < count; first += stride) {
     const last = Math.min(first + stride, count)
     const lo = Math.max(0, first - context)
@@ -59,11 +61,19 @@ export async function rmvpeBlocks(
     )
     const center = ((lo * hop + length / 2) * SR) / 16000
     const pcm = sample16(guide, SR, center, new Float32Array(length))
-    const scores = await run(pcm)
-    for (let i = first; i < last; i++) {
-      const { hz, confidence } = decodeRmvpe(scores, i - lo, threshold)
-      pitch.hz[i] = hz
-      pitch.confidence[i] = confidence
+    const offset = first - lo,
+      size = last - first
+    if (previous && previous.offset === offset && previous.size === size && sameSamples(previous.pcm, pcm)) {
+      pitch.hz.copyWithin(first, previous.first, previous.first + size)
+      pitch.confidence.copyWithin(first, previous.first, previous.first + size)
+    } else {
+      const scores = await run(pcm)
+      for (let i = first; i < last; i++) {
+        const { hz, confidence } = decodeRmvpe(scores, i - lo, threshold)
+        pitch.hz[i] = hz
+        pitch.confidence[i] = confidence
+      }
+      previous = { pcm, first, offset, size }
     }
     progress(last / count)
   }

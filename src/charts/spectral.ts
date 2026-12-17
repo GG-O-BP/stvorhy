@@ -1,8 +1,17 @@
-import { at, clamp, detectTechniques, techniques, SR, type Track } from '../audio/core.ts'
+import {
+  clamp,
+  detectTechniques,
+  frameReader,
+  techniques,
+  SR,
+  type Frame,
+  type Technique,
+  type Track,
+} from '../audio/core.ts'
 import { drawTimeScale, priorColor } from './pitch.ts'
-import { spectrum } from '../audio/fft.ts'
+import { powerDb, transform } from '../audio/fft.ts'
 import type { Studio } from '../studio.ts'
-import type { Pen, Cursor } from './cues.ts'
+import { drawPlayhead, type Pen } from './cues.ts'
 
 export const palettes = {
   선셋: ['080e24', '241a51', '6e267c', 'c34268', 'f77f4a', 'ffd578', 'ffffec'],
@@ -39,10 +48,11 @@ function palette(name: keyof typeof palettes) {
   return new Uint32Array(bytes.buffer)
 }
 const scales = { 선셋: palette('선셋'), 오션: palette('오션'), 흑백: palette('흑백') }
-export function position(f: number, c: Config) {
-  return c.log
-    ? Math.log(Math.max(f, 1) / Math.max(1, c.min)) / Math.log(c.max / Math.max(1, c.min))
-    : (f - c.min) / (c.max - c.min)
+function axisSpan(c: Config) {
+  return c.log ? Math.log(c.max / Math.max(1, c.min)) : c.max - c.min
+}
+export function position(f: number, c: Config, span = axisSpan(c)) {
+  return (c.log ? Math.log(Math.max(f, 1) / Math.max(1, c.min)) : f - c.min) / span
 }
 export function frequency(frac: number, c: Config) {
   const low = Math.max(1, c.min)
@@ -53,6 +63,20 @@ export function spectralWidth(gw: number, start: number, end: number) {
   // 672.0000000000001. Resizing the canvas would discard every cached FFT.
   return Math.min(Math.ceil(gw), Math.max(4, Math.ceil((end - start) * 96 - 1e-7)))
 }
+function raster(cfg: Config, width: number, height: number) {
+  const img = new ImageData(width, height)
+  const ys = Uint32Array.from({ length: height }, (_, i) =>
+    clamp(Math.round((frequency(1 - i / Math.max(1, height - 1), cfg) * cfg.n) / SR), 1, cfg.n / 2 - 1),
+  )
+  return {
+    img,
+    offset: NaN,
+    pixels: new Uint32Array(img.data.buffer),
+    ys,
+    columns: new Array<Uint32Array | undefined>(width),
+  }
+}
+
 function spectrogram(
   track: Track,
   cfg: Config,
@@ -61,16 +85,19 @@ function spectrogram(
   end: number,
   height: number,
   width: number,
-  cache: Map<number, Uint32Array>,
+  layer: SpectralCache,
 ) {
-  const img = new ImageData(width, height)
-  const pixels = new Uint32Array(img.data.buffer)
+  const { cache, buffer } = layer
+  if (!layer.raster || buffer.width !== width || buffer.height !== height) {
+    cache.clear()
+    buffer.width = width
+    buffer.height = height
+    layer.raster = raster(cfg, width, height)
+  }
+  const { img, pixels, ys, columns } = layer.raster
   const colors = scales[cfg.palette]
   const samples = track.samples.subarray(0, available)
   const hop = Math.max(1, Math.round(((end - start) * SR) / width))
-  const ys = Array.from({ length: height }, (_, i) =>
-    clamp(Math.round((frequency(1 - i / Math.max(1, height - 1), cfg) * cfg.n) / SR), 1, cfg.n / 2 - 1),
-  )
   if (cache.size > width * 3) {
     // Retain the overlapping window when scrolling, including at a block boundary.
     const low = start * SR - hop,
@@ -79,26 +106,53 @@ function spectrogram(
   }
   // A movie renderer slides the PCM window along this same timeline.
   const origin = Math.round(track.start * SR)
+  // Shift the overlapping raster in one contiguous copy. Rounded FFT hops
+  // can move adjacent columns differently. Check each one against the cache
+  // and overwrite the exposed edges, including any gaps between tracks.
+  const offset = Math.round((start * SR) / hop)
+  const delta = offset - layer.raster.offset
+  layer.raster.offset = offset
+  let first = width,
+    last = -1,
+    left = 0,
+    right = width
+  if (delta && Math.abs(delta) < width) {
+    left = Math.max(0, -delta)
+    right = width - Math.max(0, delta)
+    columns.copyWithin(left, Math.max(0, delta))
+    pixels.copyWithin(left, Math.max(0, delta))
+    first = 0
+    last = width - 1
+  }
   for (let x = 0; x < width; x++) {
     const center = Math.round(((start + ((end - start) * x) / width) * SR) / hop) * hop
     const mid = center - origin
-    if (mid < 0 || mid >= available) continue
-    let column = cache.get(center)
-    if (!column) {
-      const bins = spectrum(samples, mid, cfg.n)
+    const visible = mid >= 0 && mid < available
+    let column = visible ? cache.get(center) : undefined
+    if (visible && !column) {
+      const bins = transform(cfg.n).forward(samples, mid - cfg.n / 2)
       column = new Uint32Array(height)
       for (let y = 0; y < height; y++) {
         const i = ys[y],
           hi = y ? ys[y - 1] : i
-        let v = bins[i]
-        for (let k = i + 1; k < hi; k++) v = Math.max(v, bins[k])
+        // dB is monotone. Reduce the visible band first, then round once
+        // to the same Float32 dB value returned by spectrum() at the probe.
+        let power = bins[2 * i] ** 2 + bins[2 * i + 1] ** 2
+        for (let k = i + 1; k < hi; k++) power = Math.max(power, bins[2 * k] ** 2 + bins[2 * k + 1] ** 2)
+        const v = Math.fround(powerDb(power, cfg.n))
         column[y] = colors[clamp(Math.round(255 * (1 + (v + cfg.boost) / cfg.range)), 0, 255)]
       }
       if (mid + cfg.n / 2 <= available) cache.set(center, column)
     }
-    for (let y = 0; y < height; y++) pixels[y * width + x] = column[y]
+    // Reuse stationary columns while the cursor moves. Incomplete FFTs at
+    // the live edge always get a fresh column. Clear any newly exposed gap.
+    if (x >= left && x < right && columns[x] === column) continue
+    columns[x] = column
+    first = Math.min(first, x)
+    last = x
+    for (let y = 0; y < height; y++) pixels[y * width + x] = column ? column[y] : 0
   }
-  return img
+  if (last >= first) buffer.getContext('2d')!.putImageData(img, 0, 0, first, 0, last - first + 1, height)
 }
 export const colors = ['#48d8ba', '#ff9288', '#ffd664', '#b4c9ff', '#f0a3e0', '#b8a1f3']
 const lane = 2
@@ -115,10 +169,11 @@ export function spectrumSettings(): Config {
 export type SpectralCache = {
   cache: Map<number, Uint32Array>
   buffer: HTMLCanvasElement | OffscreenCanvas
+  raster?: ReturnType<typeof raster>
 }
 export function drawSpectro(
   c: Pen,
-  s: Cursor & Pick<Studio, 'shown' | 'loop'>,
+  s: Pick<Studio, 'bounds' | 'shown' | 'loop'> & { time?: number; labels?: Map<Frame, Technique[]> },
   track: Track | undefined,
   cfg: Config,
   w: number,
@@ -126,7 +181,7 @@ export function drawSpectro(
   l: number,
   right: number,
   available: number,
-  { cache, buffer }: SpectralCache,
+  layer: SpectralCache,
   ink: string,
   placeholder = '',
 ) {
@@ -135,34 +190,29 @@ export function drawSpectro(
     gh = spectralHeight(h)
   if (gw <= 0 || gh <= 0) return
   const x = (sec: number) => l + (gw * (sec - a)) / (b - a)
-  const y = (f: number) => gh * (1 - position(f, cfg))
+  const span = axisSpan(cfg)
+  const y = (f: number) => gh * (1 - position(f, cfg, span))
   c.fillStyle = '#10171c'
   c.fillRect(0, 0, w, h)
   const from = track ? clamp(x(track.start), l, w - right) : l
   const until = track ? clamp(x(track.start + available / SR), l, w - right) : l
+  const pointAt = frameReader(track?.frames ?? [])
   if (track) {
     const width = spectralWidth(gw, a, b),
       height = Math.round(gh)
-    if (buffer.width !== width || buffer.height !== height) {
-      cache.clear()
-      buffer.width = width
-      buffer.height = height
-    }
-    const ctx = buffer.getContext('2d')!
-    const img = spectrogram(track, cfg, available, a, b, height, width, cache)
-    ctx.putImageData(img, 0, 0)
+    spectrogram(track, cfg, available, a, b, height, width, layer)
     c.save()
     c.beginPath()
     c.rect(from, 0, until - from, gh)
     c.clip()
-    c.drawImage(buffer, l, 0, gw, gh)
+    c.drawImage(layer.buffer, l, 0, gw, gh)
     const harmonics = [
       ...(cfg.partials ? [1, 2, 3, 4, 5, 6, 7, 8] : []),
       ...(cfg.sub ? [0.5, 1 / 3, 0.25] : []),
     ]
     const pitches = []
     if (harmonics.length) {
-      for (let i = 0; i <= gw; i += 3) pitches.push(cfg.f0 || at(track.frames, a + (i / gw) * (b - a))?.hz)
+      for (let i = 0; i <= gw; i += 3) pitches.push(cfg.f0 || pointAt(a + (i / gw) * (b - a))?.hz)
     }
     for (const k of harmonics) {
       c.beginPath()
@@ -214,16 +264,28 @@ export function drawSpectro(
   c.fillText('Hz', l / 2, 10)
   c.font = '600 11px "Manrope Variable", sans-serif'
   drawTimeScale(c, [a, b], w, gw, x, 0, gh, false)
-  if (track && h > gh)
+  if (track && h > gh) {
+    // Keep only a few screens of classifications as the viewport moves.
+    // A single frame can also cover many pixels when zoomed in.
+    const { labels, shown } = s
+    if (labels && labels.size > gw) labels.clear()
+    let last = -1
     for (let x = from; x < until; x += 3) {
-      const point = at(track.frames, a + ((b - a) * (x - l)) / gw)
+      const point = pointAt(a + ((b - a) * (x - l)) / gw)
       if (!point) continue
-      for (const name of detectTechniques(point, s.shown).labels) {
+      let active = labels?.get(point)
+      if (!active) {
+        active = detectTechniques(point, shown).labels
+        labels?.set(point, active)
+      }
+      for (const name of active) {
         const i = techniques.indexOf(name)
-        c.fillStyle = colors[i]
+        if (last !== i) c.fillStyle = colors[i]
+        last = i
         c.fillRect(x, gh + Math.max(0, i - 1) * lane, Math.min(3, until - x), lane)
       }
     }
+  }
   if (s.loop) {
     const [from, to] = s.loop.map((t) => clamp(x(t), l, w - right))
     c.fillStyle = '#b2bdff1a'
@@ -231,10 +293,5 @@ export function drawSpectro(
     c.fillStyle = priorColor
     for (const t of s.loop) if (t >= a && t <= b) c.fillRect(x(t) - 0.75, 0, 1.5, gh)
   }
-  if (s.time >= a && s.time <= b) {
-    c.fillStyle = '#0c1117ac'
-    c.fillRect(x(s.time) - 2, 0, 4, h)
-    c.fillStyle = '#fff'
-    c.fillRect(x(s.time) - 0.75, 0, 1.5, h)
-  }
+  if (s.time != null) drawPlayhead(c, { time: s.time, bounds: [a, b] }, l, gw, h, false)
 }

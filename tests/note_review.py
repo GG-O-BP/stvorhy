@@ -46,6 +46,21 @@ with sync_playwright() as w:
     def field(name):
         return p.locator("dialog").get_by_label(name, exact=True)
 
+    def open_latest():
+        p.reload()
+        btn("레슨 기록").click()
+        latest = p.locator(".record").first.get_by_role("button", name="열기", exact=True)
+        expect(latest).to_be_visible()
+        # The mobile sheet can still be sliding under a stationary pointer.
+        p.locator("dialog[open] .sheet").evaluate(
+            """async sheet => {
+              await Promise.all(sheet.getAnimations().map(a => a.finished))
+              await document.fonts.ready
+            }"""
+        )
+        latest.click()
+        expect(p.locator("dialog")).to_be_hidden()
+
     def save_take(kind):
         p.evaluate(
             """async (kind)=>{
@@ -90,12 +105,7 @@ with sync_playwright() as w:
   }""",
             kind,
         )
-        p.reload()
-        btn("레슨 기록").click()
-        p.locator(".record").first.get_by_role(
-            "button", name="열기", exact=True
-        ).click()
-        expect(p.locator("dialog")).to_be_hidden()
+        open_latest()
 
     expect(btn("테이크 복습")).to_be_visible()
     btn("트레이닝").click()
@@ -141,11 +151,15 @@ with sync_playwright() as w:
     expect(caption).to_contain_text("에")
     btn("목표 음 듣기").click()
     expect(btn("목표 음 듣기")).to_have_attribute("aria-pressed", "true")
+    cursor = trace.locator('svg > path[stroke="#fff"]')
+    start_path = cursor.get_attribute("d")
+    expect(cursor).not_to_have_attribute("d", start_path)
     shot("new-absent-playing")
     btn("이번 음 듣기").click()
     expect(btn("이번 음 듣기")).to_have_attribute("aria-pressed", "true")
     btn("이번 음 듣기").click()
     expect(btn("이번 음 듣기")).to_have_attribute("aria-pressed", "false")
+    expect(cursor).to_have_count(0)
     expect(field("검토 시작 (초)")).to_have_value("0")
     field("강사 판정").select_option("보류")
     expect(field("강사 판정")).to_have_value("보류")
@@ -165,9 +179,7 @@ with sync_playwright() as w:
     expect(p.locator(".lanes").first).to_be_visible()
     btn("음표 복습").click()
     btn("닫기").click()
-    p.reload()
-    btn("레슨 기록").click()
-    p.locator(".record").first.get_by_role("button", name="열기", exact=True).click()
+    open_latest()
     btn("테이크 복습").click()
     field("복습할 음").select_option("보류")
     expect(field("강사 판정")).to_have_value("보류")
@@ -260,7 +272,23 @@ with sync_playwright() as w:
     expect(p.locator("dialog")).to_be_hidden()
     expect(btn("녹음 중지")).to_be_visible()
     shot("new-retry")
-    btn("녹음 중지").click()
+    # The short punch-in can finish during a screenshot. Observe automatic
+    # save and return to review. loop_stop.py exercises manual stop separately.
+    expect(p.locator("dialog .note-review")).to_be_visible(timeout=15000)
+    assert p.evaluate(
+        """async () => {
+            const read = q => new Promise((resolve, reject) => {
+                q.onsuccess = () => resolve(q.result)
+                q.onerror = () => reject(q.error)
+            })
+            const db = await read(indexedDB.open('stvorhy', 1))
+            const rows = await read(db.transaction('index').objectStore('index').getAll())
+            db.close()
+            const retry = rows.filter(r => r.source === 'review-retry' && r.id !== 'retry')
+            return retry.length === 1 && retry[0].seconds > 0 && retry[0].seconds < 4
+        }"""
+    )
+    btn("닫기").click()
     expect(btn("녹음 시작")).to_be_visible()
     assert not errors, errors
     print(

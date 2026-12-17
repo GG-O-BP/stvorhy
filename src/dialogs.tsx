@@ -3,11 +3,11 @@ import { takeTitle, songTitle } from './i18n/display.ts'
 import {
   ui,
   term,
-  noticeText,
   format,
   profileName,
   takeCount,
   choose,
+  prepareTranslations,
   languages,
   preference,
   locale,
@@ -15,7 +15,7 @@ import {
 } from './i18n/index.ts'
 import { Globe } from 'lucide-react'
 import { canInstall, offline, offlineSize, watchOffline } from './offline'
-import { useEffect, useState, useRef, useLayoutEffect } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   FileAudio,
   Link,
@@ -35,20 +35,8 @@ import {
   FileMusic,
   Layers2,
   ArrowRight,
-  Captions,
-  Library,
-  FolderOpen,
-  Dumbbell,
-  SlidersVertical,
-  Settings as Cog,
-  Repeat2,
-  CircleHelp,
-  NotebookPen,
-  Gauge,
-  Square,
-  ChevronLeft,
 } from 'lucide-react'
-import { type Studio, type Modal } from './studio'
+import { type Studio } from './studio'
 import { drills, exercise } from './audio/exercises.ts'
 import {
   noteName,
@@ -70,39 +58,6 @@ import { ViewIcon } from './views.tsx'
 import type { Choice } from './charts/download.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { comparison, corrected } from './coach/analysis.ts'
-import { Workspace } from './coach/Workspace.tsx'
-const titles: Record<NonNullable<Modal>, string> = {
-  coach: '연습과 레슨',
-  import: '곡 불러오기',
-  lyrics: '가이드 한글 발음',
-  records: '레슨 기록',
-  library: '곡 보관함',
-  training: '트레이닝',
-  mixer: '트랙 믹서',
-  settings: '환경 설정',
-  loop: '구간 반복',
-  profiles: '수강생 관리',
-  export: '내보내기',
-  help: '보컬 분석 가이드',
-  notes: '레슨 노트',
-  tempo: '속도와 키',
-}
-const symbols = {
-  coach: AudioLines,
-  import: FileMusic,
-  lyrics: Captions,
-  records: Library,
-  library: FolderOpen,
-  training: Dumbbell,
-  mixer: SlidersVertical,
-  settings: Cog,
-  loop: Repeat2,
-  profiles: Users,
-  export: Download,
-  help: CircleHelp,
-  notes: NotebookPen,
-  tempo: Gauge,
-}
 const span = (n: number) => (n > 0 ? '+' + n : String(n))
 function FilePick({ file, select, title }: { file?: File; select: (f?: File) => void; title: string }) {
   return (
@@ -459,12 +414,18 @@ function Records({ s }: { s: Studio }) {
       records.flatMap((r) => r.folder?.split('/').map((_, i, a) => a.slice(0, i + 1).join('/')) ?? []),
     ),
   ].sort()
+  const query = q.trim().toLowerCase()
+  const contains = (value?: string) => value?.toLowerCase().includes(query)
   const matches = records.filter(
     (r) =>
       (!folder || r.folder === folder || r.folder?.startsWith(folder + '/')) &&
-      [r.title, takeTitle(r), r.alias, r.folder, r.goal, ...r.notes.map((n) => n.text)].some((t) =>
-        t?.toLowerCase().includes(q.trim().toLowerCase()),
-      ),
+      (!query ||
+        contains(r.title) ||
+        contains(takeTitle(r)) ||
+        contains(r.alias) ||
+        contains(r.folder) ||
+        contains(r.goal) ||
+        r.notes.some((n) => contains(n.text))),
   )
   return (
     <>
@@ -599,6 +560,10 @@ function Records({ s }: { s: Studio }) {
     </>
   )
 }
+function NoteTime({ s }: { s: Studio }) {
+  const time = useSyncExternalStore(s.subscribe, () => s.time)
+  return format('{}에 메모', seconds(time, true))
+}
 function Notes({ s }: { s: Studio }) {
   const [draft, set] = useState(''),
     [goal, g] = useState(s.goal)
@@ -623,7 +588,7 @@ function Notes({ s }: { s: Studio }) {
         />
       </label>
       <label>
-        {format('{}에 메모', seconds(s.time, true))}
+        <NoteTime s={s} />
         <textarea
           rows={3}
           maxLength={2000}
@@ -859,6 +824,7 @@ function Licenses() {
 function Settings({ s }: { s: Studio }) {
   const [devices, set] = useState<InputDevice[]>([])
   useEffect(() => {
+    void prepareTranslations().catch(() => {})
     let id = 0
     const refresh = () => {
       const request = ++id
@@ -888,9 +854,13 @@ function Settings({ s }: { s: Studio }) {
         <select
           id="ui-language"
           value={preference}
-          onChange={(e) => {
-            if (!choose(e.currentTarget.value as Preference))
-              s.notify('언어 설정을 이번 실행에만 적용합니다.')
+          onChange={async (e) => {
+            try {
+              if (!(await choose(e.currentTarget.value as Preference)))
+                s.notify('언어 설정을 이번 실행에만 적용합니다.')
+            } catch {
+              s.notify('번역을 불러오지 못했습니다. 다시 시도하세요.')
+            }
           }}
         >
           <option value="auto">{ui('시스템 설정 따르기')}</option>
@@ -1303,6 +1273,7 @@ function Help({ s }: { s: Studio }) {
   return (
     <>
       <h3>{ui('음정과 볼륨 읽기')}</h3>
+      <p>{ui('가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.')}</p>
       <p>
         {ui(
           '보라색 띠는 가이드, 연두색 실선은 보컬, 살구색 점선은 이전 녹음입니다. 왼쪽 음이름을 누르면 기준음이 납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한 반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을 기준으로 합니다.',
@@ -1366,8 +1337,7 @@ function Help({ s }: { s: Studio }) {
     </>
   )
 }
-const views = {
-  coach: Workspace,
+export const views = {
   import: Import,
   lyrics: Lyrics,
   training: Training,
@@ -1381,74 +1351,4 @@ const views = {
   help: Help,
   notes: Notes,
   tempo: Tempo,
-}
-export function Dialog({ s }: { s: Studio }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const body = useRef<HTMLDivElement>(null)
-  const visible = !!s.modal && !s.stage
-  useLayoutEffect(() => {
-    const el = dialog.current!
-    if (visible) el.showModal()
-    else el.close()
-  }, [visible])
-  useLayoutEffect(() => {
-    if (body.current) body.current.scrollTop = 0
-    if (s.modal) dialog.current?.querySelector('button')?.focus({ preventScroll: true })
-  }, [s.modal])
-  const View = s.modal && views[s.modal]
-  const Icon = s.modal && symbols[s.modal]
-  const back = () => s.open(s.parentMenu)
-  return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="dialog-title"
-      data-menu={s.modal}
-      onCancel={(event) => {
-        event.preventDefault()
-        back()
-      }}
-      onClick={(event) => {
-        if (event.target === dialog.current) s.open(null)
-      }}
-    >
-      <div className="sheet">
-        <div className="dialog-head row">
-          {s.parentMenu ? (
-            <button title={ui('뒤로')} onClick={back}>
-              <ChevronLeft />
-            </button>
-          ) : (
-            Icon && (
-              <span className="menu-icon">
-                <Icon />
-              </span>
-            )
-          )}
-          <div>
-            <small>
-              {profileName(s.prefs.profile)}　/　{songTitle(s.song)}
-            </small>
-            <h2 id="dialog-title">{s.modal && term(titles[s.modal])}</h2>
-          </div>
-          {s.liveOn && (
-            <button className="live-stop" onClick={() => s.stop()}>
-              <Square />
-              {ui('중지')}
-            </button>
-          )}
-          <button title={ui('닫기')} onClick={() => s.open(null)}>
-            <X />
-          </button>
-        </div>
-        {s.modal && s.toast && (
-          <div className="inline-message" role="status">
-            {noticeText(s.toast)}
-          </div>
-        )}
-        <div className={s.modal === 'import' ? 'import-layout' : 'dialog-body'} ref={body}>
-          {View && <View s={s} />}
-        </div>
-      </div>
-    </dialog>
-  )
 }

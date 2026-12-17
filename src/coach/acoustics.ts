@@ -1,5 +1,5 @@
 import { SR, clamp, step, type Frame, type Segment, type Track } from '../audio/core.ts'
-import { voiced, modulation, within, percentile } from './analysis.ts'
+import { voiced, modulation, selectedFrames, percentile } from './analysis.ts'
 
 export type Source = { pitch: number; vibrato: number; width: number; tilt: number; f1: number; f2: number }
 export const source: Source = { pitch: 160, vibrato: 5.5, width: 18, tilt: 10, f1: 700, f2: 1150 }
@@ -57,9 +57,9 @@ export function validSpeech(p: Speech) {
 }
 export const inside = (n: number, [a, z]: Segment) => n >= a && n <= z
 export function speechStats(frames: Frame[], range: Segment, goals: Speech) {
-  const values = frames.filter((f) => within(f, range) && voiced(f) && Number.isFinite(f.level))
+  const observed = selectedFrames(frames, range)
+  const values = observed.filter((f) => voiced(f) && Number.isFinite(f.level))
   if (!values.length) return []
-  const observed = frames.filter((f) => within(f, range))
   const clipped = observed.filter((f) => f.peak >= -0.2).length >= Math.max(2, observed.length * 0.02)
   return (['hz', 'level'] as const).map((key) => {
     let min = Infinity,
@@ -91,20 +91,32 @@ export function speechStats(frames: Frame[], range: Segment, goals: Speech) {
 
 export type Gesture = { name: string; from: number; end: number; value: string }
 export function contour(w: Frame[]): Gesture | undefined {
-  const start = w[0],
-    last = w.at(-1)!
-  if (w.length !== 13 || !w.every(voiced) || last.t - start.t > 0.235 || last.t - start.t < 0.16) return
-  const v = w.map((f) => 1200 * Math.log2(f.hz / start.hz))
-  const change = (a: number, b: number) =>
-    v.slice(a + 1, b + 1).reduce((sum, n, j) => sum + Math.abs(n - v[a + j]), 0)
-  const at = v[6],
-    z = v[12]
-  if (v.some((n, i) => i && Math.abs(n - v[i - 1]) > 96)) return
+  if (w.length === 13) return contourAt(w, 0)
+}
+function contourAt(frames: Frame[], from: number): Gesture | undefined {
+  const start = frames[from],
+    last = frames[from + 12]
+  if (!voiced(start) || last.t - start.t > 0.235 || last.t - start.t < 0.16) return
+  let at = 0,
+    z = 0,
+    change = 0,
+    tail = 0
+  for (let j = 1; j <= 12; j++) {
+    const frame = frames[from + j]
+    if (!voiced(frame)) return
+    const next = 1200 * Math.log2(frame.hz / start.hz)
+    const delta = Math.abs(next - z)
+    if (delta > 96) return
+    change += delta
+    if (j > 9) tail += delta
+    if (j === 6) at = next
+    z = next
+  }
   if (
     Math.abs(at) > 64 &&
     Math.abs(at) < 260 &&
     Math.abs(z) < Math.abs(at) * 0.44 &&
-    change(0, 12) < Math.abs(at) * 2.85
+    change < Math.abs(at) * 2.85
   )
     return {
       name: at > 0 ? '위로 굴림' : '아래로 굴림',
@@ -115,9 +127,9 @@ export function contour(w: Frame[]): Gesture | undefined {
   if (
     Math.abs(z) >= 88 &&
     Math.abs(z) < 390 &&
-    change(0, 12) < Math.abs(z) * 1.24 &&
+    change < Math.abs(z) * 1.24 &&
     Math.abs(at) > 0.18 * Math.abs(z) &&
-    change(9, 12) < 0.15 * Math.abs(z)
+    tail < 0.15 * Math.abs(z)
   )
     return {
       name: z > 0 ? '올려 붙임' : '내려 붙임',
@@ -128,26 +140,27 @@ export function contour(w: Frame[]): Gesture | undefined {
 }
 export function gestures(frames: Frame[], range: Segment) {
   const events: Gesture[] = []
-  const group = frames.filter((f) => within(f, range))
+  const group = selectedFrames(frames, range)
   for (let i = 0; i < group.length - 12;) {
-    const window = group.slice(i, i + 45)
     const vib =
-      (i % 4 === 0 || i === group.length - 45) && window.length === 45 ? modulation(window) : undefined
+      (i % 4 === 0 || i === group.length - 45) && i + 45 <= group.length
+        ? modulation(group, i, i + 45)
+        : undefined
     if (vib) {
       const last = events.at(-1)
-      if (last?.name === '주기 진동' && last.end >= vib.onset - 0.1) last.end = window[44].t
+      if (last?.name === '주기 진동' && last.end >= vib.onset - 0.1) last.end = group[i + 44].t
       else
         events.push({
           name: '주기 진동',
           from: vib.onset,
-          end: window[44].t,
+          end: group[i + 44].t,
           value: vib.rate.toFixed(1) + ' Hz · ' + Math.round(vib.width) + ' ct',
         })
       if (i === group.length - 45) break
       i = Math.min(i + 20, group.length - 45)
       continue
     }
-    const m = contour(window.slice(0, 13))
+    const m = contourAt(group, i)
     if (m && m.from >= (events.at(-1)?.end ?? -1)) {
       events.push(m)
       i += 13

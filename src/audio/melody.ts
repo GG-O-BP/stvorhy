@@ -1,6 +1,8 @@
 import { bands, features, framesPerBlock, hop, melodySamples } from './cfp.ts'
+import { featureQueue, featureStride } from './featureQueue.ts'
 import { type Frame, type GuidePitch } from './core.ts'
 import { loadModel, predict } from './models.ts'
+import { blockSources } from './blocks.ts'
 
 // Both models already output softmax probabilities, including class 0 for
 // no melody. Combine classes before selecting a peak (never average Hz).
@@ -35,6 +37,7 @@ export async function detectMelody(
   left: Float32Array,
   right: Float32Array | undefined,
   progress: (n: number) => void,
+  parallel = false,
 ) {
   const samples = melodySamples(left, right)
   const count = Math.ceil(samples.length / hop)
@@ -47,23 +50,33 @@ export async function detectMelody(
   const mamba = await loadModel('mamba_b')
   try {
     const mftfa = await loadModel('mftfa_b')
+    const queue = featureQueue(samples, parallel)
     try {
       const input = [1, 3, bands, framesPerBlock],
         output = [1, bands + 1, framesPerBlock]
-      // Bound the feature buffer to 20.48 s even for long songs. Extract
-      // each window from the full resampled signal across chunk boundaries.
-      const stride = 16 * framesPerBlock
-      for (let i = 0; i < count; i += stride) {
-        const blocks = features(samples, i, Math.min(stride, count - i))
+      for (let i = 0; i < count; i += featureStride) {
+        const blocks =
+          queue && i ? await queue.read(i) : features(samples, i, Math.min(featureStride, count - i))
+        // Compare after group normalization and before recycling detaches
+        // any buffer. Even silence gets the models' real predictions.
+        const sources = blockSources(blocks)
         for (const [index, block] of blocks.entries()) {
           const start = i + index * framesPerBlock
-          const b = await predict(mftfa, block, input, output)
-          const a = await predict(mamba, block, input, output)
-          decodeMelody(a, b, pitch, start)
+          if (sources[index] === index) {
+            const b = await predict(mftfa, block, input, output)
+            const a = await predict(mamba, block, input, output)
+            decodeMelody(a, b, pitch, start)
+          } else {
+            const from = i + sources[index] * framesPerBlock
+            pitch.hz.copyWithin(start, from, from + framesPerBlock)
+            pitch.confidence.copyWithin(start, from, from + framesPerBlock)
+          }
+          if (queue) await queue.recycle(start, block)
           progress(Math.min(1, (start + framesPerBlock) / count))
         }
       }
     } finally {
+      queue?.close()
       await mftfa.release()
     }
   } finally {

@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { type Frame, step, freq } from '../src/audio/core.ts'
-import { corrected, describe, modulation, recommend, score, tessitura } from '../src/coach/analysis.ts'
+import { at, frameReader, type Frame, step, freq } from '../src/audio/core.ts'
+import {
+  centralSpread,
+  comparison,
+  corrected,
+  describe,
+  modulation,
+  percentile,
+  recommend,
+  score,
+  tessitura,
+} from '../src/coach/analysis.ts'
 import { sequence, patternDefault, piano } from '../src/coach/piano.ts'
 import { blank, routine, sameTake } from '../src/coach/book.ts'
 import { pack, unpack } from '../src/coach/transfer.ts'
@@ -18,6 +28,23 @@ const signal = (n = 100, hz = 440) =>
     ring: 0,
     center: hz * 2,
   }))
+test('short notes and long takes use the same rounded indices over finite values', () => {
+  for (const length of [0, 1, 2, 7, 20, 21, 1000]) {
+    const samples = Array.from({ length }, (_, i) => ((i * 17) % 13) - 5)
+    for (const values of [
+      samples,
+      [NaN, Infinity, -Infinity, ...samples],
+      [0, -0, ...samples.map(() => 0), -0],
+    ]) {
+      const original = values.slice()
+      const sorted = values.filter(Number.isFinite).sort((a, b) => a - b)
+      const at = (q: number) => sorted[Math.round(q * (sorted.length - 1))] ?? NaN
+      for (const q of [0, 0.1, 0.25, 0.5, 0.9, 1]) assert.equal(percentile(values, q), at(q))
+      assert.equal(centralSpread(values), at(0.9) - at(0.1))
+      assert.deepEqual(values, original)
+    }
+  }
+})
 test('target coverage, including dropout and uncertain pitch', () => {
   const g = signal(),
     v = signal(10)
@@ -38,6 +65,32 @@ test('target coverage, including dropout and uncertain pitch', () => {
   assert.equal(score([], g).match, null)
   assert.equal(score(v, g, 440, [0.048, 0.16]).coverage, 100)
 })
+test('successive reads match random access at ties, gaps and backward seeks', () => {
+  const frames = signal(640)
+  frames.splice(100, 50)
+  const read = frameReader(frames)
+  for (const start of [0, 6, 1.5, 10, -0.1, 0.5]) {
+    for (let i = 0; i < 200; i++) {
+      const time = start + (i * step) / 2
+      assert.equal(read(time), at(frames, time))
+    }
+  }
+  assert.equal(read(step / 2), frames[1])
+  assert.equal(read(2), undefined)
+  assert.equal(frameReader([])(0), undefined)
+})
+test('a phrase excludes its end and never substitutes a more distant in-range frame', () => {
+  const voice = signal(2000)
+  const guide = signal(2000)
+  const start = voice[1500].t + 0.001
+  guide[1500].t = start
+  voice[1500].peak = voice[1510].peak = 0
+  const result = comparison(voice, guide, 440, [start, guide[1510].t])
+  assert.equal(result.targets, 10)
+  assert.equal(result.total, 9)
+  assert.equal(result.match, 100)
+  assert.equal(result.clip, 0)
+})
 test('local corrections preserve source and exclude the marked region', () => {
   const v = signal(100, 220)
   const out = corrected(
@@ -54,6 +107,34 @@ test('local corrections preserve source and exclude the marked region', () => {
   assert.equal(out[72].hz, 0)
   assert.equal(score(out, signal()).match, 100)
 })
+test('overlapping edits preserve order, exclusions and note boundaries across a rest', () => {
+  const frames = signal(10, 220)
+  frames[4].hz = frames[5].hz = 0
+  const before = structuredClone(frames)
+  const out = corrected(
+    frames,
+    [
+      { range: [step, 4 * step], action: '목표 음표', value: 0 },
+      { range: [2 * step, 3 * step], action: '제외', value: 0 },
+      { range: [2 * step, 4 * step], action: '목표음', value: 69 },
+      { range: [3 * step, 4 * step], action: '목표 옥타브', value: -1 },
+      { range: [step, 4 * step], action: '내 옥타브', value: 1 },
+    ],
+    true,
+    440,
+  )
+  assert.deepEqual(frames, before)
+  assert.deepEqual(
+    out.map((f) => f.hz),
+    [220, 220, 0, 220, 0, 0, 220, 220, 220, 220],
+  )
+  assert.deepEqual(
+    out.slice(1, 7).map((f) => f.boundary),
+    ['start', 'join', 'join', undefined, undefined, 'start'],
+  )
+  assert.equal(out[3].confidence, 1)
+  assert.equal(out[7], frames[7])
+})
 test('vibrato fit separates drift, onset and peak-to-peak width', () => {
   const f = signal(140)
   for (const x of f)
@@ -64,6 +145,20 @@ test('vibrato fit separates drift, onset and peak-to-peak width', () => {
   assert.equal(modulation(f.slice(0, 28)), undefined)
   assert.equal(modulation(signal()), undefined)
   assert.equal(modulation(signal().map((x) => ({ ...x, hz: 440 + 10 * x.t }))), undefined)
+})
+test('vibrato windows ignore adjacent frames and respect manual starts and clipped peaks', () => {
+  const f = signal(155)
+  for (const x of f) x.hz *= 2 ** ((32 * Math.sin(x.t * 2 * Math.PI * 5.5)) / 1200)
+  f[19].boundary = 'start'
+  f[65].peak = 0
+  assert.ok(modulation(f, 20, 65))
+  assert.equal(modulation(f, 20, 64), undefined)
+  assert.equal(modulation(f, 21, 66), undefined)
+  for (const first of [0, 1, 18, 19, 20, 21, 45, 66, 109, 110, 111]) {
+    for (const size of [44, 45, 49, 110]) {
+      assert.deepEqual(modulation(f, first, first + size), modulation(f.slice(first, first + size)))
+    }
+  }
 })
 test('timing and amplitude are independent of pitch error', () => {
   const g = signal(),

@@ -1,4 +1,49 @@
+/// <reference lib="es2024.arraybuffer" />
 import { at, SR, step, type AI, type Frame, type Track } from './core.ts'
+
+const chunk = 10 * SR
+const bytes = Float32Array.BYTES_PER_ELEMENT
+
+// Commit only the first ten seconds. Bound the address space reservation
+// for free practice, with ordinary growth still available past that point.
+export function captureBuffer(seconds: number) {
+  const limit = Math.floor(seconds * SR)
+  if (limit > 0 && limit <= chunk) return new Float32Array(limit)
+  if (limit > chunk && typeof ArrayBuffer.prototype.resize === 'function') {
+    try {
+      const maxByteLength = Math.min(limit, SR * 60 * 5) * bytes
+      return new Float32Array(new ArrayBuffer(chunk * bytes, { maxByteLength }), 0, chunk)
+    } catch {
+      // A WebView can support resizing but lack enough virtual memory.
+    }
+  }
+  return new Float32Array(chunk)
+}
+
+export function growCapture(samples: Float32Array, finish: number, limit: number) {
+  const buffer = samples.buffer
+  if (buffer instanceof ArrayBuffer && buffer.resizable && finish * bytes <= buffer.maxByteLength) {
+    const length = Math.min(finish + chunk, buffer.maxByteLength / bytes)
+    try {
+      buffer.resize(length * bytes)
+      // A new fixed-length view also invalidates waveform caches for the old extent.
+      return new Float32Array(buffer, 0, length)
+    } catch {
+      // Fall back to an ordinary allocation below.
+    }
+  }
+  const length = Math.min(limit, Math.max(finish + chunk, Math.round(samples.length * 1.45)))
+  const grown = new Float32Array(length)
+  grown.set(samples)
+  return grown
+}
+
+// Only fixed, exact-length PCM belongs in history and exports.
+export function finishCapture(samples: Float32Array, head: number) {
+  if (head === samples.length && samples.buffer instanceof ArrayBuffer && !samples.buffer.resizable)
+    return samples
+  return samples.slice(0, head)
+}
 
 const lookahead = 11 * step
 const windowSpan = 0.32

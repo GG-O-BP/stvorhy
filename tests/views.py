@@ -22,20 +22,20 @@ SIZES = [
     (360, 640),
 ]
 # Non-zero recording start, soft attack, harmonics, rests, clipping and a pitch gap.
-FIXTURE = """async () => {
+FIXTURE = """async duration => {
     const db=await new Promise((resolve,reject)=>{
       const q=indexedDB.open('stvorhy',1)
       q.onsuccess=()=>resolve(q.result)
       q.onerror=reject
     })
     const tx=db.transaction(['audio','index'],'readwrite')
-    const id='practice', duration=6.4, name='어제보다 멀리 · 합성 검사'
+    const id='practice', name='어제보다 멀리 · 합성 검사'
     const notes=[60,62,64,67,67,65,64,62,60,60]
     const cues=Array.from('어제보다멀리노래해요',(text,i)=>({t:.35+i*.56,text}))
     function signal(voice) {
       const start=voice?.32:0, samples=new Float32Array(Math.round((duration-start)*44100)),frames=[]
       let phase=0
-      for(let j=0;j<400;j++){
+      for(let j=0;j<Math.round(duration/.016);j++){
         const t=j*.016, n=(t-.35)/.56,i=Math.floor(n),u=n-i
         if(t<start)continue
         const delta=voice?-.18+.18*Math.sin(34*t)-(i===3?.52:0)+.33*u:0
@@ -60,8 +60,30 @@ FIXTURE = """async () => {
 }"""
 TRACE = """
 window.words=[]
+window.pitchRows=[]
+window.pitchDots=[]
+window.cents={}
+const clear=CanvasRenderingContext2D.prototype.clearRect
+CanvasRenderingContext2D.prototype.clearRect=function(...args){
+  if(this.canvas.closest('.plot') && !args[0] && !args[1]) {
+    window.pitchRows=[]
+    window.pitchDots=[]
+  }
+  return clear.apply(this,args)
+}
+const arc=CanvasRenderingContext2D.prototype.arc
+CanvasRenderingContext2D.prototype.arc=function(x,y,...args){
+  if(this.canvas.closest('.plot')) pitchDots.push([x,y])
+  return arc.call(this,x,y,...args)
+}
+const bar=CanvasRenderingContext2D.prototype.fillRect
+CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
+  if(this.canvas.closest('.plot') && x+w===48 && (w===5||w===9) && h===1) pitchRows.push(y)
+  return bar.call(this,x,y,w,h)
+}
 const fill=CanvasRenderingContext2D.prototype.fillText
 CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
+  if(this.canvas.closest('.plot') && ['0 ct','−100'].includes(text)) cents[text]=y
   if(this.canvas.closest('.plot,.sonogram') && [...'어제보다멀리노래해요'].includes(text))
     words.push([this.canvas.getAttribute('aria-label'), text,x,y])
   return fill.call(this,text,x,y,...rest)
@@ -133,16 +155,52 @@ def run(browser, out):
         assert all(graph == "음정과 볼륨 시간 그래프" for graph, *_ in labels), labels
         page.evaluate("words=[]")
 
+    def chart_pixels():
+        # Compare the complete canvases, including any old playhead left behind.
+        return page.locator(".plot canvas, .sonogram > canvas").evaluate_all("""async canvases =>
+            Promise.all(canvases.map(async c => {
+                const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+                return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pixels)))
+            }))""")
+
+    def open_lesson(seconds):
+        page.evaluate(FIXTURE, seconds)
+        page.reload()
+        button("레슨 기록").click()
+        button("열기").click()
+        expect(page.locator(".now strong")).to_contain_text("어제보다")
+
     expect(tab(0)).to_have_attribute("aria-selected", "true")
-    page.evaluate(FIXTURE)
-    page.reload()
-    button("레슨 기록").click()
-    button("열기").click()
-    expect(page.locator(".now strong")).to_contain_text("어제보다")
+    open_lesson(6.4)
     page.locator(".timeline input").fill("2.28")
     shot("pitch")
     words(True)
+    # '다' is 38 cents low. The two markers share a cursor and only the
+    # pitch scale depends on the range of notes in the melody.
+    pitch, delta = page.evaluate("pitchDots")
+    zero, low = page.evaluate("[cents['0 ct'],cents['−100']]")
+    assert pitch[0] == delta[0] and pitch[1] < zero < delta[1] < low
+    assert abs((delta[1] - zero) / (low - zero) - 0.38) < 0.001
+    page.locator(".timeline input").fill("1.66")
+    assert page.evaluate("pitchDots") == []  # the input drops out
+    page.locator(".timeline input").fill("2.28")
+    # Horizontal zoom, a rest and a jump to another register leave the
+    # spacing and position of every semitone in the song unchanged.
+    for _ in range(4):
+        title("확대").click()
+        assert page.evaluate("pitchDots[1][1]") == delta[1]
+    ruler = page.evaluate("pitchRows")
+    assert len(ruler) >= 13
+    for t in ("0.08", "0.53", "2.28", "4.40", "6.20"):
+        page.locator(".timeline input").fill(t)
+        assert page.evaluate("pitchRows") == ruler
+    page.locator(".timeline input").fill("2.28")
+    for _ in range(4):
+        title("축소").click()
+        assert page.evaluate("pitchRows") == ruler
     button("가이드").click()
+    assert len(page.evaluate("pitchDots")) == 1
+    assert page.locator(".plot canvas").get_attribute("aria-description") is None
     title("꽉 찬 화면").click()
     check(1)
     expect(page.locator(".phrase")).to_have_count(0)
@@ -178,9 +236,24 @@ def run(browser, out):
     tab(2).click()
     shot("combined")
     words(True)
+    original = chart_pixels()
+    assert len(original) == 5
+    # Move within the same note, then cross a label boundary.
+    page.locator(".timeline input").fill("2.30")
+    assert all(a != b for a, b in zip(original, chart_pixels(), strict=True))
+    page.locator(".timeline input").fill("2.28")
+    assert chart_pixels() == original
+    # A different pitch invalidates the highlighted row but leaves the
+    # volume plot reusable. Returning must restore the full original image.
+    page.locator(".timeline input").fill("3.35")
+    assert chart_pixels()[0] != original[0]
+    page.locator(".timeline input").fill("2.28")
+    assert chart_pixels() == original
     page.locator(".plot").get_by_role("button", name="다", exact=True).click()
     assert abs(float(page.locator(".timeline input").input_value()) - 2.03) < 0.01
+    assert all(a != b for a, b in zip(original, chart_pixels(), strict=True))
     page.locator(".timeline input").fill("2.28")
+    assert chart_pixels() == original
     words(True)
     button("발음").click()
     words(False)
@@ -267,6 +340,10 @@ def run(browser, out):
                 and abs(result[3] - 6.08) < 0.06
             ), result
     print("All decoded caption strips including non-zero take origin OK", flush=True)
+    # Leave a silent tail for the manual stop. On a busy machine the two
+    # screenshots and view switches can outlast the original 6.4 s lesson.
+    open_lesson(24)
+    tab(2).click()
     page.set_viewport_size(dict(width=390, height=844))
     page.locator(".timeline input").fill("0.35")
     title("녹음 시작").click()

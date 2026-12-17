@@ -1,27 +1,39 @@
+import { deferred } from '../deferred.tsx'
 import { songTitle, takeTitle } from '../i18n/display.ts'
 import { ui, term, locale } from '../i18n/index.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { keyLabel } from './keys.ts'
 import { midi } from '../audio/core.ts'
-import { Classroom, ClassEntry } from './Classroom.tsx'
 import { List, CalendarDays, Music2, AudioLines, Headphones, NotebookPen, Square } from 'lucide-react'
 import { Reading } from './Sight.tsx'
 import { pages } from './session.ts'
 import { currentCue } from '../phrase.ts'
-import { Today, Training } from './Training.tsx'
-import { SongPractice } from './SongPractice.tsx'
-import { Review } from './Review.tsx'
-import { Lessons } from './Lessons.tsx'
-
 import type { Props } from './fields.tsx'
+// Keep the original cascade before the shared studio and locale styles.
+import './classroom.css'
+import './study.css'
+import './follow.css'
+import './repetition.css'
+import './ear.css'
+import './noteReview.css'
+import './delivery.css'
+
+type Tools = typeof import('./panels.ts')
+const panels = deferred(() => import('./panels.ts'))
+export const prepareWorkspace = panels.prepare
 export function Workspace({ s }: Props) {
+  return <panels.Content>{(tools) => <LessonPanel s={s} tools={tools} />}</panels.Content>
+}
+
+function LessonPanel({ s, tools }: Props & { tools: Tools }) {
   const coach = s.coach,
     ref = useRef<HTMLDivElement>(null)
   const [host, join] = useState<boolean>()
   const previous = useRef<'teacher' | 'student' | null>(null)
   const [index, list] = useState<HTMLHeadingElement[]>([])
   const icons = [CalendarDays, AudioLines, Music2, Headphones, NotebookPen]
-  const Content = [Today, Training, SongPractice, Review, Lessons][pages.indexOf(coach.page)]
+  const { Classroom, ClassEntry } = tools
+  const Content = tools.panels[coach.page]
   useLayoutEffect(() => {
     list([])
     if (ref.current?.parentElement) ref.current.parentElement.scrollTop = 0
@@ -317,7 +329,12 @@ export function Quick({ s }: Props) {
   const c = s.coach
   const task = c.book.tasks.find((t) => t.id === c.taskId)
   return (
-    <div className="coach-quick">
+    <div
+      className="coach-quick"
+      onPointerEnter={prepareWorkspace}
+      onFocus={prepareWorkspace}
+      onClickCapture={prepareWorkspace}
+    >
       <button onClick={() => c.show('훈련')}>{ui('음형·청음')}</button>
       <button onClick={() => c.show('곡 연습')}>{ui('구간·반복')}</button>
       <button onClick={() => c.show('복습')}>{ui('테이크 복습')}</button>

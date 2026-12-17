@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { at, SR, vibrato, youtubeId, rms, freq } from '../src/audio/core.ts'
-import { frame, refine, PitchState } from '../src/audio/dsp.ts'
-import { takePitchBatch } from '../src/audio/live.ts'
+import { frame, refine, PitchState, sample16 } from '../src/audio/dsp.ts'
+import { captureBuffer, finishCapture, growCapture, takePitchBatch } from '../src/audio/live.ts'
 import { spectrum, transform } from '../src/audio/fft.ts'
-import { acoustic } from '../src/audio/acoustics.ts'
+import { acoustic, copyAnalysisWindow } from '../src/audio/acoustics.ts'
 import { wave, stretch, mix, takeMix } from '../src/audio/mix.ts'
 import { createNgan } from '@wrinh/ngan'
 import { createPraatWasm } from 'praat-wasm'
@@ -19,6 +19,25 @@ const tone = (hz: number, amp = 0.25, seconds = 1, sr = SR) =>
 function near(actual: number, expected: number, tolerance: number) {
   assert.ok(Math.abs(actual - expected) <= tolerance, actual + ' vs ' + expected + ' ±' + tolerance)
 }
+test('16 kHz area resampling preserves fractional phase and both padded edges', () => {
+  const pcm = tone(321, 0.73, 0.21)
+  for (const rate of [8000, 16000, 22050, 32000, 44100, 48000, 96000]) {
+    const step = rate / 16000
+    for (const center of [0, 135.15, 4096, 4250.47, pcm.length - 10.2, pcm.length + 200]) {
+      const actual = sample16(pcm, rate, center, new Float32Array(1024))
+      let left = center - step * 512
+      const expected = Float32Array.from(actual, () => {
+        const right = left + step
+        let sum = 0
+        for (let i = Math.floor(left); i < right; i++)
+          sum += (pcm[i] ?? 0) * (Math.min(i + 1, right) - Math.max(i, left))
+        left = right
+        return sum / step
+      })
+      assert.deepEqual(actual, expected)
+    }
+  }
+})
 test('real-time Pitchy and RMS at different rates, unvoiced silence', () => {
   for (const sr of [44100, 48000]) {
     for (const hz of [55, 73.42, 110, 146.83, 220, 329.63, 440, 523.25, 880, 1046.5, 1318.5]) {
@@ -30,6 +49,35 @@ test('real-time Pitchy and RMS at different rates, unvoiced silence', () => {
     }
     assert.equal(frame(new Float32Array(sr), sr, sr / 2, 0.5, -55).hz, 0)
   }
+})
+test('recording growth preserves packet boundaries and saves only fixed-length captured PCM', () => {
+  const short = captureBuffer(4.5)
+  assert.equal(short.length, 4.5 * SR)
+  assert.equal(finishCapture(short, short.length), short)
+  const stop = 21 * SR + 23
+  for (const first of [captureBuffer(32), captureBuffer(Infinity), new Float32Array(SR * 10)]) {
+    let pcm = first
+    const expected = new Float32Array(stop)
+    for (let i = 0; i < stop; i += 1024) {
+      const end = Math.min(i + 1024, stop)
+      if (pcm.length < end) pcm = growCapture(pcm, end, 32 * SR)
+      expected[i] = pcm[i] = i + 1
+      expected[end - 1] = pcm[end - 1] = -i
+    }
+    if (first.buffer instanceof ArrayBuffer && first.buffer.resizable) assert.equal(pcm.buffer, first.buffer)
+    const saved = finishCapture(pcm, stop)
+    assert.deepEqual(saved, expected)
+    assert.equal(saved.buffer.byteLength, saved.byteLength)
+    assert.ok(saved.buffer instanceof ArrayBuffer && !saved.buffer.resizable)
+  }
+})
+test('recording continues beyond an initial reservation or an unexpectedly short predicted duration', () => {
+  const pcm = captureBuffer(11)
+  pcm[pcm.length - 1] = 0.75
+  const grown = growCapture(pcm, 12 * SR, Infinity)
+  assert.ok(grown.length >= 12 * SR)
+  assert.equal(grown[pcm.length - 1], 0.75)
+  assert.equal(grown[12 * SR - 1], 0)
 })
 test('live correction prioritizes new input and drains older windows without crossing lookahead', () => {
   const base = frame(tone(220), SR, SR / 2, 0, -55)
@@ -118,6 +166,25 @@ test('harmonic evidence, neural correction and the gate stay separate', () => {
   const noise = roughVoice(0, SR)
   for (let i = 0; i < 40; i++) assert.equal(read(noise, 0.16 + i * 0.02).hz, 0)
 })
+test('transferable analysis windows preserve the FFT, voice samples and original track', () => {
+  const pcm = tone(271, 0.27, 0.6)
+  const original = pcm.slice()
+  for (const n of [512, 4096, 8192, 16384]) {
+    for (const mid of [0, 1523.4, 12567.8, pcm.length - 1]) {
+      const part = copyAnalysisWindow(pcm, mid, n)
+      assert.equal(part.length, Math.max(n, 8820))
+      const sent = structuredClone(part, { transfer: [part.buffer] })
+      assert.equal(part.byteLength, 0)
+      const center = sent.length / 2
+      assert.deepEqual(spectrum(sent, center, n), spectrum(pcm, mid, n))
+      assert.deepEqual(
+        sent.subarray(center - 4410, center + 4410),
+        Float32Array.from({ length: 8820 }, (_, i) => pcm[Math.round(mid) - 4410 + i] ?? 0),
+      )
+    }
+  }
+  assert.deepEqual(pcm, original)
+})
 test('FFT size and Hann normalization, harmonic and subharmonic energy', async () => {
   const partials = [tone(400), tone(200, 0.125), tone(800, 0.0625)]
   const x = partials[0].map((n, i) => n + partials[1][i] + partials[2][i])
@@ -196,6 +263,26 @@ test('mix respects backing offset, avoids clipping, exports PCM', () => {
   assert.equal(v.getUint32(24, true), SR)
   assert.equal(v.getUint32(40, true), voice.length * 2)
   assert.equal(v.getUint16(34, true), 16)
+})
+test('mix preserves both Float32 additions before peak normalization', () => {
+  const voice = tone(440, 0.77, 0.08)
+  const bed = tone(107, 0.61, 0.06)
+  const guide = tone(335, 0.93, 0.07)
+  for (const [offset, lead] of [
+    [0, 0],
+    [-401, 51],
+    [221, -167],
+    [5000, -5000],
+  ]) {
+    const actual = mix(voice, bed, offset / SR, 0.79, 0.71, { samples: guide, start: lead / SR, gain: 0.89 })
+    const expected = Float32Array.from(voice, (v, i) => v * 0.79 + (bed[i + offset] ?? 0) * 0.71)
+    for (let i = 0; i < expected.length; i++) expected[i] += (guide[i + lead] ?? 0) * 0.89
+    const peak = Math.max(1, ...expected.map(Math.abs))
+    assert.deepEqual(
+      actual,
+      expected.map((v) => v / peak),
+    )
+  }
 })
 test('YouTube video ID parser accepts common formats and rejects other hosts', () => {
   for (const link of [

@@ -2,6 +2,10 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { youtube } from './tools/youtube.mjs'
 const server = {
+  headers: {
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+  },
   watch: { ignored: ['**/.dev/**', '**/target/**', '**/src-tauri/**', '**/.venv/**', '**/release/**'] },
   port: 1420,
   strictPort: true,
@@ -16,6 +20,25 @@ export default defineConfig({
   resolve: { conditions: ['onnxruntime-web-use-extern-wasm', 'module', 'browser', 'development|production'] },
   plugins: [
     react(),
+    {
+      name: 'stvorhy-language-startup',
+      apply: 'build',
+      transformIndexHtml(_html, { bundle, path }) {
+        if (path !== '/index.html') return
+        // A module preload fetches the entry, but does not run locale detection.
+        const entry = Object.values(bundle ?? {}).find(
+          (chunk) => chunk.type === 'chunk' && chunk.facadeModuleId?.endsWith('/i18n/startup.ts'),
+        )
+        if (!entry) return
+        return [
+          {
+            tag: 'script',
+            attrs: { type: 'module', async: true, crossorigin: true, src: '/' + entry.fileName },
+            injectTo: 'head-prepend',
+          },
+        ]
+      },
+    },
     {
       name: 'stvorhy-audio',
       configureServer(s) {
@@ -32,6 +55,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,
-    rolldownOptions: { input: ['index.html', 'processing.html'] },
+    rolldownOptions: { input: ['index.html', 'processing.html', 'src/i18n/startup.ts'] },
   },
 })

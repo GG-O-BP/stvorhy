@@ -3,7 +3,7 @@ import { clamp, type Frame, type Segment } from '../audio/core.ts'
 import type { Summary } from '../history.ts'
 import { sameTake, type Book } from './book.ts'
 import { drills } from '../audio/exercises.ts'
-import { comparison, percentile, voiced, within } from './analysis.ts'
+import { comparison, percentile, selectedFrames, voiced } from './analysis.ts'
 
 import { passages, type Passage } from './notes.ts'
 export { passages } from './notes.ts'
@@ -77,7 +77,7 @@ export type Observation = {
 export function evaluate(voice: Frame[], guide: Frame[], range: Segment, c?: Summary['conditions']) {
   const g = passages(guide, range),
     v = passages(voice, range)
-  const raw = voice.filter((f) => within(f, range))
+  const raw = selectedFrames(voice, range)
   const stats = comparison(voice, guide, c?.a4 ?? 440, range)
   const pitch = !c?.mixed && (!c?.intent || c.intent === '따라 부르기')
   const rhythm = !c?.mixed && c?.checked && !c.freeTime

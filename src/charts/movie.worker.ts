@@ -1,5 +1,5 @@
 import type { Layout } from './layout.ts'
-import { fps, width, height, moviePainter, type Block, type Packet } from './movie.ts'
+import { fps, width, height, moviePainter, restoreMovieTrack, type Block, type Packet } from './movie.ts'
 
 function stream(layout: Layout) {
   const paint = moviePainter(layout)
@@ -68,8 +68,12 @@ function stream(layout: Layout) {
 
 // The main thread sends another block only after both encoders have drained.
 const streams = new Map<Layout, ReturnType<typeof stream>>()
+const restoreStudent = restoreMovieTrack()
+const restoreGuide = restoreMovieTrack()
 self.onmessage = async ({ data }: MessageEvent<Block>) => {
   try {
+    restoreStudent(data.sources.student)
+    if (data.sources.guide) restoreGuide(data.sources.guide)
     await Promise.all(
       data.layouts.map((layout) => {
         if (!streams.has(layout)) streams.set(layout, stream(layout))

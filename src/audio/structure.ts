@@ -12,6 +12,21 @@ export type Sections = {
   bpm: number
 }
 export type Region = { name: string; range: Segment }
+
+// At the end, clamping the context can give two consecutive output slices
+// the exact same input. Use the rest of that prediction in one pass.
+export function* analysisWindows(count: number, stride: number, context: number) {
+  const size = stride + 2 * context
+  for (let start = 0; start < count; start += stride) {
+    const first = Math.max(0, Math.min(count - size, start - context))
+    const end = Math.min(count, first + size)
+    const stop = end === count ? count : start + stride
+    yield { first, end, start, stop }
+    if (stop === count) break
+  }
+}
+
+const magnitudes = new Float64Array(512)
 function bands(
   signal: Float32Array,
   start: number,
@@ -23,40 +38,67 @@ function bands(
   const fft = transform(1024),
     spec = fft.forward(signal, start)
   const bank = power ? banks.section : banks.beat
+  // Adjacent triangular filters share almost all their FFT bins.
+  for (let i = 1; i < magnitudes.length; i++) {
+    const p = spec[2 * i] * spec[2 * i] + spec[2 * i + 1] * spec[2 * i + 1]
+    magnitudes[i] = power ? p : Math.sqrt(p)
+  }
   for (let k = 0; k < bank.length; k++) {
     const row = bank[k]
     let sum = 0
-    for (let j = 1, i = row[0] * 2; j < row.length; j++, i += 2) {
-      const p = spec[i] * spec[i] + spec[i + 1] * spec[i + 1]
-      sum += row[j] * (power ? p : Math.sqrt(p))
-    }
+    for (let j = 1, i = row[0]; j < row.length; j++, i++) sum += row[j] * magnitudes[i]
     dst[offset + k * stride] = power ? 10 * Math.log10(Math.max(1e-10, sum)) : Math.log1p((1000 / 32) * sum)
   }
 }
-function reflect(x: Float32Array) {
-  const pad = new Float32Array(x.length + 1024)
-  pad.set(x, 512)
-  for (let i = 1; i <= 512; i++) {
-    pad[512 - i] = x[i]
-    pad[511 + x.length + i] = x[x.length - 1 - i]
-  }
-  return pad
+
+// Only frames touching an edge need padding. Reflect around the analysis
+// window first, then clamp its source coordinates to the song.
+function reflected(i: number, length: number) {
+  return i < 0 ? -i : i >= length ? 2 * length - 2 - i : i
 }
+
 export function beatFeatures(x: Float32Array) {
-  const padded = reflect(x),
+  const edge = new Float32Array(1024),
     frames = Math.floor(x.length / 441) + 1,
     data = new Float32Array(frames * 128)
-  for (let i = 0; i < frames; i++) bands(padded, i * 441, false, data, i * 128, 1)
+  for (let i = 0; i < frames; i++) {
+    const pos = i * 441 - 512
+    if (pos >= 0 && pos + edge.length <= x.length) bands(x, pos, false, data, i * 128, 1)
+    else {
+      for (let j = 0; j < edge.length; j++) edge[j] = x[reflected(pos + j, x.length)]
+      bands(edge, 0, false, data, i * 128, 1)
+    }
+  }
   return data
 }
-export function sectionFeatures(x: Float32Array, beats: number[]) {
-  const data = new Float32Array(beats.length * 4096),
-    window = new Float32Array(16382)
+export function sectionFeatures(
+  x: Float32Array,
+  beats: number[],
+  data = new Float32Array(beats.length * 4096),
+) {
+  const edge = new Float32Array(1024)
+  const size = 16382
+  let previous = -Infinity
   beats.forEach((t, k) => {
     const from = Math.floor(t * 22050) - 8191
-    for (let n = 0; n < window.length; n++) window[n] = x[clamp(from + n, 0, x.length - 1)]
-    const padded = reflect(window)
-    for (let i = 0; i < 64; i++) bands(padded, i * 256, true, data, k * 4096 + i, 64)
+    const shift = (from - previous) / 256
+    for (let i = 0; i < 64; i++) {
+      const pos = i * 256 - 512
+      const dst = k * 4096 + i
+      // Columns 2..61 are independent of the window's reflection. Never
+      // round a fractional shift to the grid, even by a single sample.
+      const prior = i + shift
+      if (Number.isInteger(shift) && i >= 2 && i <= 61 && prior >= 2 && prior <= 61) {
+        for (let j = 0; j < 4096; j += 64) data[dst + j] = data[dst + j - 4096 + shift]
+      } else if (pos >= 0 && pos + 1024 <= size && from + pos >= 0 && from + pos + 1024 <= x.length) {
+        bands(x, from + pos, true, data, dst, 64)
+      } else {
+        for (let j = 0; j < edge.length; j++)
+          edge[j] = x[clamp(from + reflected(pos + j, size), 0, x.length - 1)]
+        bands(edge, 0, true, data, dst, 64)
+      }
+    }
+    previous = from
   })
   return data
 }

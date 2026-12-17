@@ -91,7 +91,10 @@ export type Status = {
   serviceReported?: boolean
   downloads?: (Download & { name: string })[]
 }
-export function analyze(
+type Stems = { guide: Float32Array; backing: Float32Array; pitch?: GuidePitch }
+type Retry = { retry: true; left: Float32Array; right?: Float32Array }
+
+export async function analyze(
   left: Float32Array,
   right: Float32Array | undefined,
   mode:
@@ -104,17 +107,49 @@ export function analyze(
   warn: (msg: string) => void,
   quick = false,
 ) {
-  return runWorker<{ guide: Float32Array; backing?: Float32Array; frames: Frame[]; pitch?: GuidePitch }>(
+  // ONNX Runtime selects its thread pool once per worker. Restrict parallelism
+  // to the original-song models and SC-Former. RMVPE and the small classifiers
+  // need their original reduction order, including at decision thresholds.
+  let stems: Stems | undefined
+  if (
+    (mode === 'split' || mode === 'rmvpe') &&
+    globalThis.crossOriginIsolated &&
+    typeof SharedArrayBuffer !== 'undefined' &&
+    navigator.hardwareConcurrency >= 4 &&
+    !taskPorts.has(signal)
+  ) {
+    const threads = Math.min(4, Math.floor(navigator.hardwareConcurrency / 2))
+    const result = await runWorker<Stems | Retry>(taskWorker('analyze', signal), signal, progress, (worker) =>
+      worker.postMessage({ left, right, mode, threads }, right ? [left.buffer, right.buffer] : [left.buffer]),
+    )
+    signal.throwIfAborted()
+    if ('retry' in result) {
+      left = result.left
+      right = result.right
+    } else {
+      stems = result
+      left = stems.guide
+      right = undefined
+    }
+  }
+  const transfer = [left.buffer]
+  if (right) transfer.push(right.buffer)
+  if (stems?.pitch) transfer.push(stems.pitch.hz.buffer, stems.pitch.confidence.buffer)
+  const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch } : mode
+  const result = await runWorker<{
+    guide: Float32Array
+    backing?: Float32Array
+    frames: Frame[]
+    pitch?: GuidePitch
+  }>(
     taskWorker('analyze', signal),
     signal,
     progress,
-    (worker) =>
-      worker.postMessage(
-        { left, right, gate, quick, ...(typeof mode === 'string' ? { mode } : mode) },
-        right ? [left.buffer, right.buffer] : [left.buffer],
-      ),
+    (worker) => worker.postMessage({ left, right, gate, quick, ...options }, transfer),
     warn,
   )
+  if (stems) result.backing = stems.backing
+  return result
 }
 export function adjustBacking(
   samples: Float32Array,

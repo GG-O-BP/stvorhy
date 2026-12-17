@@ -103,6 +103,22 @@ test('borderline or unvoiced frames need corroboration, silence has no labels', 
   assert.equal(fullLabel({ ...voice(), ai: undefined }), '클린')
   assert.equal(techniques.length, 6)
 })
+test('custom matches use the closest different label, regardless of repeated examples or ordering', () => {
+  const f = voice()
+  function example(label: string, distance: number) {
+    const vector = features(f)
+    vector[0] -= distance
+    return { label, features: vector }
+  }
+  const same = [example('벨팅', 0.11), example('벨팅', 0.12)]
+  assert.equal(detectTechniques(f, same).custom, undefined)
+  for (const distance of [0.13, 0.18, 0.11]) {
+    const examples = [example('클린', 0.21), ...same, example('트왱', distance)]
+    const expected = distance === 0.18 ? '벨팅' : undefined
+    assert.equal(detectTechniques(f, examples).custom, expected)
+    assert.equal(detectTechniques(f, examples.reverse()).custom, expected)
+  }
+})
 
 test('vibrato follows a moving pitch at live and file cadences and resets at gaps', () => {
   for (const step of [0.016, 1024 / 44100]) {
@@ -191,6 +207,23 @@ test('recorded vibrato can reach back inside a sustained note without crossing a
     markVibrato(frames, -55)
     assert.ok(frames.every((f) => f.vibrato == null))
   }
+})
+
+test('repeated and irregular vibrato windows agree after an explicit phrase boundary', () => {
+  const frames = Array.from({ length: 1200 }, (_, i): Frame => {
+    const t = i * 0.016 + (i < 900 ? Math.sin(i * 0.253) * 0.001 : 0)
+    return {
+      ...voice(),
+      t,
+      hz: 220 * 2 ** ((0.6 * Math.sin(2 * Math.PI * 5.25 * t)) / 12),
+      boundary: i === 900 ? 'start' : undefined,
+    }
+  })
+  const tail = frames.slice(900).map((f) => ({ ...f }))
+  markVibrato(frames, -55)
+  markVibrato(tail, -55)
+  assert.ok(tail.some((f) => f.vibrato === 5.25))
+  assert.deepEqual(frames.slice(900), tail)
 })
 
 test('late live pitch corrections preserve timbre and live styles stop at rests and loop boundaries', () => {

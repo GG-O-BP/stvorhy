@@ -28,9 +28,17 @@ export function mix(
   let peak = 1
   const offset = Math.round(start * SR)
   const guideOffset = Math.round((guide?.start ?? 0) * SR)
+  const bedFrom = Math.max(0, -offset)
+  const bedEnd = bed && bedGain ? bed.length - offset : 0
+  const guideFrom = Math.max(0, -guideOffset)
+  const guideEnd = guide?.gain ? guide.samples.length - guideOffset : 0
   for (let i = 0; i < input.length; i++) {
-    result[i] = input[i] * voiceGain + (bed?.[i + offset] ?? 0) * bedGain
-    if (guide?.gain) result[i] += (guide.samples[i + guideOffset] ?? 0) * guide.gain
+    let sample = input[i] * voiceGain
+    if (bed && i >= bedFrom && i < bedEnd) sample += bed[i + offset] * bedGain
+    // Keep the original Float32 rounding between the two additions.
+    if (guide && i >= guideFrom && i < guideEnd)
+      sample = Math.fround(sample) + guide.samples[i + guideOffset] * guide.gain
+    result[i] = sample
     peak = Math.max(peak, Math.abs(result[i]))
   }
   if (peak > 1) for (let i = 0; i < result.length; i++) result[i] /= peak

@@ -1,12 +1,14 @@
-import { midi, step, type Frame, type Segment } from '../audio/core.ts'
+import { frameIndex, midi, step, type Frame, type Segment } from '../audio/core.ts'
 import { pitchCenters } from '../audio/oscillation.ts'
-import { percentile, voiced, within } from './analysis.ts'
+import { centralSpread, percentile, voiced } from './analysis.ts'
 
-export type Passage = {
+type Position = {
   start: number
   end: number
   last: number
   pitch: number
+}
+export type Passage = Position & {
   level: number
   spread: number
   frames: number
@@ -14,39 +16,68 @@ export type Passage = {
   drift?: number
 }
 
+// Menus and repertoire search need the same boundaries and pitches, but
+// none of the per-note drift, spread or level measurements.
+export function notePositions(data: Frame[], range: Segment) {
+  return segment(data, range, true, (position) => position)
+}
+export function passages(data: Frame[], range: Segment, navigation = false) {
+  return segment(data, range, navigation, (position, { run, pitches, raw }, left, right): Passage => {
+    const length = right - left
+    const edge = Math.round(length * 0.2)
+    const levels: number[] = []
+    let clipped = 0
+    for (let i = left; i < right; i++) {
+      levels.push(run[i].level)
+      if (run[i].peak >= -0.2) clipped++
+    }
+    return {
+      ...position,
+      frames: length,
+      clipped,
+      drift:
+        length >= 25
+          ? 100 *
+            (percentile(pitches.slice(right - edge, right)) - percentile(pitches.slice(left, left + edge)))
+          : undefined,
+      level: percentile(levels),
+      spread: 100 * centralSpread(raw.slice(left, right)),
+    }
+  })
+}
+
 // Analysis tolerates a brief uncertain frame. Navigation splits gaps in the
 // guide (including repeated pitches) and supports sparse score landmarks.
-export function passages(data: Frame[], range: Segment, navigation = false) {
-  const notes: Passage[] = []
+function segment<T>(
+  data: Frame[],
+  range: Segment,
+  navigation: boolean,
+  finish: (
+    position: Position,
+    source: { run: Frame[]; pitches: number[]; raw: number[] },
+    left: number,
+    right: number,
+  ) => T,
+) {
+  const notes: T[] = []
   let run: Frame[] = []
   function flush() {
     if (!run.length) return
-    const pitches = pitchCenters(run)
+    if (navigation ? run.at(-1)!.t - run[0].t < 0.06 - 1e-8 : run.length < 5) {
+      run = []
+      return
+    }
+    const raw = run.map((f) => midi(f.hz))
+    const pitches = pitchCenters(run, raw)
+    const source = { run, pitches, raw }
     let left = 0
-    function close(right: number) {
-      const span = run.slice(left, right)
+    const enough = (a: number, b: number) =>
+      navigation ? run[b - 1].t - run[a].t >= 0.06 - 1e-8 : b - a >= 5
+    function close(right: number, pitch: number) {
+      const start = run[left].t,
+        last = run[right - 1].t
+      notes.push(finish({ start, last, end: last + step, pitch }, source, left, right))
       left = right
-      if (!span.length) return
-      const start = span[0].t,
-        last = span.at(-1)!.t
-      if (navigation ? last - start < 0.06 - 1e-8 : span.length < 5) return
-      const raw = span.map((f) => midi(f.hz))
-      const center = pitches.slice(right - span.length, right)
-      const edge = Math.round(center.length * 0.2)
-      notes.push({
-        start,
-        last,
-        end: last + step,
-        frames: span.length,
-        pitch: percentile(center),
-        clipped: span.filter((f) => f.peak >= -0.2).length,
-        drift:
-          span.length >= 25
-            ? 100 * (percentile(center.slice(-edge)) - percentile(center.slice(0, edge)))
-            : undefined,
-        level: percentile(span.map((f) => f.level)),
-        spread: 100 * (percentile(raw, 0.9) - percentile(raw, 0.1)),
-      })
     }
     // Fit pitch plateaus at quarter-semitone resolution. All pitch states
     // have the same change cost so decoding is linear in phrase length.
@@ -126,25 +157,30 @@ export function passages(data: Frame[], range: Segment, navigation = false) {
       }
       cuts.splice(i, 2, k)
     }
+    // After an accepted cut its right side is exactly the next left side.
+    // A skipped cut changes the interval, so discard the saved median.
+    let nextPitch: number | undefined
     for (let i = 0; i < cuts.length; i++) {
       const pivot = cuts[i],
         right = cuts[i + 1] ?? y.length
-      const enough = (a: number, b: number) =>
-        navigation ? run[b - 1].t - run[a].t >= 0.06 - 1e-8 : b - a >= 5
+      const saved = nextPitch
+      nextPitch = undefined
       if (!enough(left, pivot) || !enough(pivot, right)) continue
-      const before = percentile(pitches.slice(left, pivot))
+      const change = Math.abs(y[Math.min(right - 1, pivot + 2)] - y[Math.max(left, pivot - 3)])
+      if (!(change >= 0.24)) continue
+      const before = saved ?? percentile(pitches.slice(left, pivot))
       const after = percentile(pitches.slice(pivot, right))
-      if (
-        Math.abs(after - before) >= 0.55 &&
-        Math.abs(y[Math.min(right - 1, pivot + 2)] - y[Math.max(left, pivot - 3)]) >= 0.24
-      )
-        close(pivot)
+      if (Math.abs(after - before) >= 0.55) {
+        close(pivot, before)
+        nextPitch = after
+      }
     }
-    close(run.length)
+    if (enough(left, run.length)) close(run.length, nextPitch ?? percentile(pitches.slice(left)))
     run = []
   }
-  for (const f of data) {
-    if (!within(f, range)) continue
+  for (let i = frameIndex(data, range[0]); i < data.length; i++) {
+    const f = data[i]
+    if (f.t >= range[1]) break
     const silence = f.hz === 0 && f.level <= -96
     const split = silence || (navigation && (f.hz === 0 || !f.harmonic))
     if (!voiced(f)) {

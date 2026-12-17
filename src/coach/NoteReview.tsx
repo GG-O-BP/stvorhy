@@ -1,5 +1,5 @@
-import { ui, format, term } from '../i18n/index.ts'
-import { useMemo, useState } from 'react'
+import { ui, format, term, locale } from '../i18n/index.ts'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react'
 import { clamp, seconds, midi, noteName, type Segment, type Frame, type Track } from '../audio/core.ts'
 import type { Audition } from './useAudition.ts'
@@ -33,6 +33,12 @@ const options = ['전체', '차이', '미대응', '확인', '보류']
 const noEdits: Edit[] = []
 const noCues: never[] = []
 
+function Playhead({ s, range: [a, b] }: Props & { range: Segment }) {
+  const time = useSyncExternalStore(s.subscribe, () => s.time)
+  if (time < a || time > b) return null
+  return <path d={'M' + (420 * (time - a)) / (b - a) + ' 0v126'} stroke="#fff" strokeWidth="2" />
+}
+
 function Trace({
   voice,
   target,
@@ -41,7 +47,7 @@ function Trace({
   focus,
   choose,
   range,
-  position,
+  clock,
   name,
 }: {
   voice: Frame[]
@@ -51,7 +57,7 @@ function Trace({
   focus: Moment
   choose: (n: Moment) => void
   range: Segment
-  position?: number
+  clock?: Props['s']
   name: (n?: number) => string
 }) {
   const span = listenRange(focus, range, 1.25)
@@ -168,9 +174,7 @@ function Trace({
             strokeLinejoin="round"
           />
         ))}
-        {position != null && position >= a && position <= b && (
-          <path d={'M' + x(position) + ' 0v126'} stroke="#fff" strokeWidth="2" />
-        )}
+        {clock && <Playhead s={clock} range={span} />}
       </svg>
       {lyrics.map((n) => (
         <span
@@ -218,6 +222,18 @@ export function NoteReview({
   )
   const active = lists[options.indexOf(filter)].length ? filter : '전체'
   const list = lists[options.indexOf(active)]
+  const offset = 12 * Math.log2(440 / (s.conditions?.a4 ?? s.prefs.a4))
+  const name = (p?: number) => (p == null ? '—' : noteName(p + offset))
+  const noteOptions = useMemo(
+    () =>
+      list.map((n) => (
+        <option key={id(n)} value={id(n)}>
+          {n.extra ? seconds(n.start, true) : label(n)} {n.syllable || name(n.target ?? n.heard)} ·{' '}
+          {term(n.mark) || term(n.status)}
+        </option>
+      )),
+    [list, offset, locale],
+  )
   const focus =
     list.find((n) => id(n) === key) ??
     list.reduce<Moment | undefined>((best, n) => (!best || n.weight > best.weight ? n : best), undefined)
@@ -238,8 +254,6 @@ export function NoteReview({
   ]
   if (previous) controls.splice(1, 0, ['이전', previous])
   if (first && first !== previous) controls.splice(1, 0, ['첫 시도', first])
-  const name = (p?: number) =>
-    p == null ? '—' : noteName(p + 12 * Math.log2(440 / (s.conditions?.a4 ?? s.prefs.a4)))
   const measured = result.stable && !row?.over && row
   const ct = measured && pitch ? row.cents : undefined
   const status = !row
@@ -305,7 +319,7 @@ export function NoteReview({
           focus={focus}
           choose={(n) => choose(n, '전체')}
           range={range}
-          position={audible ? s.time : undefined}
+          clock={audible ? s : undefined}
           name={name}
         />
         <div className="note-timing">{term(detail)}</div>
@@ -345,12 +359,7 @@ export function NoteReview({
           value={id(focus)}
           onChange={(e) => choose(list[e.target.selectedIndex])}
         >
-          {list.map((n) => (
-            <option key={id(n)} value={id(n)}>
-              {n.extra ? seconds(n.start, true) : label(n)} {n.syllable || name(n.target ?? n.heard)} ·{' '}
-              {term(n.mark) || term(n.status)}
-            </option>
-          ))}
+          {noteOptions}
         </select>
         <button aria-label={ui('다음 음')} disabled={list.length < 2} onClick={() => move(1)}>
           <ChevronRight size={19} />

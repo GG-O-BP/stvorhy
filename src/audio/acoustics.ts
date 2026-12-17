@@ -6,6 +6,21 @@ import type { NganEngine } from '@wrinh/ngan'
 import type { PraatWasmInstance } from 'praat-wasm'
 import { wave } from './mix.ts'
 export type Engine = NganEngine | PraatWasmInstance
+// Formants, HNR and CPPS use the central 200 ms even with a longer FFT.
+const voiceHalf = SR / 10
+
+// Return a standalone buffer so a transfer never detaches the original recording.
+export function copyAnalysisWindow(samples: Float32Array, mid: number, n: number) {
+  const half = Math.max(voiceHalf, n / 2)
+  const start = Math.round(mid) - half
+  const end = start + 2 * half
+  if (start >= 0 && end <= samples.length) return samples.slice(start, end)
+  const padded = new Float32Array(2 * half)
+  if (end > 0 && start < samples.length)
+    padded.set(samples.subarray(Math.max(0, start), end), Math.max(0, -start))
+  return padded
+}
+
 function regression(x: number[], y: number[]) {
   const count = x.length
   let sx = 0,
@@ -52,10 +67,12 @@ export function acoustic(samples: Float32Array, mid: number, f0: number, n: numb
       y.push(10 * Math.log10(sum / count))
     }
   }
-  const part = new Float32Array(8820)
-  const start = Math.round(mid) - 4410
-  if (start + 8820 > 0 && start < samples.length)
-    part.set(samples.subarray(Math.max(start, 0), start + 8820), Math.max(0, -start))
+  const start = Math.round(mid) - voiceHalf
+  const end = start + voiceHalf * 2
+  const part =
+    start >= 0 && end <= samples.length
+      ? samples.subarray(start, end)
+      : copyAnalysisWindow(samples, mid, voiceHalf * 2)
   const { cpp, hnr, formants, engine } = voiceMetrics(part, ngan)
   return { engine, bins, harmonics, subs, tilt: regression(x, y).slope, cpp, hnr, formants, f0 }
 }

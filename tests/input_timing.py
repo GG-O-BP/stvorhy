@@ -201,7 +201,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     expect(check).not_to_be_checked()
     expect(p.get_by_text("저장한 보정값입니다.", exact=False)).to_be_visible()
     btn("입력과 지연 조정").click()
-    mic = p.locator("dialog select").first
+    mic = p.get_by_role("dialog").get_by_role("combobox", name=re.compile("^마이크"))
     expect(mic.locator("option", has_text="Mic A")).to_have_count(1)
     mic.select_option(value="first")
     assert prefs()["latency"] == 0

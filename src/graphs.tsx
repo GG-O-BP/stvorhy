@@ -6,6 +6,7 @@ import { keyLabel } from './coach/keys.ts'
 import {
   useState,
   useRef,
+  useMemo,
   useLayoutEffect,
   useImperativeHandle,
   type Ref,
@@ -28,7 +29,8 @@ import {
 import { at, clamp, midi, describe, fullLabel, freq, seconds } from './audio/core.ts'
 import type { Studio } from './studio'
 import { LyricBar } from './lyrics'
-import { drawPitch, plotSize, voiceColor } from './charts/pitch.ts'
+import { drawPitch, showsDeviation, voiceColor, type PitchCache } from './charts/pitch.ts'
+import { fixedRange, LivePitchRange, openRange, practiceRange } from './charts/pitchRange.ts'
 import type { CueBox } from './charts/cues.ts'
 import { pitchReading } from './phrase'
 export function canvas2d(el: HTMLCanvasElement) {
@@ -44,7 +46,10 @@ export function canvas2d(el: HTMLCanvasElement) {
   ctx.clearRect(0, 0, w, h)
   return { ctx, w, h }
 }
-export function useCanvas(draw: (el: HTMLCanvasElement) => void, changes?: DependencyList) {
+export function useCanvas(
+  draw: (el: HTMLCanvasElement, refresh?: boolean) => void,
+  changes?: DependencyList,
+) {
   const ref = useRef<HTMLCanvasElement>(null),
     latest = useRef(draw)
   useLayoutEffect(
@@ -55,13 +60,26 @@ export function useCanvas(draw: (el: HTMLCanvasElement) => void, changes?: Depen
     changes && [...changes, locale],
   )
   useLayoutEffect(() => {
-    const el = ref.current!,
-      observer = new ResizeObserver(() => latest.current(el))
-    observer.observe(el)
+    const el = ref.current!
     const redraw = () => {
-      if (el.isConnected) latest.current(el)
+      if (el.isConnected) latest.current(el, true)
     }
-    void document.fonts.ready.then(redraw)
+    // ResizeObserver also delivers an initial notification and can fire
+    // after React has already painted the new size in a layout effect.
+    const observer = new ResizeObserver(() => {
+      const dpr = Math.min(devicePixelRatio, 2)
+      if (
+        dpr < 1 ||
+        el.width !== Math.round(el.clientWidth * dpr) ||
+        el.height !== Math.round(el.clientHeight * dpr) ||
+        el.getContext('2d')!.getTransform().a !== dpr
+      )
+        redraw()
+    })
+    observer.observe(el)
+    // A pending font load also fires loadingdone. Avoid a second redraw
+    // for the same fonts when the ready promise resolves.
+    if (typeof document.fonts.onloadingdone === 'undefined') void document.fonts.ready.then(redraw)
     document.fonts.addEventListener('loadingdone', redraw)
     return () => {
       observer.disconnect()
@@ -202,39 +220,140 @@ function CueTargets({ s, ref }: { s: Studio; ref: Ref<(boxes: CueBox[]) => void>
 
 export const left = 48,
   right = 10
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean }) {
   const showGuide = s.layout !== 'pitch' || s.pitchGuide
   const showVoice = s.layout !== 'pitch' || s.pitchVoice
   const labels = useRef<((boxes: CueBox[]) => void) | null>(null)
   const withWords = !!(showGuide && s.showLyrics && s.song.lyrics?.cues.length)
-  const pitchRange = useRef<[number, number]>([57, 72])
+  // The layout effect supplies the new boxes. Do not render the old set
+  // a second time just because the transport clock advanced.
+  const targets = useMemo(
+    () => withWords && <CueTargets ref={labels} s={s} />,
+    [s, withWords, s.waiting, s.liveOn, locale],
+  )
+  const lastPlot = useRef<ReturnType<typeof drawPitch>>(undefined)
+  // Keep the vertical scale independent of the moving horizontal viewport.
+  // A live track survives loop restarts even when its frames array is reset.
+  const scale = useMemo(() => {
+    const tune = s.prefs.a4
+    const fixed = fixedRange(s, tune)
+    if (fixed) return fixed
+    const initial = practiceRange(s, tune, showGuide, showVoice)
+    return s.liveOn && showVoice ? new LivePitchRange(tune, initial) : (initial ?? openRange)
+  }, [
+    s.song,
+    s.liveOn,
+    s.song.guide?.frames,
+    s.liveOn ? s.song.student : s.song.student?.frames,
+    s.comparison?.frames,
+    s.coach.run?.follow,
+    s.prefs.a4,
+    s.coach.book.pitchWindow,
+    s.conditions?.speech,
+    showGuide,
+    showVoice,
+  ])
   const events = pointer(s, left, right)
-  const ref = useCanvas((el) => {
-    const { ctx: c, w, h } = canvas2d(el)
-    const plot = drawPitch(c, s, w, h, left, right, showGuide, showVoice, ruler, s.coach.planB)
-    labels.current?.(plot?.boxes ?? [])
-    if (plot) pitchRange.current = plot.range
-  })
+  // Cache only after a second paint with the same viewport. During capture
+  // provisional points can be corrected in place, so always redraw them.
+  const layer = useMemo<PitchCache>(
+    () => ({}),
+    [
+      ...s.bounds,
+      scale,
+      showGuide,
+      showVoice,
+      ruler,
+      locale,
+      s.demo,
+      s.mode,
+      s.prefs.a4,
+      s.song,
+      s.song.guide?.frames,
+      s.song.student?.frames,
+      s.comparison?.frames,
+      s.song.lyrics,
+      withWords,
+      s.notes,
+      s.loop?.[0],
+      s.loop?.[1],
+      s.conditions?.speech,
+      s.coach.book,
+      s.coach.naming,
+      s.coach.tempo,
+    ],
+  )
+  const previous = useRef<PitchCache>(null)
+  const ref = useCanvas(
+    (el, refresh) => {
+      const { ctx: c, w, h } = canvas2d(el)
+      if (refresh) layer.saved = undefined
+      const cache = !s.liveOn && !refresh && previous.current === layer ? layer : undefined
+      previous.current = layer
+      const range =
+        scale instanceof LivePitchRange
+          ? scale.read(s.song.student?.frames ?? [], s.time, reduceMotion.matches)
+          : scale
+      const plot = drawPitch(
+        c,
+        s,
+        w,
+        h,
+        left,
+        right,
+        range,
+        showGuide,
+        showVoice,
+        ruler,
+        s.coach.planB,
+        cache,
+      )
+      labels.current?.(plot?.boxes ?? [])
+      lastPlot.current = plot
+    },
+    [layer, s.time, s.coach.planB, s.liveOn ? s.revision : null],
+  )
   const tone = (e: PointerEvent<HTMLCanvasElement>) => {
     const el = e.currentTarget,
       rect = el.getBoundingClientRect()
     if (e.clientX - rect.left > left) return events.onPointerDown(e)
-    const [lo, hi] = pitchRange.current
-    const { pitchTop: top, cut } = plotSize(rect.height, ruler, withWords)
-    const n = hi - Math.floor(((e.clientY - rect.top - top) / (cut - top)) * (hi - lo + 1))
+    const plot = lastPlot.current
+    if (!plot) return
+    const {
+      range: [lo, hi],
+      pitchTop,
+      cut,
+    } = plot
+    const y = ((e.clientY - rect.top) * el.clientHeight) / rect.height
+    if (y < pitchTop || y >= cut) return
+    const n = Math.ceil(hi - ((y - pitchTop) / (cut - pitchTop)) * (hi - lo + 1))
     if (n < lo || n > hi) return
     void playReference(s, n).catch(s.error)
   }
   return (
     <>
-      <canvas aria-label={ui('음정과 볼륨 시간 그래프')} ref={ref} {...events} onPointerDown={tone} />
-      {withWords && <CueTargets ref={labels} s={s} />}
+      <canvas
+        aria-label={ui('음정과 볼륨 시간 그래프')}
+        aria-description={
+          showsDeviation(s, showGuide, showVoice)
+            ? ui(
+                '가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.',
+              )
+            : undefined
+        }
+        ref={ref}
+        {...events}
+        onPointerDown={tone}
+      />
+      {targets}
     </>
   )
 }
 
 export function PitchGraph({ s }: { s: Studio }) {
-  const { pitchGuide: showGuide, pitchVoice: showVoice } = s
+  const showGuide = s.pitchGuide
+  const controls = useMemo(() => <PitchControls s={s} />, [s, s.stateRevision, s.duration, locale])
   const view =
     s.coach.book.liveView === '건반'
       ? '건반'
@@ -283,61 +402,66 @@ export function PitchGraph({ s }: { s: Studio }) {
       <div className="plot" hidden={!!s.song.pulse && !s.liveOn && !s.current}>
         <PitchCanvas s={s} />
       </div>
-      {(!s.song.pulse || s.liveOn || s.current) && (
-        <div className="chart-head row">
-          <div className="legend row">
-            <button
-              aria-pressed={showGuide}
-              disabled={!s.song.guide}
-              onClick={() => {
-                s.pitchGuide = !showGuide
-                s.emit()
-              }}
-            >
-              <i className="guide-key" />
-              {ui('가이드')}
-            </button>
-            <button
-              aria-pressed={showVoice}
-              onClick={() => {
-                s.pitchVoice = !showVoice
-                s.emit()
-              }}
-              title={s.demo ? undefined : ui('가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.')}
-            >
-              <i className="voice-key" />
-              {s.demo ? ui('예시 보컬') : ui('내 보컬')}
-            </button>
-            {s.comparison && (
-              <button
-                title={ui('이전 녹음 비교 해제')}
-                onClick={() => {
-                  if (s.audition === 'reference') s.stop()
-                  s.comparison = undefined
-                  s.emit()
-                }}
-              >
-                <i className="past-key" />
-                {term(s.coach.comparisonName) || ui('이전 녹음')}
-                <X />
-              </button>
-            )}
-          </div>
+      {(!s.song.pulse || s.liveOn || s.current) && controls}
+    </section>
+  )
+}
+
+function PitchControls({ s }: { s: Studio }) {
+  const { pitchGuide: showGuide, pitchVoice: showVoice } = s
+  return (
+    <div className="chart-head row">
+      <div className="legend row">
+        <button
+          aria-pressed={showGuide}
+          disabled={!s.song.guide}
+          onClick={() => {
+            s.pitchGuide = !showGuide
+            s.emit()
+          }}
+        >
+          <i className="guide-key" />
+          {ui('가이드')}
+        </button>
+        <button
+          aria-pressed={showVoice}
+          onClick={() => {
+            s.pitchVoice = !showVoice
+            s.emit()
+          }}
+          title={s.demo ? undefined : ui('가는 선은 실시간 추정값, 굵은 선은 보정된 음높이입니다.')}
+        >
+          <i className="voice-key" />
+          {s.demo ? ui('예시 보컬') : ui('내 보컬')}
+        </button>
+        {s.comparison && (
           <button
-            className="lens-toggle"
-            aria-pressed={s.lensOpen}
-            title={ui('한 음 확대경')}
+            title={ui('이전 녹음 비교 해제')}
             onClick={() => {
-              s.lensOpen = !s.lensOpen
+              if (s.audition === 'reference') s.stop()
+              s.comparison = undefined
               s.emit()
             }}
           >
-            <LocateFixed />
+            <i className="past-key" />
+            {term(s.coach.comparisonName) || ui('이전 녹음')}
+            <X />
           </button>
-          <Zoom s={s} />
-        </div>
-      )}
-    </section>
+        )}
+      </div>
+      <button
+        className="lens-toggle"
+        aria-pressed={s.lensOpen}
+        title={ui('한 음 확대경')}
+        onClick={() => {
+          s.lensOpen = !s.lensOpen
+          s.emit()
+        }}
+      >
+        <LocateFixed />
+      </button>
+      <Zoom s={s} />
+    </div>
   )
 }
 

@@ -1,19 +1,46 @@
 import { ui, term } from '../i18n/index.ts'
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { ChevronLeft, ChevronRight, LocateFixed, Mic, Repeat2, Undo2 } from 'lucide-react'
-import { at, clamp, keyLabel, midi, seconds, step, type Segment, type Frame } from '../audio/core.ts'
+import {
+  at,
+  clamp,
+  frameIndex,
+  frameReader,
+  keyLabel,
+  midi,
+  seconds,
+  step,
+  type Segment,
+  type Frame,
+} from '../audio/core.ts'
 import { currentCue, guideNotes } from '../phrase.ts'
 import { voiced, percentile } from './analysis.ts'
 import { canvas2d, useCanvas } from '../graphs.tsx'
 import { type Props } from './fields.tsx'
 import { single } from './session.ts'
 
+// Follow the compact desk rule in studio.css, including live resizes.
+const compact = matchMedia('(max-width: 1030px), (max-height: 670px)')
+function subscribeLayout(refresh: () => void) {
+  compact.addEventListener('change', refresh)
+  return () => compact.removeEventListener('change', refresh)
+}
+
 export function Lens({ s }: Props) {
+  const collapsed = useSyncExternalStore(subscribeLayout, () => compact.matches)
+  return collapsed && !s.lensOpen ? null : <VisibleLens s={s} />
+}
+
+function VisibleLens({ s }: Props) {
   const g = s.song.guide?.frames,
     v = s.conditions?.mixed ? undefined : s.song.student?.frames,
     prev = s.comparison?.frames
   const cues = s.showLyrics ? s.song.lyrics?.cues : undefined
-  const notes = useMemo(() => guideNotes(g, s.prefs.a4), [g, s.prefs.a4])
+  const noteFrames = cues?.length ? undefined : g
+  const notes = useMemo(
+    () => (noteFrames ? guideNotes(noteFrames, s.prefs.a4) : []),
+    [noteFrames, s.prefs.a4],
+  )
   const items = cues?.length ? cues : notes
   const idx = Math.max(0, currentCue(items, s.time))
   const cue = items[idx]
@@ -31,36 +58,35 @@ export function Lens({ s }: Props) {
       : Math.min(s.duration, s.time + 1.5)
   const range: Segment = s.loop && s.activeLoop ? s.loop : [a, Math.min(b, s.duration)]
   const span = Math.max(0.05, b - a)
-  const signal = (data?: Frame[]) => {
-    const points: { t: number; d: number }[] = []
-    if (!data) return points
-    let lo = 0,
-      hi = data.length
-    while (lo < hi) {
-      const m = (lo + hi) >> 1
-      if (data[m].t < a) lo = m + 1
-      else hi = m
+  // Live inference can revise earlier points without changing the array.
+  const { now, past, center, extent } = useMemo(() => {
+    const signal = (data?: Frame[]) => {
+      const points: { t: number; d: number }[] = []
+      if (!data || !g) return points
+      const read = frameReader(g)
+      for (let i = frameIndex(data, a); i < data.length && data[i].t <= b; i++) {
+        const f = data[i]
+        if (!voiced(f)) continue
+        const target = read(f.t)
+        if (!voiced(target) || Math.abs(f.t - target.t) > 0.011) continue
+        points.push({ t: (f.t - a) / span, d: 1200 * Math.log2(f.hz / target.hz) })
+      }
+      return points
     }
-    for (let i = lo; i < data.length && data[i].t <= b; i++) {
-      const f = data[i],
-        target = at(g, f.t)
-      if (!voiced(f) || !voiced(target) || Math.abs(f.t - target.t) > 0.011) continue
-      points.push({ t: (f.t - a) / span, d: 1200 * Math.log2(f.hz / target.hz) })
-    }
-    return points
-  }
-  const now = signal(v),
-    past = signal(prev)
-  const center = percentile(now.map((p) => p.d))
-  const extent = Math.max(
-    50,
-    Math.ceil(
-      (percentile(
-        [...now, ...past].map((p) => Math.abs(p.d)),
-        0.98,
-      ) || 0) / 50,
-    ) * 50,
-  )
+    const now = signal(v),
+      past = signal(prev)
+    const center = percentile(now.map((p) => p.d))
+    const extent = Math.max(
+      50,
+      Math.ceil(
+        (percentile(
+          [...now, ...past].map((p) => Math.abs(p.d)),
+          0.98,
+        ) || 0) / 50,
+      ) * 50,
+    )
+    return { now, past, center, extent }
+  }, [g, v, prev, a, b, s.liveOn ? s.revision : null])
   const ref = useCanvas((el) => {
     const { ctx, w, h } = canvas2d(el)
     const x = (v: number) => w * v,
@@ -202,9 +228,10 @@ export function Lens({ s }: Props) {
 export function Overview({ s }: Props) {
   const src = s.song.guide ?? s.song.student,
     pcm = src?.samples ?? s.song.backing
+  const liveWave = s.liveOn && src === s.song.student
   const envelope = useMemo(() => {
     if (!pcm) return []
-    const last = src === s.song.student && s.liveOn ? s.head : pcm.length
+    const last = liveWave ? s.head : pcm.length
     const stride = Math.max(1, Math.ceil(last / 1050))
     const peaks = []
     for (let j = 0; j < last; j += stride) {
@@ -214,7 +241,7 @@ export function Overview({ s }: Props) {
       peaks.push(Math.sqrt(p))
     }
     return peaks
-  }, [pcm, s.liveOn ? Math.floor(s.time) : 0])
+  }, [pcm, liveWave ? Math.floor(s.time) : null])
   const ref = useCanvas((el) => {
     const { ctx, w, h } = canvas2d(el),
       head = (w * s.time) / s.duration
@@ -226,13 +253,17 @@ export function Overview({ s }: Props) {
       ctx.fillRect((s.loop[0] * w) / s.duration, 0, ((s.loop[1] - s.loop[0]) * w) / s.duration, h)
     }
     const offset = ((src?.start ?? 0) * w) / s.duration
-    const width =
-      (w * ((s.liveOn && src === s.song.student ? s.head : (pcm?.length ?? 0)) / 44100)) / s.duration
+    const width = (w * ((liveWave ? s.head : (pcm?.length ?? 0)) / 44100)) / s.duration
     const count = Math.min(envelope.length, Math.floor(width / 2))
+    let played: boolean | undefined
     for (let i = 0; i < count; i++) {
       const x = offset + (i * width) / count,
         y = envelope[Math.floor((i * envelope.length) / count)] * h * 0.46
-      ctx.fillStyle = x < head ? '#beea8c' : '#708080'
+      const beforeHead = x < head
+      if (played !== beforeHead) {
+        played = beforeHead
+        ctx.fillStyle = played ? '#beea8c' : '#708080'
+      }
       ctx.fillRect(x, h * 0.5 - y, Math.max(1, width / count - 1), Math.max(1, 2 * y))
     }
     for (const sec of s.coach.book.sections.filter((x) => x.source === s.song.uid)) {

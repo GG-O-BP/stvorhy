@@ -1,7 +1,7 @@
 import { format, ui } from '../i18n/index.ts'
 import { midi, type Frame, type Segment } from '../audio/core.ts'
 import { recommend } from './analysis.ts'
-import { passages } from './notes.ts'
+import { notePositions } from './notes.ts'
 import { sequence, type Tone } from './piano.ts'
 import type { Pattern } from './book.ts'
 
@@ -11,7 +11,7 @@ export type Choice = NonNullable<ReturnType<typeof recommend>> & { snippet?: Sni
 type Note = { n: number; t: number; end: number }
 function runs(frames: Frame[], duration: number, tuning: number) {
   const adjust = midi(440, tuning) - 69
-  return passages(frames, [0, duration], true).map((f) => ({
+  return notePositions(frames, [0, duration]).map((f) => ({
     t: f.start,
     end: Math.min(duration, f.end),
     n: f.pitch + adjust,

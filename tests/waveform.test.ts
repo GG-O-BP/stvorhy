@@ -1,9 +1,31 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { amplitude, waveReader } from '../src/charts/waveform.ts'
-import { fps, windowSources, type Block } from '../src/charts/movie.ts'
+import { dataIn } from '../src/charts/pitch.ts'
+import { fps, movieCursor, restoreMovieTrack, windowSources, type Block } from '../src/charts/movie.ts'
 import { initial, spectralWidth } from '../src/charts/spectral.ts'
-import { SR } from '../src/audio/core.ts'
+import { SR, type Frame } from '../src/audio/core.ts'
+import { transform } from '../src/audio/fft.ts'
+
+test('the movie head retains edge points but never reads the next vocal frame', () => {
+  const frames = [0, 1, 2, 3, 4, 5].map((t) => ({ t }) as Frame)
+  const track = { frames, samples: new Float32Array(), start: 0 }
+  assert.deepEqual(dataIn(track, 2, 4), frames.slice(1))
+  assert.deepEqual(dataIn(track, 2, 4, false), frames.slice(1, 5))
+  assert.deepEqual(dataIn(track, 2.1, 3.9, false), frames.slice(2, 4))
+  assert.deepEqual(dataIn(track, -2, -1, false), [])
+})
+
+test('reused FFT windows zero-pad both edges even after a full window', () => {
+  const samples = Float32Array.from({ length: 2048 }, (_, i) => Math.cos(0.3 * i))
+  const fft = transform(512)
+  for (const start of [0, -93, 1710, -513, 2750, 517]) {
+    const padded = Float32Array.from({ length: 512 }, (_, i) => samples[start + i] ?? 0)
+    const expected = fft.forward(padded, 0).slice()
+    fft.forward(samples, 400)
+    assert.deepEqual(fft.forward(samples, start), expected)
+  }
+})
 
 test('asymmetric peaks and energy are exact at fractional pixel boundaries', () => {
   const pcm = Float32Array.from({ length: 10007 }, (_, i) => 0.31 * Math.sin(0.133 * i) + 0.035)
@@ -91,4 +113,61 @@ test('a moving movie window keeps PCM transients on the same clock and keeps cue
     assert.ok(peak >= 0)
     assert.equal(Math.round(track.start * SR) + peak, 7 * SR)
   }
+})
+
+test('incremental movie blocks restore every sample and frame, including late corrections', () => {
+  const track = (start: number, seconds: number) => ({
+    start,
+    samples: Float32Array.from({ length: SR * seconds }, (_, i) => (i % 65536) / 65536),
+    frames: Array.from({ length: seconds / 0.016 }, (_, i) => ({ t: start + i * 0.016, hz: i }) as Frame),
+  })
+  const guide = track(0, 10)
+  const student = track(1.23456, 12)
+  const settings = {
+    start: student.start,
+    span: 2.375,
+    spectrum: initial,
+    a4: 440,
+    naming: 0,
+    pitchWindow: undefined,
+    guideLabel: 'Guide',
+    voiceLabel: 'Vocals',
+    demo: false,
+    decibels: true,
+  }
+  for (const live of [false, true]) {
+    const cursor = movieCursor(['combined'], live)
+    const restore = { student: restoreMovieTrack(), guide: restoreMovieTrack() }
+    let sent = 0
+    for (let first = 0; first < 12 * fps; first += fps / 2) {
+      const end = first + fps / 2
+      const head = live ? Math.min(student.samples.length, SR * (end / fps + 0.5)) : student.samples.length
+      if (live) student.frames[Math.floor(first / fps / 0.016)].confidence = 0.81
+      const args = [{ student, guide }, settings, first, end, head] as const
+      const full = windowSources(...args)
+      const delta = windowSources(...args, cursor)
+      const received = structuredClone(delta, {
+        transfer: [delta.student.samples.buffer, delta.guide!.samples.buffer],
+      })
+      for (const key of ['student', 'guide'] as const) {
+        const current = received[key]!
+        sent += current.samples.length
+        restore[key](current)
+        assert.equal(current.start, full[key]!.start)
+        assert.deepEqual(current.samples, full[key]!.samples)
+        assert.deepEqual(current.frames, full[key]!.frames)
+      }
+    }
+    assert.equal(sent, student.samples.length + guide.samples.length)
+  }
+  const pitch = windowSources(
+    { guide, student },
+    settings,
+    0,
+    12,
+    student.samples.length,
+    movieCursor(['pitch'], false),
+  )
+  assert.equal(pitch.student.samples.length + pitch.guide!.samples.length, 0)
+  assert.ok(pitch.student.frames.length && pitch.guide!.frames.length)
 })

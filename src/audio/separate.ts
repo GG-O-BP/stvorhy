@@ -1,5 +1,6 @@
 import FFT from 'fft.js'
 import { loadModel, predict } from './models.ts'
+import { blockSources, sameSamples } from './blocks.ts'
 
 // SC-Former Small, vocals-only graph. Each block covers 125 hops plus
 // three STFT context frames. Layout is [L real, L imag, R real, R imag].
@@ -42,13 +43,27 @@ export async function separateBlocks(
     inverse = new Float32Array(n * 2)
   const input = new Float32Array(4 * bins * frames),
     block = new Float32Array(length)
-  for (let start = 0; start < left.length; start += stride) {
-    const valid = Math.min(length, left.length - start)
+  async function render(start: number, valid: number) {
+    const used = 3 + Math.ceil(valid / hop)
     for (const [c, samples] of [left, right].entries()) {
-      for (let j = 0; j < frames; j++) {
+      // Dual mono can also arrive as two separate buffers. Preserve both
+      // model input planes and reconstruct the two outputs independently.
+      if (
+        c === 1 &&
+        (left === right ||
+          sameSamples(left.subarray(start, start + valid), right.subarray(start, start + valid)))
+      ) {
+        const plane = 2 * bins * frames
+        input.copyWithin(plane, 0, plane)
+        break
+      }
+      for (let j = 0; j < used; j++) {
         const pos = (j - 3) * hop
-        for (let i = 0; i < n; i++)
-          time[i] = pos + i < 0 || pos + i >= valid ? 0 : samples[start + pos + i] * window[i]
+        const first = Math.max(0, -pos)
+        const end = Math.min(n, valid - pos)
+        if (first) time.fill(0, 0, first)
+        for (let i = first; i < end; i++) time[i] = samples[start + pos + i] * window[i]
+        if (end < n) time.fill(0, end)
         fft.realTransform(z, time)
         for (let k = 0; k < bins; k++) {
           const p = (2 * c * bins + k) * frames + j
@@ -56,12 +71,25 @@ export async function separateBlocks(
           input[p + bins * frames] = z[2 * k + 1]
         }
       }
+      if (used < frames) {
+        // The final block still needs a full tensor. Transform one padded
+        // column and repeat the exact spectrum, including signed zeros.
+        time.fill(0)
+        fft.realTransform(z, time)
+        for (let k = 0; k < bins; k++) {
+          const real = (2 * c * bins + k) * frames
+          const imag = real + bins * frames
+          input.fill(z[2 * k], real + used, real + frames)
+          input.fill(z[2 * k + 1], imag + used, imag + frames)
+        }
+      }
     }
     // Output is the complex vocal spectrogram, not a magnitude mask.
     const output = await run(input)
     block.fill(0)
     for (let c = 0; c < 2; c++) {
-      for (let j = 0; j < frames; j++) {
+      for (let j = 0; j < used; j++) {
+        const pos = (j - 3) * hop
         for (let k = 0; k < bins; k++) {
           const p = (2 * c * bins + k) * frames + j
           z[2 * k] = output[p]
@@ -70,11 +98,33 @@ export async function separateBlocks(
         z[n] = z[n + 1] = 0
         fft.completeSpectrum(z)
         fft.inverseTransform(inverse, z)
-        const pos = (j - 3) * hop
-        for (let i = Math.max(0, -pos); i < n && pos + i < valid; i++)
-          block[pos + i] += 0.5 * inverse[2 * i] * window[i]
+        const end = Math.min(n, valid - pos)
+        for (let i = Math.max(0, -pos); i < end; i++) block[pos + i] += 0.5 * inverse[2 * i] * window[i]
       }
     }
+  }
+
+  // Only complete windows can recur. Keep their unblended output in the
+  // unused backing buffer until the final subtraction. Each slot accounts
+  // for at least two windows and the stride exceeds half a window.
+  const count = Math.max(0, 1 + Math.floor((left.length - length) / stride))
+  const windows = (samples: Float32Array) =>
+    Array.from({ length: count }, (_, i) => samples.subarray(i * stride, i * stride + length))
+  const sources = blockSources(windows(left), left === right ? undefined : windows(right))
+  const saved = new Map<number, Float32Array>()
+  for (const [i, source] of sources.entries()) {
+    if (source === i || saved.has(source)) continue
+    const offset = saved.size * length
+    saved.set(source, backing.subarray(offset, offset + length))
+  }
+  for (let start = 0; start < left.length; start += stride) {
+    const valid = Math.min(length, left.length - start)
+    const index = start / stride
+    const source = sources[index] ?? index
+    if (source === index) {
+      await render(start, valid)
+      saved.get(index)?.set(block)
+    } else block.set(saved.get(source)!)
     for (let i = 0; i < valid; i++) {
       const sample = block[i] / energy[i % hop]
       if (!Number.isFinite(sample)) throw Error('SC-Former 보컬 분리 결과가 올바르지 않습니다.')

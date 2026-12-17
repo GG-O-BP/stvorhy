@@ -1,5 +1,5 @@
 import { clamp, SR, type Track } from '../audio/core.ts'
-import type { Pen } from './cues.ts'
+import { drawPlayhead, type Pen } from './cues.ts'
 import { drawTimeScale, priorColor, type PitchView } from './pitch.ts'
 
 const stride = 128
@@ -59,7 +59,7 @@ export function amplitude(v: number, decibels: boolean) {
 
 export function drawWaveform(
   c: Pen,
-  s: Pick<PitchView, 'bounds' | 'time' | 'loop'>,
+  s: Pick<PitchView, 'bounds' | 'loop'> & { time?: number },
   track: Track | undefined,
   read: WaveReader | undefined,
   w: number,
@@ -203,10 +203,6 @@ export function drawWaveform(
     c.fillStyle = priorColor
     for (const edge of [from, to]) c.fillRect(edge - 0.75, 0, 1.5, gh)
   }
-  const now = x(s.time)
-  c.fillStyle = '#0c1117ac'
-  c.fillRect(now - 2, 0, 4, gh)
-  c.fillStyle = '#fff'
-  c.fillRect(now - 0.75, 0, 1.5, gh)
   c.restore()
+  if (s.time != null) drawPlayhead(c, { time: s.time, bounds: [a, b] }, left, gw, gh, true)
 }

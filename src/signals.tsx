@@ -1,9 +1,21 @@
-import { ui, term } from './i18n/index.ts'
-import { useMemo, useState } from 'react'
+import { ui, term, locale } from './i18n/index.ts'
+import { useMemo, useRef, useState, type DependencyList } from 'react'
 import { Captions, CaptionsOff } from 'lucide-react'
-import { at, clamp, db, keyLabel, midi, seconds, SR, type Track } from './audio/core.ts'
+import {
+  at,
+  clamp,
+  db,
+  keyLabel,
+  midi,
+  seconds,
+  SR,
+  type Frame,
+  type Technique,
+  type Track,
+} from './audio/core.ts'
 import { spectrum } from './audio/fft.ts'
 import { guideColor, priorColor, voiceColor } from './charts/pitch.ts'
+import { drawPlayhead } from './charts/cues.ts'
 import { drawSpectro, frequency, spectralHeight, spectrumSettings, type Config } from './charts/spectral.ts'
 import { drawWaveform, waveReader } from './charts/waveform.ts'
 import { canvas2d, left, right, PitchCanvas, pointer, useCanvas, Zoom } from './graphs.tsx'
@@ -67,6 +79,51 @@ function Cycles({ track, ink, scope }: { track?: Track; ink: string; scope: Scop
 
 type Probe = { x: number; t: number; hz?: number }
 type Props = { s: Studio; cfg: Config; detailed?: boolean }
+
+// When the viewport is pinned (a short take, loop or either end of a song)
+// only the playhead moves. Snapshot on the second matching paint so scrolling
+// and live capture don't pay for an extra canvas copy on every frame.
+function useSignalCanvas(
+  s: Studio,
+  kind: 'spectrum' | 'wave' | 'ruledWave',
+  changes: DependencyList,
+  paint: (canvas: ReturnType<typeof canvas2d>) => void,
+) {
+  const previous = useRef<{ content?: object; saved?: boolean; bitmap?: HTMLCanvasElement }>({})
+  const content = useMemo(() => ({}), [kind, locale, ...changes])
+  return useCanvas(
+    (el, refresh) => {
+      const canvas = canvas2d(el)
+      const { ctx, w, h } = canvas
+      const cache = previous.current
+      if (!w || !h) {
+        cache.content = undefined
+        return
+      }
+      const same = cache.content === content && !refresh
+      const copy = cache.bitmap
+      if (same && cache.saved && copy && copy.width === el.width && copy.height === el.height) {
+        ctx.save()
+        ctx.resetTransform()
+        ctx.drawImage(copy, 0, 0)
+        ctx.restore()
+      } else {
+        paint(canvas)
+        cache.content = content
+        cache.saved = same
+        if (same) {
+          const image = (cache.bitmap ??= document.createElement('canvas'))
+          image.width = el.width
+          image.height = el.height
+          image.getContext('2d')!.drawImage(el, 0, 0)
+        }
+      }
+      drawPlayhead(ctx, s, left, w - left - right, kind === 'ruledWave' ? h - 20 : h, kind !== 'spectrum')
+    },
+    [content, s.time],
+  )
+}
+
 function SignalPair({
   s,
   cfg,
@@ -87,39 +144,69 @@ function SignalPair({
   const name = vocal ? (s.demo ? '예시 보컬' : '내 보컬') : s.comparison ? '이전 녹음' : '가이드'
   const ink = vocal ? voiceColor : s.comparison ? priorColor : guideColor
   const events = pointer(s, left, right)
-  const cache = useMemo(() => new Map<number, Uint32Array>(), [cfg, track, track?.frames, s.zoom])
   const buffer = useMemo(() => document.createElement('canvas'), [])
+  // Harmonic overlays and manual F0 do not change the underlying FFT image.
+  const layer = useMemo(
+    () => ({ cache: new Map<number, Uint32Array>(), buffer }),
+    [
+      buffer,
+      track,
+      track?.frames,
+      track?.start,
+      live ? null : track?.samples,
+      s.zoom,
+      cfg.n,
+      cfg.min,
+      cfg.max,
+      cfg.log,
+      cfg.palette,
+      cfg.range,
+      cfg.boost,
+    ],
+  )
   const read = useMemo(() => track && waveReader(track.samples), [track?.samples, track?.frames])
   const available = live ? s.head : (track?.samples.length ?? 0)
-  // Pointer inspection only changes the readouts and the small traces.
-  // Reuse both large bitmaps until the transport or chart settings change.
-  const changes = [s.revision, cfg, track, ruler]
-  const spectro = useCanvas((el) => {
-    const { ctx, w, h } = canvas2d(el)
-    drawSpectro(
-      ctx,
-      s,
-      track,
-      cfg,
-      w,
-      h,
-      left,
-      right,
-      available,
-      { cache, buffer },
-      ink,
-      ui('녹음하거나 비교 파일을 불러오세요.'),
-    )
-  }, changes)
-  const wave = useCanvas((el) => {
-    const { ctx, w, h } = canvas2d(el)
-    drawWaveform(ctx, s, track, read, w, h, left, right, available, {
-      ink,
-      name: term(vocal ? (s.demo ? '예시' : '보컬') : s.comparison ? '이전' : name),
-      ruler,
-      decibels: s.waveDecibels,
-    })
-  }, changes)
+  // Live pitch corrections can modify earlier frames in place. Keep those
+  // refreshes, but don't repaint a paused chart for unrelated studio updates.
+  const labels = useMemo(
+    () => (live ? undefined : new Map<Frame, Technique[]>()),
+    [live, track?.frames, s.examples, s.prefs.profile],
+  )
+  const view = { bounds: s.bounds, loop: s.loop, shown: s.shown, labels }
+  const changes = [...view.bounds, s.loop?.[0], s.loop?.[1], available, track?.start, ink]
+  const spectro = useSignalCanvas(
+    s,
+    'spectrum',
+    [...changes, layer, cfg, s.examples, s.prefs.profile, live ? s.revision : null],
+    ({ ctx, w, h }) =>
+      drawSpectro(
+        ctx,
+        view,
+        track,
+        cfg,
+        w,
+        h,
+        left,
+        right,
+        available,
+        layer,
+        ink,
+        ui('녹음하거나 비교 파일을 불러오세요.'),
+      ),
+  )
+  const wave = useSignalCanvas(
+    s,
+    ruler ? 'ruledWave' : 'wave',
+    [...changes, read, name, s.waveDecibels],
+    ({ ctx, w, h }) => {
+      drawWaveform(ctx, view, track, read, w, h, left, right, available, {
+        ink,
+        name: term(vocal ? (s.demo ? '예시' : '보컬') : s.comparison ? '이전' : name),
+        ruler,
+        decibels: s.waveDecibels,
+      })
+    },
+  )
   function reading({ t, hz }: Probe) {
     const time = seconds(t, true)
     if (!track || !read) return '—'

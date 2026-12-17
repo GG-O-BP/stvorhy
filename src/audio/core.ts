@@ -135,17 +135,37 @@ export type Song = {
   student?: Track
 }
 export type Segment = [number, number]
-export function at(frames: Frame[] | undefined, t: number): Frame | undefined {
-  if (!frames?.length) return
+// First frame at or after t, or frames.length past the end.
+export function frameIndex(frames: Frame[], t: number) {
   let lo = 0,
-    hi = frames.length - 1
+    hi = frames.length
   while (lo < hi) {
     const mid = (lo + hi) >> 1
     if (frames[mid].t < t) lo = mid + 1
     else hi = mid
   }
-  const i = lo > 0 && t - frames[lo - 1].t < frames[lo].t - t ? lo - 1 : lo
-  if (Math.abs(frames[i].t - t) < 0.08) return frames[i]
+  return lo
+}
+function nearest(frames: Frame[], t: number, next: number) {
+  const i =
+    next > 0 && (next === frames.length || t - frames[next - 1].t < frames[next].t - t) ? next - 1 : next
+  const f = frames[i]
+  if (f && Math.abs(f.t - t) < 0.08) return f
+}
+export function at(frames: Frame[] | undefined, t: number): Frame | undefined {
+  if (frames?.length) return nearest(frames, t, frameIndex(frames, t))
+}
+
+// Successive pixels and scoring targets usually advance by zero or one
+// frame. Seek for large jumps, preserving at()'s later-frame tie break.
+export function frameReader(frames: Frame[]) {
+  let next = 0
+  return (t: number) => {
+    if ((next && frames[next - 1].t >= t) || (next + 8 < frames.length && frames[next + 8].t < t))
+      next = frameIndex(frames, t)
+    else while (next < frames.length && frames[next].t < t) next++
+    return nearest(frames, t, next)
+  }
 }
 export function rms(x: Float32Array) {
   let power = 0,
@@ -175,13 +195,21 @@ export function features(x: Frame) {
 function matchExample(x: Frame, examples: Example[]) {
   if (examples.length < 2) return
   const f = features(x)
-  const ranked = examples
-    .map((e) => ({ label: e.label, d: Math.sqrt(e.features.reduce((s, n, i) => s + (n - f[i]) ** 2, 0)) }))
-    .sort((a, b) => a.d - b.d)
-  const first = ranked[0],
-    next = ranked.find((r) => r.label !== first.label)
-  if (first.d < 0.28 && next && next.d > first.d + 0.05)
-    return techniques.find((name) => name === first.label)
+  // Only the closest example of a different label can veto the winner.
+  let label: string | undefined,
+    best = Infinity,
+    other = Infinity
+  for (const example of examples) {
+    let sum = 0
+    for (let i = 0; i < example.features.length; i++) sum += (example.features[i] - f[i]) ** 2
+    const d = Math.sqrt(sum)
+    if (d < best) {
+      if (example.label !== label) other = best
+      best = d
+      label = example.label
+    } else if (example.label !== label && d < other) other = d
+  }
+  if (best < 0.28 && other < Infinity && other > best + 0.05) return techniques.find((name) => name === label)
 }
 
 type Detection = { labels: Technique[]; custom?: Technique; fallback: '—' | '불확실' }

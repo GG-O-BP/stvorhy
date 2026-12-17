@@ -658,6 +658,17 @@
     display: grid;
     grid-template-columns: 36% 1fr 26%;
     min-height: auto;
+    margin-bottom: 0;
+    padding-block: 0;
+  }
+  /* Keep the shared pitch and cents cursor above the transport even
+     in short landscape windows. The view selectors follow the plot. */
+  .studio .desk .read-modes,
+  .studio .desk .chart-head {
+    order: 1;
+  }
+  .studio .desk .plot {
+    min-height: clamp(94px, 100dvh - 248px, 160px);
   }
   .studio .heading {
     padding: 4px 0;

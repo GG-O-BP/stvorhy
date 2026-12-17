@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { freq, step, SR, type Frame } from '../src/audio/core.ts'
 import { corrected, comparison, modulation } from '../src/coach/analysis.ts'
 import { evaluate, matchNotes, passages } from '../src/coach/performance.ts'
-import type { Passage } from '../src/coach/notes.ts'
+import { notePositions, type Passage } from '../src/coach/notes.ts'
 import { guideNotes } from '../src/phrase.ts'
 
 const tone = (k: number, n: number): Frame => ({
@@ -39,6 +39,26 @@ test('short semitone runs, repeated note after a rest, and manual splits and joi
     [0, 31 * step],
   )
   assert.ok(!same.some((x) => x.boundary))
+})
+
+test('navigation preserves pitch and time across close steps, rests and manual joins', () => {
+  const melody = line(250, (t, i) => 60 + Math.floor(i / 28) + 0.27 * Math.sin(2 * Math.PI * 5 * t))
+  melody[70].hz = 0
+  melody[145].boundary = 'start'
+  for (let i = 146; i < 185; i++) melody[i].boundary = 'join'
+  const positions = notePositions(melody, [0.07, 3.8])
+  assert.deepEqual(
+    positions,
+    passages(melody, [0.07, 3.8], true).map(({ start, last, end, pitch }) => ({ start, last, end, pitch })),
+  )
+  assert.ok(positions.some((p) => p.start === melody[145].t && p.last >= melody[184].t))
+  for (const p of positions) {
+    const values = melody
+      .filter((f) => f.t >= p.start && f.t <= p.last)
+      .map((f) => 69 + 12 * Math.log2(f.hz / 440))
+    values.sort((a, b) => a - b)
+    assert.equal(p.pitch, values[Math.floor(values.length / 2)])
+  }
 })
 
 test('vibrato rate, width and drift stay independent and raw frames survive', () => {

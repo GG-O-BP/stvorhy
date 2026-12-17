@@ -1,8 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bands, framesPerBlock, features, melodySamples } from '../src/audio/cfp.ts'
+import {
+  bands,
+  framesPerBlock,
+  features,
+  hop,
+  melodySamples,
+  normalizeFeatures,
+  rawFeatures,
+} from '../src/audio/cfp.ts'
 import { decodeMelody, applyMelody } from '../src/audio/melody.ts'
 import { separateBlocks } from '../src/audio/separate.ts'
+import { blockSources, sameSamples } from '../src/audio/blocks.ts'
 import { frame } from '../src/audio/dsp.ts'
 import { SR, step, pitchFromFrames } from '../src/audio/core.ts'
 
@@ -38,6 +47,33 @@ test('stereo resampling and CFP match the 8 kHz reference, including the partial
   }
 })
 
+test('all resampler phases preserve mono and stereo sums across padded edges', () => {
+  for (const length of [1, 51, 441, 1109, 4413]) {
+    const left = Float32Array.from({ length }, (_, i) => ((i % 37) - 18) / 64)
+    const right = left.map((_, i) => ((i % 19) - 9) / 32)
+    const mono = left.map((v, i) => (v + right[i]) / 2)
+    assert.deepEqual(melodySamples(mono), melodySamples(left, right))
+    assert.deepEqual(melodySamples(left), melodySamples(left, left.slice()))
+  }
+})
+
+test('prefetched CFP keeps both sides of each boundary and normalizes the entire group together', () => {
+  const count = framesPerBlock * 2 + 5
+  const pcm = new Float32Array(count * hop - 11)
+  pcm[0] = 0.01
+  pcm[framesPerBlock * hop - 9] = 0.06
+  pcm[framesPerBlock * 2 * hop + 18] = 0.99
+  const expected = features(pcm, 0, count)
+  const start = framesPerBlock - 5
+  const chunk = pcm.slice(start * hop, (2 * framesPerBlock + 5) * hop)
+  const buffer = new Float32Array(expected[1].length).fill(1)
+  const [middle] = rawFeatures(chunk, 5, framesPerBlock, buffer)
+  assert.equal(middle, buffer)
+  const blocks = rawFeatures(pcm, 0, count)
+  blocks[1] = middle
+  assert.deepEqual(normalizeFeatures(blocks), expected)
+})
+
 test('the ensemble combines probabilities, preserves silence and refines cents near a shared peak', () => {
   const a = new Float32Array(361 * 128),
     b = new Float32Array(a.length)
@@ -57,6 +93,19 @@ test('the ensemble combines probabilities, preserves silence and refines cents n
   assert.ok(Math.abs(track.confidence[129] - 0.55) < 1e-6)
   assert.ok(Math.abs(1200 * Math.log2(track.hz[130] / 440) - 5) < 0.001)
   assert.ok(Math.abs(track.hz[131] - 32.7032) < 0.001)
+})
+
+test('reuse requires identical float bits across every channel and respects subarray offsets', () => {
+  const a = Float32Array.of(8, 0, 0.5, 0.25, -9).subarray(1, 4)
+  const signed = Float32Array.of(-0, 0.5, 0.25)
+  const changed = a.slice()
+  new Uint32Array(changed.buffer)[2]++
+  assert.equal(sameSamples(a, a.slice()), true)
+  assert.equal(sameSamples(a, signed), false)
+  assert.equal(sameSamples(a, changed), false)
+  assert.equal(sameSamples(a, a.subarray(0, 2)), false)
+  assert.deepEqual(blockSources([a, a.slice(), changed, changed.slice()]), [0, 0, 2, 2])
+  assert.deepEqual(blockSources([a, a, a, a], [a, signed, signed.slice(), changed]), [0, 1, 1, 3])
 })
 
 test('source pitch wins even over a silent stem or an instrumental tone, including after tempo and key edits', () => {
@@ -88,6 +137,13 @@ test('SC-Former complex STFT reconstructs stereo, high frequencies, overlap and 
     right,
     async (spec) => {
       assert.equal(spec.length, 4 * 2048 * 128)
+      if (progress.length === 2) {
+        // Reused tensor storage must not leak the preceding full block.
+        const valid = left.length - 2 * 109 * 1024
+        const used = 3 + Math.ceil(valid / 1024)
+        assert.ok(spec.some((v, i) => i % 128 === used - 1 && v !== 0))
+        assert.ok(spec.every((v, i) => i % 128 < used || v === 0))
+      }
       // Only the L real and imaginary planes pass through.
       spec.fill(0, 2 * 2048 * 128)
       return spec
@@ -113,11 +169,57 @@ test('a very short mono clip is padded on the model input only', async () => {
   const { guide, backing } = await separateBlocks(
     a,
     a,
-    async (input) => input.fill(0),
+    async (input) => {
+      const half = input.length / 2
+      assert.ok(input.some((value) => value !== 0))
+      assert.deepEqual(input.subarray(0, half), input.subarray(half))
+      return input.fill(0)
+    },
     (p) => assert.equal(p, 1),
   )
   assert.deepEqual(guide, new Float32Array(3))
   assert.deepEqual(backing, a)
+})
+
+test('SC-Former reuses exact stereo windows before crossfading and preserves partial tail and progress', async () => {
+  const stride = 109 * 1024
+  const length = 125 * 1024
+  const left = new Float32Array(5 * stride + length + 517)
+  for (let i = 0; i < 6; i++) left[i * stride + length / 2] = i % 2 ? 0.25 : 0.75
+  left[left.length - 1] = -0.25
+  const right = left.slice()
+  right[5 * stride + 20000] = 0.125
+  const distinct = right.slice()
+  for (let i = 0; i < 6; i++) distinct[i * stride + 20001] = (i + 1) * 0.1
+  async function analyze(channel: Float32Array) {
+    let runs = 0
+    const progress: number[] = []
+    const result = await separateBlocks(
+      left,
+      channel,
+      async (input) => {
+        runs++
+        // A left-only prediction with nonzero energy on both edges, even
+        // though the distinct right channels force the reference to run.
+        input.fill(0, input.length / 2)
+        input.fill(input[65] * 100, 0, 128)
+        return input
+      },
+      (p) => progress.push(p),
+    )
+    return { ...result, progress, runs }
+  }
+  const reference = await analyze(distinct)
+  const actual = await analyze(right)
+  assert.equal(reference.runs, 7)
+  assert.equal(actual.runs, 4)
+  assert.deepEqual(actual.guide, reference.guide)
+  assert.deepEqual(actual.progress, reference.progress)
+  assert.equal(actual.progress.at(-1), 1)
+  assert.deepEqual(
+    actual.backing,
+    left.map((x, i) => 0.5 * (x + right[i]) - actual.guide[i]),
+  )
 })
 
 test('exercise and legacy guides retain the source contour and gaps across key and speed edits', () => {

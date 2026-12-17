@@ -31,12 +31,17 @@ function template(x: number[], rate: number) {
 const grid = Array.from({ length }, (_, i) => (i - 22) * step)
 const waves = Array.from({ length: 45 }, (_, i) => template(grid, 3.5 + i / 8))
 
-function windowFit(data: Frame[], start: number) {
+function windowFit(data: Frame[], start: number, pitches?: number[]) {
   const z = start + length - 1
   const span = data[z].t - data[start].t
   if (span < 0.64 || span > 0.79) return
   const y: number[] = []
-  let uniform = true
+  let uniform = true,
+    low = Infinity,
+    high = -Infinity,
+    changes = 0,
+    jumps = 0,
+    jumpPower = 0
   for (let i = start; i <= z; i++) {
     const f = data[i]
     if (!Number.isFinite(f.hz) || f.hz <= 0 || f.harmonic || (f.confidence ?? 1) < 0.5 || f.peak >= -0.2)
@@ -44,19 +49,23 @@ function windowFit(data: Frame[], start: number) {
     if (i > start && (f.boundary === 'start' || f.t <= data[i - 1].t || f.t - data[i - 1].t > step * 1.9))
       return
     if (Math.abs(f.t - data[start + 22].t - grid[i - start]) > 1e-6) uniform = false
-    y.push(midi(f.hz) * 100)
+    const pitch = (pitches ? pitches[i] : midi(f.hz)) * 100
+    low = Math.min(low, pitch)
+    high = Math.max(high, pitch)
+    if (high - low > 290) return
+    if (i > start) {
+      const delta = (pitch - y[i - start - 1]) ** 2
+      changes += delta
+      if (delta >= 50 ** 2) {
+        jumps++
+        jumpPower += delta
+      }
+    }
+    y.push(pitch)
   }
-  if (Math.max(...y) - Math.min(...y) > 290) return
   // A trill or a regular exercise can be as periodic as vibrato. Reject
   // plateaus separated by abrupt jumps, even if the sine fit is strong.
-  const changes = y.slice(1).map((p, i) => (p - y[i]) ** 2)
-  const jumps = changes.filter((d) => d >= 50 ** 2)
-  if (
-    jumps.length >= 2 &&
-    jumps.length <= length / 4 &&
-    jumps.reduce((a, b) => a + b, 0) > 0.85 * changes.reduce((a, b) => a + b, 0)
-  )
-    return
+  if (jumps >= 2 && jumps <= length / 4 && jumpPower > 0.85 * changes) return
   const x = uniform ? grid : centered(data.slice(start, z + 1).map((f) => f.t))
   const { slope, r } = residual(x, y)
   const power = dot(r, r)
@@ -83,21 +92,25 @@ function windowFit(data: Frame[], start: number) {
   }
   const width = 2 * Math.hypot(s, c)
   if (fit < 0.75 || width < 22) return
-  const wave = chosen.sin.map((v, i) => s * v + c * chosen.cos[i])
-  const begin = r.findIndex(
-    (v, i) => Math.abs(v) >= width * 0.23 && r.slice(i, i + 10).some((w) => w * v < 0),
-  )
+  const begin = r.findIndex((v, i) => {
+    if (Math.abs(v) < width * 0.23) return false
+    for (let j = i + 1; j < Math.min(i + 10, length); j++) if (r[j] * v < 0) return true
+    return false
+  })
   return {
     rate: chosen.rate,
     width,
     slope: slope - s * chosen.a.slope - c * chosen.b.slope,
     fit: Math.min(1, fit),
     onset: data[start + Math.max(0, begin)].t,
-    wave,
+    chosen,
+    s,
+    c,
   }
 }
-export function modulation(frames: Frame[]) {
-  for (let k = 0; k + length <= frames.length; k += 4) {
+export function modulation(frames: Frame[], start = 0, end = frames.length) {
+  const limit = Math.min(end, frames.length) - length
+  for (let k = Math.max(0, start); k <= limit; k += 4) {
     const m = windowFit(frames, k)
     if (m) return { rate: m.rate, width: m.width, onset: m.onset, slope: m.slope, fit: m.fit }
   }
@@ -105,20 +118,23 @@ export function modulation(frames: Frame[]) {
 
 // For segmentation only. Never move a measured pitch, fill a rest or
 // override a manual attack. Prefer the best-supported overlapping window.
-export function pitchCenters(frames: Frame[]) {
-  const raw = frames.map((f) => midi(f.hz))
+export function pitchCenters(frames: Frame[], raw = frames.map((f) => midi(f.hz))) {
   if (frames.length < length) return raw
-  const weight = new Float64Array(raw.length),
-    centers = raw.slice()
+  let weight: Float64Array | undefined
+  let centers = raw
   const end = frames.length - length
   for (let start = 0; start <= end; start = Math.min(end, start + 7)) {
-    const m = windowFit(frames, start)
+    const m = windowFit(frames, start, raw)
     if (m && m.fit >= 0.83) {
+      if (!weight) {
+        weight = new Float64Array(raw.length)
+        centers = raw.slice()
+      }
       for (let j = 0; j < length; j++) {
         const i = start + j
         if (m.fit <= weight[i] || frames[i].t < m.onset - 0.08) continue
         weight[i] = m.fit
-        centers[i] = raw[i] - m.wave[j] / 100
+        centers[i] = raw[i] - (m.s * m.chosen.sin[j] + m.c * m.chosen.cos[j]) / 100
       }
     }
     if (start === end) break

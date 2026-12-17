@@ -89,6 +89,14 @@ const window = Float64Array.from({ length: 768 }, (_, i) => {
   const a = (2 * Math.PI * i) / 767
   return 0.35875 - 0.48829 * Math.cos(a) + 0.14128 * Math.cos(2 * a) - 0.01168 * Math.cos(3 * a)
 })
+// Preserve the training STFT's one-based offset and accumulation order.
+// At k = -383 the window index wraps to the last sample (Python index -1).
+function windowEnergy(start: number, end: number) {
+  let energy = 0
+  for (let k = start; k < end; k++) energy += window[(382 + k + 768) % 768] ** 2
+  return energy
+}
+const fullEnergy = windowEnergy(-383, 383)
 
 // Sparse triangular filters for the power spectra and cepstrum. The first
 // row is zero. At low frequencies several bins share a single FFT sample.
@@ -119,27 +127,33 @@ const spectrum = mapping(false),
   cepstrum = mapping(true)
 const dft = makeDft()
 
-export function features(samples: Float32Array, first: number, count: number) {
-  const size = bands * framesPerBlock
-  const blocks = Array.from({ length: Math.ceil(count / framesPerBlock) }, () => new Float32Array(3 * size))
+const size = bands * framesPerBlock
+
+// Compute the original continuous window in a single pass. A helper can
+// instead fill one consumed 128-frame block for the next window.
+export function rawFeatures(samples: Float32Array, first: number, count: number, reuse?: Float32Array) {
+  const blocks = reuse
+    ? [reuse.fill(0)]
+    : Array.from({ length: Math.ceil(count / framesPerBlock) }, () => new Float32Array(3 * size))
   const wave = new Float64Array(n),
     mag = new Float64Array(n),
     ceps = new Float64Array(n)
-  const max = [0, 0, 0]
   for (let j = 0; j < count; j++) {
     const data = blocks[Math.floor(j / framesPerBlock)],
       col = j % framesPerBlock
     const time = (first + j) * hop
-    // Match the one-based offsets in the training STFT. At k = -383
-    // the window index wraps to its last sample (Python index -1).
     const start = Math.max(-383, 1 - time),
       end = Math.min(383, samples.length - time)
-    let energy = 0
-    for (let k = start; k < end; k++) energy += window[(382 + k + 768) % 768] ** 2
-    wave.fill(0)
+    const energy = start === -383 && end === 383 ? fullEnergy : windowEnergy(start, end)
     if (!energy) continue
+    // Only digital silence gives an all-zero column. Never gate quiet notes
+    // or remove a frame from the model input or normalization interval.
+    let k = start
+    while (k < end && samples[time + k - 1] === 0) k++
+    if (k === end) continue
+    wave.fill(0)
     const norm = 1 / Math.sqrt(energy)
-    for (let k = start; k < end; k++) {
+    for (; k < end; k++) {
       const w = window[(382 + k + 768) % 768]
       wave[(n + k) % n] = samples[time + k - 1] * w * norm
     }
@@ -157,6 +171,15 @@ export function features(samples: Float32Array, first: number, count: number) {
     for (const { row, index, gain } of cepstrum)
       data[2 * size + row * framesPerBlock + col] += ceps[index] * gain
   }
+  return blocks
+}
+
+export function features(samples: Float32Array, first: number, count: number) {
+  return normalizeFeatures(rawFeatures(samples, first, count))
+}
+
+export function normalizeFeatures(blocks: Float32Array[]) {
+  const max = [0, 0, 0]
   // log(1+x) and independent min-max normalization. Row zero fixes min=0.
   for (const data of blocks) {
     for (let c = 0; c < 3; c++) {

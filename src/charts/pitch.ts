@@ -1,6 +1,19 @@
-import { at, clamp, midi, seconds, keyLabel, type Frame, type Track, type Segment } from '../audio/core.ts'
+import {
+  at,
+  clamp,
+  frameIndex,
+  frameReader,
+  midi,
+  seconds,
+  keyLabel,
+  type Frame,
+  type Track,
+  type Segment,
+} from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
-import { drawLyrics, type CueBox, type Pen, type Cursor } from './cues.ts'
+import { pitchDelta } from '../phrase.ts'
+import { drawLyrics, type CueBox, type CueLayout, type Pen, type Cursor } from './cues.ts'
+import { deviationScale, drawDeviations } from './deviation.ts'
 
 export type PitchView = Cursor &
   Pick<Studio, 'student' | 'frame' | 'conditions' | 'comparison' | 'demo' | 'notes' | 'loop' | 'liveOn'> & {
@@ -9,6 +22,10 @@ export type PitchView = Cursor &
       book: Pick<Studio['coach']['book'], 'pitchWindow' | 'holds' | 'sections'>
     }
   }
+
+export function showsDeviation(s: PitchView, showGuide: boolean, showVoice: boolean) {
+  return !!(showGuide && s.song.guide && (showVoice || s.comparison) && !s.conditions?.speech)
+}
 
 export const voiceColor = '#c3ff72',
   guideColor = '#b1bfff',
@@ -21,27 +38,33 @@ function line(c: Pen, x: number, y: number, x2: number, y2: number, color: strin
   c.lineTo(x2, y2)
   c.stroke()
 }
-export function dataIn(track: Track | undefined, start: number, end: number) {
-  if (!track) return []
-  const data = track.frames
-  let lo = 0,
+// Keep the neighbours needed for lines crossing either edge. Movie vocals
+// stop at the recording head, even if the block already contains later points.
+export function frameBounds(data: Frame[], start: number, end: number, includeNext = true): [number, number] {
+  let lo = frameIndex(data, start),
     hi = data.length
+  const begin = Math.max(0, lo - 1)
   while (lo < hi) {
     const mid = (lo + hi) >> 1
-    if (data[mid].t < start) lo = mid + 1
+    if (data[mid].t <= end) lo = mid + 1
     else hi = mid
   }
-  const begin = Math.max(0, lo - 1)
-  while (lo < data.length && data[lo].t <= end) lo++
-  return data.slice(begin, lo + 1)
+  return [begin, Math.min(data.length, includeNext ? lo + 1 : lo)]
+}
+export function dataIn(track: Track | undefined, start: number, end: number, includeNext = true) {
+  if (!track) return []
+  return track.frames.slice(...frameBounds(track.frames, start, end, includeNext))
 }
 // Pointer hit testing and the chart share exactly the same vertical scale.
-export function plotSize(h: number, ruler = true, words = false) {
+export function plotSize(h: number, ruler = true, words = false, compare = false) {
   const bottom = h - (ruler ? 24 : 4)
-  const cut = bottom - clamp(0.21 * h, Math.min(34, h * 0.28), 96)
-  const top = h < 130 ? 5 : 11
+  const top = h < 130 || (compare && h < 170) ? 5 : 11
+  const levelTop =
+    bottom -
+    (compare ? clamp(0.16 * h, Math.min(27, h * 0.2), 84) : clamp(0.21 * h, Math.min(34, h * 0.28), 96))
+  const cut = compare ? levelTop - Math.min(0.28 * h, (levelTop - top) * 0.38, 165) : levelTop
   const pitchTop = top + (words ? Math.min(22, (cut - top) * 0.42) : 0)
-  return { top, pitchTop, bottom, cut }
+  return { top, pitchTop, bottom, cut, levelTop }
 }
 
 export function drawTimeScale(
@@ -70,19 +93,35 @@ export function drawTimeScale(
     ) ?? 600
   const tick = Math.ceil(start / spacing - 0.0001) * spacing
   let textEnd = 23
+  c.setLineDash([2, 4])
   for (let t = tick; t < end + 0.0001; t += spacing) {
     const xx = x(t)
-    c.fillStyle = '#bbc6d5'
-    const text = stamp(t, spacing < 1),
-      half = c.measureText(text).width / 2
-    const center = clamp(xx, 32 + half, w - half - 3)
-    if (labels && center - half >= textEnd + 8) {
-      c.fillText(text, center, bottom + 11)
-      textEnd = center + half
+    if (labels) {
+      const text = stamp(t, spacing < 1),
+        half = c.measureText(text).width / 2
+      const center = clamp(xx, 32 + half, w - half - 3)
+      if (center - half >= textEnd + 8) {
+        c.fillStyle = '#bbc6d5'
+        c.fillText(text, center, bottom + 11)
+        textEnd = center + half
+      }
     }
-    c.setLineDash([2, 4])
     line(c, xx, top, xx, bottom, '#ffffff29')
-    c.setLineDash([])
+  }
+  c.setLineDash([])
+}
+
+// The backing image ends before the playhead and lyrics. Its highlight
+// remains valid only inside the same guide note (or the same gap).
+export type PitchCache = {
+  image?: HTMLCanvasElement
+  saved?: {
+    range: Segment
+    focus: number
+    ink: string
+    from: number
+    to: number
+    lyrics?: CueLayout
   }
 }
 
@@ -93,49 +132,69 @@ export function drawPitch(
   h: number,
   left: number,
   right: number,
+  range: Segment,
   showGuide = true,
   showVoice = true,
   ruler = true,
   alternate = false,
-): { range: Segment; boxes: CueBox[] } | undefined {
+  cache?: PitchCache,
+): { range: Segment; pitchTop: number; cut: number; boxes: CueBox[] } | undefined {
   if (w <= left + right || h < 38) return
   const [start, end] = s.bounds
+  const [low, high] = range
   const gw = w - left - right
   const x = (t: number) => left + ((t - start) * gw) / (end - start)
   const px = x(s.time)
+  const tune = s.prefs.a4
+  const demo = s.demo
+  const focus = Math.round(midi(s.frame?.hz || 0, tune))
+  const ink = s.student ? voiceColor : guideColor
+  const words = showGuide && s.showLyrics && s.song.lyrics?.cues.length
+  // Reserve the band before the first microphone packet and keep it through
+  // rests. Hiding the guide or practicing without one restores the full plot.
+  const compare = showsDeviation(s, showGuide, showVoice)
+  const { top, pitchTop, bottom, cut, levelTop } = plotSize(h, ruler, !!words, compare)
+  const deviation = compare ? deviationScale(cut, levelTop) : undefined
+  const unit = (cut - pitchTop) / (high - low + 1)
+  const y = (n: number) => cut - unit * (n - low + 0.5)
+  const backing = cache?.image
+  const saved =
+    backing && backing.width === c.canvas.width && backing.height === c.canvas.height
+      ? cache?.saved
+      : undefined
+  if (
+    saved &&
+    backing &&
+    saved.range[0] === low &&
+    saved.range[1] === high &&
+    saved.focus === focus &&
+    saved.ink === ink &&
+    px > saved.from &&
+    px < saved.to
+  ) {
+    c.save()
+    c.resetTransform()
+    c.drawImage(backing, 0, 0)
+    c.restore()
+    return overlay()
+  }
   const guide = showGuide ? dataIn(s.song.guide, start, end) : [],
     voice = showVoice ? dataIn(s.song.student, start, end) : [],
     past = dataIn(s.comparison, start, end)
-  const tune = s.prefs.a4
-  const pitches = [...guide, ...voice, ...past]
-    .filter((f) => f.hz > 0)
-    .map((f) => midi(f.hz, tune))
-    .sort((a, b) => a - b)
-  const focus = Math.round(midi(s.frame?.hz || 0, tune))
-  const min = Math.min(
-      pitches[Math.floor(0.02 * pitches.length)] ?? 59,
-      Number.isFinite(focus) ? focus : Infinity,
-    ),
-    max = Math.max(pitches[Math.floor(0.98 * pitches.length)] ?? 70, focus)
-  const middle = Math.round((min + max) / 2)
-  const size = Math.max(9, Math.ceil(max - min) + 3)
+  let before = -Infinity,
+    after = Infinity
   const speech = s.conditions?.speech
-  const fixed = speech
-    ? [Math.floor(midi(speech.hz[0], tune)) - 4, Math.ceil(midi(speech.hz[1], tune)) + 4]
-    : s.coach.book.pitchWindow
-  const low = fixed?.[0] ?? Math.floor(middle - size / 2),
-    high = fixed?.[1] ?? low + size
-  const words = showGuide && s.showLyrics && s.song.lyrics?.cues.length
-  const { top, pitchTop, bottom, cut } = plotSize(h, ruler, !!words)
-  const unit = (cut - pitchTop) / (high - low + 1)
-  const y = (n: number) => cut - unit * (n - low + 0.5)
-  const levelY = (n: number) => bottom - clamp((n + 60) / 60, 0, 1) * (bottom - cut - Math.min(10, h * 0.05))
+  const levelY = (n: number) =>
+    bottom - clamp((n + 60) / 60, 0, 1) * (bottom - levelTop - Math.min(10, h * 0.05))
   c.font = '600 11px "Manrope Variable", sans-serif'
   c.textBaseline = 'middle'
   c.textAlign = 'center'
-  const ink = s.student ? voiceColor : guideColor
-  const labelStep = Math.max(1, Math.ceil(15 / unit))
-  for (let i = low; i <= high; i++) {
+  // Keep octave landmarks in place as the label density changes.
+  const labelStep = [1, 2, 3, 4, 6, 12].find((step) => step * unit >= 15) ?? 24
+  const tickStep = [1, 2, 3, 4, 6, 12].find((step) => step * unit >= 2.5) ?? 12
+  const showLimits = levelTop - cut >= 49
+  // During a live expansion the bounds move continuously, while keys stay on whole semitones.
+  for (let i = Math.ceil(low); i <= high; i++) {
     const y0 = y(i),
       name = keyLabel(i, s.coach.naming)
     if (i === focus) {
@@ -146,23 +205,48 @@ export function drawPitch(
       c.rect(1, y0 - 9, 35, 18)
       c.fill()
     }
-    if (i === focus || (Math.abs(i - focus) * unit >= 15 && i % labelStep === 0)) {
+    if (
+      i === focus ||
+      (Math.abs(i - focus) * unit >= 15 && i % labelStep === 0 && (!showLimits || y0 <= cut - 6))
+    ) {
       c.fillStyle = i === focus ? '#111925' : name.includes('♯') ? '#9eabbd' : '#d5ddea'
       c.fillText(name, 18, y0)
     }
+    if (i % tickStep && i !== focus) continue
     if (name.startsWith('C') && !name.includes('♯')) line(c, left, y0, w - right, y0, '#c5dae43a')
     else line(c, left, y0, w - right, y0, i === focus ? ink + '40' : '#ffffff11')
     c.fillStyle = name.includes('♯') ? '#637279' : '#a8b1b3'
     c.fillRect(left - (name.includes('♯') ? 5 : 9), y0 - 0.5, name.includes('♯') ? 5 : 9, 1)
   }
-  for (const level of bottom - cut >= 60 ? [0, -20, -40, -60] : bottom - cut >= 42 || ruler ? [0, -60] : []) {
+  if (deviation) {
+    const { zero, y } = deviation
+    c.fillStyle = '#0a142448'
+    c.fillRect(left, cut, gw, levelTop - cut)
+    c.fillStyle = '#b1bfff13'
+    c.fillRect(left, y(15), gw, y(-15) - y(15))
+    c.fillStyle = guideColor
+    c.fillText('0 ct', 18, zero)
+    line(c, left, zero, w - right, zero, '#b1bfffc0', 1.45)
+    c.setLineDash([3, 4])
+    c.fillStyle = '#b6c1d3'
+    for (const n of [100, -100]) {
+      if (showLimits) c.fillText(n > 0 ? '+100' : '−100', 18, y(n) + (n > 0 ? 3 : 0))
+      line(c, left, y(n), w - right, y(n), '#b1bfff4a')
+    }
+    c.setLineDash([])
+  }
+  for (const level of bottom - levelTop >= 60
+    ? [0, -20, -40, -60]
+    : bottom - levelTop >= 42 || ruler
+      ? [0, -60]
+      : []) {
     const p = levelY(level)
     line(c, left, p, w - right, p, '#ffffff1a')
     c.fillStyle = '#b6c1d3'
     c.fillText(String(level), 18, p)
   }
   if (ruler) c.fillText('dB', 12, bottom + 11)
-  else if (bottom - cut < 42) c.fillText('dB', 18, (bottom + cut) / 2 + 2)
+  else if (bottom - levelTop < 42) c.fillText('dB', 18, (bottom + levelTop) / 2 + 2)
   drawTimeScale(c, s.bounds, w, gw, x, top, bottom, ruler)
   c.save()
   c.beginPath()
@@ -215,101 +299,136 @@ export function drawPitch(
     c.fillStyle = priorColor
     c.fillRect(p, top, 8, 7)
   }
-  function trace(frames: Frame[], color: string, width: number, level = false, fill = false) {
-    if (frames.length === 0) return
+  function stroke(color: string, width: number, path?: Path2D) {
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    c.strokeStyle = color
+    c.lineWidth = width
+    if (color === priorColor) c.setLineDash([3, 5])
+    if (path) c.stroke(path)
+    else c.stroke()
+    if (color === priorColor) c.setLineDash([])
+  }
+
+  function volume(frames: Frame[], color: string) {
+    if (!frames.length) return
+    // Both curves share their points up to the first gap. After a gap
+    // the shaded area stays continuous while the outline starts a new run.
+    const area = new Path2D()
+    const firstX = x(frames[0].t)
+    area.moveTo(firstX, levelY(frames[0].level))
+    let last = frames[0].t
+    let outline: Path2D | undefined
+    for (const f of frames) {
+      const xx = x(f.t),
+        yy = levelY(f.level)
+      if (f.t - last > 0.09) {
+        outline ??= new Path2D(area)
+        outline.moveTo(xx, yy)
+      }
+      area.lineTo(xx, yy)
+      outline?.lineTo(xx, yy)
+      last = f.t
+    }
+    outline ??= new Path2D(area)
+    area.lineTo(x(last), bottom)
+    area.lineTo(firstX, bottom)
+    area.closePath()
+    const grad = c.createLinearGradient(0, levelTop, 0, bottom)
+    grad.addColorStop(0, color + '75')
+    grad.addColorStop(1, color + '10')
+    c.fillStyle = grad
+    c.fill(area)
+    stroke(color, 1.55, outline)
+  }
+
+  function trace(frames: Frame[], color: string, width: number, begin = 0, end = frames.length) {
+    if (begin >= end) return
     c.beginPath()
     let last: Frame | undefined
-    if (fill) c.moveTo(x(frames[0].t), bottom)
-    for (const f of frames) {
-      if (!level && !f.hz) {
+    let lastPitch = 0
+    for (let i = begin; i < end; i++) {
+      const f = frames[i]
+      if (!f.hz) {
         last = undefined
         continue
       }
       const xx = x(f.t),
-        yy = level ? levelY(f.level) : y(midi(f.hz, tune))
-      if (!fill && (!last || f.t - last.t > 0.09 || (!level && Math.abs(midi(last.hz) - midi(f.hz)) > 5)))
-        c.moveTo(xx, yy)
+        note = midi(f.hz, tune),
+        yy = y(note)
+      const pitch = tune === 440 ? note : midi(f.hz)
+      if (!last || f.t - last.t > 0.09 || Math.abs(lastPitch - pitch) > 5) c.moveTo(xx, yy)
       // A single voiced frame between gaps still needs a round dot.
       c.lineTo(xx, yy)
       last = f
+      lastPitch = pitch
     }
-    if (fill) {
-      c.lineTo(x(frames.at(-1)!.t), bottom)
-      c.closePath()
-      const grad = c.createLinearGradient(0, cut, 0, bottom)
-      grad.addColorStop(0, color + '75')
-      grad.addColorStop(1, color + '10')
-      c.fillStyle = grad
-      c.fill()
-    } else {
-      c.lineJoin = 'round'
-      c.lineCap = 'round'
-      c.strokeStyle = color
-      c.lineWidth = width
-      if (color === priorColor) c.setLineDash([3, 5])
-      c.stroke()
-      c.setLineDash([])
-    }
+    stroke(color, width)
   }
-  for (const [frames, color] of [
-    [guide, guideColor],
-    [past, priorColor],
-    [voice, voiceColor],
-  ] as const) {
-    trace(frames, color, 1, true, true)
-    trace(frames, color, 1.55, true)
+  // Both lower plots are independent of the current note highlight.
+  const reuseLower = saved && backing && h >= 100 && c.getTransform().a >= 1
+  if (!reuseLower) {
+    volume(guide, guideColor)
+    volume(past, priorColor)
+    volume(voice, voiceColor)
+    if (deviation) {
+      drawDeviations(c, guide, past, x, deviation, priorColor, true, demo)
+      drawDeviations(c, guide, voice, x, deviation, voiceColor, false, demo)
+    }
   }
   c.save()
   c.beginPath()
-  c.rect(left, top, gw, cut - top)
+  c.rect(left, pitchTop, gw, cut - pitchTop)
   c.clip()
   if (guide.length) {
     let first = 0
+    let note = Math.round(midi(guide[0].hz, tune))
     for (let j = 1; j <= guide.length; j++) {
+      const next = j < guide.length ? Math.round(midi(guide[j].hz, tune)) : NaN
+      if (next === note && guide[j].t - guide[j - 1].t <= 0.09) continue
       const f = guide[first]
-      if (
-        j < guide.length &&
-        guide[j].t - guide[j - 1].t <= 0.09 &&
-        Math.round(midi(guide[j].hz, tune)) === Math.round(midi(f.hz, tune))
-      )
-        continue
       if (f.hz) {
         const xx = x(f.t),
           length = x(guide[j - 1].t) - xx
         if (length > 4) {
-          const mid = y(Math.round(midi(f.hz, tune)))
+          const mid = y(note)
           const half = clamp(unit * 0.35, 2, 12)
-          c.fillStyle = px >= xx && px <= xx + length ? '#aebdff55' : '#aebdff25'
+          const edge = xx + length
+          if (px < xx) after = Math.min(after, xx)
+          else if (px > edge) before = Math.max(before, edge)
+          else {
+            before = xx
+            after = edge
+          }
+          c.fillStyle = px >= xx && px <= edge ? '#aebdff55' : '#aebdff25'
           c.fillRect(xx, mid - half, length, 2 * half)
           c.fillStyle = guideColor
           c.fillRect(xx, mid - half, 1.3, half * 2)
           const placed = xx + length * 0.5
-          const actual = at(voice, f.t + (guide[j - 1].t - f.t) * 0.5)
-          if (
-            !s.song.lyrics &&
-            length >= 34 &&
-            unit >= 18 &&
-            mid > top + 25 &&
-            (!actual?.hz || Math.abs(y(midi(actual.hz, tune)) - (mid - half - 9)) > 10)
-          ) {
-            c.font = '600 11px "Manrope Variable", sans-serif'
-            c.textAlign = 'center'
-            c.fillStyle = '#bac9e3'
-            c.fillText(keyLabel(midi(f.hz, tune), s.coach.naming), placed, mid - half - 8)
-            c.textAlign = 'center'
+          if (!s.song.lyrics && length >= 34 && unit >= 18 && mid > top + 25) {
+            const actual = at(voice, f.t + (guide[j - 1].t - f.t) * 0.5)
+            if (!actual?.hz || Math.abs(y(midi(actual.hz, tune)) - (mid - half - 9)) > 10) {
+              c.font = '600 11px "Manrope Variable", sans-serif'
+              c.textAlign = 'center'
+              c.fillStyle = '#bac9e3'
+              c.fillText(keyLabel(note, s.coach.naming), placed, mid - half - 8)
+            }
           }
         }
       }
+      note = next
       first = j
     }
   }
   // A fine comb joins synchronized measurements to their reference. Its length is pitch error.
   let lastX = -Infinity
+  const guideAt = frameReader(guide)
+  c.lineCap = 'round'
   if (showGuide)
     for (const f of voice) {
       const xx = x(f.t)
       if (xx - lastX < 3.6 || !f.hz || f.harmonic || (f.confidence ?? 1) < 0.5) continue
-      const g = at(guide, f.t)
+      const g = guideAt(f.t)
       if (!g?.hz || g.harmonic || (g.confidence ?? 1) < 0.5 || Math.abs(g.t - f.t) > 0.011) continue
       const from = y(midi(g.hz, tune)),
         to = y(midi(f.hz, tune))
@@ -321,34 +440,109 @@ export function drawPitch(
   // Join both ends of each provisional run to the neighboring confirmed points.
   // Corrections can arrive out of order while a slow model catches up.
   for (let first = 0; first < voice.length;) {
-    const confirmed = s.demo || voice[first].confidence != null
+    const confirmed = demo || voice[first].confidence != null
     let next = first + 1
-    while (next < voice.length && (s.demo || voice[next].confidence != null) === confirmed) next++
-    if (confirmed) trace(voice.slice(first, next), voiceColor, 3)
-    else trace(voice.slice(Math.max(0, first - 1), next + 1), voiceColor, 2)
+    while (next < voice.length && (demo || voice[next].confidence != null) === confirmed) next++
+    if (confirmed) trace(voice, voiceColor, 3, first, next)
+    else trace(voice, voiceColor, 2, Math.max(0, first - 1), Math.min(voice.length, next + 1))
     first = next
   }
   c.restore()
-  if (px >= left && px <= w - right) {
-    line(c, px, top, px, bottom, '#f6fcffce', 1.4)
-    c.fillStyle = '#f6fcff'
-    c.beginPath()
-    c.moveTo(px - 6, top)
-    c.lineTo(px + 6, top)
-    c.lineTo(px, top + 8)
-    c.fill()
-    const current = s.student ? (showVoice ? s.student : undefined) : showGuide ? s.frame : undefined
-    if (current?.hz && y(midi(current.hz, tune)) >= top && y(midi(current.hz, tune)) < cut) {
-      c.fillStyle = ink
-      c.strokeStyle = '#121c2d'
-      c.lineWidth = 2.5
-      c.beginPath()
-      c.arc(s.liveOn ? x(current.t) : px, y(midi(current.hz, tune)), 6, 0, Math.PI * 2)
-      c.fill()
-      c.stroke()
-    }
-  }
-  const boxes = words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate)
   c.restore()
-  return { range: [low, high], boxes: boxes || [] }
+  if (cache) {
+    if (reuseLower) {
+      // Copy whole device pixels below the pitch clip. Leave the note
+      // labels on the left from this paint intact.
+      const scale = c.getTransform().a
+      const x0 = Math.floor((left - 1) * scale)
+      const y0 = Math.ceil((cut + 1) * scale)
+      const width = backing.width - x0,
+        height = backing.height - y0
+      c.save()
+      c.resetTransform()
+      c.clearRect(x0, y0, width, height)
+      c.drawImage(backing, x0, y0, width, height, x0, y0, width, height)
+      c.restore()
+    }
+    const image = (cache.image ??= document.createElement('canvas'))
+    if (image.width !== c.canvas.width) image.width = c.canvas.width
+    if (image.height !== c.canvas.height) image.height = c.canvas.height
+    const ctx = image.getContext('2d')!
+    ctx.clearRect(0, 0, image.width, image.height)
+    ctx.drawImage(c.canvas, 0, 0)
+    const lyrics = saved && low === saved.range[0] && high === saved.range[1] ? saved.lyrics : undefined
+    cache.saved = { range, focus, ink, from: before, to: after, lyrics }
+  }
+  return overlay()
+
+  function overlay() {
+    c.save()
+    c.beginPath()
+    // In free practice the recording head sits at the rightmost pixel.
+    // Let the marker use the margin without shifting the measured time.
+    c.rect(left, top, gw + (s.liveOn ? Math.min(8, right) : 0), bottom - top)
+    c.clip()
+    c.lineCap = 'round'
+    if (px >= left && px <= w - right) {
+      line(c, px, top, px, bottom, '#f6fcffce', 1.4)
+      c.fillStyle = '#f6fcff'
+      c.beginPath()
+      c.moveTo(px - 6, top)
+      c.lineTo(px + 6, top)
+      c.lineTo(px, top + 8)
+      c.fill()
+      const current = s.student ? (showVoice ? s.student : undefined) : showGuide ? s.frame : undefined
+      if (current?.hz) {
+        const xx = s.liveOn ? x(current.t) : px
+        const yy = y(midi(current.hz, tune))
+        c.fillStyle = ink
+        c.strokeStyle = '#121c2d'
+        c.lineWidth = 2.5
+        c.beginPath()
+        if (yy >= pitchTop && yy < cut) {
+          c.arc(xx, yy, 6, 0, Math.PI * 2)
+          c.fill()
+          c.stroke()
+        } else if (Number.isFinite(yy)) {
+          // A transient outside the scale is not a note at the boundary.
+          // Point towards it while the monitor continues to show the measurement.
+          const direction = yy < pitchTop ? 1 : -1
+          const edge = direction > 0 ? Math.max(pitchTop + 3, top + 12) : cut - 3
+          c.moveTo(xx - 5, edge + direction * 5)
+          c.lineTo(xx, edge)
+          c.lineTo(xx + 5, edge + direction * 5)
+          c.lineJoin = 'round'
+          c.lineWidth = 5
+          c.stroke()
+          c.lineWidth = 2.5
+          c.strokeStyle = ink
+          c.stroke()
+        }
+        if (deviation && s.student) {
+          const delta = pitchDelta(current, at(s.song.guide?.frames, current.t))
+          if (delta != null) {
+            const radius = Math.min(4.6, deviation.padding * 0.75)
+            c.beginPath()
+            if (Math.abs(delta) <= 100) {
+              c.arc(xx, deviation.y(delta), radius, 0, Math.PI * 2)
+            } else {
+              const d = Math.sign(delta)
+              const tip = deviation.y(100 * d) - d * radius
+              c.moveTo(xx, tip)
+              c.lineTo(xx - radius, tip + d * radius * 1.6)
+              c.lineTo(xx + radius, tip + d * radius * 1.6)
+              c.closePath()
+            }
+            c.strokeStyle = '#121c2d'
+            c.lineWidth = 2
+            c.stroke()
+            c.fill()
+          }
+        }
+      }
+    }
+    const boxes = words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cache?.saved)
+    c.restore()
+    return { range, pitchTop, cut, boxes: boxes || [] }
+  }
 }

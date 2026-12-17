@@ -1,6 +1,32 @@
 import type { Frame } from './core.ts'
 
-function estimate(frames: Frame[], last: number, gate: number, fileWindow?: number) {
+const rates = Array.from({ length: 26 }, (_, i) => 3 + i / 4)
+const cacheLimit = 512
+
+// A file's overlapping windows use the same relative timestamps. Reuse
+// only exact time differences, so irregular timing is never quantized.
+function phaseGrid(times: number[], cache: Map<number, Float64Array>) {
+  return times.map((t) => {
+    const hit = cache.get(t)
+    if (hit) return hit
+    const values = new Float64Array(2 * rates.length)
+    for (let i = 0; i < rates.length; i++) {
+      const phase = 2 * Math.PI * rates[i] * t
+      values[2 * i] = Math.sin(phase)
+      values[2 * i + 1] = Math.cos(phase)
+    }
+    if (cache.size < cacheLimit) cache.set(t, values)
+    return values
+  })
+}
+
+function estimate(
+  frames: Frame[],
+  last: number,
+  gate: number,
+  fileWindow?: number,
+  cache?: Map<number, Float64Array>,
+) {
   const end = frames[last]
   if (!end?.hz || end.level < gate) return
   // Live packets and file frames have different cadences. Stay within the
@@ -57,16 +83,26 @@ function estimate(frames: Frame[], last: number, gate: number, fileWindow?: numb
     power += changes[i] ** 2 / n
   }
   if (power < 0.06 || power > 4) return
+  const phases = cache && cache.size < cacheLimit ? phaseGrid(times, cache) : undefined
   let best = 0,
     rate = 0
   // Search beyond the accepted band so a slow wobble can't win at its edge.
-  for (let hz = 3; hz <= 9.25; hz += 0.25) {
+  for (let index = 0; index < rates.length; index++) {
+    const hz = rates[index]
     let a = 0,
       b = 0
-    for (let i = 0; i < n; i++) {
-      const r = 2 * Math.PI * hz * times[i]
-      a += changes[i] * Math.sin(r)
-      b += changes[i] * Math.cos(r)
+    if (phases) {
+      const j = 2 * index
+      for (let i = 0; i < n; i++) {
+        a += changes[i] * phases[i][j]
+        b += changes[i] * phases[i][j + 1]
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const r = 2 * Math.PI * hz * times[i]
+        a += changes[i] * Math.sin(r)
+        b += changes[i] * Math.cos(r)
+      }
     }
     const strength = (2 * Math.hypot(a, b)) / n
     if (strength > best) {
@@ -111,6 +147,7 @@ export function vibrato(frames: Frame[], gate = -Infinity) {
 }
 
 export function markVibrato(frames: Frame[], gate: number) {
+  const cache = new Map<number, Float64Array>()
   for (const point of frames) point.vibrato = undefined
   // Prefer a longer fit for steady notes. A shorter one can still establish
   // two cycles between changes in the melody. Each needs its own confirmation.
@@ -120,7 +157,7 @@ export function markVibrato(frames: Frame[], gate: number) {
       // Sample every 48 ms and also check the last voiced frame before a rest.
       const next = frames[i + 1]
       if (i % 3 && next?.hz && next.level >= gate && next.boundary !== 'start') continue
-      const fit = estimate(frames, i, gate, fileWindow)
+      const fit = estimate(frames, i, gate, fileWindow, cache)
       if (fit && prior && Math.abs(fit.rate - prior.rate) <= 0.75) {
         // Only label the measured run. Do not extrapolate into the next note.
         for (let j = prior.start; j <= i; j++) frames[j].vibrato ??= j < fit.start ? prior.rate : fit.rate

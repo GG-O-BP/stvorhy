@@ -20,10 +20,14 @@ self.onmessage = async ({ data }) => {
       })
       return
     }
-    const results = data.parts.map((part: { wave: Float32Array; hz: number } | null) =>
-      part ? acoustic(part.wave, part.wave.length / 2, part.hz, data.n, instance) : null,
-    )
-    self.postMessage({ results, time: data.time, revision: data.revision })
+    const transfer: ArrayBuffer[] = []
+    const results = data.parts.map((part: { wave: Float32Array; hz: number } | null) => {
+      if (!part) return null
+      const result = acoustic(part.wave, part.wave.length / 2, part.hz, data.n, instance)
+      transfer.push(result.bins.buffer)
+      return result
+    })
+    self.postMessage({ results, time: data.time, revision: data.revision }, { transfer })
   } catch (e) {
     self.postMessage({ error: String(e) })
   }

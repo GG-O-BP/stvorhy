@@ -12,7 +12,7 @@ import { Annotations } from './Annotations.tsx'
 import { Plot } from './Plot.tsx'
 import { Separate } from './Separate.tsx'
 import { useMemo, useState } from 'react'
-import { SR, seconds, step, type Frame, type Segment } from '../audio/core.ts'
+import { SR, seconds, step, type Frame, type Segment, type Track } from '../audio/core.ts'
 import { drillIndex } from '../audio/exercises.ts'
 import { guideNotes } from '../phrase.ts'
 import { coaching, genres, isModel, sameTake } from './book.ts'
@@ -175,17 +175,26 @@ function Rubric({ s, range }: Props & { range: Segment }) {
   )
 }
 export function Review({ s }: Props) {
+  // Playback cursors subscribe to the transport themselves. Edits, changes
+  // of take and live analysis still invalidate the full review.
+  const student = s.song.student
+  return useMemo(() => {
+    if (student) return <TakeReview s={s} student={student} />
+    return (
+      <Box title={ui('복습할 소리 선택')} detail={ui('먼저 한 번 녹음하거나 레슨 기록을 열어 주세요.')}>
+        <button onClick={() => s.open('records')}>{ui('지난 녹음 찾기')}</button>
+        <button onClick={() => s.coach.show('훈련')}>{ui('교대 훈련')}</button>
+      </Box>
+    )
+  }, [s, student, s.stateRevision, locale, s.countIn, s.duration, s.liveOn ? s.revision : null])
+}
+function TakeReview({ s, student }: Props & { student: Track }) {
   const c = s.coach,
     b = c.book,
     r = s.current,
     conditions = s.conditions
   const full = (): Segment =>
-    s.demo && s.song.student
-      ? [
-          s.song.student.start,
-          Math.min(s.duration, s.song.student.start + s.song.student.samples.length / SR),
-        ]
-      : c.range
+    s.demo ? [student.start, Math.min(s.duration, student.start + student.samples.length / SR)] : c.range
   const [range, move] = useState<Segment>(full)
   const [lanes, setLanes] = useState(false)
   const [basis, setBasis] = useState('가이드')
@@ -200,10 +209,9 @@ export function Review({ s }: Props) {
   const original = !!changed && before
   const observed = original ? undefined : edits
   const a = conditions?.a4 ?? s.prefs.a4
-  const student = s.song.student,
-    guide = s.song.guide
+  const guide = s.song.guide
   const voice = useMemo(
-    () => (conditions?.mixed ? [] : corrected(student?.frames ?? [], observed ?? [], false, a)),
+    () => (conditions?.mixed ? [] : corrected(student.frames, observed ?? [], false, a)),
     [student, observed, a, conditions?.mixed],
   )
   const comparing = basis === '비교 녹음' && !!s.comparison
@@ -224,9 +232,16 @@ export function Review({ s }: Props) {
     () => (comparing ? (aligned ? other : []) : corrected(guide?.frames ?? [], observed ?? [], true, a)),
     [comparing, aligned, other, guide, observed, a],
   )
-  const notes = useMemo(
-    () => guideNotes(target, a).filter((x) => x.end >= range[0] && x.t < range[1]),
-    [target, a, range],
+  const allNotes = useMemo(() => guideNotes(target, a), [target, a])
+  const notes = useMemo(() => allNotes.filter((x) => x.end >= range[0] && x.t < range[1]), [allNotes, range])
+  const noteOptions = useMemo(
+    () =>
+      notes.map((x, i) => (
+        <option key={i} value={i}>
+          {seconds(x.t, true)} · {x.text}
+        </option>
+      )),
+    [notes],
   )
   const phrases = useMemo(
     () => lyricPhrases(s.song.lyrics?.cues ?? [], target, s.duration),
@@ -285,13 +300,6 @@ export function Review({ s }: Props) {
   const timing =
     conditions?.checked && !conditions.freeTime && (!comparing || (evidence?.checked && !evidence.freeTime))
   const canInspect = !!ref && !!result.notes.length && !conditions?.mixed
-  if (!student)
-    return (
-      <Box title={ui('복습할 소리 선택')} detail={ui('먼저 한 번 녹음하거나 레슨 기록을 열어 주세요.')}>
-        <button onClick={() => s.open('records')}>{ui('지난 녹음 찾기')}</button>
-        <button onClick={() => c.show('훈련')}>{ui('교대 훈련')}</button>
-      </Box>
-    )
   const rows: [string, Frame[]][] = [[ui('목표'), target]]
   if (s.comparison && aligned && !comparing) rows.push([c.comparisonName || ui('직전'), other])
   rows.push([ui(s.demo ? '예시' : '현재'), voice])
@@ -561,11 +569,7 @@ export function Review({ s }: Props) {
               onChange={(e) => choose(+e.target.value)}
             >
               <option value={-1}>{ui('선택한 구간 전체')}</option>
-              {notes.map((x, i) => (
-                <option key={i} value={i}>
-                  {seconds(x.t, true)} · {x.text}
-                </option>
-              ))}
+              {noteOptions}
             </select>
           </label>
         )}
@@ -831,6 +835,7 @@ export function Review({ s }: Props) {
               s={s}
               voice={voice}
               guide={basis === '가이드' ? target : []}
+              goals={!note && basis === '가이드' ? result.notes : undefined}
               audition={audition}
               range={range}
             />

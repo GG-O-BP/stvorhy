@@ -1,5 +1,5 @@
 import { ui, term } from '../i18n/index.ts'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { midi, seconds, clamp, SR, type Frame } from '../audio/core.ts'
 import { Box, Check, Num, Pick, type Props } from './fields.tsx'
 import { keyLabel } from './keys.ts'
@@ -226,7 +226,8 @@ export function FollowReview({ s, map }: Props & { map: FollowMap }) {
   const { trace, focus } = useMemo(() => speedTrace(map, d), [map, d])
   const [selection, select] = useState(waits.length ? (waits[0].from + waits[0].to) / 2 / speed : focus)
   const [alone, solo] = useState(false)
-  const t = clamp(s.mode === 'play' ? s.time : selection, 0, d)
+  const position = useSyncExternalStore(s.subscribe, () => (s.mode === 'play' ? s.time : null))
+  const t = clamp(position ?? selection, 0, d)
   const current = waits.findIndex((w) => w.from <= t * speed && t * speed < w.to)
   const pause = waits[current]
   const state = map.states?.[Math.floor((t * speed * SR) / map.hop)]

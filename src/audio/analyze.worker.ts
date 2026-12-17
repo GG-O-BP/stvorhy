@@ -1,3 +1,4 @@
+import { env } from 'onnxruntime-web/wasm'
 import { SR, step, pitchFromFrames, type Frame, type AI, type GuidePitch } from './core.ts'
 import { markVibrato } from './vibrato.ts'
 import { frame, sample16, refine, PitchState } from './dsp.ts'
@@ -10,8 +11,13 @@ const send = (msg: object, transfer: ArrayBufferLike[] = []) =>
   self.postMessage(msg, { transfer: transfer as ArrayBuffer[] })
 
 self.onmessage = async ({ data }) => {
+  let starting = !!data.threads
   try {
     const { mode, right, gate, tempo, key } = data
+    if (starting) {
+      env.wasm.numThreads = data.threads
+      env.wasm.initTimeout = 30000
+    }
     const quick = mode === 'student' && data.quick
     if (data.backingOnly) {
       const stage = '반주 속도와 키 조정'
@@ -27,12 +33,20 @@ self.onmessage = async ({ data }) => {
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
     const split = mode === 'split' || mode === 'rmvpe'
-    if (mode === 'split') {
+    if (mode === 'split' && !data.separated) {
       // Keep both source channels intact until the entire pitch pass ends.
       const stage = '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
       send({ stage, progress: 0 })
       completed = 0.4
-      pitch = await detectMelody(guide, right, (n) => send({ stage, progress: n * completed }))
+      pitch = await detectMelody(
+        guide,
+        right,
+        (n) => {
+          starting = false
+          send({ stage, progress: n * completed })
+        },
+        data.threads >= 3,
+      )
     }
     if (tempo) {
       const stage = '가이드 속도와 키 조정'
@@ -46,14 +60,23 @@ self.onmessage = async ({ data }) => {
       }
       completed = 0.5
     } else if (split) {
-      const stage = '보컬과 반주 분리 · SC-Former'
-      send({ stage, progress: completed })
       const share = mode === 'rmvpe' ? 0.6 : 0.5
-      const res = await separate(guide, right ?? guide, (n) =>
-        send({ stage, progress: completed + n * share }),
-      )
-      guide = res.guide
-      backing = res.backing
+      if (!data.separated) {
+        const stage = '보컬과 반주 분리 · SC-Former'
+        send({ stage, progress: completed })
+        const res = await separate(guide, right ?? guide, (n) => {
+          starting = false
+          send({ stage, progress: completed + n * share })
+        })
+        guide = res.guide
+        backing = res.backing
+        if (data.threads) {
+          const buffers = [guide.buffer, backing.buffer]
+          if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
+          send({ done: true, guide, backing, pitch }, buffers)
+          return
+        }
+      }
       if (mode === 'rmvpe') {
         const stage = '분리한 보컬 피치 검출 · RMVPE'
         send({ stage, progress: share })
@@ -89,13 +112,17 @@ self.onmessage = async ({ data }) => {
       const end = Math.min(first + stride, count),
         lo = Math.max(0, first - 11),
         hi = Math.min(count, end + 10)
-      const prediction =
-        neural &&
-        (await neural(sample16(guide, SR, (lo + hi) * 0.5 * step * SR, new Float32Array((hi - lo) * 256))))
+      let prediction
       for (let i = first; i < end; i++) {
         const t = i * step
         const x = frame(guide, SR, t * SR, t, gate, state)
         if (x.level >= gate) {
+          // Keep the full context even if the first voiced frame arrives
+          // late. A batch entirely below the gate never uses SwiftF0.
+          if (neural && !prediction)
+            prediction = await neural(
+              sample16(guide, SR, (lo + hi) * 0.5 * step * SR, new Float32Array((hi - lo) * 256)),
+            )
           if (ai && (i % 12 === 0 || !last))
             last = await ai(sample16(guide, SR, t * SR, new Float32Array(4000)))
           x.ai = last
@@ -116,6 +143,13 @@ self.onmessage = async ({ data }) => {
     send({ stage, progress: 1 })
     send({ done: true, guide, backing, frames, pitch }, buffers)
   } catch (error) {
+    // Some WebViews expose shared memory but block nested workers. Return
+    // the untouched PCM to a fresh single-thread worker without cloning it.
+    if (starting) {
+      const { left, right } = data
+      send({ done: true, retry: true, left, right }, right ? [left.buffer, right.buffer] : [left.buffer])
+      return
+    }
     console.error(error)
     send({ error: String(error) })
   }

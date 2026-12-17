@@ -31,6 +31,8 @@ const server = createServer((req, res) => {
   if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host)) return finish(403)
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader('Cache-Control', 'no-cache')
   if (req.url === '/api/youtube') return youtube(req, res)
@@ -40,6 +42,14 @@ const server = createServer((req, res) => {
   const file = fileURLToPath(new URL(path === '/' ? 'index.html' : path.slice(1), base))
   const info = statSync(file, { throwIfNoEntry: false })
   if (!info?.isFile()) return finish(404)
+  // Vite fingerprints its bundles. Keep unversioned models and WASM
+  // revalidatable across upgrades without streaming them to each new worker.
+  if (path.startsWith('/assets/')) res.setHeader('Cache-Control', 'max-age=31536000, immutable')
+  else if (!req.headers.range) {
+    const tag = `W/"${info.size}-${info.mtimeMs}-${info.ctimeMs}"`
+    res.setHeader('ETag', tag)
+    if (req.headers['if-none-match'] === tag) return finish(304)
+  }
   res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
   res.setHeader('Content-Length', info.size)
   const media = /\.(?:wav|webm)$/.test(file)

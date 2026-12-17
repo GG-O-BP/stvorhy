@@ -1,5 +1,5 @@
 import { ui, term, format } from './i18n/index.ts'
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Captions, Pencil, Repeat2 } from 'lucide-react'
 import { seconds, SR, step, type LyricLanguage } from './audio/core.ts'
 import type { Studio } from './studio.ts'
@@ -35,6 +35,10 @@ export function LyricLanguagePicker({
   )
 }
 
+function CueTime({ s }: { s: Studio }) {
+  const time = useSyncExternalStore(s.subscribe, () => s.time)
+  return seconds(time, true)
+}
 export function Lyrics({ s }: { s: Studio }) {
   const lyrics = s.song.lyrics
   const [language, select] = useState(lyrics?.language ?? 'ja')
@@ -98,7 +102,7 @@ export function Lyrics({ s }: { s: Studio }) {
         <h3>{ui('발음 편집')}</h3>
         <button className="mini" onClick={add}>
           <Plus />
-          {seconds(s.time, true)}
+          <CueTime s={s} />
           {ui('에 추가')}
         </button>
       </div>
@@ -159,10 +163,10 @@ export function Lyrics({ s }: { s: Studio }) {
 }
 
 export function LyricBar({ s }: { s: Studio }) {
-  const frames = s.song.guide?.frames
   const cues = s.song.lyrics?.cues
   const words = cues && s.showLyrics
-  const notes = useMemo(() => guideNotes(frames, s.prefs.a4), [frames, s.prefs.a4])
+  const frames = words ? undefined : s.song.guide?.frames
+  const notes = useMemo(() => (frames ? guideNotes(frames, s.prefs.a4) : []), [frames, s.prefs.a4])
   if (!s.song.guide) return null
   const items = words ? cues : notes
   const index = currentCue(items, s.time)

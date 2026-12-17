@@ -361,6 +361,10 @@ export const messages = {
   '음정·볼륨·음색 데이터': ['Pitch, volume and tone data', '音程・音量・音色データ'],
   '레슨 요약과 노트': ['Lesson summary and notes', 'レッスンのまとめとノート'],
   '음정과 볼륨 읽기': ['Reading pitch and volume', '音程と音量の見方'],
+  '가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.': [
+    'Above the middle 0 ct line is sharp relative to the guide. Below it is flat. Arrows indicate a difference of more than one semitone.',
+    '中央の0 ctの線より上はガイドより高く、下は低い音です。矢印は半音を超えるずれを示します。',
+  ],
   '보라색 띠는 가이드, 연두색 실선은 보컬, 살구색 점선은 이전 녹음입니다. 왼쪽 음이름을 누르면 기준음이 납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한 반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을 기준으로 합니다.':
     [
       'Purple shows the guide, lime your vocals and the dotted peach line a previous take. Tap a note on the left to hear it. The difference from the guide is shown in cents (100 ct per semitone). Rests and unclear notes are excluded. Free practice uses the nearest note.',
@@ -4309,6 +4313,10 @@ export const messages = {
   '내보낼 오디오가 없습니다.': ['No audio to export.', '書き出す音声がありません。'],
   '시스템 설정 따르기': ['Use system language', 'システム設定に従う'],
   '표시 언어': ['Display language', '表示言語'],
+  '번역을 불러오지 못했습니다. 다시 시도하세요.': [
+    'Could not load translations. Please try again.',
+    '翻訳を読み込めませんでした。もう一度お試しください。',
+  ],
   '언어 설정을 이번 실행에만 적용합니다.': [
     'Language changed for this session only.',
     '言語設定は今回のみ有効です。',

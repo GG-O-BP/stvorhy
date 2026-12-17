@@ -78,6 +78,36 @@ test('RMVPE retains every 10 ms frame across both overlaps and the final fractio
   assert.deepEqual([...tiny.hz], [0])
 })
 
+test('RMVPE repeats only identical resampled input with the same two-sided context', async () => {
+  const samples = new Float32Array(4 * 640 * (SR / 100))
+  async function analyze() {
+    let calls = 0
+    const progress: number[] = []
+    const result = await rmvpeBlocks(
+      samples,
+      async (pcm) => {
+        calls++
+        const frames = 1 + Math.floor(pcm.length / 160)
+        const scores = new Float32Array(frames * 360)
+        for (let j = 0; j < frames; j++) scores[j * 360 + 90] = 0.6 + j / 4000
+        return scores
+      },
+      (p) => progress.push(p),
+    )
+    return { result, calls, progress }
+  }
+  const { result, calls, progress } = await analyze()
+  assert.equal(calls, 3)
+  assert.deepEqual(progress, [0.25, 0.5, 0.75, 1])
+  assert.deepEqual(result.confidence.subarray(640, 1280), result.confidence.subarray(1280, 1920))
+  assert.notEqual(result.confidence[0], result.confidence[640])
+  // Change only the lookahead of the second full-context interval.
+  samples[(1920 + 50) * (SR / 100)] = 0.01
+  const changed = await analyze()
+  assert.equal(changed.calls, 4)
+  assert.deepEqual(changed.result, result)
+})
+
 const sounds = (text: string) => text.split(' ').map((text, i) => ({ text, t: i * 0.12 }))
 const spell = (text: string) =>
   renderMora(normalizeMora(sounds(text)))

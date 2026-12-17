@@ -16,15 +16,27 @@ writeFileSync(
   html.replace('</head>', `<meta name="offline-mb" content="${Math.round(size / 1e6)}"></head>`),
 )
 const hash = createHash('sha256')
-for (const file of files) hash.update(file).update(readFileSync(join('dist', file)))
+const resources = {}
+for (const file of files) {
+  const digest = createHash('sha256')
+    .update(readFileSync(join('dist', file)))
+    .digest('hex')
+  hash.update(file).update(digest)
+  // Vite already fingerprints assets. Version the other local resources
+  // by content so two releases can coexist during a lesson.
+  if (file.includes('/') && !file.startsWith('assets/')) resources['/' + file] = digest
+}
 const code = byteRange.toString() + '\n' + readFileSync('tools/service-worker.js', 'utf8')
-const version = hash.update(code).digest('hex').slice(0, 20)
+const keys = JSON.stringify(resources)
+const version = hash.update(keys).update(code).digest('hex').slice(0, 20)
 writeFileSync(
   'dist/sw.js',
   'const version="stvorhy-' +
     version +
     '", assets=' +
     JSON.stringify(files.map((x) => '/' + x)) +
+    ';\nconst resources=' +
+    keys +
     ';\n' +
     code,
 )

@@ -1,5 +1,5 @@
 import { InferenceSession, Tensor, env } from 'onnxruntime-web/wasm'
-import { beatFeatures, sectionFeatures, localPeaks, type Sections } from './structure.ts'
+import { analysisWindows, beatFeatures, sectionFeatures, localPeaks, type Sections } from './structure.ts'
 env.wasm.numThreads = 1
 env.wasm.proxy = false
 env.wasm.wasmPaths = new URL('/runtime/', self.location.href).href
@@ -18,19 +18,18 @@ async function detect(x: Float32Array) {
     bars = new Float32Array(frames)
   try {
     // Discard boundary context in adjacent windows; never average unrelated tracks.
-    for (let a = 0; a < frames; a += 1200) {
-      const first = Math.max(0, Math.min(frames - 1500, a - 150)),
-        last = Math.min(frames, first + 1500)
-      const input = new Tensor('float32', mel.slice(first * 128, last * 128), [1, last - first, 128])
+    for (const { first, end, start, stop } of analysisWindows(frames, 1200, 150)) {
+      const input = new Tensor('float32', mel.subarray(first * 128, end * 128), [1, end - first, 128])
       const out = await model.run({ mel: input })
       for (const [target, field] of [
         [beats, 'beat_logits'],
         [bars, 'downbeat_logits'],
       ] as const) {
         const src = out[field].data as Float32Array
-        target.set(src.subarray(a - first, Math.min(a + 1200, frames) - first), a)
+        target.set(src.subarray(start - first, stop - first), start)
       }
-      status('Beat This! · 박과 첫 박', 0.64 * Math.min(1, (a + 1200) / frames))
+      for (let a = start; a < stop; a += 1200)
+        status('Beat This! · 박과 첫 박', 0.64 * Math.min(1, (a + 1200) / frames))
     }
   } finally {
     await model.release()
@@ -62,15 +61,24 @@ self.onmessage = async ({ data }: { data: { x: Float32Array; bpm: number } }) =>
     const label = new Float32Array(grid.length * 7),
       bound = new Float32Array(grid.length - 1)
     try {
-      for (let a = 0; a < grid.length; a += 300) {
-        const first = Math.max(0, Math.min(grid.length - 500, a - 100)),
-          end = Math.min(grid.length, first + 500)
-        const mel = sectionFeatures(x, grid.slice(first, end))
+      const mel = new Float32Array(Math.min(grid.length, 500) * 4096)
+      let previous = 0,
+        filled = 0
+      for (const { first, end, start, stop } of analysisWindows(grid.length, 300, 100)) {
+        // Retain the exact overlapping beat features in a single window.
+        mel.copyWithin(0, (first - previous) * 4096, (filled - previous) * 4096)
+        sectionFeatures(x, grid.slice(filled, end), mel.subarray((filled - first) * 4096))
+        previous = first
+        filled = end
         const out = await model.run({ mel: new Tensor('float32', mel, [end - first, 1, 64, 64]) })
-        label.set((out.label.data as Float32Array).subarray(7 * (a - first), 7 * (a - first + 300)), 7 * a)
-        if (a < bound.length)
-          bound.set((out.bound.data as Float32Array).subarray(a - first, a - first + 300), a)
-        status('LinkSeg · 반복과 구간 경계', 0.65 + 0.35 * Math.min(1, (a + 300) / grid.length))
+        label.set(
+          (out.label.data as Float32Array).subarray(7 * (start - first), 7 * (stop - first)),
+          7 * start,
+        )
+        if (start < bound.length)
+          bound.set((out.bound.data as Float32Array).subarray(start - first, stop - first), start)
+        for (let a = start; a < stop; a += 300)
+          status('LinkSeg · 반복과 구간 경계', 0.65 + 0.35 * Math.min(1, (a + 300) / grid.length))
       }
     } finally {
       await model.release()

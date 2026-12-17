@@ -92,8 +92,17 @@ export function sample16(wave: Float32Array, rate: number, mid: number, out: Flo
   for (let i = 0; i < out.length; i++) {
     const end = start + r
     let total = 0
-    for (let j = Math.floor(start); j < end; j++)
-      total += (wave[j] ?? 0) * (Math.min(j + 1, end) - Math.max(j, start))
+    let j = Math.floor(start)
+    // In a complete interval only the two ends can have fractional weights.
+    // Keep accumulating in sample order, with the original fractional phase.
+    if (j >= 0 && end <= wave.length && end >= j + 1) {
+      total += wave[j] * (j + 1 - start)
+      j++
+      while (j + 1 <= end) total += wave[j++]
+      if (j < end) total += wave[j] * (end - j)
+    } else {
+      for (; j < end; j++) total += (wave[j] ?? 0) * (Math.min(j + 1, end) - Math.max(j, start))
+    }
     out[i] = total / r
     start = end
   }

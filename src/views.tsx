@@ -1,6 +1,9 @@
 import { ui, term } from './i18n/index.ts'
 import { layouts, layoutNames, type Layout } from './charts/layout.ts'
+import { deferred } from './deferred.tsx'
 import type { Studio } from './studio.ts'
+
+export const spectrum = deferred(() => import('./expert.tsx'))
 
 // The marks are miniature versions of the plots, also used in the export picker.
 export function ViewIcon({ layout }: { layout: Layout }) {
@@ -56,6 +59,8 @@ export function ViewTabs({ s }: { s: Studio }) {
           aria-label={term(layoutNames[id])}
           aria-selected={s.layout === id}
           tabIndex={s.layout === id ? 0 : -1}
+          onPointerEnter={id === 'spectrum' ? spectrum.prepare : undefined}
+          onFocus={id === 'spectrum' ? spectrum.prepare : undefined}
           onClick={() => select(id)}
           onKeyDown={(e) => {
             const count = layouts.length

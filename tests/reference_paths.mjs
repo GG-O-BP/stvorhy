@@ -20,8 +20,12 @@ function scan(path) {
   const { program, errors } = parseSync(file, readFileSync(path, 'utf8'))
   assert.equal(errors.length, 0, file + ' ' + errors[0]?.message)
   const used = new Set()
+  const imports = new Set()
   sources.set(file, used)
   new Visitor({
+    ImportExpression(n) {
+      if (n.source.type === 'Literal' && n.source.value.startsWith('.')) imports.add(n.source.value)
+    },
     CallExpression(n) {
       used.add(name(n.callee) + '()')
     },
@@ -45,7 +49,10 @@ function scan(path) {
     if (node.type !== 'ImportDeclaration' || node.importKind === 'type' || !node.source.value.startsWith('.'))
       continue
     if (node.specifiers.length && node.specifiers.every((s) => s.importKind === 'type')) continue
-    const base = resolve(dirname(path), node.source.value)
+    imports.add(node.source.value)
+  }
+  for (const source of imports) {
+    const base = resolve(dirname(path), source)
     const dep = [base, base + '.ts', base + '.tsx'].find(
       (p) => p.startsWith(root + sep) && /\.tsx?$/.test(p) && existsSync(p),
     )

@@ -1,3 +1,5 @@
+import { languageReady } from './i18n/startup.ts'
+import { bindDocumentLanguage } from './i18n/browser.ts'
 import { shiftText, songTitle } from './i18n/display.ts'
 import { ui, term, noticeText, format, profileName, subscribe, snapshot, locale } from './i18n/index.ts'
 import { useSyncExternalStore, useEffect, useMemo, useState, useRef } from 'react'
@@ -28,20 +30,17 @@ import {
   Headphones,
 } from 'lucide-react'
 import { Studio } from './studio'
-import { isTauri } from '@tauri-apps/api/core'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import { syncAndroidLanguage } from './i18n/android.ts'
 import { androidApp } from './audio/android.ts'
 import { drillIndex } from './audio/exercises.ts'
 import { SR, seconds, noteName } from './audio/core'
-import { ViewTabs } from './views.tsx'
+import { ViewTabs, spectrum } from './views.tsx'
 import { Analysis } from './signals.tsx'
 import { PitchGraph, Zoom } from './graphs'
-import { Expert } from './expert'
-import { Dialog } from './dialogs'
+import { Dialog, prepareDialogs } from './DialogShell.tsx'
 import '@fontsource-variable/pretendard/dynamic-subset.css'
 import '@fontsource-variable/manrope/index.css'
-import { Quick, RunStatus } from './coach/Workspace.tsx'
+import { prepareWorkspace, Quick, RunStatus } from './coach/Workspace.tsx'
 import { Lens, Overview } from './coach/Lens.tsx'
 import { corrected, comparison } from './coach/analysis.ts'
 import '../styles.css'
@@ -50,31 +49,23 @@ import './charts.css'
 import './i18n/layout.css'
 
 const s = new Studio()
-function documentLanguage() {
-  document.documentElement.lang = locale
-  document.documentElement.dir = 'ltr'
-  document.title = locale === 'en' ? 'Stvorhy' : ui('스토보리') + ' · Stvorhy'
-  document
-    .querySelector('meta[name=description]')
-    ?.setAttribute('content', ui('내 목소리와 가이드를 함께 보고 듣는 보컬 트레이닝 스튜디오'))
-  document
-    .querySelector('link[rel=manifest]')
-    ?.setAttribute('href', locale === 'ko' ? '/app.webmanifest' : '/app.' + locale + '.webmanifest')
-  if (isTauri() && !androidApp) void getCurrentWindow().setTitle(document.title).catch(console.warn)
-}
-documentLanguage()
-subscribe(documentLanguage)
 function Header() {
   const brand = ui('스토보리')
   return (
-    <header>
+    <header onPointerEnter={prepareDialogs} onFocus={prepareDialogs}>
       <div className="wrap row">
         <div className="brand" title="Stvorhy">
           <img src="/mark.svg" alt="" />
           {brand}
         </div>
         <nav className="row" aria-label={ui('연습 메뉴')}>
-          <button disabled={s.liveOn || s.waiting} onClick={() => s.coach.show()}>
+          <button
+            disabled={s.liveOn || s.waiting}
+            onPointerEnter={prepareWorkspace}
+            onFocus={prepareWorkspace}
+            onClickCapture={prepareWorkspace}
+            onClick={() => s.coach.show()}
+          >
             <AudioLines />
             {s.coach.book.teacher ? ui('레슨') : ui('오늘')}
           </button>
@@ -219,6 +210,35 @@ function LoopBar() {
   )
 }
 
+function Timeline() {
+  useSyncExternalStore(s.subscribe, () => s.revision)
+  const has = s.hasAudio
+  return (
+    <div className="timeline row">
+      <time>{seconds(s.time, true)}</time>
+      <div className="track-overview">
+        <Overview s={s} />
+        <input
+          type="range"
+          aria-label={ui('재생 위치')}
+          aria-valuetext={seconds(s.time, true)}
+          disabled={!has || s.liveOn || s.waiting}
+          step=".005"
+          min="0"
+          max={s.duration}
+          value={s.time}
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, var(--ink) ' + (100 * s.time) / s.duration + '%,#858f9c 0)',
+          }}
+          onInput={(e) => s.seek(+e.currentTarget.value)}
+        />
+      </div>
+      <time>{seconds(s.duration)}</time>
+    </div>
+  )
+}
+
 function Transport() {
   const has = s.hasAudio
   const recording = s.mode === 'record',
@@ -234,28 +254,7 @@ function Transport() {
           </div>
         )}
         {!s.focus && <LoopBar />}
-        <div className="timeline row">
-          <time>{seconds(s.time, true)}</time>
-          <div className="track-overview">
-            <Overview s={s} />
-            <input
-              type="range"
-              aria-label={ui('재생 위치')}
-              aria-valuetext={seconds(s.time, true)}
-              disabled={!has || s.liveOn || s.waiting}
-              step=".005"
-              min="0"
-              max={s.duration}
-              value={s.time}
-              style={{
-                backgroundImage:
-                  'linear-gradient(to right, var(--ink) ' + (100 * s.time) / s.duration + '%,#858f9c 0)',
-              }}
-              onInput={(e) => s.seek(+e.currentTarget.value)}
-            />
-          </div>
-          <time>{seconds(s.duration)}</time>
-        </div>
+        <Timeline />
         <div className="dock">
           {s.focus &&
             (s.loop && !s.liveOn ? (
@@ -547,10 +546,30 @@ function Loading() {
   )
 }
 function App() {
-  useSyncExternalStore(subscribe, snapshot)
+  const language = useSyncExternalStore(subscribe, snapshot)
   useSyncExternalStore(s.subscribe, () => s.revision)
   const main = useRef<HTMLElement>(null)
   const recording = s.liveOn || s.waiting
+  useEffect(() => {
+    // Give the first frame and its fonts priority. A menu gesture can
+    // start the same import earlier, including on WebViews without idle callbacks.
+    if (!window.requestIdleCallback) return
+    let idle: number | undefined
+    let disposed = false
+    void document.fonts.ready.then(() => {
+      if (disposed) return
+      idle = window.requestIdleCallback(() => {
+        if (!document.hidden && !s.mode && !s.waiting && !s.stage) {
+          prepareDialogs()
+          prepareWorkspace()
+        }
+      })
+    })
+    return () => {
+      disposed = true
+      if (idle != null) window.cancelIdleCallback(idle)
+    }
+  }, [])
   useEffect(() => {
     if (androidApp && !recording) return syncAndroidLanguage()
   }, [recording])
@@ -623,6 +642,29 @@ function App() {
       document.removeEventListener('fullscreenchange', fullscreenChanged)
     }
   }, [])
+  // Keep clock-driven plots, timeline and live data updating without
+  // rebuilding unchanged menus and desktop controls on every tick.
+  const header = useMemo(() => <Header />, [s.stateRevision, locale])
+  const heading = useMemo(() => <Heading />, [s.stateRevision, locale])
+  const summary = useMemo(
+    () => <Summary />,
+    [s.stateRevision, locale, s.liveOn ? Math.floor(s.time * 3) : 0, s.song.student?.frames],
+  )
+  const transport = useMemo(
+    () => <Transport />,
+    [s.stateRevision, locale, s.countIn, s.focus ? s.time : null],
+  )
+  // Coaching can display live charts. Other menus only need their clock
+  // labels to subscribe during playback, even with a long lesson history.
+  const dialog = useMemo(
+    () => <Dialog s={s} />,
+    [
+      s.stateRevision,
+      language,
+      s.modal ? s.duration : null,
+      s.modal === 'coach' || (s.modal && s.liveOn) ? s.revision : null,
+    ],
+  )
   return (
     <>
       <div
@@ -630,29 +672,35 @@ function App() {
         data-view={s.layout}
         inert={!!s.stage || !!s.coach.run?.stage || !!s.coach.recital}
       >
-        <Header />
+        {header}
         <main ref={main} tabIndex={0} id="analysis" role="tabpanel" aria-labelledby={'view-' + s.layout}>
           <div className="wrap">
-            {!s.focus && <Heading />}
+            {!s.focus && heading}
             {s.focus || s.layout === 'combined' ? (
               <Analysis s={s} />
             ) : s.layout === 'spectrum' ? (
-              <Expert s={s} />
+              <spectrum.Content>{({ Expert }) => <Expert s={s} />}</spectrum.Content>
             ) : (
               <div className={s.lensOpen ? 'desk lens-on' : 'desk'}>
                 <PitchGraph s={s} />
                 <Lens s={s} />
               </div>
             )}
-            {!s.focus && s.layout !== 'combined' && <Summary />}
+            {!s.focus && s.layout !== 'combined' && summary}
           </div>
         </main>
-        <Transport />
+        {transport}
       </div>
       <RunStatus s={s} />
-      <Dialog s={s} />
+      {dialog}
       {s.stage && <Loading />}
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+function start(ready = true) {
+  bindDocumentLanguage()
+  if (!ready) s.notify('번역을 불러오지 못했습니다. 다시 시도하세요.')
+  createRoot(document.getElementById('root')!).render(<App />)
+}
+if (languageReady) void languageReady.then(start)
+else start()

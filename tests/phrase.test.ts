@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { freq, type Frame } from '../src/audio/core.ts'
+import { freq, type Cue, type Frame } from '../src/audio/core.ts'
+import { drawLyrics, type CueLayout, type Cursor, type Pen } from '../src/charts/cues.ts'
 import { pitchReading, guideNotes, currentCue } from '../src/phrase.ts'
 
 const point = (t: number, hz: number): Frame => ({
@@ -67,4 +68,111 @@ test('cues keep the original onset and split repeated pitches across silent and 
   assert.equal(currentCue(phrase, 0.12), 1)
   assert.equal(currentCue(phrase, 0.5), 2)
   assert.equal(currentCue([], 1), -1)
+})
+
+function chart(cues: Cue[], height = 100, frames: Frame[] = []) {
+  const cursor: Cursor = {
+    time: 0,
+    bounds: [0, 2],
+    showLyrics: true,
+    song: {
+      name: '연습',
+      kind: '내 파일',
+      duration: 2,
+      guide: { samples: new Float32Array(), start: 0, frames },
+      lyrics: { language: 'ko', cues },
+    },
+  }
+  const measured: string[] = [],
+    painted: string[] = []
+  const pen = {
+    save() {},
+    restore() {},
+    strokeText() {},
+    beginPath() {},
+    roundRect() {},
+    fill() {},
+    measureText(text: string) {
+      measured.push(text)
+      return { width: text.length * 14 }
+    },
+    fillText(text: string) {
+      painted.push(text)
+    },
+  } as unknown as Pen
+  const cache: { lyrics?: CueLayout } = {}
+  function draw(time: number, alternate = false) {
+    cursor.time = time
+    painted.length = 0
+    return drawLyrics(
+      pen,
+      cursor,
+      (t) => 48 + 100 * t,
+      () => 55,
+      0,
+      height,
+      alternate,
+      cache,
+    )!
+  }
+  return { draw, measured, painted }
+}
+
+test('short pitch charts leave a second row for the next cue under a wide active lyric', () => {
+  const { draw } = chart(
+    [
+      { t: 0, text: '다음음절이길어진다면' },
+      { t: 0.85, text: '끝' },
+    ],
+    62,
+    [point(0.08, 293.66), point(0.93, 293.66)],
+  )
+  const boxes = draw(0)
+  assert.deepEqual(
+    boxes.map(({ cue, y }) => [cue.text, y]),
+    [
+      ['다음음절이길어진다면', 12],
+      ['끝', 36],
+    ],
+  )
+})
+
+test('a wide current syllable claims every column it spans, preserving chronological keyboard targets', () => {
+  const { draw, measured, painted } = chart([
+    { t: 0, text: '가' },
+    { t: 0.01, text: '가' },
+    { t: 0.02, text: '다' },
+    { t: 0.03, text: '가나다라마바사아' },
+    { t: 0.95, text: '다' },
+    { t: 1.99, text: '가' },
+  ])
+  const boxes = draw(0.03)
+  assert.deepEqual(
+    boxes.map((b) => [b.cue.t, b.y, b.current]),
+    [
+      [0, 36, false],
+      [0.01, 60, false],
+      [0.03, 12, true],
+      [0.95, 36, false],
+      [1.99, 12, false],
+    ],
+  )
+  assert.equal(boxes.at(-1)!.x + boxes.at(-1)!.half, 248)
+  assert.deepEqual(painted, ['가나다라마바사아', '가', '가', '다', '가'])
+  assert.deepEqual(measured, ['가나다라마바사아', '가', '다'])
+})
+
+test('a pinned chart reuses positions, repaints breath marks and updates after expiry and rewind', () => {
+  const { draw, measured, painted } = chart([
+    { t: 0, text: '숨', breath: '쉬기' },
+    { t: 1.2, text: '결' },
+  ])
+  const first = draw(0)
+  assert.deepEqual(painted, ['↟', '숨', '결'])
+  assert.equal(draw(0.84, true), first)
+  assert.deepEqual(painted, ['숨', '결'])
+  assert.equal(measured.length, 2)
+  assert.ok(draw(0.85).every((b) => !b.current))
+  assert.equal(draw(1.2)[1].current, true)
+  assert.deepEqual(draw(0.04), first)
 })

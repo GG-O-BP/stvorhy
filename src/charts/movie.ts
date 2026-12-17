@@ -1,7 +1,8 @@
 import { ui } from '../i18n/index.ts'
-import { at, SR, type Song, type Track } from '../audio/core.ts'
+import { at, SR, type Frame, type Song, type Track } from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
-import { dataIn, drawPitch, guideColor, voiceColor, type PitchView } from './pitch.ts'
+import { dataIn, drawPitch, frameBounds, guideColor, voiceColor, type PitchView } from './pitch.ts'
+import { fixedRange, LivePitchRange, songRange } from './pitchRange.ts'
 import { drawSpectro, spectrumSettings, type SpectralCache } from './spectral.ts'
 
 import type { Layout } from './layout.ts'
@@ -12,6 +13,11 @@ export const width = 960
 export const height = (layout: Layout) => (layout === 'combined' ? 1080 : 540)
 
 export function movieSettings(s: Studio) {
+  const a4 = s.conditions?.a4 ?? s.prefs.a4
+  const pitchWindow = fixedRange(s, a4)
+  // A worker only receives a sliding slice of the score. Send the ruler
+  // once, before that slice loses the highest and lowest guide notes.
+  const guideRange = !pitchWindow && songRange(a4, s.song.guide?.frames)
   return {
     start: s.song.student!.start,
     span: Math.max(2, Math.min(8, s.zoom)),
@@ -19,9 +25,10 @@ export function movieSettings(s: Studio) {
     demo: s.demo,
     guideLabel: ui('가이드'),
     voiceLabel: ui(s.demo ? '예시' : '보컬'),
-    a4: s.conditions?.a4 ?? s.prefs.a4,
+    a4,
     naming: s.coach.naming,
-    pitchWindow: s.coach.book.pitchWindow,
+    pitchWindow,
+    ...(guideRange && { guideRange }),
     decibels: s.waveDecibels,
   }
 }
@@ -29,7 +36,7 @@ type Settings = ReturnType<typeof movieSettings>
 export type Sources = Pick<Song, 'guide' | 'lyrics'> & { student: Track }
 export type Block = {
   settings: Settings
-  sources: Sources
+  sources: ReturnType<typeof windowSources>
   layouts: Layout[]
   first: number
   end: number
@@ -38,30 +45,49 @@ export type Block = {
 }
 export type Packet = { data: Uint8Array; type: EncodedVideoChunkType; timestamp: number; duration: number }
 
-// Transfer only a rolling window, including FFT padding. Leave the microphone,
-// guide and level controls entirely on the transport side.
+// One cursor per encoder job. Only an acknowledged block may be followed by
+// another. Live pitch and timbre corrections can still replace older frames.
+export function movieCursor(layouts: Layout[], live: boolean) {
+  return {
+    pitchOnly: layouts.length === 1 && layouts[0] === 'pitch',
+    live,
+    student: { samples: 0, frames: 0 },
+    guide: { samples: 0, frames: 0 },
+  }
+}
+
 export function windowSources(
   { student, guide, lyrics }: Sources,
   settings: Settings,
   first: number,
   end: number,
   head: number,
-): Sources {
+  sent = movieCursor([], false),
+) {
   const from = settings.start + first / fps - settings.span
   const to = settings.start + end / fps
-  function portion(track: Track, until: number, limit: number) {
+  function portion(track: Track, until: number, limit: number, previous: typeof sent.student) {
     const pad = settings.spectrum.n
     const start = Math.max(0, Math.floor((from - track.start) * SR) - pad)
-    const stop = Math.min(limit, Math.ceil((until - track.start) * SR) + pad)
+    const stop = sent.pitchOnly
+      ? start
+      : Math.max(start, Math.min(limit, Math.ceil((until - track.start) * SR) + pad))
+    const [lo, hi] = frameBounds(track.frames, from, until)
+    const keepSamples = previous.samples <= stop ? Math.max(0, previous.samples - start) : 0
+    const keepFrames = !sent.live && previous.frames <= hi ? Math.max(0, previous.frames - lo) : 0
+    previous.samples = stop
+    previous.frames = hi
     return {
       start: track.start + start / SR,
-      samples: track.samples.slice(start, Math.max(start, stop)),
-      frames: dataIn(track, from, until),
+      keepSamples,
+      keepFrames,
+      samples: track.samples.slice(start + keepSamples, stop),
+      frames: track.frames.slice(lo + keepFrames, hi),
     }
   }
   return {
-    student: portion(student, to, head),
-    guide: guide && portion(guide, to + settings.span, guide.samples.length),
+    student: portion(student, to, head, sent.student),
+    guide: guide && portion(guide, to + settings.span, guide.samples.length, sent.guide),
     lyrics: lyrics
       ? {
           language: lyrics.language,
@@ -70,6 +96,37 @@ export function windowSources(
             .map(({ t, text }) => ({ t, text })),
         }
       : undefined,
+  }
+}
+
+// Rebuild the same padded, sample-aligned window inside the worker. The
+// encoder has finished with the preceding block before its storage is reused.
+export function restoreMovieTrack() {
+  let pcm = new Float32Array(0)
+  let first = 0,
+    end = 0
+  let frames: Frame[] = []
+  return (track: Block['sources']['student']) => {
+    const { keepSamples, keepFrames, samples } = track
+    if (keepSamples > end - first || keepFrames > frames.length) throw Error('누락된 영상 프레임')
+    first = end - keepSamples
+    // Reserve two seconds of append space so scrolling normally just moves
+    // the read offset. Compact only when the next tail would cross the end.
+    if (end + samples.length > pcm.length) {
+      const length = keepSamples + samples.length
+      if (length > pcm.length) {
+        const next = new Float32Array(length + 2 * SR)
+        next.set(pcm.subarray(first, end))
+        pcm = next
+      } else pcm.copyWithin(0, first, end)
+      first = 0
+      end = keepSamples
+    }
+    pcm.set(samples, end)
+    end += samples.length
+    track.samples = pcm.subarray(first, end)
+    if (keepFrames) track.frames = frames.slice(-keepFrames).concat(track.frames)
+    frames = track.frames
   }
 }
 
@@ -99,11 +156,12 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
     right = 14
   const scale = width / w
   c.setTransform(scale, 0, 0, scale, 0, 0)
+  let live: LivePitchRange | undefined
 
   function paint({ student, guide, lyrics }: Sources, settings: Settings, elapsed: number) {
     const time = settings.start + elapsed
     const a = Math.max(settings.start, time - settings.span * 0.68)
-    const voice = { ...student, frames: dataIn(student, a, time).filter((f) => f.t <= time) }
+    const voice = { ...student, frames: dataIn(student, a, time, false) }
     const point = at(voice.frames, time)
     const s: PitchView & Pick<Studio, 'shown'> = {
       song: { student: voice, guide, lyrics, kind: '', name: '', duration: a + settings.span },
@@ -140,10 +198,14 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
     const band = lyrics ? 64 : 0
     const charts = total - band
     const pitchHeight = layout === 'combined' ? Math.floor(charts * 0.44) : layout === 'pitch' ? charts : 0
-    if (pitchHeight)
+    if (pitchHeight) {
+      const range =
+        settings.pitchWindow ??
+        (live ??= new LivePitchRange(settings.a4, settings.guideRange)).read(voice.frames, time)
       panel(0, pitchHeight, () =>
-        drawPitch(c, s, w, pitchHeight, left, right, true, true, layout === 'pitch'),
+        drawPitch(c, s, w, pitchHeight, left, right, range, true, true, layout === 'pitch'),
       )
+    }
     if (layout !== 'pitch') {
       const row = (charts - pitchHeight - 20) / (guide ? 2 : 1)
       const waveHeight = Math.round(row * 0.29)
@@ -171,7 +233,8 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
             ink,
             ruler: vocal,
             decibels: settings.decibels,
-            pixelColumns: readback,
+            // The movie has a fixed device-pixel grid on every platform.
+            pixelColumns: true,
           }),
         )
       }

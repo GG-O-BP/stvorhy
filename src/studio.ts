@@ -28,7 +28,7 @@ import {
   type Download,
   type Status,
 } from './audio/io.ts'
-import { LiveAnalysis } from './audio/live.ts'
+import { captureBuffer, finishCapture, growCapture, LiveAnalysis } from './audio/live.ts'
 import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { Processing, waitUntilVisible } from './audio/processing.ts'
 import { watchAudioPorts } from './audio/routes.ts'
@@ -86,6 +86,9 @@ const defaults = {
 }
 export class Studio {
   revision = 0
+  // A transport tick only moves the clock and updates live measurements.
+  // Other changes must also refresh controls, titles and navigation.
+  stateRevision = 0
   listeners = new Set<() => void>()
   subscribe = (fn: () => void) => {
     this.listeners.add(fn)
@@ -94,6 +97,10 @@ export class Studio {
     }
   }
   emit = () => {
+    this.stateRevision++
+    this.publish()
+  }
+  private publish() {
     this.revision++
     for (const fn of this.listeners) fn()
   }
@@ -179,6 +186,7 @@ export class Studio {
   lastSample = 0
   head = 0
   sources: AudioBufferSourceNode[] = []
+  private scheduled = new Map<Float32Array, { from: number; buffer: AudioBuffer }>()
   private clicks = new Set<OscillatorNode>()
   gains: Partial<Record<Mix, GainNode>> = {}
   wake?: WakeLockSentinel
@@ -858,14 +866,11 @@ export class Studio {
     if (t <= 0 || t - pcm.length / rate >= this.end - this.start) return
     // A moving estimate of outputLatency causes audible gaps at packet boundaries.
     // Freeze it for each transport run and keep the fractional resampling phase.
-    const finish = Math.min(Math.ceil(t * SR), Math.floor((this.end - this.start) * SR))
+    const limit = Math.floor((this.end - this.start) * SR)
+    const finish = Math.min(Math.ceil(t * SR), limit)
     const start = Math.max(0, Math.ceil((t - pcm.length / rate) * SR))
     const track = this.song.student
-    if (finish > track.samples.length) {
-      const grown = new Float32Array(Math.max(finish + 10 * SR, Math.round(track.samples.length * 1.45)))
-      grown.set(track.samples)
-      track.samples = grown
-    }
+    if (finish > track.samples.length) track.samples = growCapture(track.samples, finish, limit)
     for (let i = start; i < finish; i++) {
       const pos = (i / SR - t) * rate + pcm.length - 1
       const j = Math.floor(pos),
@@ -982,7 +987,8 @@ export class Studio {
         if (this.song.kind === '예시') this.song.kind = '트레이닝'
         this.current = undefined
         this.head = 0
-        this.song.student = { start: this.time, samples: new Float32Array(10 * SR), frames: [] }
+        const seconds = this.free || c.run?.follow ? Infinity : this.captured.range[1] - this.time
+        this.song.student = { start: this.time, samples: captureBuffer(seconds), frames: [] }
       }
       this.mode = mode
       if (!this.activeLoop) this.viewStart = undefined
@@ -1031,6 +1037,7 @@ export class Studio {
   }
   schedule(count: number, skipLead = false) {
     const ctx = this.ctx!
+    const previous = this.scheduled
     this.stopSources()
     this.start = this.time
     this.tailDeadline = undefined
@@ -1088,8 +1095,15 @@ export class Studio {
       const from = Math.max(0, Math.floor(pos * SR))
       const to = Math.min(data.length, Math.ceil((this.end - start) * SR))
       if (to <= from) return
-      s.buffer = ctx.createBuffer(1, to - from, SR)
-      s.buffer.getChannelData(0).set(data.subarray(from, to))
+      // Sources are single-use. The same immutable sample range can play
+      // through a fresh source on the next loop or when skipping a count-in.
+      const old = previous.get(data)
+      if (old && old.from === from && old.buffer.length === to - from) s.buffer = old.buffer
+      else {
+        s.buffer = ctx.createBuffer(1, to - from, SR)
+        s.buffer.getChannelData(0).set(data.subarray(from, to))
+      }
+      this.scheduled.set(data, { from, buffer: s.buffer })
       s.connect(gain)
       const when = this.anchor - prefix + Math.max(0, -pos)
       s.start(when)
@@ -1241,10 +1255,11 @@ export class Studio {
         return
       }
     }
-    this.emit()
+    this.publish()
     this.timer = window.setTimeout(this.tick, 28)
   }
   stopSources() {
+    this.scheduled = new Map()
     for (const osc of this.clicks) {
       osc.stop()
       osc.disconnect()
@@ -1303,7 +1318,7 @@ export class Studio {
     }
     if (calibration) {
       const tr = this.song.student
-      if (tr) tr.samples = tr.samples.slice(0, this.head)
+      if (tr) tr.samples = finishCapture(tr.samples, this.head)
       this.coach.measured(natural ? tr : undefined)
       return
     }
@@ -1317,7 +1332,7 @@ export class Studio {
     }
     if (wasLive && this.song.student) {
       const tr = this.song.student
-      tr.samples = tr.samples.slice(0, this.head)
+      tr.samples = finishCapture(tr.samples, this.head)
       if (this.free) this.song.duration = tr.samples.length / SR
       if (this.head < SR * 0.2) {
         this.song.student = undefined
