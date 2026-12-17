@@ -6,8 +6,12 @@ export async function stretch(
   track: 'guide' | 'backing' = 'guide',
   progress?: (fraction: number) => void,
 ) {
-  if (!(tempo >= 0.5 && tempo <= 1.5 && Math.abs(semitones) <= 12))
-    throw Error('재생 속도와 키를 확인하세요.')
+  // The backing combines practice speed with a 70–130% file correction.
+  const valid =
+    track === 'backing'
+      ? tempo >= 0.35 && tempo <= 1.5 * 1.3 && Math.abs(semitones) <= 12.5
+      : tempo >= 0.5 && tempo <= 1.5 && Math.abs(semitones) <= 12
+  if (!valid) throw Error('재생 속도와 키를 확인하세요.')
   if (tempo === 1 && semitones === 0) {
     progress?.(1)
     return x
@@ -44,8 +48,8 @@ export function mix(
   if (peak > 1) for (let i = 0; i < result.length; i++) result[i] /= peak
   return result
 }
-// Only the captured interval belongs to the take. The guide starts at song
-// time zero, and a positive mixer offset delays the backing, as in Studio.schedule.
+// Align both sources to the take in song time, as in Studio.schedule.
+// A positive mixer offset delays the backing.
 export function takeMix(
   { student, guide, backing }: Pick<Song, 'student' | 'guide' | 'backing'>,
   levels: Record<'student' | 'guide' | 'backing', number>,
@@ -58,7 +62,7 @@ export function takeMix(
     student.start - offset,
     levels.student,
     levels.backing,
-    guide && { samples: guide.samples, start: student.start, gain: levels.guide },
+    guide && { samples: guide.samples, start: student.start - guide.start, gain: levels.guide },
   )
 }
 

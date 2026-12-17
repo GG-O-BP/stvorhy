@@ -1,3 +1,4 @@
+import { sameRender, type BackingSettings } from './audio/backing.ts'
 import { importSong, pendingSong, type ImportedSong } from './audio/importSong.ts'
 import { serviceJob } from './audio/taskWorker.ts'
 import { notice, ui, type Notice } from './i18n/index.ts'
@@ -18,6 +19,7 @@ import {
 } from './audio/core.ts'
 import {
   adjustBacking,
+  captureReference,
   alignDiction,
   analyze,
   decode,
@@ -238,7 +240,7 @@ export class Studio {
     }
   }
   open = (m: Modal) => {
-    if (this.modal === 'mixer' && this.library && m !== 'mixer') void this.keepSong()
+    if (this.modal === 'mixer' && !this.stage && this.library && m !== 'mixer') void this.keepSong()
     this.parentMenu =
       (this.modal === 'library' && (m === 'profiles' || m === 'import')) ||
       (this.modal === 'records' && m === 'profiles')
@@ -413,7 +415,7 @@ export class Studio {
     let failed = false
     this.stage = { stage, progress: 0 }
     // Keep file inputs and export choices on retry or cancellation.
-    const form = this.modal === 'import' || this.modal === 'export'
+    const form = this.modal === 'import' || this.modal === 'export' || this.modal === 'mixer'
     if (form) this.emit()
     else this.open(null)
     try {
@@ -505,9 +507,16 @@ export class Studio {
           if (signal.aborted) return
           const bedName = file?.name || title
           if (this.song.guide && !this.demo) {
+            const reference =
+              this.song.separated && this.song.backing
+                ? await captureReference(this.raw?.backing ?? this.song.backing, signal, this.progress)
+                : this.song.reference
             const adjusted =
-              this.raw && (await adjustBacking(backing, this.tempo, this.key, signal, this.progress))
+              this.tempo !== 1 || this.key !== 0
+                ? await adjustBacking(backing, this.tempo, this.key, signal, this.progress)
+                : undefined
             signal.throwIfAborted()
+            this.song.reference = reference
             this.coach.structure = undefined
             this.song.backing = adjusted?.backing ?? backing
             this.song.bedName = bedName
@@ -515,7 +524,7 @@ export class Studio {
             // A correction for the previous file does not belong to a new backing.
             this.backingKey = this.key
             this.baseBackingKey = this.baseKey
-            if (this.raw) this.raw.backing = backing
+            this.raw = adjusted ? { guide: this.raw?.guide ?? this.song.guide.samples, backing } : undefined
             this.offset = 0
           } else
             this.reset({
@@ -658,7 +667,29 @@ export class Studio {
       if (this.current) await this.save(true)
     }, '녹음 정밀 분석')
   }
-  async change(tempo: number, key: number, options: { backingKey?: number; advance?: boolean } = {}) {
+  get backingSettings() {
+    return {
+      offset: this.offset,
+      rate: this.raw?.rate ?? 1,
+      key: this.backingKey,
+      cents: this.raw?.cents ?? 0,
+    }
+  }
+  async applyBacking(next: BackingSettings) {
+    if (this.stage || this.waiting || this.mode || !this.song.guide || !this.song.backing) return
+    const before = this.backingSettings
+    if (sameRender(next, before)) {
+      this.offset = next.offset
+      this.open(null)
+      return
+    }
+    await this.change(this.tempo, this.key, { backingKey: next.key, correction: next })
+  }
+  async change(
+    tempo: number,
+    key: number,
+    options: { backingKey?: number; advance?: boolean; correction?: BackingSettings } = {},
+  ) {
     const guide = this.song.guide
     if (!guide && !this.song.backing) return
     // Recommendations and rehearsal rounds move both tracks by the same interval.
@@ -670,9 +701,16 @@ export class Studio {
     }
     await this.task(
       async (signal) => {
-        const raw = this.raw ?? { guide: guide?.samples, backing: this.song.backing }
+        const raw: Original = this.raw ?? { guide: guide?.samples, backing: this.song.backing }
+        const rate = options.correction?.rate ?? raw.rate ?? 1
+        const cents = options.correction?.cents ?? raw.cents ?? 0
+        const backingTempo = tempo * rate
+        const pitchShift = backingKey + cents / 100
         const backingOnly =
-          !!guide && tempo === this.tempo && key === this.key && backingKey !== this.backingKey
+          !!guide &&
+          tempo === this.tempo &&
+          key === this.key &&
+          (backingKey !== this.backingKey || !!options.correction)
         const guideOnly = tempo === this.tempo && backingKey === this.backingKey && key !== this.key
         let track = guide,
           backing = this.song.backing
@@ -681,7 +719,14 @@ export class Studio {
           const result = await analyze(
             raw.guide.slice(),
             undefined,
-            { tempo, key, backingKey, bed: guideOnly ? undefined : raw.backing, pitch },
+            {
+              tempo,
+              key,
+              backingKey: pitchShift,
+              backingTempo,
+              bed: guideOnly ? undefined : raw.backing,
+              pitch,
+            },
             this.prefs.gate,
             signal,
             this.progress,
@@ -690,11 +735,16 @@ export class Studio {
           track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
           if (!guideOnly) backing = result.backing
         } else if ((!guide || backingOnly) && raw.backing) {
-          backing = (await adjustBacking(raw.backing, tempo, backingKey, signal, this.progress)).backing
+          backing = (await adjustBacking(raw.backing, backingTempo, pitchShift, signal, this.progress))
+            .backing
         } else throw Error('곡의 원본 오디오를 찾을 수 없습니다.')
         signal.throwIfAborted()
         this.coach.structure = undefined
-        this.raw = tempo === 1 && key === 0 && backingKey === 0 ? undefined : raw
+        this.raw =
+          tempo === 1 && key === 0 && backingKey === 0 && rate === 1 && !cents
+            ? undefined
+            : { ...raw, rate, cents }
+        if (options.correction) this.offset = options.correction.offset
         this.backingKey = backingKey
         if (backingOnly) {
           // The guide, its alignment and any current take still match the same clock.
@@ -1132,13 +1182,13 @@ export class Studio {
       if (this.audition === 'reference') add(track?.samples, 'guide', track?.start, 1)
       if (this.audition === 'student') add(this.song.student?.samples, 'student', this.song.student?.start, 1)
       if (this.audition === 'original') {
-        add(this.song.guide?.samples, 'guide', 0, 1)
+        add(this.song.guide?.samples, 'guide', this.song.guide?.start, 1)
         add(this.song.backing, 'backing', 0, 1)
       }
       if (this.audition === 'bed') add(this.song.backing, 'backing', this.offset, 1)
       return
     }
-    add(this.song.guide?.samples, 'guide')
+    add(this.song.guide?.samples, 'guide', this.song.guide?.start)
     add(this.song.backing, 'backing', this.offset)
     if (this.coach.layer && !this.coach.run?.stage)
       add(this.coach.layer.samples, 'student', this.coach.layer.start, this.coach.layerGain)
@@ -1559,6 +1609,8 @@ export class Studio {
         this.open(null)
         return
       }
+      // The separated reference belongs to the library's original clock.
+      delete song.reference
       // Lesson history holds the audio as heard while recording, without
       // the library's original PCM. Use its matching contour for later edits.
       if (song.guide?.pitch) {

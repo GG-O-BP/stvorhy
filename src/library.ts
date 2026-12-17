@@ -2,7 +2,8 @@ import { SR, type Song, type Track } from './audio/core.ts'
 
 // Library entries are reusable accompaniment and guides. A take, its notes
 // and the student's audio remain private to the independent lesson history.
-export type Original = { guide?: Float32Array; backing?: Float32Array }
+type Calibration = { rate?: number; cents?: number }
+export type Original = Calibration & { guide?: Float32Array; backing?: Float32Array }
 export type SongInfo = Pick<
   Song,
   | 'catalog'
@@ -33,7 +34,8 @@ export type SongInfo = Pick<
 type Audio = {
   guide?: Omit<Track, 'samples'> & { samples: Blob }
   backing?: Blob
-  original?: { guide?: Blob; backing?: Blob }
+  reference?: Song['reference']
+  original?: Calibration & { guide?: Blob; backing?: Blob }
 }
 
 // An independent database keeps the existing lesson schema usable across
@@ -77,17 +79,29 @@ export async function songList(profile: string) {
 const blob = (samples: Float32Array) => new Blob([samples as Float32Array<ArrayBuffer>])
 const pcm = async (data: Blob) => new Float32Array(await data.arrayBuffer())
 
-export function saveSong(info: SongInfo, audio?: Pick<Song, 'guide' | 'backing'>, original?: Original) {
+export function saveSong(
+  info: SongInfo,
+  audio?: Pick<Song, 'guide' | 'backing' | 'reference'>,
+  original?: Original,
+) {
   return transact('readwrite', (songs, tracks) => {
     // Keep large PCM buffers out of the list. Editing cues, names or the
     // mixer only updates the small record, without copying minutes of audio.
     if (audio) {
+      // A backing-only correction leaves the guide unchanged. Reuse its
+      // Blob identity in the same structured clone, including on readback.
+      const guide = audio.guide && { ...audio.guide, samples: blob(audio.guide.samples) }
+      const backing = audio.backing && blob(audio.backing)
       const data: Audio = {
-        guide: audio.guide && { ...audio.guide, samples: blob(audio.guide.samples) },
-        backing: audio.backing && blob(audio.backing),
+        guide,
+        backing,
+        reference: audio.reference,
         original: original && {
-          guide: original.guide && blob(original.guide),
-          backing: original.backing && blob(original.backing),
+          rate: original.rate,
+          cents: original.cents,
+          guide:
+            original.guide === audio.guide?.samples ? guide?.samples : original.guide && blob(original.guide),
+          backing: original.backing === audio.backing ? backing : original.backing && blob(original.backing),
         },
       }
       tracks.put(data, info.id)
@@ -149,6 +163,7 @@ export async function readSong(id: string) {
     duration: info.duration,
     bedName: info.bedName,
     separated: info.separated,
+    reference: audio.reference,
     lyrics: info.lyrics,
     sheet: info.sheet,
     pulse: info.pulse,
@@ -158,8 +173,16 @@ export async function readSong(id: string) {
     backing: audio.backing && (await pcm(audio.backing)),
   }
   const original = audio.original && {
-    guide: audio.original.guide && (await pcm(audio.original.guide)),
-    backing: audio.original.backing && (await pcm(audio.original.backing)),
+    rate: audio.original.rate,
+    cents: audio.original.cents,
+    guide:
+      audio.original.guide === audio.guide?.samples
+        ? song.guide?.samples
+        : audio.original.guide && (await pcm(audio.original.guide)),
+    backing:
+      audio.original.backing === audio.backing
+        ? song.backing
+        : audio.original.backing && (await pcm(audio.original.backing)),
   }
   return { info, song, original }
 }

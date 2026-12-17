@@ -1,5 +1,5 @@
 import { SR, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
-import { analyze, decode, mono, recognizeLyrics, type Status } from './io.ts'
+import { analyze, captureReference, decode, mono, recognizeLyrics, type Status } from './io.ts'
 import { saveSong } from '../library.ts'
 
 export const pendingSong = 'stvorhy-pending-song'
@@ -28,6 +28,8 @@ export async function importSong(
   })
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
   if (bed) progress({ stage: '반주 준비', progress: 0 })
+  const reference =
+    bed && result.backing ? await captureReference(result.backing, signal, progress) : undefined
   const backing = bed ? await mono(bed.data, signal) : result.backing
   let lyrics: Song['lyrics']
   if (language) {
@@ -46,6 +48,7 @@ export async function importSong(
     guide: track,
     lyrics,
     backing,
+    reference,
     separated: (mode === 'split' || mode === 'rmvpe') && !bed,
     bedName:
       bed?.data instanceof File ? bed.data.name : (bed?.title ?? (backing ? '분리한 반주' : undefined)),

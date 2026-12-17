@@ -72,6 +72,12 @@ Android 16 x86_64 에뮬레이터(WebView 133, SwiftShader, 4코어, RAM 4 GB)�
 - 저장 창 취소와 재시도는 7.42초 합성 예시로 확인했습니다. 취소 후 임시 파일이 삭제되고 통합 영상 선택이 유지됐습니다. 재시도한 WebM은 `--seconds 7.42`로 179프레임과 소리를 검사했습니다.
 - 같은 에뮬레이터의 ARM 변환 환경에서 이전 0.1.18 ARM64 시험판 위에 새 ARM64 APK를 설치했습니다. 7.42초 합성 예시를 다시 내보내 전체 디코딩과 끝부분 이동을 확인했습니다. VP8과 Opus 패킷의 SHA-256은 x86_64에서 저장한 예시와 같았습니다.
 
+### 반주 맞춤
+
+- `node --experimental-strip-types --test tests/backing.test.ts`로 서로 다른 악기와 옥타브, 속도와 조율, 디지털 무음, 반복 신호 보류, 두 지점 고정, 미리 듣기와 내보내기, 극단적인 배속 조합을 검사합니다.
+- `npm run build`와 `npm start` 후 `STVORHY_URL=http://127.0.0.1:1421 .venv-test/bin/python tests/backing.py`로 합성 음원의 자동·수동 맞춤, 두 위치의 파형 조작, 적용 전 비교와 취소, 보관함 재진입, 연습 배속 변경, 원본 복구, 녹음 보존과 반주 교체를 검사합니다.
+- `node --experimental-strip-types tests/backing-mir.ts /path/to/fixtures`에 [선별한 MIR-1K](../docs/open-source.md)의 WAV 19개가 있는 로컬 폴더를 지정하면 [측정 결과](backing-results-2026-12-17.jsonl)를 재현할 수 있습니다. [입력 조건과 한계](../docs/backing-sync.md)도 함께 읽어 주세요.
+
 ### 녹음 영상과 트랙 믹서
 
 `npm run build` 후 `npm start`로 로컬 앱을 실행하고 다른 터미널에서 `STVORHY_URL=http://127.0.0.1:1421 .venv-test/bin/python tests/recording_exports.py`를 실행합니다. WebCodecs를 지원하는 Chrome 또는 Chromium과 가상 마이크를 사용합니다. 440 Hz 마이크, 330 Hz 가이드, 107 Hz 반주를 합성하고 다음을 확인합니다.

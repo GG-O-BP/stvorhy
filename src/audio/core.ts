@@ -132,6 +132,7 @@ export type Song = {
   backing?: Float32Array
   bedName?: string
   separated?: boolean
+  reference?: import('./match.ts').Signature
   student?: Track
 }
 export type Segment = [number, number]

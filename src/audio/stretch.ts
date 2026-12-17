@@ -18,15 +18,16 @@ async function render(
   try {
     // Signalsmith clamps phase propagation below 0.5x and randomises it above 2x.
     // Split extreme combined key/tempo changes without buffering a second song.
-    const block = 4096
-    const ratios =
-      timeRatio >= 0.5 && timeRatio <= 2 ? [timeRatio] : [Math.sqrt(timeRatio), Math.sqrt(timeRatio)]
+    const count = Math.max(1, Math.ceil(Math.abs(Math.log2(timeRatio))))
+    // Each intermediate block can grow by up to 2x per stage.
+    const block = count > 2 ? 2048 : 4096
+    const ratios = Array<number>(count).fill(timeRatio ** (1 / count))
     let delay = 0
     for (const ratio of ratios) {
       const stage = await engine.createStreamProcessor({
         channels: 1,
         sampleRate: SR,
-        maxBlockSize: block * 2,
+        maxBlockSize: 8192,
         timeRatio: ratio,
       })
       delay = delay * ratio + stage.latencyFrames

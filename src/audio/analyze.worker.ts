@@ -54,7 +54,7 @@ self.onmessage = async ({ data }) => {
       const share = data.bed ? 0.3 : 0.5
       guide = await stretch(guide, tempo, key, 'guide', (n) => send({ stage, progress: share * n }))
       if (data.bed) {
-        backing = await stretch(data.bed, tempo, data.backingKey, 'backing', (n) =>
+        backing = await stretch(data.bed, data.backingTempo ?? tempo, data.backingKey, 'backing', (n) =>
           send({ stage: '반주 속도와 키 조정', progress: share + 0.2 * n }),
         )
       }

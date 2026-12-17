@@ -1,5 +1,6 @@
 // Keep the same worker entry points for the browser, desktop and the Android service.
 export const workers = {
+  match: () => new Worker(new URL('./match.worker.ts', import.meta.url), { type: 'module' }),
   analyze: () => new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' }),
   lyrics: () => new Worker(new URL('./lyrics.worker.ts', import.meta.url), { type: 'module' }),
   structure: () => new Worker(new URL('./structure.worker.ts', import.meta.url), { type: 'module' }),

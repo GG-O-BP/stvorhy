@@ -1,3 +1,4 @@
+import type { Signature, Match } from './match.ts'
 import { serviceJob, taskPorts, taskWorker, type TaskWorker } from './taskWorker.ts'
 import { ExportWriter, withExport } from './androidExport.ts'
 import { Channel, isTauri, invoke } from '@tauri-apps/api/core'
@@ -100,7 +101,14 @@ export async function analyze(
   mode:
     | GuideMethod
     | 'student'
-    | { tempo: number; key: number; backingKey: number; bed?: Float32Array; pitch?: GuidePitch },
+    | {
+        tempo: number
+        key: number
+        backingKey: number
+        backingTempo?: number
+        bed?: Float32Array
+        pitch?: GuidePitch
+      },
   gate: number,
   signal: AbortSignal,
   progress: (s: Status) => void,
@@ -151,6 +159,53 @@ export async function analyze(
   if (stems) result.backing = stems.backing
   return result
 }
+// Capture the separated track before it is replaced. A missing optional
+// reference must never prevent importing an otherwise usable song.
+export async function captureReference(
+  capture: Float32Array,
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+) {
+  try {
+    const data = await runWorker<{ reference: Signature }>(
+      taskWorker('match', signal),
+      signal,
+      progress,
+      (worker) => worker.postMessage({ capture }),
+    )
+    return data.reference
+  } catch (error) {
+    signal.throwIfAborted()
+    console.warn(error)
+  }
+}
+
+export async function matchBacking(
+  guide: Float32Array,
+  backing: Float32Array,
+  reference: Signature | undefined,
+  limit: number,
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+) {
+  // Process one buffer at a time. Transferring the studio's own buffers
+  // would detach them and break playback on cancellation.
+  const data = await runWorker<{ result: Match }>(
+    taskWorker('match', signal),
+    signal,
+    progress,
+    (worker, next) =>
+      worker.postMessage(
+        next === 1
+          ? { backing, limit, fallback: !!reference }
+          : !next && reference
+            ? { reference }
+            : { guide, limit },
+      ),
+  )
+  return data.result
+}
+
 export function adjustBacking(
   samples: Float32Array,
   tempo: number,

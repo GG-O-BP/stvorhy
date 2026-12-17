@@ -488,10 +488,6 @@ textarea::placeholder {
   padding: 12px;
   border-radius: 18px;
 }
-[data-menu='mixer'] .dialog-body > label + label {
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
 [data-menu='loop'] .two + .row {
   gap: 8px;
 }

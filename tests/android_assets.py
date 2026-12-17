@@ -27,6 +27,7 @@ def expected_assets():
             hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
     for pattern in (
         "analyze.worker-*.js",
+        "match.worker-*.js",
         "stretch-*.js",
         "signalsmith-stretch-wasm-*.wasm",
     ):

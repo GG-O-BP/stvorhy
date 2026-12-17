@@ -1,3 +1,4 @@
+import { BackingMixer, StartControl } from './BackingMixer.tsx'
 import { csvHeader } from './i18n/csv.ts'
 import { takeTitle, songTitle } from './i18n/display.ts'
 import {
@@ -698,51 +699,43 @@ function MixerControls({ s, availableOnly = false }: { s: Studio; availableOnly?
           ['backing', '반주', s.song.backing],
         ] as const
       )
-        .filter(([, , data]) => !availableOnly || data)
+        .filter(([, , data]) => (!availableOnly && !s.hasAudio) || data)
         .map(([id, name, data]) => (
-          <label key={id}>
-            <div className="row spread">
-              <span>
-                {term(name)}　{data ? Math.round(s.mix[id] * 100) + '%' : ui('없음')}
-              </span>
-              <button
-                className="mini"
-                aria-label={term(name) + (s.mix[id] ? ' ' + ui('음소거') : ' ' + ui('켜기'))}
-                disabled={!data}
-                onClick={() => s.gain(id, s.mix[id] ? 0 : 1)}
-              >
-                {s.mix[id] ? ui('음소거') : ui('켜기')}
-              </button>
-            </div>
+          <div key={id} className="track-level">
+            <span>{term(name)}</span>
             <input
               disabled={!data}
               aria-label={term(name) + ' ' + ui('음량')}
-              value={s.mix[id]}
+              value={data ? s.mix[id] : 0}
               onChange={(e) => s.gain(id, +e.target.value)}
               min={0}
               max={1.5}
               step={0.01}
               type="range"
             />
-          </label>
+            <output>{data ? Math.round(s.mix[id] * 100) + '%' : ui('없음')}</output>
+            <button
+              className="mini"
+              aria-label={term(name) + (s.mix[id] ? ' ' + ui('음소거') : ' ' + ui('켜기'))}
+              disabled={!data}
+              onClick={() => s.gain(id, s.mix[id] ? 0 : 1)}
+            >
+              {s.mix[id] ? ui('음소거') : ui('켜기')}
+            </button>
+          </div>
         ))}
-      {s.song.backing && (
-        <label>
-          {ui('반주 시작 보정 · 초')}
-          <input
-            type="number"
-            step=".01"
+      {s.song.backing && (availableOnly || !s.song.guide) && (
+        <div>
+          <small>{s.song.bedName ?? ui('트레이닝 반주')}</small>
+          <StartControl
             value={s.offset}
             disabled={!!s.mode}
-            onChange={(e) => {
-              s.offset = clamp(+e.target.value, -60, 60)
+            change={(value) => {
+              s.offset = value
               s.emit()
             }}
           />
-          <small>
-            {s.song.bedName ?? ui('트레이닝 반주')} {ui('· 양수는 늦게, 음수는 일찍 시작합니다.')}
-          </small>
-        </label>
+        </div>
       )}
     </>
   )
@@ -751,12 +744,28 @@ function Mixer({ s }: { s: Studio }) {
   return (
     <>
       <MixerControls s={s} />
+      {s.song.guide &&
+        s.song.backing &&
+        (!s.mode && !s.waiting ? (
+          <BackingMixer s={s} />
+        ) : (
+          <div className="row spread">
+            <small>{s.song.bedName ?? ui('트레이닝 반주')}</small>
+            {s.mode === 'play' ? (
+              <button onClick={() => s.stop()}>{ui('재생 멈추고 반주 맞추기')}</button>
+            ) : (
+              <small>{ui('정지 후 반주를 맞출 수 있습니다.')}</small>
+            )}
+          </div>
+        ))}
       <p>
         {ui('녹음 다운로드의 오디오와 영상에 이 설정을 적용합니다. 음소거한 보컬도 영상에는 표시됩니다.')}
       </p>
-      <button className="primary full" onClick={() => s.open(null)}>
-        {ui('완료')}
-      </button>
+      {(!s.song.guide || !s.song.backing || s.mode || s.waiting) && (
+        <button className="primary full" onClick={() => s.open(null)}>
+          {ui('완료')}
+        </button>
+      )}
     </>
   )
 }
@@ -1273,7 +1282,9 @@ function Help({ s }: { s: Studio }) {
   return (
     <>
       <h3>{ui('음정과 볼륨 읽기')}</h3>
-      <p>{ui('가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.')}</p>
+      <p>
+        {ui('가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.')}
+      </p>
       <p>
         {ui(
           '보라색 띠는 가이드, 연두색 실선은 보컬, 살구색 점선은 이전 녹음입니다. 왼쪽 음이름을 누르면 기준음이 납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한 반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을 기준으로 합니다.',
