@@ -56,15 +56,20 @@ export function dataIn(track: Track | undefined, start: number, end: number, inc
   return track.frames.slice(...frameBounds(track.frames, start, end, includeNext))
 }
 // Pointer hit testing and the chart share exactly the same vertical scale.
-export function plotSize(h: number, ruler = true, words = false, compare = false) {
+export type PitchBands = { level?: number; deviation?: number }
+export function plotSize(h: number, ruler = true, words = false, compare = false, bands: PitchBands = {}) {
   const bottom = h - (ruler ? 24 : 4)
   const top = h < 130 || (compare && h < 170) ? 5 : 11
-  const levelTop =
-    bottom -
+  const level =
+    bands.level ??
     (compare ? clamp(0.16 * h, Math.min(27, h * 0.2), 84) : clamp(0.21 * h, Math.min(34, h * 0.28), 96))
-  const cut = compare ? levelTop - Math.min(0.28 * h, (levelTop - top) * 0.38, 165) : levelTop
+  const maxLevel = Math.max(0, bottom - top) * 0.35
+  const levelTop = bottom - Math.min(level, maxLevel)
+  const deviation = bands.deviation ?? Math.min(0.28 * h, (levelTop - top) * 0.38, 165)
+  const maxDeviation = Math.max(0, levelTop - top) * 0.45
+  const cut = compare ? levelTop - Math.min(deviation, maxDeviation) : levelTop
   const pitchTop = top + (words ? Math.min(22, (cut - top) * 0.42) : 0)
-  return { top, pitchTop, bottom, cut, levelTop }
+  return { top, pitchTop, bottom, cut, levelTop, maxLevel, maxDeviation }
 }
 
 export function drawTimeScale(
@@ -136,9 +141,8 @@ export function drawPitch(
   showGuide = true,
   showVoice = true,
   ruler = true,
-  alternate = false,
-  cache?: PitchCache,
-): { range: Segment; pitchTop: number; cut: number; boxes: CueBox[] } | undefined {
+  { alternate = false, cache, bands }: { alternate?: boolean; cache?: PitchCache; bands?: PitchBands } = {},
+): (ReturnType<typeof plotSize> & { range: Segment; boxes: CueBox[] }) | undefined {
   if (w <= left + right || h < 38) return
   const [start, end] = s.bounds
   const [low, high] = range
@@ -153,8 +157,10 @@ export function drawPitch(
   // Reserve the band before the first microphone packet and keep it through
   // rests. Hiding the guide or practicing without one restores the full plot.
   const compare = showsDeviation(s, showGuide, showVoice)
-  const { top, pitchTop, bottom, cut, levelTop } = plotSize(h, ruler, !!words, compare)
-  const deviation = compare ? deviationScale(cut, levelTop) : undefined
+  const size = plotSize(h, ruler, !!words, compare, bands)
+  const { top, pitchTop, bottom, cut, levelTop } = size
+  const deviation = cut < levelTop ? deviationScale(cut, levelTop) : undefined
+  const hasLevel = levelTop < bottom
   const unit = (cut - pitchTop) / (high - low + 1)
   const y = (n: number) => cut - unit * (n - low + 0.5)
   const backing = cache?.image
@@ -235,18 +241,20 @@ export function drawPitch(
     }
     c.setLineDash([])
   }
-  for (const level of bottom - levelTop >= 60
-    ? [0, -20, -40, -60]
-    : bottom - levelTop >= 42 || ruler
-      ? [0, -60]
-      : []) {
-    const p = levelY(level)
-    line(c, left, p, w - right, p, '#ffffff1a')
-    c.fillStyle = '#b6c1d3'
-    c.fillText(String(level), 18, p)
+  if (hasLevel) {
+    for (const level of bottom - levelTop >= 60
+      ? [0, -20, -40, -60]
+      : bottom - levelTop >= 42 || (ruler && bottom - levelTop >= 24)
+        ? [0, -60]
+        : []) {
+      const p = levelY(level)
+      line(c, left, p, w - right, p, '#ffffff1a')
+      c.fillStyle = '#b6c1d3'
+      c.fillText(String(level), 18, p)
+    }
+    if (ruler) c.fillText('dB', 12, bottom + 11)
+    else if (bottom - levelTop < 42) c.fillText('dB', 18, (bottom + levelTop) / 2 + 2)
   }
-  if (ruler) c.fillText('dB', 12, bottom + 11)
-  else if (bottom - levelTop < 42) c.fillText('dB', 18, (bottom + levelTop) / 2 + 2)
   drawTimeScale(c, s.bounds, w, gw, x, top, bottom, ruler)
   c.save()
   c.beginPath()
@@ -368,9 +376,11 @@ export function drawPitch(
   // Both lower plots are independent of the current note highlight.
   const reuseLower = saved && backing && h >= 100 && c.getTransform().a >= 1
   if (!reuseLower) {
-    volume(guide, guideColor)
-    volume(past, priorColor)
-    volume(voice, voiceColor)
+    if (hasLevel) {
+      volume(guide, guideColor)
+      volume(past, priorColor)
+      volume(voice, voiceColor)
+    }
     if (deviation) {
       drawDeviations(c, guide, past, x, deviation, priorColor, true, demo)
       drawDeviations(c, guide, voice, x, deviation, voiceColor, false, demo)
@@ -543,6 +553,6 @@ export function drawPitch(
     }
     const boxes = words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cache?.saved)
     c.restore()
-    return { range, pitchTop, cut, boxes: boxes || [] }
+    return { ...size, range, boxes: boxes || [] }
   }
 }

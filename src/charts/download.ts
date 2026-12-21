@@ -1,6 +1,6 @@
 import { ui, term, locale } from '../i18n/index.ts'
 import { songTitle } from '../i18n/display.ts'
-import { layoutNames, type Layout } from './layout.ts'
+import { layoutNames, movieSize, type MovieAspect, type Layout } from './layout.ts'
 import {
   ALL_FORMATS,
   BlobSource,
@@ -13,6 +13,7 @@ import {
   StreamTarget,
   type StreamTargetChunk,
   EncodedPacket,
+  EncodedPacketSink,
   EncodedVideoPacketSource,
   Output,
   WebMOutputFormat,
@@ -26,7 +27,7 @@ import { SR } from '../audio/core.ts'
 import { exportFilename, saveFile } from '../audio/io.ts'
 import { takeMix, wave } from '../audio/mix.ts'
 import type { Studio } from '../studio.ts'
-import { fps, height, width, moviePainter, movieSettings, type Packet, type Sources } from './movie.ts'
+import { fps, moviePainter, movieSettings, type Packet, type Sources } from './movie.ts'
 import { moviePackets } from './recording.ts'
 
 type Progress = (fraction: number) => void
@@ -59,7 +60,8 @@ async function mux(
   const audio = new AudioSampleSource({ codec: 'opus', bitrate: 128000 })
   output.addVideoTrack(video)
   output.addAudioTrack(audio)
-  const decoderConfig = { codec: 'vp8', codedWidth: width, codedHeight: height(layout) }
+  const { width, height } = movieSize(layout, settings.aspect)
+  const decoderConfig = { codec: 'vp8', codedWidth: width, codedHeight: height }
   try {
     await output.start()
     let index = 0,
@@ -107,6 +109,8 @@ async function mux(
   }
 }
 
+class ShortVideo extends Error {}
+
 // MediaRecorder often emits a live WebM with no seek index or duration.
 // Copy the original compressed tracks into a finalized, seekable container.
 async function finalizeStream(
@@ -118,6 +122,13 @@ async function finalizeStream(
 ) {
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
   try {
+    // Audio can keep running when a busy real-time encoder drops the tail.
+    // Check the actual video packets before writing anything to the output.
+    const video = await input.getPrimaryVideoTrack()
+    const last = video && (await new EncodedPacketSink(video).getPacket(Infinity, { metadataOnly: true }))
+    if (!last || last.timestamp < duration - 0.35)
+      throw new ShortVideo('영상 끝부분을 처리하지 못했습니다. 기본 크기로 다시 시도하세요.')
+    signal.throwIfAborted()
     const target = targetFor(writer)
     const output = new Output({
       target,
@@ -151,6 +162,7 @@ async function streamMovie(
   pcm: Float32Array,
   signal: AbortSignal,
   progress: Progress,
+  rate: number,
   sink?: ExportWriter,
 ): Promise<FileData> {
   const canvas = document.createElement('canvas')
@@ -159,8 +171,10 @@ async function streamMovie(
     ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t))
   if (!mimeType || !canvas.captureStream)
     throw Error('이 기기에서 영상 인코더를 열 수 없습니다. 오디오는 WAV로 저장할 수 있어요.')
-  const paint = moviePainter(layout, canvas)
-  const stream = canvas.captureStream(fps)
+  const paint = moviePainter(layout, settings.aspect, canvas)
+  // Populate the first spectrum and font caches before starting the audio clock.
+  paint(sources, settings, 0)
+  const stream = canvas.captureStream(rate)
   const context = new AudioContext()
   let tick = 0
   let recorder: MediaRecorder | undefined
@@ -169,14 +183,18 @@ async function streamMovie(
     await context.resume()
     signal.throwIfAborted()
     const source = context.createBufferSource()
-    // Give the recorder time to drain its final audio packet before trimming.
-    source.buffer = context.createBuffer(1, pcm.length + Math.round(0.08 * SR), SR)
+    // Leave headroom to drain pending video and audio. finalizeStream trims
+    // the trailing silence back to the sample length of the original take.
+    source.buffer = context.createBuffer(1, pcm.length + Math.round(0.55 * SR), SR)
     source.buffer.getChannelData(0).set(pcm)
     const destination = context.createMediaStreamDestination()
     destination.channelCount = 1
     source.connect(destination)
     stream.addTrack(destination.stream.getAudioTracks()[0])
-    const writer = (recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3200000 }))
+    const writer = (recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: Math.max(3200000, Math.round(canvas.width * canvas.height * 3.1)),
+    }))
     const parts: Blob[] = []
     await new Promise<void>((resolve, reject) => {
       cancel = () => reject(signal.reason)
@@ -198,7 +216,7 @@ async function streamMovie(
           const elapsed = Math.min(pcm.length / SR, context.currentTime - start)
           paint(sources, settings, elapsed)
           progress(Math.min(1, (elapsed * SR) / pcm.length))
-          tick = window.setTimeout(draw, 1000 / fps)
+          if (elapsed < pcm.length / SR) tick = window.setTimeout(draw, 1000 / rate)
         } catch (e) {
           reject(e)
         }
@@ -241,7 +259,17 @@ async function videoFile(
       console.info('기기 영상 녹화기로 재시도합니다.', error)
     }
   }
-  return streamMovie(sources, settings, layout, pcm, signal, progress, writer)
+  // MediaRecorder encodes in real time and has no backpressure signal.
+  // Bound the pixel rate on large frames. The audio clock is unchanged.
+  const { width, height } = movieSize(layout, settings.aspect)
+  const rate = width * height > 960 * 540 ? fps / 2 : fps
+  try {
+    return await streamMovie(sources, settings, layout, pcm, signal, progress, rate, writer)
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!(error instanceof ShortVideo)) throw error
+    return streamMovie(sources, settings, layout, pcm, signal, progress, rate / 2, writer)
+  }
 }
 
 export type TakeRequest = {
@@ -300,14 +328,19 @@ export async function renderTake(
   return { name, mime, data: files[name] }
 }
 
-export async function downloadTake(s: Studio, choices: Choice[], signal: AbortSignal) {
+export async function downloadTake(
+  s: Studio,
+  choices: Choice[],
+  signal: AbortSignal,
+  aspect: MovieAspect = 'standard',
+) {
   signal.throwIfAborted()
   const { student, guide, lyrics } = s.song
   if (!student?.samples.length || !choices.length) throw Error('저장할 녹음과 형식을 선택하세요.')
   const request: TakeRequest = {
     choices,
     sources: { student, guide, lyrics },
-    settings: movieSettings(s),
+    settings: movieSettings(s, aspect),
     language: locale,
     base: (songTitle(s.song) || ui('녹음')) + (s.demo ? ui('-합성예시') : ''),
     pcm: takeMix(s.song, s.mix, s.offset),

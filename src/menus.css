@@ -990,3 +990,69 @@ dialog[data-menu='import'] .dialog-body > .import-order {
   font-size: 13px;
   line-height: 1.55;
 }
+
+.dialog-body .movie-aspects {
+  margin: 14px 0 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+}
+.movie-aspects legend {
+  font-size: 14px;
+  font-weight: 740;
+  padding: 0 0 7px;
+}
+.movie-aspects > div {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.dialog-body .movie-aspects label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 80px;
+  margin: 0;
+  padding: 4px 0;
+  background: #e7ebe8;
+  border: 1px solid #bdc9c3;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  color: #36443c;
+  text-align: center;
+}
+.dialog-body .movie-aspects label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.movie-aspects label:has(:checked) {
+  background: #193f33;
+  color: #f3ffef;
+  border-color: #193f33;
+}
+.movie-aspects label:has(:focus-visible) {
+  outline: 2px solid #3362c1;
+  outline-offset: 1px;
+}
+.movie-aspects svg {
+  stroke: currentColor;
+  fill: none;
+  width: 32px;
+  height: 28px;
+}
+.movie-aspects label:has(:checked) svg,
+dialog .sheet .dialog-body .movie-aspects label:has(:checked) > b {
+  color: #c3ff72;
+}
+.movie-aspects b {
+  font-size: 13px;
+}

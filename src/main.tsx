@@ -28,12 +28,14 @@ import {
   X,
   ListMusic,
   Headphones,
+  Ellipsis,
 } from 'lucide-react'
 import { Studio } from './studio'
 import { syncAndroidLanguage } from './i18n/android.ts'
 import { androidApp } from './audio/android.ts'
 import { drillIndex } from './audio/exercises.ts'
 import { SR, seconds, noteName } from './audio/core'
+import { useCompactPitch } from './PitchTools.tsx'
 import { ViewTabs, spectrum } from './views.tsx'
 import { Analysis } from './signals.tsx'
 import { PitchGraph, Zoom } from './graphs'
@@ -47,6 +49,7 @@ import '../styles.css'
 import './coach/studio.css'
 import './charts.css'
 import './i18n/layout.css'
+import './pitch-view.css'
 
 const s = new Studio()
 function Header() {
@@ -125,9 +128,10 @@ function Header() {
 }
 
 function Heading() {
+  const [tools, setTools] = useState(false)
   const song = s.song
   return (
-    <div className="heading row">
+    <div className="heading row" data-tools={tools}>
       <div className="now">
         <h1>
           <strong dir="auto" title={songTitle(song)}>
@@ -156,7 +160,19 @@ function Heading() {
       <button title={ui('사용 안내')} className="help" onClick={() => s.open('help')}>
         <CircleHelp />
       </button>
-      {!s.liveOn && !s.waiting && <Quick s={s} />}
+      {!s.liveOn && !s.waiting && (
+        <>
+          <button
+            className="tools-toggle"
+            title={ui('연습 도구')}
+            aria-expanded={tools}
+            onClick={() => setTools(!tools)}
+          >
+            <Ellipsis />
+          </button>
+          <Quick s={s} />
+        </>
+      )}
       <div className="actions row">
         {s.liveOn ? (
           <span className={'live live-' + s.mode}>
@@ -271,46 +287,48 @@ function Transport() {
             ) : (
               <time className="focus-time">{seconds(s.time, true)}</time>
             ))}
-          <div className="mix-controls row">
-            <button
-              title={ui('마이크 모니터링')}
-              aria-label={monitoring ? ui('모니터 중지') : ui('마이크 모니터링')}
-              aria-pressed={monitoring}
-              disabled={s.waiting || recording}
-              onClick={() => s.play('listen')}
-            >
-              {monitoring ? (
-                <>
-                  <Square />
-                  {ui('중지')}
-                </>
-              ) : (
-                <>
-                  <MicOff />
-                  <span>{ui('모니터')}</span>
-                </>
-              )}
-            </button>
-            <button
-              title={ui('구간 반복')}
-              aria-pressed={s.activeLoop}
-              disabled={!has || s.liveOn || s.waiting}
-              onClick={() => s.open('loop')}
-            >
-              <Repeat2 />
-              <span>{ui('구간 반복')}</span>
-            </button>
-            <button
-              className="speed"
-              title={ui('속도와 키')}
-              aria-label={format('속도와 키 {}배 {}', s.tempo, shiftText(s.key, s.backingKey))}
-              disabled={(!s.song.guide && !s.song.backing) || s.liveOn || s.waiting}
-              onClick={() => s.open('tempo')}
-            >
-              {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
-              <small>{shiftText(s.key, s.backingKey, true)}</small>
-            </button>
-          </div>
+          {!s.focus && (
+            <div className="mix-controls row">
+              <button
+                title={ui('마이크 모니터링')}
+                aria-label={monitoring ? ui('모니터 중지') : ui('마이크 모니터링')}
+                aria-pressed={monitoring}
+                disabled={s.waiting || recording}
+                onClick={() => s.play('listen')}
+              >
+                {monitoring ? (
+                  <>
+                    <Square />
+                    {ui('중지')}
+                  </>
+                ) : (
+                  <>
+                    <MicOff />
+                    <span>{ui('모니터')}</span>
+                  </>
+                )}
+              </button>
+              <button
+                title={ui('구간 반복')}
+                aria-pressed={s.activeLoop}
+                disabled={!has || s.liveOn || s.waiting}
+                onClick={() => s.open('loop')}
+              >
+                <Repeat2 />
+                <span>{ui('구간 반복')}</span>
+              </button>
+              <button
+                className="speed"
+                title={ui('속도와 키')}
+                aria-label={format('속도와 키 {}배 {}', s.tempo, shiftText(s.key, s.backingKey))}
+                disabled={(!s.song.guide && !s.song.backing) || s.liveOn || s.waiting}
+                onClick={() => s.open('tempo')}
+              >
+                {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
+                <small>{shiftText(s.key, s.backingKey, true)}</small>
+              </button>
+            </div>
+          )}
           <div className="playback row">
             {s.countIn > 0 ? (
               <div className="count" key={s.countIn} role="timer" aria-label={ui('준비 박자')}>
@@ -386,6 +404,7 @@ function Transport() {
 }
 
 function Summary() {
+  const [expanded, setExpanded] = useState(false)
   const f = s.song.student?.frames
   const summary = useMemo(() => {
     const e = s.current?.edits ?? [],
@@ -435,55 +454,67 @@ function Summary() {
           )}
         </div>
       )}
-      <section className="summary row" aria-label={ui('연습 요약')}>
-        <span>
+      <div className="summary-wrap" data-expanded={expanded}>
+        <button
+          className="summary-toggle"
+          aria-expanded={expanded}
+          aria-controls="pitch-summary"
+          onClick={() => setExpanded(!expanded)}
+        >
           <ListMusic />
           {s.demo ? ui('예시 분석') : ui('연습 요약')}
-        </span>
-        <div>
-          <small>{drillIndex(s.song) === 5 ? ui('음정 중심 편차') : ui('음정 일치')}</small>
-          <b>
-            {drillIndex(s.song) === 5
-              ? summary.reason || s.current?.observation?.centers == null
-                ? '—'
-                : s.current.observation.centers + ' ct'
-              : s.song.kind === '탄푸라' ||
-                  s.song.kind === '낭독' ||
-                  (s.conditions && s.conditions.intent !== '따라 부르기') ||
-                  !summary.targets
-                ? '—'
-                : term(summary.reason) || summary.match + '%'}
-          </b>
-          {summary.coverage != null && (
-            <small className="amount">{format('비교 {}%', summary.coverage)}</small>
-          )}
-        </div>
-        <div>
-          <small>{ui('음역')}</small>
-          <b>{summary.high > 0 ? noteName(summary.low) + ' – ' + noteName(summary.high) : '—'}</b>
-        </div>
-        <div>
-          <small>{ui('평균 편차')}</small>
-          <b>
-            {drillIndex(s.song) === 5 ||
-            s.song.kind === '탄푸라' ||
-            s.song.kind === '낭독' ||
-            (s.conditions && s.conditions.intent !== '따라 부르기') ||
-            summary.error == null
-              ? '—'
-              : summary.error + ' ct'}
-          </b>
-        </div>
-        <button
-          aria-label={ui('레슨 노트') + (s.notes.length ? ' ' + s.notes.length : '')}
-          title={ui('레슨 노트')}
-          onClick={() => s.open('notes')}
-        >
-          <NotebookPen />
-          {ui('레슨 노트')} {s.notes.length || ''}
-          <ChevronRight />
+          <ChevronDown />
         </button>
-      </section>
+        <section className="summary row" id="pitch-summary" aria-label={ui('연습 요약')}>
+          <span>
+            <ListMusic />
+            {s.demo ? ui('예시 분석') : ui('연습 요약')}
+          </span>
+          <div>
+            <small>{drillIndex(s.song) === 5 ? ui('음정 중심 편차') : ui('음정 일치')}</small>
+            <b>
+              {drillIndex(s.song) === 5
+                ? summary.reason || s.current?.observation?.centers == null
+                  ? '—'
+                  : s.current.observation.centers + ' ct'
+                : s.song.kind === '탄푸라' ||
+                    s.song.kind === '낭독' ||
+                    (s.conditions && s.conditions.intent !== '따라 부르기') ||
+                    !summary.targets
+                  ? '—'
+                  : term(summary.reason) || summary.match + '%'}
+            </b>
+            {summary.coverage != null && (
+              <small className="amount">{format('비교 {}%', summary.coverage)}</small>
+            )}
+          </div>
+          <div>
+            <small>{ui('음역')}</small>
+            <b>{summary.high > 0 ? noteName(summary.low) + ' – ' + noteName(summary.high) : '—'}</b>
+          </div>
+          <div>
+            <small>{ui('평균 편차')}</small>
+            <b>
+              {drillIndex(s.song) === 5 ||
+              s.song.kind === '탄푸라' ||
+              s.song.kind === '낭독' ||
+              (s.conditions && s.conditions.intent !== '따라 부르기') ||
+              summary.error == null
+                ? '—'
+                : summary.error + ' ct'}
+            </b>
+          </div>
+          <button
+            aria-label={ui('레슨 노트') + (s.notes.length ? ' ' + s.notes.length : '')}
+            title={ui('레슨 노트')}
+            onClick={() => s.open('notes')}
+          >
+            <NotebookPen />
+            {ui('레슨 노트')} {s.notes.length || ''}
+            <ChevronRight />
+          </button>
+        </section>
+      </div>
     </>
   )
 }
@@ -546,6 +577,7 @@ function Loading() {
   )
 }
 function App() {
+  const small = useCompactPitch()
   const language = useSyncExternalStore(subscribe, snapshot)
   useSyncExternalStore(s.subscribe, () => s.revision)
   const main = useRef<HTMLElement>(null)
@@ -577,6 +609,8 @@ function App() {
   useEffect(() => {
     if (previousFocus.current === s.focus) return
     previousFocus.current = s.focus
+    if (s.layout === 'pitch' && (small || !s.focus) && s.prefs.pitchFocus !== s.focus)
+      s.set({ pitchFocus: s.focus })
     if (!s.focus && document.fullscreenElement === document.documentElement)
       void document.exitFullscreen().catch(() => {})
     document.querySelector<HTMLButtonElement>('.expand')?.focus({ preventScroll: true })
@@ -604,6 +638,7 @@ function App() {
       }
       if (
         s.waiting ||
+        (e.target instanceof HTMLElement && e.target.closest('[role=slider]')) ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement ||
@@ -670,6 +705,7 @@ function App() {
       <div
         className={'studio' + (s.focus ? ' focused' : '') + (s.coach.book.big ? ' large' : '')}
         data-view={s.layout}
+        data-live={s.liveOn}
         inert={!!s.stage || !!s.coach.run?.stage || !!s.coach.recital}
       >
         {header}
@@ -682,11 +718,11 @@ function App() {
               <spectrum.Content>{({ Expert }) => <Expert s={s} />}</spectrum.Content>
             ) : (
               <div className={s.lensOpen ? 'desk lens-on' : 'desk'}>
-                <PitchGraph s={s} />
+                <PitchGraph s={s} compactSummary={small ? summary : null} />
                 <Lens s={s} />
               </div>
             )}
-            {!s.focus && s.layout !== 'combined' && summary}
+            {!s.focus && (s.layout === 'spectrum' || (s.layout === 'pitch' && !small)) && summary}
           </div>
         </main>
         {transport}

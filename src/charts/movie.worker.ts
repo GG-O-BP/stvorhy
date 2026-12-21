@@ -1,8 +1,9 @@
-import type { Layout } from './layout.ts'
-import { fps, width, height, moviePainter, restoreMovieTrack, type Block, type Packet } from './movie.ts'
+import { movieSize, type MovieAspect, type Layout } from './layout.ts'
+import { fps, moviePainter, restoreMovieTrack, type Block, type Packet } from './movie.ts'
 
-function stream(layout: Layout) {
-  const paint = moviePainter(layout)
+function stream(layout: Layout, aspect: MovieAspect) {
+  const { width, height } = movieSize(layout, aspect)
+  const paint = moviePainter(layout, aspect)
   const packets: Packet[] = []
   let failure: Error | undefined
   let resume: (() => void) | undefined
@@ -27,9 +28,9 @@ function stream(layout: Layout) {
   encoder.configure({
     codec: 'vp8',
     width,
-    height: height(layout),
+    height,
     framerate: fps,
-    bitrate: layout === 'combined' ? 3200000 : 1800000,
+    bitrate: Math.max(1800000, Math.round(width * height * 3.1)),
     latencyMode: 'quality',
   })
   return async ({ first, end, duration, sources, settings, recording }: Block) => {
@@ -76,7 +77,7 @@ self.onmessage = async ({ data }: MessageEvent<Block>) => {
     if (data.sources.guide) restoreGuide(data.sources.guide)
     await Promise.all(
       data.layouts.map((layout) => {
-        if (!streams.has(layout)) streams.set(layout, stream(layout))
+        if (!streams.has(layout)) streams.set(layout, stream(layout, data.settings.aspect))
         return streams.get(layout)!(data)
       }),
     )

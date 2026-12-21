@@ -140,3 +140,12 @@ export class LivePitchRange {
     ]
   }
 }
+
+// Anchor positions are fractions from the top of the note rows. Include
+// the half-row on both edges, just like drawPitch and its reference keys.
+export function adjustRange([low, high]: Segment, span: number, from = 0.5, to = from): Segment {
+  const size = Math.max(5, Math.min(87, Math.round(span)))
+  const note = high + 0.5 - from * (high - low + 1)
+  const top = Math.max(21 + size, Math.min(108, Math.round(note - 0.5 + to * (size + 1))))
+  return [top - size, top]
+}

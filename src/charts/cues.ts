@@ -186,7 +186,7 @@ export function drawCaption(c: Pen, cues: Cue[], time: number, w: number, h: num
       const width = Math.min(c.measureText(item.text).width, 180)
       if (offset + width > w / 2 - 10) break
       c.fillStyle = side > 0 ? '#e2e5ff' : '#b1c0cc'
-      c.globalAlpha = Math.min(1, (w / 2 - offset) / 260, (3 - delay) * 2)
+      c.globalAlpha = Math.min(1, (w / 2 - offset) / Math.min(260, w * 0.35), (3 - delay) * 2)
       c.fillText(item.text, center + side * (offset + width / 2), mid, width)
       offset += width + clamp(Math.abs(item.t - (cues[k + side]?.t ?? item.t)) * 56, 16, 54)
     }

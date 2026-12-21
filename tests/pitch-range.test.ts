@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 import { freq, type Frame, type Segment } from '../src/audio/core.ts'
 import { deviationScale } from '../src/charts/deviation.ts'
 import { plotSize, showsDeviation } from '../src/charts/pitch.ts'
-import { fixedRange, LivePitchRange, openRange, practiceRange, songRange } from '../src/charts/pitchRange.ts'
+import {
+  adjustRange,
+  fixedRange,
+  LivePitchRange,
+  openRange,
+  practiceRange,
+  songRange,
+} from '../src/charts/pitchRange.ts'
 import { pitchDelta, pitchReading } from '../src/phrase.ts'
 import type { Studio } from '../src/studio.ts'
 
@@ -24,6 +31,31 @@ function point(t: number, note: number, confidence = 1): Frame {
 function run(start: number, note: number, count = 26) {
   return Array.from({ length: count }, (_, i) => point(start + i * 0.016, note))
 }
+
+test('zoom anchors a note under the fingers and pan preserves the selected interval', () => {
+  assert.deepEqual(adjustRange([48, 72], 12), [54, 66])
+  assert.deepEqual(adjustRange([48, 72], 12, 0.25), [57, 69])
+  assert.deepEqual(adjustRange([48, 72], 24, 0.3, 0.5), [53, 77])
+  assert.deepEqual(adjustRange([21, 33], 12, 0.5, 0.1), [21, 33])
+  assert.deepEqual(adjustRange([84, 108], 24, 0.2, 0.9), [84, 108])
+  assert.deepEqual(adjustRange([58, 63], 0), [58, 63])
+  assert.deepEqual(adjustRange([48, 72], 120), [21, 108])
+})
+
+test('volume and deviation can independently release space for the melody', () => {
+  for (const level of [0, 36]) {
+    for (const deviation of [0, 52]) {
+      const { pitchTop, cut, levelTop, bottom } = plotSize(320, true, false, true, { level, deviation })
+      assert.equal(bottom - levelTop, level)
+      assert.equal(levelTop - cut, deviation)
+      assert.equal(cut - pitchTop, 320 - 24 - 11 - level - deviation)
+      const solo = plotSize(320, true, false, false, { level, deviation })
+      assert.equal(solo.cut, solo.levelTop)
+    }
+  }
+  const small = plotSize(90, false, true, true, { level: 120, deviation: 120 })
+  assert.ok(small.pitchTop < small.cut && small.cut < small.levelTop && small.levelTop < small.bottom)
+})
 
 test('the guide-relative band uses a fixed zero across octaves, time offsets and corrections', () => {
   const { cut, levelTop } = plotSize(273, true, true, true)

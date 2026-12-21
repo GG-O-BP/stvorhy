@@ -5,22 +5,21 @@ import { dataIn, drawPitch, frameBounds, guideColor, voiceColor, type PitchView 
 import { fixedRange, LivePitchRange, songRange } from './pitchRange.ts'
 import { drawSpectro, spectrumSettings, type SpectralCache } from './spectral.ts'
 
-import type { Layout } from './layout.ts'
+import { movieFormats, movieLayout, movieSize, type MovieAspect, type Layout } from './layout.ts'
 import { drawCaption } from './cues.ts'
 import { drawWaveform, waveReader, type WaveReader } from './waveform.ts'
 export const fps = 24
-export const width = 960
-export const height = (layout: Layout) => (layout === 'combined' ? 1080 : 540)
 
-export function movieSettings(s: Studio) {
+export function movieSettings(s: Studio, aspect: MovieAspect = 'standard') {
   const a4 = s.conditions?.a4 ?? s.prefs.a4
   const pitchWindow = fixedRange(s, a4)
   // A worker only receives a sliding slice of the score. Send the ruler
   // once, before that slice loses the highest and lowest guide notes.
   const guideRange = !pitchWindow && songRange(a4, s.song.guide?.frames)
   return {
+    aspect,
     start: s.song.student!.start,
-    span: Math.max(2, Math.min(8, s.zoom)),
+    span: Math.max(2, Math.min(movieFormats[aspect].seconds, s.zoom)),
     spectrum: spectrumSettings(),
     demo: s.demo,
     guideLabel: ui('가이드'),
@@ -135,12 +134,17 @@ export function restoreMovieTrack() {
 function canvas() {
   return typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')
 }
-export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanvasElement = canvas()) {
+export function moviePainter(
+  layout: Layout,
+  aspect: MovieAspect,
+  surface: OffscreenCanvas | HTMLCanvasElement = canvas(),
+) {
+  const { width, height } = movieSize(layout, aspect)
   surface.width = width
-  surface.height = height(layout)
-  // The Android worker reads every frame back for VP8. Keep its two source
-  // bitmaps on the same side of the GPU boundary as the destination canvas.
-  const readback = typeof document === 'undefined' && /Android/i.test(navigator.userAgent)
+  surface.height = height
+  // Keep the two source bitmaps on the same side of the GPU boundary as
+  // the destination for MediaRecorder and the Android VP8 worker.
+  const readback = typeof document !== 'undefined' || /Android/i.test(navigator.userAgent)
   const c = surface.getContext('2d', { alpha: false, willReadFrequently: readback })!
   function cache(): SpectralCache {
     const buffer = canvas()
@@ -150,15 +154,25 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
   const guideCache = cache(),
     voiceCache = cache()
   const readers = new WeakMap<Float32Array, WaveReader>()
-  const w = 800,
-    h = 450,
-    left = 50,
-    right = 14
-  const scale = width / w
-  c.setTransform(scale, 0, 0, scale, 0, 0)
+  // Keep both edges on whole encoded pixels, including the 2.25x portrait grid.
+  const left = aspect === 'portrait' ? 48 : 50,
+    right = aspect === 'portrait' ? 12 : aspect === 'standard' ? 14 : 10
   let live: LivePitchRange | undefined
 
   function paint({ student, guide, lyrics }: Sources, settings: Settings, elapsed: number) {
+    const {
+      w,
+      h,
+      scale,
+      band,
+      charts,
+      pitch: pitchHeight,
+      row,
+      wave: waveHeight,
+      spectrogram: specHeight,
+      bands,
+    } = movieLayout(layout, aspect, !!lyrics, !!guide)
+    c.setTransform(scale, 0, 0, scale, 0, 0)
     const time = settings.start + elapsed
     const a = Math.max(settings.start, time - settings.span * 0.68)
     const voice = { ...student, frames: dataIn(student, a, time, false) }
@@ -183,7 +197,7 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
       },
     }
     c.fillStyle = '#111925'
-    c.fillRect(0, 0, w, layout === 'combined' ? 2 * h : h)
+    c.fillRect(0, 0, w, h)
     function panel(y: number, size: number, draw: () => void) {
       c.save()
       c.translate(0, y)
@@ -193,23 +207,15 @@ export function moviePainter(layout: Layout, surface: OffscreenCanvas | HTMLCanv
       draw()
       c.restore()
     }
-    const total = height(layout) / scale
-    // Keep the drawing area stable throughout a take, including rests between cues.
-    const band = lyrics ? 64 : 0
-    const charts = total - band
-    const pitchHeight = layout === 'combined' ? Math.floor(charts * 0.44) : layout === 'pitch' ? charts : 0
     if (pitchHeight) {
       const range =
         settings.pitchWindow ??
         (live ??= new LivePitchRange(settings.a4, settings.guideRange)).read(voice.frames, time)
       panel(0, pitchHeight, () =>
-        drawPitch(c, s, w, pitchHeight, left, right, range, true, true, layout === 'pitch'),
+        drawPitch(c, s, w, pitchHeight, left, right, range, true, true, layout === 'pitch', { bands }),
       )
     }
     if (layout !== 'pitch') {
-      const row = (charts - pitchHeight - 20) / (guide ? 2 : 1)
-      const waveHeight = Math.round(row * 0.29)
-      const specHeight = row - waveHeight
       function pair(
         y: number,
         track: Track,

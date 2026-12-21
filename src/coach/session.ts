@@ -119,6 +119,7 @@ export class Session {
       this.s.notify('저장 공간을 확인하세요. 변경 내용을 저장하지 못했습니다.')
       return false
     }
+    if ('pitchWindow' in partial) this.s.pitchViewport = undefined
     this.book = next
     this.s.emit()
     return true

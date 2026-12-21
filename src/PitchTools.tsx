@@ -1,0 +1,271 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Minus, Plus, X } from 'lucide-react'
+import { clamp, keyLabel, midi, type Segment } from './audio/core.ts'
+import { compactPitchQuery } from './charts/layout.ts'
+import { adjustRange } from './charts/pitchRange.ts'
+import { showsDeviation, type PitchBands } from './charts/pitch.ts'
+import type { Studio } from './studio.ts'
+import { format, ui } from './i18n/index.ts'
+
+const compact = matchMedia(compactPitchQuery)
+function subscribe(change: () => void) {
+  compact.addEventListener('change', change)
+  return () => compact.removeEventListener('change', change)
+}
+export function useCompactPitch() {
+  return useSyncExternalStore(subscribe, () => compact.matches)
+}
+
+function minDeviation(height: number) {
+  return clamp(Math.floor(height * 0.25), 24, 32)
+}
+
+export function visibleBands(s: Studio, h: number, small: boolean): PitchBands {
+  const volume = s.conditions?.speech || (s.pitchVolume ?? !small)
+  const { level, deviation } = s.bandFractions
+  return {
+    level: !volume ? 0 : level ? Math.max(26, level * h) : small ? clamp(h * 0.12, 27, 58) : undefined,
+    deviation: !s.pitchDeviation
+      ? 0
+      : deviation
+        ? Math.max(minDeviation(h), deviation * h)
+        : small
+          ? clamp(h * 0.17, Math.min(h * 0.25, 40), 68)
+          : undefined,
+  }
+}
+
+export function PitchTools({ s }: { s: Studio }) {
+  const [open, show] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const small = useCompactPitch()
+  const manual = Array.isArray(s.pitchViewport) ? s.pitchViewport : undefined
+  const locked = !!s.coach.book.pitchWindow
+  const label = manual
+    ? manual.map((n) => keyLabel(n, s.coach.naming)).join('–')
+    : locked && !s.pitchViewport
+      ? ui('고정 음역')
+      : ui('전체 음역')
+  function close() {
+    show(false)
+    trigger.current?.focus({ preventScroll: true })
+  }
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const anchor = trigger.current!.getBoundingClientRect()
+      const el = panel.current!
+      const main = root.current!.closest('main')!.getBoundingClientRect()
+      el.style.maxHeight = Math.max(90, main.height - 8) + 'px'
+      el.style.left = clamp(anchor.left, 8, innerWidth - el.offsetWidth - 8) + 'px'
+      el.style.top = clamp(anchor.bottom + 4, main.top + 4, main.bottom - el.offsetHeight - 4) + 'px'
+    }
+    place()
+    window.addEventListener('resize', place)
+    const observer = new ResizeObserver(place)
+    observer.observe(root.current!.closest('main')!)
+    return () => {
+      window.removeEventListener('resize', place)
+      observer.disconnect()
+    }
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: Event) => {
+      if (!root.current?.contains(e.target as Node)) show(false)
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        close()
+      }
+    }
+    window.addEventListener('keydown', escape, true)
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('focusin', outside)
+    return () => {
+      window.removeEventListener('keydown', escape, true)
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [open])
+  const update = (range?: Segment | 'full') => {
+    s.pitchViewport = range
+    s.emit()
+  }
+  function zoom(span: number) {
+    const [lo, hi] = s.displayedRange
+    const n = midi(s.frame?.hz || 0, s.prefs.a4)
+    const center = Math.round(!manual && n >= lo && n <= hi ? n : (lo + hi) / 2)
+    update(adjustRange([center, center], span))
+  }
+  const shift = (step: number) => {
+    const [a, b] = s.displayedRange
+    update(adjustRange([a + step, b + step], b - a))
+  }
+  const span = manual && manual[1] - manual[0]
+  const pitch = s.layout === 'pitch'
+  const compare = showsDeviation(s, !pitch || s.pitchGuide, !pitch || s.pitchVoice)
+  return (
+    <div className="pitch-tools" ref={root}>
+      <button
+        type="button"
+        ref={trigger}
+        className="pitch-range"
+        title={ui('세로 음역')}
+        aria-label={ui('세로 음역')}
+        aria-expanded={open}
+        data-manual={!!manual}
+        onClick={() => show(!open)}
+      >
+        <ArrowUpDown />
+        <span>{label}</span>
+        <ChevronDown />
+      </button>
+      {open && (
+        <div ref={panel} className="range-panel" role="group" aria-label={ui('세로 음역')}>
+          <div className="range-title">
+            <b>{ui('세로 음역')}</b>
+            <strong>{label}</strong>
+            <button title={ui('닫기')} onClick={close}>
+              <X />
+            </button>
+          </div>
+          <div className="range-options">
+            <button
+              aria-pressed={!manual && (!locked || !!s.pitchViewport)}
+              onClick={() => update(locked ? 'full' : undefined)}
+            >
+              {ui('전체 음역')}
+            </button>
+            {locked && (
+              <button aria-pressed={!s.pitchViewport} onClick={() => update()}>
+                {ui('고정 음역')}
+              </button>
+            )}
+            {[1, 2].map((n) => (
+              <button key={n} aria-pressed={span === n * 12} onClick={() => zoom(12 * n)}>
+                {format('{}옥타브', n)}
+              </button>
+            ))}
+          </div>
+          <div className="range-options">
+            <button
+              title={ui('세로 축소')}
+              disabled={span === 87}
+              onClick={() => zoom(s.displayedRange[1] - s.displayedRange[0] + 2)}
+            >
+              <Minus />
+            </button>
+            <button
+              title={ui('세로 확대')}
+              disabled={span === 5}
+              onClick={() => zoom(s.displayedRange[1] - s.displayedRange[0] - 2)}
+            >
+              <Plus />
+            </button>
+            <button title={ui('음역 내리기')} disabled={manual?.[0] === 21} onClick={() => shift(-1)}>
+              <ArrowDown />
+            </button>
+            <button title={ui('음역 올리기')} disabled={manual?.[1] === 108} onClick={() => shift(1)}>
+              <ArrowUp />
+            </button>
+          </div>
+          <p>{ui('두 손가락으로 확대하고 위아래로 끌어 음역을 옮기세요.')}</p>
+          <div className="range-options">
+            {compare && (
+              <button
+                aria-pressed={s.pitchDeviation}
+                onClick={() => {
+                  s.pitchDeviation = !s.pitchDeviation
+                  s.emit()
+                }}
+              >
+                {ui('음정 편차')}
+              </button>
+            )}
+            <button
+              aria-pressed={s.pitchVolume ?? !small}
+              onClick={() => {
+                s.pitchVolume = !(s.pitchVolume ?? !small)
+                s.emit()
+              }}
+            >
+              {ui('볼륨 그래프')}
+            </button>
+            <button
+              onClick={() => {
+                s.bandFractions = {}
+                s.pitchVolume = undefined
+                s.pitchDeviation = true
+                update()
+              }}
+            >
+              {ui('초기화')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function BandHandle({
+  s,
+  band,
+  top,
+  size,
+  height,
+  limit,
+}: {
+  s: Studio
+  band: keyof PitchBands
+  top: number
+  size: number
+  height: number
+  limit: number
+}) {
+  const start = useRef<{ y: number; size: number } | undefined>(undefined)
+  const min = band === 'level' ? 26 : minDeviation(height)
+  const max = Math.round(limit)
+  if (size < min || max <= min) return null
+  const resize = (px: number) => {
+    s.bandFractions = { ...s.bandFractions, [band]: clamp(px, min, max) / height }
+    s.emit()
+  }
+  const title = band === 'level' ? ui('볼륨 그래프 높이') : ui('음정 편차 높이')
+  return (
+    <div
+      className="band-handle"
+      role="slider"
+      tabIndex={0}
+      style={{ top }}
+      aria-label={title}
+      title={title}
+      aria-orientation="vertical"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={Math.round(size)}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return
+        start.current = { y: e.clientY, size }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (start.current && e.isPrimary) resize(start.current.size + start.current.y - e.clientY)
+      }}
+      onLostPointerCapture={() => {
+        start.current = undefined
+      }}
+      onKeyDown={(e) => {
+        const next = { ArrowUp: size + 6, ArrowDown: size - 6, Home: min, End: max }[e.key]
+        if (next == null) return
+        e.preventDefault()
+        resize(next)
+      }}
+    />
+  )
+}

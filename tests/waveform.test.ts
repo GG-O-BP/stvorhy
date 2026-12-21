@@ -93,6 +93,7 @@ test('a moving movie window keeps PCM transients on the same clock and keeps cue
     ],
   }
   const settings: Block['settings'] = {
+    aspect: 'standard',
     start: student.start,
     span: 2,
     decibels: true,
@@ -123,7 +124,8 @@ test('incremental movie blocks restore every sample and frame, including late co
   })
   const guide = track(0, 10)
   const student = track(1.23456, 12)
-  const settings = {
+  const settings: Block['settings'] = {
+    aspect: 'standard',
     start: student.start,
     span: 2.375,
     spectrum: initial,

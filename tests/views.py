@@ -370,12 +370,13 @@ def run(browser, out):
     print("Recording across views and full screen, single new history item OK")
 
 
-with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
-    out = Path(os.getenv("STVORHY_SHOTS", tmp))
-    out.mkdir(exist_ok=True, parents=True)
-    browser = pw.chromium.launch(
-        executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
-        args=["--use-fake-device-for-media-stream", "--mute-audio"],
-    )
-    run(browser, out)
-    browser.close()
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+        out = Path(os.getenv("STVORHY_SHOTS", tmp))
+        out.mkdir(exist_ok=True, parents=True)
+        browser = pw.chromium.launch(
+            executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
+            args=["--use-fake-device-for-media-stream", "--mute-audio"],
+        )
+        run(browser, out)
+        browser.close()

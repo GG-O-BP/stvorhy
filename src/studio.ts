@@ -35,7 +35,9 @@ import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { Processing, waitUntilVisible } from './audio/processing.ts'
 import { watchAudioPorts } from './audio/routes.ts'
 import { mix, wave } from './audio/mix.ts'
-import type { Layout } from './charts/layout.ts'
+import { compactPitchQuery, type Layout } from './charts/layout.ts'
+import { openRange } from './charts/pitchRange.ts'
+import type { PitchBands } from './charts/pitch.ts'
 import { recordMovies } from './charts/recording.ts'
 import { readSong, removeSong, saveSong, songDuration, type Original, type SongInfo } from './library.ts'
 import { list, read, putAsset, persist, annotate, remove, type Note, type Summary } from './history.ts'
@@ -85,6 +87,7 @@ const defaults = {
   bpm: 84,
   count: 0,
   stayAwake: true,
+  pitchFocus: false,
 }
 export class Studio {
   revision = 0
@@ -117,7 +120,12 @@ export class Studio {
   time = 0
   zoom = window.innerWidth < 600 ? 7 : 14
   lensOpen = false
-  focus = false
+  // View adjustments do not change the saved pitch window, audio or export.
+  pitchViewport?: Segment | 'full'
+  displayedRange: Segment = openRange
+  pitchVolume?: boolean
+  pitchDeviation = true
+  bandFractions: PitchBands = {}
   showLyrics = true
   pitchGuide = true
   pitchVoice = true
@@ -126,6 +134,7 @@ export class Studio {
   // A stored manual offset survives a reload. Verification belongs to this
   // session, since hardware could have changed while the app was closed.
   prefs: typeof defaults = { ...defaults, ...preference('studio-v1', defaults), checked: false }
+  focus = this.prefs.pitchFocus && matchMedia(compactPitchQuery).matches
   timingHint = this.prefs.latency ? '저장한 보정값입니다. 현재 연결에서 다시 확인하세요.' : ''
   private refreshPorts?: () => Promise<void>
   mix: Record<Mix, number> = { guide: 0, backing: 0.85, student: 1 }
@@ -393,6 +402,7 @@ export class Studio {
     this.library = undefined
     this.showLyrics = true
     this.pitchGuide = this.pitchVoice = true
+    this.pitchViewport = undefined
     this.time = 0
     this.zoom =
       this.coach.book.sweep ??

@@ -115,7 +115,7 @@ export function drawWaveform(
   c.clip()
   if (track && read) {
     const origin = (a - track.start) * SR
-    const density = Math.min(2, c.getTransform().a)
+    const density = pixelColumns ? c.getTransform().a : Math.min(2, c.getTransform().a)
     const columns = Math.round(gw * density),
       samplesPerColumn = ((b - a) * SR) / columns
     const limit = Math.min(available, track.samples.length)

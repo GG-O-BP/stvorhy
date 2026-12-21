@@ -1,3 +1,4 @@
+import { PitchTools, BandHandle, visibleBands, useCompactPitch } from './PitchTools.tsx'
 import { ui, term, format, locale } from './i18n/index.ts'
 import { contour, inside } from './coach/acoustics.ts'
 import { PulseBar } from './coach/Pulse.tsx'
@@ -10,6 +11,7 @@ import {
   useLayoutEffect,
   useImperativeHandle,
   type Ref,
+  type ReactNode,
   type DependencyList,
   type PointerEvent,
 } from 'react'
@@ -30,7 +32,7 @@ import { at, clamp, midi, describe, fullLabel, freq, seconds } from './audio/cor
 import type { Studio } from './studio'
 import { LyricBar } from './lyrics'
 import { drawPitch, showsDeviation, voiceColor, type PitchCache } from './charts/pitch.ts'
-import { fixedRange, LivePitchRange, openRange, practiceRange } from './charts/pitchRange.ts'
+import { adjustRange, fixedRange, LivePitchRange, openRange, practiceRange } from './charts/pitchRange.ts'
 import type { CueBox } from './charts/cues.ts'
 import { pitchReading } from './phrase'
 export function canvas2d(el: HTMLCanvasElement) {
@@ -88,52 +90,135 @@ export function useCanvas(
   }, [])
   return ref
 }
-export function pointer(s: Studio, left: number, right: number) {
-  const start = useRef<{ x: number; t: number; loop: Studio['loop']; active: boolean } | null>(null)
-  const pos = (e: PointerEvent<HTMLCanvasElement>) => {
+type Plot = ReturnType<typeof drawPitch>
+type ChartEvent = PointerEvent<HTMLCanvasElement>
+
+// Delay horizontal actions until the gesture is unambiguous. In particular a
+// second finger must never seek, audition a key or commit a loop.
+export function pointer(s: Studio, left: number, right: number, pitch?: { current: Plot }) {
+  const fingers = useRef(new Map<number, number>()).current
+  const start = useRef<{
+    x: number
+    y: number
+    t: number
+    loop: Studio['loop']
+    active: boolean
+    axis: 'pending' | 'time' | 'pan' | 'pinch'
+    plot: Plot
+    distance: number
+  } | null>(null)
+  const pos = (e: ChartEvent) => {
     const box = e.currentTarget.getBoundingClientRect(),
       [a, b] = s.bounds
     return a + (b - a) * clamp((e.clientX - box.left - left) / (box.width - left - right), 0, 1)
   }
-  return {
-    onPointerDown: (e: PointerEvent<HTMLCanvasElement>) => {
-      if (!e.isPrimary || !s.hasAudio || s.liveOn || s.waiting) return
-      e.currentTarget.setPointerCapture(e.pointerId)
-      if (s.mode) s.stop()
-      start.current = { x: e.clientX, t: pos(e), loop: s.loop, active: s.activeLoop }
-    },
-    onPointerMove: (e: PointerEvent<HTMLCanvasElement>) => {
-      const p = start.current
-      if (!e.isPrimary || s.liveOn || !p || Math.abs(e.clientX - p.x) < 6) return
+  const cancel = (p = start.current) => {
+    if (p?.axis === 'time' && !s.liveOn) {
+      s.loop = p.loop
+      s.activeLoop = p.active
+      s.emit()
+    }
+  }
+  const canScale = pitch && !s.conditions?.speech
+  function down(e: ChartEvent) {
+    if (!e.isPrimary && (!canScale || !start.current || fingers.size !== 1)) return
+    const plot = pitch?.current
+    if (!plot && (!s.hasAudio || s.liveOn || s.waiting)) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    if (e.isPrimary) fingers.clear()
+    fingers.set(e.pointerId, e.clientY)
+    if (fingers.size === 2) {
+      cancel()
+      const p = start.current!
+      const [a, b] = fingers.values()
+      p.axis = 'pinch'
+      p.plot = plot
+      p.distance = Math.max(24, Math.abs(a - b))
+      p.y = (a + b) / 2
+      return
+    }
+    start.current = {
+      x: e.clientX,
+      y: e.clientY,
+      t: pos(e),
+      axis: 'pending',
+      plot,
+      distance: 0,
+      loop: s.loop,
+      active: s.activeLoop,
+    }
+  }
+  function move(e: ChartEvent) {
+    const p = start.current
+    if (!p || !fingers.has(e.pointerId)) return
+    fingers.set(e.pointerId, e.clientY)
+    const box = e.currentTarget.getBoundingClientRect()
+    const dx = Math.abs(e.clientX - p.x),
+      dy = Math.abs(e.clientY - p.y)
+    if (p.axis === 'pending') {
+      if (canScale && dy > dx && dy >= 7) p.axis = 'pan'
+      else if (dx >= 6 && (!pitch || p.x > box.left + left) && s.hasAudio && !s.liveOn && !s.waiting) {
+        p.axis = 'time'
+        if (s.mode) s.stop()
+      } else return
+    }
+    if (p.axis === 'time') {
+      if (s.liveOn || s.waiting) return
       const t = pos(e)
       s.loop = [Math.min(p.t, t), Math.max(p.t, t)]
       s.activeLoop = false
       s.emit()
-    },
-    onPointerCancel: (e: PointerEvent<HTMLCanvasElement>) => {
-      if (!e.isPrimary) return
-      const p = start.current
-      start.current = null
-      if (p && !s.liveOn) {
-        s.loop = p.loop
-        s.activeLoop = p.active
-        s.emit()
-      }
-    },
-    onPointerUp: (e: PointerEvent<HTMLCanvasElement>) => {
-      if (!e.isPrimary) return
-      const p = start.current
-      start.current = null
-      if (!p || s.liveOn) return
-      const t = pos(e)
-      if (Math.abs(e.clientX - p.x) < 6 || Math.abs(p.t - t) < 0.06) {
-        s.loop = p.loop
-        s.activeLoop = p.active
-        s.seek(t)
-        return
-      }
-      s.setLoop([Math.min(t, p.t), Math.max(t, p.t)])
-    },
+      return
+    }
+    if (!p.plot) return
+    const { pitchTop, cut, range } = p.plot
+    const [a, b] = fingers.values()
+    const y = p.axis === 'pinch' ? (a + b) / 2 : a
+    const factor = p.axis === 'pinch' ? p.distance / Math.max(24, Math.abs(a - b)) : 1
+    const fraction = (v: number) => (v - box.top - pitchTop) / (cut - pitchTop)
+    const next = adjustRange(range, (range[1] - range[0] + 1) * factor - 1, fraction(p.y), fraction(y))
+    if (next[0] !== s.displayedRange[0] || next[1] !== s.displayedRange[1]) {
+      s.pitchViewport = next
+      s.emit()
+    }
+  }
+  function finish(e: ChartEvent, aborted = false) {
+    if (!fingers.delete(e.pointerId)) return
+    const p = start.current
+    start.current = null
+    if (!p || p.axis === 'pinch' || p.axis === 'pan') return
+    if (aborted) {
+      cancel(p)
+      return
+    }
+    const box = e.currentTarget.getBoundingClientRect()
+    if (p.plot && p.x <= box.left + left) {
+      const {
+        range: [lo, hi],
+        pitchTop,
+        cut,
+      } = p.plot
+      const y = e.clientY - box.top
+      if (y < pitchTop || y >= cut) return
+      const n = Math.ceil(hi - ((y - pitchTop) / (cut - pitchTop)) * (hi - lo + 1))
+      if (n >= lo && n <= hi) void playReference(s, n).catch(s.error)
+      return
+    }
+    if (s.liveOn || s.waiting || !s.hasAudio) return
+    const t = pos(e)
+    if (p.axis === 'pending' || Math.abs(e.clientX - p.x) < 6 || Math.abs(p.t - t) < 0.06) {
+      s.loop = p.loop
+      s.activeLoop = p.active
+      if (s.mode) s.stop()
+      s.seek(t)
+    } else s.setLoop([Math.min(t, p.t), Math.max(t, p.t)])
+  }
+  return {
+    onPointerDown: down,
+    onPointerMove: move,
+    onPointerUp: (e: ChartEvent) => finish(e),
+    onPointerCancel: (e: ChartEvent) => finish(e, true),
+    onLostPointerCapture: (e: ChartEvent) => finish(e, true),
   }
 }
 export function Zoom({ s }: { s: Studio }) {
@@ -232,16 +317,27 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
     () => withWords && <CueTargets ref={labels} s={s} />,
     [s, withWords, s.waiting, s.liveOn, locale],
   )
-  const lastPlot = useRef<ReturnType<typeof drawPitch>>(undefined)
+  const lastPlot = useRef<Plot>(undefined)
+  const [metrics, setMetrics] = useState<{
+    cut: number
+    levelTop: number
+    bottom: number
+    maxLevel: number
+    maxDeviation: number
+    h: number
+  }>()
+  const small = useCompactPitch()
+  const full = s.pitchViewport === 'full' && !s.conditions?.speech
   // Keep the vertical scale independent of the moving horizontal viewport.
   // A live track survives loop restarts even when its frames array is reset.
   const scale = useMemo(() => {
     const tune = s.prefs.a4
     const fixed = fixedRange(s, tune)
-    if (fixed) return fixed
+    if (fixed && !full) return fixed
     const initial = practiceRange(s, tune, showGuide, showVoice)
     return s.liveOn && showVoice ? new LivePitchRange(tune, initial) : (initial ?? openRange)
   }, [
+    full,
     s.song,
     s.liveOn,
     s.song.guide?.frames,
@@ -254,7 +350,7 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
     showGuide,
     showVoice,
   ])
-  const events = pointer(s, left, right)
+  const events = pointer(s, left, right, lastPlot)
   // Cache only after a second paint with the same viewport. During capture
   // provisional points can be corrected in place, so always redraw them.
   const layer = useMemo<PitchCache>(
@@ -262,6 +358,11 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
     [
       ...s.bounds,
       scale,
+      small,
+      s.pitchViewport,
+      s.pitchVolume,
+      s.pitchDeviation,
+      s.bandFractions,
       showGuide,
       showVoice,
       ruler,
@@ -291,52 +392,41 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
       if (refresh) layer.saved = undefined
       const cache = !s.liveOn && !refresh && previous.current === layer ? layer : undefined
       previous.current = layer
-      const range =
+      const auto =
         scale instanceof LivePitchRange
           ? scale.read(s.song.student?.frames ?? [], s.time, reduceMotion.matches)
           : scale
-      const plot = drawPitch(
-        c,
-        s,
-        w,
-        h,
-        left,
-        right,
-        range,
-        showGuide,
-        showVoice,
-        ruler,
-        s.coach.planB,
+      const range = Array.isArray(s.pitchViewport) && !s.conditions?.speech ? s.pitchViewport : auto
+      s.displayedRange = range
+      const plot = drawPitch(c, s, w, h, left, right, range, showGuide, showVoice, ruler, {
+        alternate: s.coach.planB,
         cache,
-      )
+        bands: visibleBands(s, h, small),
+      })
       labels.current?.(plot?.boxes ?? [])
+      const old = lastPlot.current
+      if (
+        plot &&
+        (old?.cut !== plot.cut ||
+          old?.levelTop !== plot.levelTop ||
+          old?.bottom !== plot.bottom ||
+          old?.top !== plot.top)
+      ) {
+        const { cut, levelTop, bottom, maxLevel, maxDeviation } = plot
+        setMetrics({ cut, levelTop, bottom, maxLevel, maxDeviation, h })
+      } else if (old && !plot) {
+        setMetrics(undefined)
+      }
       lastPlot.current = plot
     },
     [layer, s.time, s.coach.planB, s.liveOn ? s.revision : null],
   )
-  const tone = (e: PointerEvent<HTMLCanvasElement>) => {
-    const el = e.currentTarget,
-      rect = el.getBoundingClientRect()
-    if (e.clientX - rect.left > left) return events.onPointerDown(e)
-    const plot = lastPlot.current
-    if (!plot) return
-    const {
-      range: [lo, hi],
-      pitchTop,
-      cut,
-    } = plot
-    const y = ((e.clientY - rect.top) * el.clientHeight) / rect.height
-    if (y < pitchTop || y >= cut) return
-    const n = Math.ceil(hi - ((y - pitchTop) / (cut - pitchTop)) * (hi - lo + 1))
-    if (n < lo || n > hi) return
-    void playReference(s, n).catch(s.error)
-  }
   return (
     <>
       <canvas
         aria-label={ui('음정과 볼륨 시간 그래프')}
         aria-description={
-          showsDeviation(s, showGuide, showVoice)
+          s.pitchDeviation && showsDeviation(s, showGuide, showVoice)
             ? ui(
                 '가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.',
               )
@@ -344,16 +434,39 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
         }
         ref={ref}
         {...events}
-        onPointerDown={tone}
       />
+      {metrics && (
+        <>
+          <BandHandle
+            s={s}
+            band="deviation"
+            top={metrics.cut}
+            size={metrics.levelTop - metrics.cut}
+            height={metrics.h}
+            limit={metrics.maxDeviation}
+          />
+          <BandHandle
+            s={s}
+            band="level"
+            top={metrics.levelTop}
+            size={metrics.bottom - metrics.levelTop}
+            height={metrics.h}
+            limit={metrics.maxLevel}
+          />
+        </>
+      )}
       {targets}
     </>
   )
 }
 
-export function PitchGraph({ s }: { s: Studio }) {
+export function PitchGraph({ s, compactSummary }: { s: Studio; compactSummary: ReactNode }) {
+  const small = !!compactSummary
   const showGuide = s.pitchGuide
-  const controls = useMemo(() => <PitchControls s={s} />, [s, s.stateRevision, s.duration, locale])
+  const controls = useMemo(
+    () => <PitchControls s={s} zoom={!small || !!s.song.pulse} />,
+    [s, small, s.stateRevision, s.duration, locale],
+  )
   const view =
     s.coach.book.liveView === '건반'
       ? '건반'
@@ -361,7 +474,11 @@ export function PitchGraph({ s }: { s: Studio }) {
         ? '악보'
         : '그래프'
   return (
-    <section className="pitch" aria-label={ui('피치와 볼륨')}>
+    <section
+      className="pitch"
+      aria-label={ui('피치와 볼륨')}
+      data-side={view === '그래프' && !s.song.pulse && !s.conditions?.speech && !s.lensOpen}
+    >
       {s.song.pulse ? <PulseBar s={s} /> : <Monitor s={s} showGuide={showGuide} />}
       {s.song.sheet && s.coach.book.liveView !== '그래프' && s.coach.book.liveView !== '건반' && (
         <Reading s={s} />
@@ -369,6 +486,7 @@ export function PitchGraph({ s }: { s: Studio }) {
       {!s.song.pulse && s.coach.book.liveView === '건반' && <KeyMonitor s={s} />}
       {!s.song.pulse && (
         <div className="read-modes">
+          {!s.conditions?.speech && <PitchTools s={s} />}
           {(['그래프', '건반', '악보'] as const).map((v) =>
             v === '악보' && !s.song.sheet ? null : (
               <button key={v} aria-pressed={v === view} onClick={() => s.coach.update({ liveView: v })}>
@@ -376,6 +494,7 @@ export function PitchGraph({ s }: { s: Studio }) {
               </button>
             ),
           )}
+          {small && <Zoom s={s} />}
         </div>
       )}
       {s.conditions?.speech && (
@@ -402,12 +521,15 @@ export function PitchGraph({ s }: { s: Studio }) {
       <div className="plot" hidden={!!s.song.pulse && !s.liveOn && !s.current}>
         <PitchCanvas s={s} />
       </div>
-      {(!s.song.pulse || s.liveOn || s.current) && controls}
+      <div className="pitch-bottom">
+        {(!s.song.pulse || s.liveOn || s.current) && controls}
+        {compactSummary}
+      </div>
     </section>
   )
 }
 
-function PitchControls({ s }: { s: Studio }) {
+function PitchControls({ s, zoom }: { s: Studio; zoom: boolean }) {
   const { pitchGuide: showGuide, pitchVoice: showVoice } = s
   return (
     <div className="chart-head row">
@@ -460,7 +582,7 @@ function PitchControls({ s }: { s: Studio }) {
       >
         <LocateFixed />
       </button>
-      <Zoom s={s} />
+      {zoom && <Zoom s={s} />}
     </div>
   )
 }

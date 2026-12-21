@@ -1,6 +1,7 @@
 import { ui, term, locale } from './i18n/index.ts'
 import { useMemo, useRef, useState, type DependencyList } from 'react'
-import { Captions, CaptionsOff } from 'lucide-react'
+import { PitchTools } from './PitchTools.tsx'
+import { Captions, CaptionsOff, Repeat2, Square } from 'lucide-react'
 import {
   at,
   clamp,
@@ -349,9 +350,26 @@ export function Analysis({ s }: { s: Studio }) {
   const spectrum = s.layout !== 'pitch'
   return (
     <section className="analysis-stack" aria-label={ui('시간축을 공유하는 그래프')}>
-      {!s.focus && (
+      {(!s.focus || pitch) && (
         <div className="analysis-tools">
+          {pitch && !s.conditions?.speech && <PitchTools s={s} />}
           <Readings s={s} />
+          {s.focus &&
+            (s.mode === 'listen' ? (
+              <button className="focus-stop" aria-label={ui('모니터 중지')} onClick={() => s.stop()}>
+                <Square />
+                {ui('중지')}
+              </button>
+            ) : (
+              <button
+                title={ui('구간 반복')}
+                aria-pressed={s.activeLoop}
+                disabled={!s.hasAudio || s.liveOn || s.waiting}
+                onClick={() => s.open('loop')}
+              >
+                <Repeat2 />
+              </button>
+            ))}
           {s.song.lyrics && (
             <button
               className="captions"
@@ -365,8 +383,12 @@ export function Analysis({ s }: { s: Studio }) {
               {s.showLyrics ? <Captions /> : <CaptionsOff />}
             </button>
           )}
-          <WaveScale s={s} />
-          <Zoom s={s} />
+          {!s.focus && (
+            <>
+              <WaveScale s={s} />
+              <Zoom s={s} />
+            </>
+          )}
         </div>
       )}
       <div className="synchronized">

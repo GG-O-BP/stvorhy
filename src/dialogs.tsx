@@ -54,7 +54,14 @@ import {
 import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
-import { layouts, layoutNames } from './charts/layout.ts'
+import {
+  layouts,
+  layoutNames,
+  movieSize,
+  movieAspects,
+  movieFormats,
+  type MovieAspect,
+} from './charts/layout.ts'
 import { ViewIcon } from './views.tsx'
 import type { Choice } from './charts/download.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
@@ -1099,6 +1106,8 @@ function Tempo({ s }: { s: Studio }) {
 }
 function TakeExport({ s }: { s: Studio }) {
   const [choices, setChoices] = useState<Choice[]>(['audio'])
+  const [aspect, setAspect] = useState<MovieAspect>('standard')
+  const hasVideo = choices.some((id) => id !== 'audio')
   const tracks = [
     ['student', s.demo ? '예시 보컬' : '내 보컬'],
     ['guide', '가이드'],
@@ -1108,7 +1117,7 @@ function TakeExport({ s }: { s: Studio }) {
   const download = () =>
     s.task(async (signal) => {
       const { downloadTake } = await import('./charts/download.ts')
-      await downloadTake(s, choices, signal)
+      await downloadTake(s, choices, signal, aspect)
     }, '내보내기 준비')
   return (
     <section className="take-export" aria-label={ui('녹음 다운로드')}>
@@ -1131,7 +1140,8 @@ function TakeExport({ s }: { s: Studio }) {
       <div role="group" aria-label={ui('다운로드 형식')}>
         {(['audio', ...layouts] as const).map((id) => {
           const label = id === 'audio' ? ui('오디오') : format('{} 영상', term(layoutNames[id]))
-          const dimensions = id === 'audio' ? 'WAV' : id === 'combined' ? '960 × 1080' : '960 × 540'
+          const size = id !== 'audio' && movieSize(id, aspect)
+          const dimensions = size ? size.width + ' × ' + size.height : 'WAV'
           return (
             <label key={id}>
               <input
@@ -1149,7 +1159,49 @@ function TakeExport({ s }: { s: Studio }) {
           )
         })}
       </div>
-      {s.song.lyrics && <p className="export-words">{ui('영상 아래에 발음과 음절별 진행이 표시됩니다.')}</p>}
+      {hasVideo && (
+        <fieldset className="movie-aspects">
+          <legend>{ui('영상 화면 비율')}</legend>
+          <div>
+            {movieAspects.map((id) => {
+              const ratio = movieFormats[id].ratio
+              const name = ui(movieFormats[id].name)
+              const { width, height } = movieSize('pitch', id)
+              const scale = 24 / Math.max(width, height)
+              return (
+                <label key={id}>
+                  <input
+                    type="radio"
+                    name="movie-aspect"
+                    value={id}
+                    aria-label={[name, ratio].filter(Boolean).join(' ')}
+                    checked={aspect === id}
+                    onChange={() => setAspect(id)}
+                  />
+                  <svg viewBox="0 0 32 28" aria-hidden="true">
+                    {id === 'standard' ? (
+                      <path d="M5 4H27V19H5Z M9 23H23" />
+                    ) : (
+                      <rect
+                        x={(32 - width * scale) / 2}
+                        y={(28 - height * scale) / 2}
+                        width={width * scale}
+                        height={height * scale}
+                        rx="1.5"
+                      />
+                    )}
+                  </svg>
+                  <span>{name}</span>
+                  <b>{ratio || ui('자동')}</b>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+      )}
+      {s.song.lyrics && hasVideo && (
+        <p className="export-words">{ui('영상 아래에 발음과 음절별 진행이 표시됩니다.')}</p>
+      )}
       <button className="primary full" disabled={!choices.length} onClick={download}>
         <Download />
         {choices.length ? format('{}개 다운로드', choices.length) : ui('형식을 선택하세요')}
@@ -1304,6 +1356,11 @@ function Help({ s }: { s: Studio }) {
       <p>
         {ui(
           '위쪽 아이콘은 왼쪽부터 피치-볼륨, 스펙트로그램-파형, 통합입니다. 통합에서 재생선을 따라 한 음의 높이와 크기, 배음과 파형을 함께 읽을 수 있어요. 모서리 네 개가 있는 버튼으로 꽉 찬 화면을 여세요.',
+        )}
+      </p>
+      <p>
+        {ui(
+          '피치 그래프에서 두 손가락을 세로로 벌려 확대하고 위아래로 끌어 음역을 옮기세요. ↕ 버튼으로 전체 음역을 복원하거나 음정 편차와 볼륨 그래프를 켤 수 있습니다. 각 그래프 오른쪽의 손잡이를 끌면 높이가 바뀝니다.',
         )}
       </p>
       <p>
