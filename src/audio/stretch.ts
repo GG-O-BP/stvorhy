@@ -6,11 +6,12 @@ async function render(
   samples: Float32Array,
   tempo: number,
   key: number,
+  vocal: boolean,
   progress?: (fraction: number) => void,
 ) {
   const target = new Float32Array(Math.round(samples.length / tempo))
   if (!samples.length) return target
-  const pitch = 2 ** (key / 12),
+  const pitch = vocal ? 1 : 2 ** (key / 12),
     timeRatio = pitch / tempo
   const read = transposer(samples, pitch)
   const engine = await createSignalsmithStretch()
@@ -29,6 +30,8 @@ async function render(
         sampleRate: SR,
         maxBlockSize: 8192,
         timeRatio: ratio,
+        pitchSemitones: vocal ? key / count : 0,
+        advanced: vocal ? { formantCompensation: true } : undefined,
       })
       delay = delay * ratio + stage.latencyFrames
       stages.push(stage)
@@ -94,7 +97,18 @@ export async function renderTrack(
   progress?: (fraction: number) => void,
 ) {
   const split = vocal ? 0.75 : 0.95
-  const target = await render(samples, tempo, key, (n) => progress?.(n * split))
+  let done = 0
+  const report = (n: number) => progress?.((done = Math.max(done, n * split)))
+  let target: Float32Array | undefined
+  if (vocal && key && samples.length > SR / 4) {
+    try {
+      const { rubber } = await import('./rubber.ts')
+      target = await rubber(samples, tempo, key, report)
+    } catch (error) {
+      console.warn(error)
+    }
+  }
+  target ??= await render(samples, tempo, key, vocal, report)
   restoreDetails(samples, target, tempo, vocal, (n) => progress?.(split + n * (1 - split)))
   let peak = 1
   for (const sample of target) peak = Math.max(peak, Math.abs(sample))

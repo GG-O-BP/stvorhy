@@ -38,6 +38,7 @@ export async function detectMelody(
   right: Float32Array | undefined,
   progress: (n: number) => void,
   parallel = false,
+  single = false,
 ) {
   const samples = melodySamples(left, right)
   const count = Math.ceil(samples.length / hop)
@@ -45,9 +46,9 @@ export async function detectMelody(
     hz: new Float32Array(count),
     confidence: new Float32Array(count),
     solo: false,
-    method: 'split',
+    method: single ? 'mftfa' : 'split',
   }
-  const mamba = await loadModel('mamba_b')
+  const mamba = single ? undefined : await loadModel('mamba_b')
   try {
     const mftfa = await loadModel('mftfa_b')
     const queue = featureQueue(samples, parallel)
@@ -64,7 +65,7 @@ export async function detectMelody(
           const start = i + index * framesPerBlock
           if (sources[index] === index) {
             const b = await predict(mftfa, block, input, output)
-            const a = await predict(mamba, block, input, output)
+            const a = mamba ? await predict(mamba, block, input, output) : b
             decodeMelody(a, b, pitch, start)
           } else {
             const from = i + sources[index] * framesPerBlock
@@ -80,7 +81,7 @@ export async function detectMelody(
       await mftfa.release()
     }
   } finally {
-    await mamba.release()
+    await mamba?.release()
   }
   return pitch
 }

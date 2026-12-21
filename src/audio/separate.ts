@@ -1,4 +1,4 @@
-import FFT from 'fft.js'
+import { realFFT } from './realFft.ts'
 import { loadModel, predict } from './models.ts'
 import { blockSources, sameSamples } from './blocks.ts'
 
@@ -30,7 +30,7 @@ export async function separateBlocks(
 ) {
   const guide = new Float32Array(left.length),
     backing = new Float32Array(left.length)
-  const fft = new FFT(n)
+  const fft = realFFT(n)
   // The trained window is hann(n+2)[1:-1], not a periodic Hann.
   const window = Float32Array.from(
     { length: n },
@@ -40,7 +40,7 @@ export async function separateBlocks(
   for (let i = 0; i < n; i++) energy[i % hop] += window[i] ** 2
   const time = new Float32Array(n),
     z = new Float32Array(n * 2),
-    inverse = new Float32Array(n * 2)
+    inverse = new Float32Array(n)
   const input = new Float32Array(4 * bins * frames),
     block = new Float32Array(length)
   async function render(start: number, valid: number) {
@@ -96,10 +96,9 @@ export async function separateBlocks(
           z[2 * k + 1] = output[p + bins * frames]
         }
         z[n] = z[n + 1] = 0
-        fft.completeSpectrum(z)
-        fft.inverseTransform(inverse, z)
+        fft.inverse(inverse, z)
         const end = Math.min(n, valid - pos)
-        for (let i = Math.max(0, -pos); i < end; i++) block[pos + i] += 0.5 * inverse[2 * i] * window[i]
+        for (let i = Math.max(0, -pos); i < end; i++) block[pos + i] += 0.5 * inverse[i] * window[i]
       }
     }
   }

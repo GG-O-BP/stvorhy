@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+mod engine;
 #[cfg(target_os = "linux")]
 mod keyboard;
 #[cfg(target_os = "linux")]
@@ -135,9 +137,14 @@ async fn android_microphone(
     action: String,
     device: Option<String>,
     packets: Option<JavaScriptChannelId>,
+    features: Option<Vec<f32>>,
     token: Option<u32>,
 ) -> Result<serde_json::Value, String> {
     let args = match action.as_str() {
+        "timbre" => {
+            let data = features.filter(|x| x.len() == 9 * 512).ok_or("timbre")?;
+            serde_json::json!({"features": data})
+        }
         "devices" => serde_json::json!({}),
         "start" | "watch" => {
             let packets: Channel = packets
@@ -288,6 +295,8 @@ pub fn run() {
             peer::peer_send,
             #[cfg(target_os = "linux")]
             peer::peer_close,
+            #[cfg(desktop)]
+            engine::desktop_engine,
             youtube_audio,
             cancel_youtube,
             #[cfg(target_os = "android")]

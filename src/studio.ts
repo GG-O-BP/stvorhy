@@ -1,3 +1,5 @@
+import { markVibrato, supportedLines } from './audio/stars.ts'
+import { desktopJob } from './audio/desktop.ts'
 import { sameRender, type BackingSettings } from './audio/backing.ts'
 import { importSong, pendingSong, type ImportedSong } from './audio/importSong.ts'
 import { serviceJob } from './audio/taskWorker.ts'
@@ -611,6 +613,7 @@ export class Studio {
         previous.some((v, i) => v.text !== updated?.[i]?.text || v.t !== updated?.[i]?.t))
     ) {
       if (this.song.student) delete this.song.student.diction
+      if (this.song.guide) markVibrato(this.song.guide, [])
       // A neighbouring boundary also limits the alignment window.
       if (lyrics)
         lyrics = {
@@ -629,6 +632,19 @@ export class Studio {
     this.open(null)
     if (this.library) await this.keepSong()
     if (this.current) await this.save(true)
+  }
+  async analyzeVibrato() {
+    const { guide, lyrics } = this.song
+    if (!guide || !lyrics || this.liveOn) return
+    const lines = supportedLines(guide, lyrics.cues)
+    if (!lines.length) return
+    await this.task(async (signal) => {
+      const spans = await desktopJob<number[][]>('stars', guide.samples, signal, lines)
+      if (this.song.guide !== guide || this.song.lyrics !== lyrics || signal.aborted) return
+      markVibrato(guide, spans)
+      if (this.library) await this.keepSong()
+      if (this.current) await this.save(true)
+    }, 'STARS · 가사와 비브라토 분석')
   }
   async transcribe(language: LyricLanguage) {
     const guide = this.song.guide

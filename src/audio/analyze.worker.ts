@@ -1,8 +1,11 @@
+import { installed } from './installed.generated.ts'
+import { game } from './game.ts'
 import { env } from 'onnxruntime-web/wasm'
 import { SR, step, pitchFromFrames, type Frame, type AI, type GuidePitch } from './core.ts'
 import { markVibrato } from './vibrato.ts'
 import { frame, sample16, refine, PitchState } from './dsp.ts'
 import { classifier, swift } from './models.ts'
+import { detectFcpe } from './fcpe.ts'
 import { detectRmvpe } from './rmvpe.ts'
 import { separate } from './separate.ts'
 import { applyMelody, detectMelody } from './melody.ts'
@@ -32,10 +35,11 @@ self.onmessage = async ({ data }) => {
       backing: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
-    const split = mode === 'split' || mode === 'rmvpe'
-    if (mode === 'split' && !data.separated) {
+    const split = mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa'
+    if ((mode === 'split' || mode === 'mftfa') && !data.separated) {
       // Keep both source channels intact until the entire pitch pass ends.
-      const stage = '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
+      const stage =
+        mode === 'mftfa' ? '원곡 보컬 피치 검출 · MF-TFA B' : '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
       send({ stage, progress: 0 })
       completed = 0.4
       pitch = await detectMelody(
@@ -46,6 +50,7 @@ self.onmessage = async ({ data }) => {
           send({ stage, progress: n * completed })
         },
         data.threads >= 3,
+        mode === 'mftfa',
       )
     }
     if (tempo) {
@@ -60,16 +65,32 @@ self.onmessage = async ({ data }) => {
       }
       completed = 0.5
     } else if (split) {
-      const share = mode === 'rmvpe' ? 0.6 : 0.5
+      const share = mode === 'rmvpe' || mode === 'fcpe' ? 0.6 : 0.5
       if (!data.separated) {
-        const stage = '보컬과 반주 분리 · SC-Former'
+        const leadOnly = installed.has('duality')
+        let stage = leadOnly ? 'Duality · KARA 2' : '보컬과 반주 분리 · SC-Former'
         send({ stage, progress: completed })
-        const res = await separate(guide, right ?? guide, (n) => {
+        const report = (n: number) => {
           starting = false
           send({ stage, progress: completed + n * share })
-        })
-        guide = res.guide
-        backing = res.backing
+        }
+        if (leadOnly)
+          try {
+            const { duality } = await import('./duality.ts')
+            const { lead, instrumental, chorus } = await duality(guide, right ?? guide, report)
+            guide = lead
+            backing = instrumental
+            for (let i = 0; i < backing.length; i++) backing[i] += chorus[i]
+          } catch (error) {
+            console.warn(error)
+            send({ warning: 'Duality → SC-Former' })
+            stage = '보컬과 반주 분리 · SC-Former'
+          }
+        if (!backing) {
+          const res = await separate(guide, right ?? guide, report)
+          guide = res.guide
+          backing = res.backing
+        }
         if (data.threads) {
           const buffers = [guide.buffer, backing.buffer]
           if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
@@ -77,15 +98,18 @@ self.onmessage = async ({ data }) => {
           return
         }
       }
-      if (mode === 'rmvpe') {
-        const stage = '분리한 보컬 피치 검출 · RMVPE'
+      if (mode === 'rmvpe' || mode === 'fcpe') {
+        const stage = mode === 'fcpe' ? '분리한 보컬 피치 검출 · FCPE' : '분리한 보컬 피치 검출 · RMVPE'
         send({ stage, progress: share })
-        pitch = await detectRmvpe(guide, (n) => send({ stage, progress: share + n * 0.3 }))
+        pitch = await (mode === 'fcpe' ? detectFcpe : detectRmvpe)(guide, (n) =>
+          send({ stage, progress: share + n * 0.3 }),
+        )
       }
       completed = 0.9
     } else if (right) {
       for (let i = 0; i < guide.length; i++) guide[i] = 0.5 * (guide[i] + right[i])
     }
+    const runGame = installed.has('game') && !quick && guide.length >= SR * 0.5
     const state = new PitchState()
     let last: AI | undefined
     if (mode === 'solo' && !pitch) send({ stage: '보컬 단독 · SwiftF0와 배음 분석', progress: 0 })
@@ -132,10 +156,16 @@ self.onmessage = async ({ data }) => {
         // selected model's predictions, including its unvoiced decisions.
         if (pitch) applyMelody(x, pitch, tempo, key)
         frames.push(x)
-        if (i % 80 === 0) send({ stage, progress: completed + (i / count) * (1 - completed) })
+        if (i % 80 === 0)
+          send({ stage, progress: completed + (i / count) * ((runGame ? 0.94 : 1) - completed) })
       }
     }
     markVibrato(frames, gate)
+    if (runGame)
+      await game(guide, frames, (n) => send({ stage: 'GAME', progress: 0.94 + 0.06 * n })).catch((error) => {
+        console.warn(error)
+        send({ warning: 'GAME → F0' })
+      })
     if (mode === 'solo' && !pitch) pitch = { ...pitchFromFrames(frames), solo: true, method: 'solo' }
     const buffers = [guide.buffer]
     if (backing) buffers.push(backing.buffer)

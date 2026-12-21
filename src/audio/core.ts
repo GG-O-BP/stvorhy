@@ -1,3 +1,5 @@
+import type { TwangResonance } from './resonance.ts'
+
 export const SR = 44100
 export const step = 0.016
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
@@ -30,6 +32,7 @@ export const seconds = (t: number, precise = false) => {
   )
 }
 export type AI = {
+  gt?: number[]
   timbre?: { belt: number; breathy: number }
   rough: number
   straight: number
@@ -41,6 +44,8 @@ export type AI = {
 }
 export type Frame = {
   boundary?: 'start' | 'join'
+  stars?: number
+  game?: { index: number; pitch: number }
   t: number
   hz: number
   harmonic?: boolean
@@ -48,6 +53,10 @@ export type Frame = {
   level: number
   peak: number
   clarity: number
+  alternatePeriod?: { hz: number; clarity: number }
+  // Analyzed frames carry null if the two estimates could not agree.
+  // Existing recordings and synthetic guides may lack the field altogether.
+  resonance?: TwangResonance | null
   ring: number
   midBand?: number
   air: number
@@ -58,6 +67,8 @@ export type Frame = {
 export const guideMethods = {
   split: '분리 전 · Mamba B + MF-TFA B',
   rmvpe: '분리 후 · RMVPE',
+  fcpe: '분리 후 · FCPE',
+  mftfa: '분리 전 · MF-TFA B',
   solo: '분리 없이 · SwiftF0',
 } as const
 export type GuideMethod = keyof typeof guideMethods
@@ -218,13 +229,30 @@ type Detection = { labels: Technique[]; custom?: Technique; fallback: '—' | '�
 // Return the evidence that actually triggered the label, so the readout
 // cannot attribute a low resonance to a different band.
 function twangCue(x: Frame, unclean = false) {
-  const { ai, midBand, ring, air, clarity } = x
+  const { ai, midBand, ring, air, alternatePeriod, resonance } = x
+  // A strong autocorrelation at a different octave is not supporting
+  // evidence. Compare against the current pitch, including live corrections.
+  const clarity =
+    alternatePeriod && Math.abs(alternatePeriod.hz - x.hz) < x.hz * 0.04
+      ? Math.max(x.clarity, alternatePeriod.clarity)
+      : x.clarity
+  if (resonance?.shape && !unclean && ai && x.hz >= 60 && x.hz <= 500 && (x.confidence ?? 1) >= 0.5) {
+    const { f1, f2, f3, shape } = resonance
+    // Reject unresolved harmonic peaks before trusting the formant profile.
+    if (f1 >= 1.5 * x.hz && f2 - f1 > x.hz && f3 - f2 > x.hz) {
+      if (shape === 'compact' && clarity > 0.9 && ai.bright > 0.5 && ai.breath < 0.5)
+        return '공명 간격과 고역 집중'
+      if (shape === 'upper' && clarity > 0.75 && x.center > 1050 && ai.bright > 0.85 && ai.breath < 0.55)
+        return '두 번째와 세 번째 공명 대역에 집중'
+    }
+  }
   if (x.center > 1050) {
     // An isolated vowel resonance can produce a large band ratio on its own.
     const isolated = ai && air < 0.005 && ai.belt < 0.1 && ai.bright <= 0.85
     const strong = !isolated && ring > 0.16 && air < 0.16 && clarity > 0.74
     const bright = ai && ai.bright > 0.9 && ai.breath < 0.5 && ring > 0.1 && air < 0.6 && clarity > 0.7
-    if (strong || bright) return '2–4 kHz 집중'
+    const unsupported = air < 0.001 && (ai?.belt ?? 0) < 0.1
+    if (!unsupported && (strong || bright)) return '2–4 kHz 집중'
     if (
       ai &&
       (midBand ?? 0) > 0.55 &&
@@ -293,7 +321,7 @@ export function detectTechniques(x?: Frame, examples: Example[] = []): Detection
     const belt = ai && (ai.belt > 0.55 || additionalBelt || resonantBelt)
     if (custom === '브레시' || (voiced && (breathy || mixed))) labels.push('브레시')
     if (custom === '벨팅' || (voiced && (belt || mixed))) labels.push('벨팅')
-    if (custom === '비브라토' || x.vibrato) labels.push('비브라토')
+    if (custom === '비브라토' || (x.stars == null ? x.vibrato : x.stars > 0.85)) labels.push('비브라토')
     const clean = x.clarity > 0.78 && (labels.length ? ai && ai.rough < 0.3 : !ai || ai.rough < 0.55)
     if (custom === '클린' || (!unclean && clean)) labels.unshift('클린')
   } else if (

@@ -1,6 +1,10 @@
 package com.ggobp.stvorhy
 
 import android.Manifest
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import java.nio.FloatBuffer
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.media.AudioDeviceCallback
@@ -43,6 +47,51 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     private val active = AtomicReference<Channel?>()
     @Volatile private var stopped = false
 
+    private external fun openOboe(device: Int, raw: Boolean): Long
+    private external fun readOboe(handle: Long, bytes: ByteArray, device: Int): Int
+    private external fun closeOboe(handle: Long)
+    private val nativeInput by lazy {
+        android.os.Build.VERSION.SDK_INT >= 28 &&
+            runCatching { System.loadLibrary("stvorhy_capture") }.isSuccess
+    }
+    private val inference = Executors.newSingleThreadExecutor()
+    private val model by lazy {
+        val env = OrtEnvironment.getEnvironment()
+        env.setTelemetry(false)
+        OrtSession.SessionOptions().use { options ->
+            options.setIntraOpNumThreads(1)
+            options.addXnnpack(mapOf("intra_op_num_threads" to "1"))
+            env.createSession(activity.assets.open("timbre.onnx").use { it.readBytes() }, options)
+        }
+    }
+    private var session: OrtSession? = null
+    private var inferenceStarted = false
+    @Command
+    @Synchronized
+    fun timbre(invoke: Invoke) {
+        if (inference.isShutdown) return invoke.reject("XNNPACK")
+        inferenceStarted = true
+        inference.execute {
+            try {
+                val input = invoke.getArgs().getJSONArray("features")
+                require(input.length() == 9 * 512)
+                val bins = FloatBuffer.wrap(FloatArray(input.length()) { input.getDouble(it).toFloat() })
+                val network = model
+                session = network
+                OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), bins, longArrayOf(1, 9, 512)).use { x ->
+                    network.run(mapOf("magnitudes" to x)).use { result ->
+                        val values = (result[0] as OnnxTensor).floatBuffer
+                        invoke.resolve(JSObject().put("belt", values.get(0).toDouble()).put("breathy", values.get(1).toDouble()))
+                    }
+                }
+            } catch (e: Exception) {
+                invoke.reject("XNNPACK")
+            } catch (e: LinkageError) {
+                invoke.reject("XNNPACK")
+            }
+        }
+    }
+
     // Changes to the playback path also invalidate a round-trip check.
     // No names, device addresses or identifiers leave this callback.
     @Volatile private var watcher: Channel? = null
@@ -63,7 +112,9 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    @Synchronized
     fun watch(invoke: Invoke) {
+        if (capture.isShutdown) return invoke.reject("마이크 입력을 중단했습니다.")
         val channel = invoke.parseArgs(MicrophoneArgs::class.java).packets
         if (watcher == null) {
             available = ports()
@@ -102,11 +153,12 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     }
 
     @PermissionCallback
+    @Synchronized
     fun openInput(invoke: Invoke) {
         if (getPermissionState("mic") != PermissionState.GRANTED) {
             return invoke.reject("마이크 권한을 허용해 주세요.")
         }
-        if (stopped) return invoke.reject("마이크 입력을 중단했습니다.")
+        if (stopped || capture.isShutdown) return invoke.reject("마이크 입력을 중단했습니다.")
         val args = invoke.parseArgs(MicrophoneArgs::class.java)
         active.set(args.packets)
         capture.execute { record(invoke, args) }
@@ -131,6 +183,29 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
             val source = if (audio.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true") {
                 MediaRecorder.AudioSource.UNPROCESSED
             } else MediaRecorder.AudioSource.VOICE_RECOGNITION
+            val handle = if (nativeInput && active.get() === channel)
+                openOboe(input.id, source == MediaRecorder.AudioSource.UNPROCESSED) else 0L
+            if (handle != 0L) {
+                try {
+                    check(active.get() === channel)
+                    if (lastRoute != null && lastRoute != input.id && lastSelection == args.device) {
+                        watcher?.send(JSObject().put("changed", true))
+                    }
+                    lastRoute = input.id
+                    lastSelection = args.device
+                    invoke.resolve()
+                    started = true
+                    while (active.get() === channel) {
+                        val count = readOboe(handle, bytes, input.id)
+                        if (active.get() !== channel) break
+                        check(count > 0)
+                        channel.send(JSObject().put("pcm", Base64.encodeToString(bytes, 0, count, Base64.NO_WRAP)))
+                    }
+                } finally {
+                    closeOboe(handle)
+                }
+                return
+            }
             val minimum = AudioRecord.getMinBufferSize(rate, format, encoding)
             recorder = AudioRecord.Builder()
                 .setAudioSource(source)
@@ -186,10 +261,15 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
         previous?.send(JSObject().put("ended", true))
     }
 
+    @Synchronized
     override fun onDestroy(activity: AppCompatActivity) {
+        if (capture.isShutdown) return
+        stopped = true
         if (watcher != null) audio.unregisterAudioDeviceCallback(routes)
         watcher = null
         active.set(null)
         capture.shutdown()
+        if (inferenceStarted) inference.execute { session?.close() }
+        inference.shutdown()
     }
 }

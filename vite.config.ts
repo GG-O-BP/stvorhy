@@ -1,3 +1,4 @@
+import { localEngine } from './tools/local-engine.mjs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { youtube } from './tools/youtube.mjs'
@@ -15,7 +16,7 @@ export default defineConfig({
   optimizeDeps: {
     // Keep the standalone WASM next to its ES module in development.
     exclude: ['signalsmith-stretch-js'],
-    include: ['onnxruntime-web/wasm', 'pitchy', '@wrinh/ngan', 'fft.js', 'mediabunny'],
+    include: ['onnxruntime-web/webgpu', 'onnxruntime-web/wasm', '@wrinh/ngan', 'fft.js', 'mediabunny'],
   },
   resolve: { conditions: ['onnxruntime-web-use-extern-wasm', 'module', 'browser', 'development|production'] },
   plugins: [
@@ -43,9 +44,11 @@ export default defineConfig({
       name: 'stvorhy-audio',
       configureServer(s) {
         s.middlewares.use('/api/youtube', youtube)
+        s.middlewares.use('/api/engines', localEngine)
       },
       configurePreviewServer(s) {
         s.middlewares.use('/api/youtube', youtube)
+        s.middlewares.use('/api/engines', localEngine)
       },
     },
   ],

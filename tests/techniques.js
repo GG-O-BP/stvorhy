@@ -64,6 +64,15 @@
     (w) => warnings.push(w),
   )
   const active = frames.filter((f) => f.level >= gate)
+  // The noise gate applies to labels, not the formant analysis clock.
+  let resolved = 0
+  for (const f of frames) {
+    if (f.resonance === null) continue
+    const r = f.resonance
+    if (!r || !(0 < r.f1 && r.f1 < r.f2 && r.f2 < r.f3 && r.f3 < SR / 2))
+      throw Error(`Missing or invalid resonance result at ${f.t}s`)
+    resolved++
+  }
   if (warnings.length || !active.length || active.some((f) => !f.ai?.timbre || f.confidence == null))
     throw Error(warnings.join(' · ') || 'No active audio or incomplete inference')
   const counts = {}
@@ -83,5 +92,14 @@
       if (!labels.includes('벨팅')) dropped++
     }
   }
-  return { frames: active.length, hits, detected: hits * 2 >= active.length, counts, overlap, dropped }
+  return {
+    frames: active.length,
+    resonanceAttempts: frames.length,
+    resolved,
+    hits,
+    detected: hits * 2 >= active.length,
+    counts,
+    overlap,
+    dropped,
+  }
 }

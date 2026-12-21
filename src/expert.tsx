@@ -1,3 +1,5 @@
+import { desktopModels } from './audio/desktop.ts'
+import { supportedLines } from './audio/stars.ts'
 import { ui, format, term } from './i18n/index.ts'
 import { VowelMap } from './coach/VowelMap.tsx'
 import { Region } from './coach/Region.tsx'
@@ -83,13 +85,33 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
       </h3>
       {guidePitch?.method && <small>{term(guideMethods[guidePitch.method])}</small>}
       <p>{describe(f, s.shown, term)}</p>
+      {f?.stars != null && (
+        <small>
+          STARS · {term('비브라토')} {pc(f.stars)}
+        </small>
+      )}
+      {ai?.gt && (
+        <details>
+          <summary>{ui('GTSinger · 연구용 추정')}</summary>
+          <p>
+            {ui(
+              '세 가수의 일부 자료로 학습해 다른 목소리에서는 오차가 큽니다. 자동 판정에는 반영하지 않습니다.',
+            )}
+          </p>
+          {['혼성', '가성', '브레시', '인두 발성', '글리산도', '비브라토'].map((key, i) => (
+            <div key={key}>
+              {term(key)} {pc(ai.gt?.[i])}
+            </div>
+          ))}
+        </details>
+      )}
       {(
         [
           [
             guidePitch
-              ? guidePitch.method === 'rmvpe'
+              ? guidePitch.method === 'rmvpe' || guidePitch.method === 'fcpe'
                 ? '피치 검출 점수'
-                : guidePitch.method === 'split' || !guidePitch.frameRate
+                : guidePitch.method === 'split' || guidePitch.method === 'mftfa' || !guidePitch.frameRate
                   ? '원곡 보컬 검출 점수'
                   : '가이드 음정 신뢰도'
               : recent
@@ -161,6 +183,7 @@ function Values({
         {list('기준 F0 · Hz', (x) => v(x.f0 || null))}
         {list('HNR · dB', (x) => v(x.hnr))}
         {list('CPP · dB', (x) => v(x.cpp))}
+        {list('CPPS · dB', (x) => v(x.cpps))}
         {list('틸트 · dB/oct', (x) => v(x.tilt))}
         {list('H1−H2 · dB', (x) => v(x.harmonics[0] - x.harmonics[1]))}
         {[0, 1, 2, 3, 4].map((i) => list('F' + (i + 1) + ' · Hz', (x) => String(x.formants[i] ?? '—')))}
@@ -271,6 +294,19 @@ function ConfigPanel({ cfg, update }: { cfg: Config; update: (c: Partial<Config>
   )
 }
 export function Expert({ s }: { s: Studio }) {
+  const [stars, offer] = useState(false)
+  const { guide, lyrics } = s.song
+  useEffect(() => {
+    offer(false)
+    if (!guide || lyrics?.language !== 'multi' || !supportedLines(guide, lyrics.cues).length) return
+    const controller = new AbortController()
+    void desktopModels(controller.signal)
+      .then((models) => {
+        if (!controller.signal.aborted) offer(models.has('stars'))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [guide, lyrics])
   const [cfg, change] = useState<Config>(spectrumSettings)
   const [config, show] = useState(false),
     [name, rename] = useState('트왱')
@@ -346,7 +382,13 @@ export function Expert({ s }: { s: Studio }) {
   }
   return (
     <section className="lab" aria-label={ui('음향 분석실')}>
+      {stars && !s.liveOn && !s.comparison && (
+        <button className="mini" onClick={() => void s.analyzeVibrato()}>
+          {ui('STARS · 가사와 비브라토 분석')}
+        </button>
+      )}
       {s.liveOn && <Monitor s={s} />}
+      {s.liveOn && s.live?.bpm && <small>Beat This! Live · ≈ {s.live.bpm} BPM</small>}
       <div className="chart-head row">
         <h2>
           <ScanLine />
@@ -533,7 +575,7 @@ export function Expert({ s }: { s: Studio }) {
         </p>
         <p>
           {ui(
-            '트왱은 저음과 고음 대역에 소리가 어떻게 분포하는지, 주기성과 밝기, 기식성을 함께 봅니다. 벨팅과 브레시는 기본 모델과 두 특징을 각각 평가하는 보조 모델의 점수를 참고합니다. 점수는 해당 음색과의 유사도를 나타냅니다. 비브라토는 음높이가 규칙적으로 오르내리는 속도로 측정합니다.',
+            '트왱은 대역별 에너지와 주기성, 밝기, 기식성을 함께 봅니다. 세 공명 주파수를 안정적으로 구할 수 있으면 공명 간격과 각 대역의 에너지도 확인합니다. 벨팅과 브레시는 기본 모델과 두 특징을 각각 평가하는 보조 모델의 점수를 참고합니다. 점수는 해당 음색과의 유사도를 나타냅니다. 비브라토는 음높이가 규칙적으로 오르내리는 속도로 측정합니다.',
           )}
         </p>
         <div className="row calibrate">

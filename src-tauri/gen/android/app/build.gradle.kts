@@ -16,10 +16,14 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    ndkVersion = "27.3.13750724"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("timbre").get().asFile)
     sourceSets["main"].assets.srcDir("../../../../vendor")
     namespace = "com.ggobp.stvorhy"
     packaging { jniLibs.useLegacyPackaging = true }
     defaultConfig {
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.ggobp.stvorhy"
         minSdk = 24
@@ -58,6 +62,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        prefab = true
     }
 }
 
@@ -72,6 +77,8 @@ rust {
 }
 
 dependencies {
+    implementation("com.google.oboe:oboe:1.11.2")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
@@ -84,3 +91,9 @@ dependencies {
 }
 
 apply(from = file("tauri.build.gradle.kts"))
+
+val copyTimbre by tasks.registering(Copy::class) {
+    from("../../../../public/models/timbre.onnx")
+    into(layout.buildDirectory.dir("timbre"))
+}
+tasks.named("preBuild").configure { dependsOn(copyTimbre) }

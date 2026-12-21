@@ -41,6 +41,15 @@ export class Follower {
     const prev = this.cost,
       next = new Map<number, number>()
     const delta = t - this.observed
+    // Outer-product HMM repeat/skip transition (Nakamura et al., 2016).
+    // Factor departure and arrival so the Viterbi step is linear in states.
+    // Only consider the audible band: never seek or jump the playback clock.
+    let leave = Infinity
+    if (delta <= 10)
+      for (const [j, cost] of prev) {
+        const edge = this.ref[j] !== this.ref[j + 1]
+        leave = Math.min(leave, cost + (edge ? 0 : 0.48))
+      }
     let best = Infinity,
       pos = center
     const distance = (x: number) => Math.abs(x - n - Math.round((x - n) / 12) * 12)
@@ -56,7 +65,11 @@ export class Follower {
               (prev.get(i - delta - 1) ?? Infinity) + 0.28,
             )
       const value =
-        Math.min(2.7 + 0.19 * Math.abs(i - center), slope * 0.97) +
+        Math.min(
+          2.7 + 0.19 * Math.abs(i - center),
+          slope * 0.97,
+          leave + 2.35 + (this.ref[i] !== this.ref[i - 1] ? 0 : 0.48) + 0.12 * Math.abs(i - center),
+        ) +
         Math.max(0, d - 0.33) +
         0.005 * Math.abs(i - center)
       next.set(i, value)

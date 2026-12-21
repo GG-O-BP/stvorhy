@@ -2962,3 +2962,12 @@ dialog .sheet .coach .stem-listen button {
   justify-content: space-between;
   flex-wrap: wrap;
 }
+
+.score-paper [data-position] {
+  cursor: pointer;
+}
+.score-paper :is(.score-current, [data-position]:hover),
+.score-paper :is(.score-current, [data-position]:hover) :is(path, use, ellipse) {
+  fill: #ad210c;
+  color: #ad210c;
+}

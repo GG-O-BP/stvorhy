@@ -37,3 +37,9 @@ The reference graphs show measurements. The practice take is synthetic.
 No license to the song, lyrics or original recording is granted here.
 Stvorhy is an independent fan project with no endorsement implied.
 https://www.youtube.com/watch?v=81f_GjSAT2w
+
+2026-12-21 audio and notation changes
+------------------------------------
+See THIRD-PARTY.txt for RT-SWIPE, PFFFT, FCPE, Beat This! Live Zero, Rubber
+Band, OpenSheetMusicDisplay, Verovio and the Android audio libraries.
+The optional checkpoint packs are not part of the standard build.

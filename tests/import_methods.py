@@ -66,6 +66,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
     for mode, expected in [
         ("solo", ["swift-f0.onnx"]),
         ("rmvpe", ["sc-former.onnx", "rmvpe.onnx"]),
+        ("fcpe", ["sc-former.onnx", "fcpe.onnx"]),
+        ("mftfa", ["mftfa_b.onnx", "sc-former.onnx"]),
         ("split", ["mamba_b.onnx", "mftfa_b.onnx", "sc-former.onnx"]),
     ]:
         file = Path(d) / (mode + ".wav")
@@ -73,7 +75,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
         requests.clear()
         button("곡 불러오기").click()
         select = p.get_by_role("combobox", name="피치 검출 방식", exact=True)
-        expect(select.locator("optgroup").first.locator("option")).to_have_count(3)
+        expect(select.locator("optgroup").first.locator("option")).to_have_count(5)
         select.select_option(mode)
         label = select.locator("option:checked").inner_text()
         p.locator("dialog input[type=file]").first.set_input_files(file)
@@ -131,4 +133,4 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
     assert results["rmvpe"]["hz"] != results["split"]["hz"]
     assert not errors, errors
     browser.close()
-    print("All three pitch paths, stored stems, pitch reuse, tempo and key OK")
+    print("All five pitch paths, stored stems, pitch reuse, tempo and key OK")

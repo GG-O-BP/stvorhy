@@ -1,0 +1,50 @@
+{
+  "zipa-large": {
+    "url": "https://huggingface.co/anyspeech/zipa-large-crctc-500k/resolve/62c7a6e31f5035045de2538448a46b037948a206/",
+    "files": {
+      "model.int8.onnx": "b1e0dd76507e8f851ad13f43f77d1f745f876b6e33c1527f2e2fed9de1f20704",
+      "tokens.txt": "f8e042a0c9130532b22d03ec7cae2f75a23fbec70c450c31a8efb51787b2b8fe"
+    }
+  },
+  "zipa-ns": {
+    "url": "https://huggingface.co/anyspeech/zipa-small-crctc-ns-700k/resolve/797523ffb49e31e821a972313813cc4a26d902ef/",
+    "files": {
+      "model.int8.onnx": "c0a74847edb1224f90a5a1d20c501f81d841439e0692f8e32d1fe6bd94beaa77",
+      "tokens.txt": "f8e042a0c9130532b22d03ec7cae2f75a23fbec70c450c31a8efb51787b2b8fe"
+    }
+  },
+  "ko-stream": {
+    "url": "https://huggingface.co/kangkyu/icefall-asr-ko-streaming-zipformer-174m/resolve/43f2ae25ceec9110d80b58d38419f02d618305b2/",
+    "files": {
+      "decoder-epoch-99-avg-1-chunk-64-left-128.int8.onnx": "f5dfa6c8609b29da86c739d4904889475c33b62e28e70c619952a0ee6c31416f",
+      "encoder-epoch-99-avg-1-chunk-64-left-128.int8.onnx": "b8fb024cab6991f64ca5d2cecbd8a038c7c85fc95593f4bf90f86afd91eacf76",
+      "joiner-epoch-99-avg-1-chunk-64-left-128.int8.onnx": "64efd9aeb71fb2278c713b3d5eb5ec45edf6b2ccd8716d3709044f17723c13fd",
+      "tokens.txt": "435dfb9e0a2b6a79124f1a4d8f0f33a951b25384726e2e0d854f081533e6ec9d"
+    }
+  },
+  "duality": {
+    "url": "https://huggingface.co/musetric/mel-band-roformer-duality-kara2-student-onnx/resolve/48a53200678a45f88e21dc1af957f1e4b55ba5ae/",
+    "files": {
+      "duality_kara2_student_core_t1100.onnx": "86a884e0225233a7d77f88e60d9a7e2febdb0d386d19ddc9476fcf51ed858228",
+      "duality_kara2_student_core_t1100.onnx.data": "176673d2446d8578976dd1a17ebca5fa0651dd23446967ff44fad5bf22c45d5c"
+    }
+  },
+  "songformer": {
+    "url": "https://huggingface.co/akineAItech/CUE-Uttaro-SongFormer-ONNX/resolve/72174150c5fc2adf6fe3bf0488adc89c841a89f7/",
+    "files": {
+      "muq-int8.onnx": "70bc634d2430f59751b2ae9cf090d2293ffbf6cbb6a4bbc13e386ddcc402f75c",
+      "musicfm-int8.onnx": "d9ce4b957cad0c9f6624b60a35d8806fcf8c2f96185bbeea18531aebbb65e3d2",
+      "songformer-int8.onnx": "10b8e6a54293c811ff5bb59f373e0980195fd6a157e680cdfdeae7e23cb42e34"
+    }
+  },
+  "game": {
+    "url": "https://github.com/openvpi/GAME/releases/download/v1.0.3/GAME-1.0.3-small-onnx.zip",
+    "files": {
+      "bd2dur.onnx": "6672d56b00f27a20e9bfaa92801c15e394bb520e49031d3ed2515b0a6cf27402",
+      "dur2bd.onnx": "49d10d1ea186e43c51fd2c51cedb01a3852d363f1c7056ae77df50f7e8dd0996",
+      "encoder.onnx": "a6868a702d9c88ccc06b19e54f49d88b7f8cba4a68517f20806bd81ef6f94e06",
+      "estimator.onnx": "a84738b2504472a1f22773cc6b0eccad1353a8f36229ad490b8fea85388bb5e1",
+      "segmenter.onnx": "7724db4ba59a388fff5aba2f08f0ac025d4ca59caef80e7f474053a1455c88e5"
+    }
+  }
+}

@@ -80,6 +80,8 @@ Android에서 곡 분석이나 영상 내보내기를 시작하면 다른 앱으
 
 ## 빌드와 검증
 
+원곡을 불러오면 기본으로 보컬을 분리한 뒤 RMVPE로 피치를 구합니다. 분리 후 FCPE, 분리 전 MF-TFA B 단독 또는 Mamba B와의 합산, 무반주 SwiftF0도 선택할 수 있습니다. [엔진별 적용 범위와 설치 방법](docs/engine-upgrade-20261221.md)에 기본 구성과 별도 설치 모델, 비상업 연구용 가중치의 조건을 정리했습니다.
+
 <details>
 <summary><b>브라우저에서 실행하기</b>　·　Node.js 24</summary>
 

@@ -73,8 +73,8 @@ export function acoustic(samples: Float32Array, mid: number, f0: number, n: numb
     start >= 0 && end <= samples.length
       ? samples.subarray(start, end)
       : copyAnalysisWindow(samples, mid, voiceHalf * 2)
-  const { cpp, hnr, formants, engine } = voiceMetrics(part, ngan)
-  return { engine, bins, harmonics, subs, tilt: regression(x, y).slope, cpp, hnr, formants, f0 }
+  const { cpp, cpps, hnr, formants, engine } = voiceMetrics(part, ngan)
+  return { engine, bins, harmonics, subs, tilt: regression(x, y).slope, cpp, cpps, hnr, formants, f0 }
 }
 export type Acoustics = ReturnType<typeof acoustic>
 
@@ -88,7 +88,7 @@ function voiceMetrics(part: Float32Array, ngan: Engine) {
     const formants = frames[Math.floor(frames.length / 2)]?.formants.map((v) => Math.round(v.frequency)) ?? []
     const { values } = ngan.analyzeHarmonicity(part, SR, { method: 'cc', minPitch: 60, timeStep: 0.01 })
     const hnr = values[Math.floor(values.length / 2)]
-    const { cppsDb: cpp } = ngan.analyzeCpps(part, SR, {
+    const options = {
       timeStep: 0.01,
       pitchFloor: 60,
       peakSearchPitchCeiling: 1000,
@@ -96,8 +96,14 @@ function voiceMetrics(part: Float32Array, ngan: Engine) {
       timeAveragingWindow: 0,
       quefrencyAveragingWindow: 0,
       subtractTiltBeforeSmoothing: false,
+    }
+    const { cppsDb: cpp } = ngan.analyzeCpps(part, SR, options)
+    const { cppsDb: cpps } = ngan.analyzeCpps(part, SR, {
+      ...options,
+      timeAveragingWindow: 0.02,
+      quefrencyAveragingWindow: 0.0005,
     })
-    return { cpp, hnr, formants, engine: 'Ngan' }
+    return { cpp, cpps, hnr, formants, engine: 'Ngan' }
   }
   // Native Praat port for WebViews without WasmGC or JS-string builtins.
   try {
@@ -110,7 +116,24 @@ function voiceMetrics(part: Float32Array, ngan: Engine) {
     const cpp = Number(
       ngan.call(ce, 'Get CPPS...', false, 0, 0, 60, 1000, 0.05, 'Parabolic', 0.001, 0, 'Straight', 'Robust'),
     )
-    return { cpp, hnr: hnr === -200 ? null : hnr, formants, engine: 'Praat' }
+    const cpps = Number(
+      ngan.call(
+        ce,
+        'Get CPPS...',
+        false,
+        0.02,
+        0.0005,
+        60,
+        1000,
+        0.05,
+        'Parabolic',
+        0.001,
+        0,
+        'Straight',
+        'Robust',
+      ),
+    )
+    return { cpp, cpps, hnr: hnr === -200 ? null : hnr, formants, engine: 'Praat' }
   } finally {
     ngan.removeAll()
   }

@@ -1,0 +1,86 @@
+import * as ort from 'onnxruntime-web/wasm'
+
+ort.env.wasm.numThreads = 1
+ort.env.wasm.proxy = false
+if (globalThis.location) ort.env.wasm.wasmPaths = new URL('/runtime/', globalThis.location.href).href
+ort.env.logLevel = 'error'
+
+let capability: Promise<boolean> | undefined
+export function gpuAvailable() {
+  const gpu = (
+    globalThis.navigator as (Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }) | undefined
+  )?.gpu
+  if (!gpu) return Promise.resolve(false)
+  return (capability ??= gpu
+    .requestAdapter()
+    .then(Boolean)
+    .catch(() => false))
+}
+
+// Quantized encoders and tiny per-frame heads stay on CPU. Keep the GPU's
+// fallback local, including failures first raised during kernel compilation.
+export async function session(
+  source: string | Uint8Array,
+  accelerate = true,
+  externalData?: ort.InferenceSession.SessionOptions['externalData'],
+) {
+  let backend: typeof ort = ort
+  const create = async (gpu: boolean) => {
+    backend = gpu ? await import('onnxruntime-web/webgpu') : ort
+    if (gpu) {
+      backend.env.wasm.wasmPaths = ort.env.wasm.wasmPaths
+      backend.env.wasm.numThreads = 1
+      backend.env.wasm.proxy = false
+      backend.env.logLevel = 'error'
+    }
+
+    const options: ort.InferenceSession.SessionOptions = {
+      executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'],
+      executionMode: 'sequential',
+      graphOptimizationLevel: 'all',
+      externalData,
+    }
+    return typeof source === 'string'
+      ? backend.InferenceSession.create(source, options)
+      : backend.InferenceSession.create(source, options)
+  }
+  if (!accelerate || !(await gpuAvailable())) return create(false)
+  try {
+    let active = await create(true),
+      gpu = true
+    const run: ort.InferenceSession['run'] = async (
+      feeds: ort.InferenceSession.FeedsType,
+      ...args: unknown[]
+    ) => {
+      // The two ORT entry points bundle different Tensor constructors.
+      // Rewrap the existing buffer without copying it across threads.
+      const execute = () => {
+        if (!gpu) return Reflect.apply(active.run, active, [feeds, ...args])
+        const mapped = Object.fromEntries(
+          Object.entries(feeds).map(([key, t]) => [key, new backend.Tensor(t.type, t.data, t.dims)]),
+        )
+        return Reflect.apply(active.run, active, [mapped, ...args])
+      }
+      try {
+        return await execute()
+      } catch (error) {
+        if (!gpu) throw error
+        gpu = false
+        await active.release().catch(() => {})
+        active = await create(false)
+        return execute()
+      }
+    }
+    return new Proxy(active, {
+      get(_target, key) {
+        if (key === 'run') return run
+        const v = Reflect.get(active, key, active)
+        return typeof v === 'function' ? v.bind(active) : v
+      },
+    })
+  } catch {
+    return create(false)
+  }
+}
+export const packRoot = '/runtime/engines/'
+export const loadPack = (path: string, accelerate = true) => session(packRoot + path + '.onnx', accelerate)

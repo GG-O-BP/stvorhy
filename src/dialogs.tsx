@@ -159,7 +159,7 @@ function AudioPicker({
 function Import({ s }: { s: Studio }) {
   const song = useAudioInput()
   const bed = useAudioInput()
-  const [mode, change] = useState<ImportMode>('split')
+  const [mode, change] = useState<ImportMode>('rmvpe')
   const [dual, setDual] = useState(false)
   const [lyrics, showLyrics] = useState(false)
   const [language, select] = useState<LyricLanguage>('ja')
@@ -191,14 +191,14 @@ function Import({ s }: { s: Studio }) {
               <div>
                 <span>{mode === 'solo' ? ui('무반주 원본') : ui('원곡')}</span>
                 <ArrowRight aria-hidden="true" />
-                {mode === 'rmvpe' && (
+                {(mode === 'rmvpe' || mode === 'fcpe') && (
                   <>
                     <span>{ui('보컬 분리')}</span>
                     <ArrowRight aria-hidden="true" />
                   </>
                 )}
                 <strong>{ui('피치 검출')}</strong>
-                {mode === 'split' && (
+                {(mode === 'split' || mode === 'mftfa') && (
                   <>
                     <ArrowRight aria-hidden="true" />
                     <span>{ui('보컬 분리')}</span>
@@ -208,11 +208,9 @@ function Import({ s }: { s: Studio }) {
               <p>
                 {mode === 'solo'
                   ? ui('반주가 없는 녹음에 적합합니다. 원본을 그대로 가이드로 쓰고 반주를 만들지 않습니다.')
-                  : mode === 'rmvpe'
-                    ? ui(
-                        'SC-Former로 분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.',
-                      )
-                    : ui('두 모델로 원곡에서 음정을 찾은 뒤 SC-Former로 보컬과 반주를 나눕니다.')}
+                  : mode === 'rmvpe' || mode === 'fcpe'
+                    ? ui('분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.')
+                    : ui('원곡에서 음정을 찾은 뒤 보컬과 반주를 나눕니다.')}
               </p>
             </div>
             <label className="check">
@@ -1383,7 +1381,7 @@ function Help({ s }: { s: Studio }) {
       <h3>{ui('발성 테크닉은 추정입니다')}</h3>
       <p>
         {ui(
-          '트왱과 벨팅, 비브라토처럼 한 목소리에서 함께 검출한 특징은 나란히 표시합니다. 클린·언클린은 EMVD, 벨팅·브레시는 Vibrato v2.2와 음색 보조 모델, 트왱은 주파수 분포와 주기성, 비브라토는 음높이 변화를 참고합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.',
+          '트왱과 벨팅, 비브라토처럼 한 목소리에서 함께 검출한 특징은 나란히 표시합니다. 클린·언클린은 EMVD, 벨팅·브레시는 Vibrato v2.2와 음색 보조 모델, 트왱은 주파수 분포와 주기성, 공명 위치, 비브라토는 음높이 변화를 참고합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.',
         )}
       </p>
       <h3>{ui('레슨에 활용하기')}</h3>

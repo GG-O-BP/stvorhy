@@ -1,3 +1,6 @@
+import { installed } from './installed.generated.ts'
+import { loadPack } from './runtime.ts'
+import { streamingKorean } from './streamingKorean.ts'
 import { Tensor } from 'onnxruntime-web/wasm'
 import { SR, type Cue, type LyricLanguage } from './core.ts'
 import { sample16 } from './dsp.ts'
@@ -30,9 +33,20 @@ function features(pcm: Float32Array) {
   }
 }
 
+async function zipaModel() {
+  for (const name of ['zipa-ns', 'zipa-large']) {
+    if (installed.has(name))
+      try {
+        return await loadPack(name + '/model.int8', false)
+      } catch (error) {
+        console.warn(error)
+      }
+  }
+  return loadModel('zipa')
+}
 async function phoneRecognizer() {
   const phones = await vocabulary('zipa', 127)
-  const model = await loadModel('zipa')
+  const model = await zipaModel()
   return async (pcm: Float32Array) => {
     const { log_probs } = await model.run(features(pcm))
     return peaks(log_probs.data as Float32Array, phones)
@@ -51,6 +65,12 @@ async function moraRecognizer() {
   }
 }
 async function koreanRecognizer() {
+  if (installed.has('ko-stream'))
+    try {
+      return await streamingKorean()
+    } catch (error) {
+      console.warn(error)
+    }
   const pieces = await vocabulary('ko', 5000)
   const encoder = await loadModel('ko-encoder')
   const decoder = await loadModel('ko-decoder')
@@ -109,7 +129,7 @@ self.onmessage = async ({ data }: MessageEvent<Block>) => {
     if (data.align) {
       const { cues, offset } = data.align
       phones ??= await vocabulary('zipa', 127)
-      zipa ??= await loadModel('zipa')
+      zipa ??= await zipaModel()
       const { log_probs } = await zipa.run(features(pcm))
       const marks = alignCues(cues, phones, log_probs.data as Float32Array, samples, start, end, offset)
       for (const [i, d] of marks) aligned[i] = d

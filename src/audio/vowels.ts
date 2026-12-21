@@ -38,6 +38,20 @@ function candidate(engine: Engine, data: Float32Array, ceiling: number) {
 // analysis to F2 from another, or fill gaps with interpolated measurements.
 export function consensus(tracks: Resonance[][], frames: Frame[], start: number, gate: number) {
   const out: VowelPoint[] = []
+  // FormantPath-style dynamic programming across Burg ceilings. A local
+  // disagreement costs less than an implausible jump in a sustained vowel.
+  type State = { point: VowelPoint; score: number; prev?: State }
+  let frontier: State[] = []
+  function flush() {
+    const path: VowelPoint[] = []
+    let node: State | undefined = frontier.sort((a, b) => a.score - b.score)[0]
+    while (node) {
+      path.push(node.point)
+      node = node.prev
+    }
+    for (let i = path.length - 1; i >= 0; i--) out.push(path[i])
+    frontier = []
+  }
   for (const first of tracks[0] ?? []) {
     const t = first.t + start,
       f = at(frames, t)
@@ -67,10 +81,30 @@ export function consensus(tracks: Resonance[][], frames: Frame[], start: number,
         }
       })
       .sort((a, b) => b.count - a.count || a.cost - b.cost)
-    const best = votes[0]
-    if (!best || best.count < 2) continue
-    out.push({ t, hz: f.hz, f1: Math.round(best.c.f1), f2: Math.round(best.c.f2), agreement: best.count })
+    if (frontier.length && t - frontier[0].point.t > 0.031) flush()
+    const next: State[] = []
+    for (const { c, count, cost } of votes) {
+      if (count < 2) continue
+      let prev: State | undefined,
+        best = Infinity
+      for (const prior of frontier) {
+        const step = Math.hypot((c.f1 - prior.point.f1) / 90, (c.f2 - prior.point.f2) / 150)
+        const score = prior.score + Math.min(4, step ** 2)
+        if (score < best) {
+          prev = prior
+          best = score
+        }
+      }
+      next.push({
+        prev,
+        score: (prev ? best : 0) + cost / tracks.length + 0.35 * (votes[0].count - count),
+        point: { t, hz: f.hz, f1: Math.round(c.f1), f2: Math.round(c.f2), agreement: count },
+      })
+    }
+    if (!next.length) flush()
+    else frontier = next
   }
+  flush()
   return out
 }
 function atPoint(series: Resonance[], t: number) {
@@ -81,6 +115,8 @@ function atPoint(series: Resonance[], t: number) {
 export function vowelPath(engine: Engine, input: VowelInput) {
   const { samples, frames, start, gate } = input
   if (samples.length < 0.12 * SR || !frames.length) return []
-  const sets = [5000, 5500, 6000].map((ceiling) => candidate(engine, samples, ceiling))
+  const sets = [4750, 5000, 5250, 5500, 5750, 6000, 6250].map((ceiling) =>
+    candidate(engine, samples, ceiling),
+  )
   return consensus(sets, frames, start, gate)
 }

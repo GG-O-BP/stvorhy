@@ -1,0 +1,80 @@
+{
+  "sub": {
+    "url": "https://huggingface.co/archimickey/SubRoformer/resolve/52aec5eb034f06b897421de603b09622d83a9548/",
+    "folder": "SubRoformer",
+    "files": {
+      "checkpoints/subroformer_base_4stem_1400000_ema_fp16.safetensors": "1cdcafa9fd84a0a78df71b159c8896040a57d1ab5d6c783154c078952521ad0b",
+      "configs/sbroformer_base_4stem.yaml": "f0523d18524f97d71071a33097d186b25becb5ddf87ebc11c1fa27135db6bc57"
+    }
+  },
+  "qwen": {
+    "url": "https://huggingface.co/Qwen/Qwen3-ASR-0.6B/resolve/5eb144179a02acc5e5ba31e748d22b0cf3e303b0/",
+    "folder": "Qwen3-ASR-0.6B",
+    "files": {
+      "chat_template.json": "75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff",
+      "config.json": "76d3ae4601ce939830b2517f4a6cadb86cc51316c3900af6b020b051c21a478c",
+      "generation_config.json": "1da527824d81e07118facff437e03f2e24a23311e3bdeb2368973fe77e5f275c",
+      "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "model.safetensors": "79d6cbd4c98c7bbffe9db2edac07f56cd6637d0d5944b27f6c2b8353840323ea",
+      "preprocessor_config.json": "45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d",
+      "tokenizer_config.json": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c",
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    }
+  },
+  "qwen17": {
+    "url": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/",
+    "folder": "Qwen3-ASR-1.7B",
+    "files": {
+      "chat_template.json": "75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff",
+      "config.json": "2e74a751548b8ad7d7526d29365ad8144c345d8b412b1152d25dc6698452712f",
+      "generation_config.json": "1da527824d81e07118facff437e03f2e24a23311e3bdeb2368973fe77e5f275c",
+      "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "model-00001-of-00002.safetensors": "a4cd1f1a04d90b757dc7f7dd26254e69a013b19e80efe590a83c6a3bde8608d6",
+      "model-00002-of-00002.safetensors": "6e0b9d9e09e2e0238e7ef3cc8a484ab387e91b90f1900bedf88bc92d7929ccfc",
+      "model.safetensors.index.json": "f994739fe38e5210b9e3e8ce6c6307315e2ceac3cb630e7b7414d69dce520f60",
+      "preprocessor_config.json": "45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d",
+      "tokenizer_config.json": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c",
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    }
+  },
+  "align": {
+    "url": "https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B/resolve/c7cbfc2048c462b0d63a45797104fc9db3ad62b7/",
+    "folder": "Qwen3-ForcedAligner-0.6B",
+    "files": {
+      "chat_template.json": "75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff",
+      "config.json": "d616c65d46c4b90bdc651b0a0963ea932732241140f337f9bb6b0335a9c8ef09",
+      "generation_config.json": "948d089b23bca1d214e768d59c4438365665f52ec6d33678f4062206b3fbbb8c",
+      "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "model.safetensors": "47831d0e82f96b20e9034dba01a075ee06436654719f6a68289e49f1b65ce0e7",
+      "preprocessor_config.json": "45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d",
+      "tokenizer_config.json": "3ab80063f8511deb9566e6ad438d17b7a6277fcffd52d92854112f19d36bd81c",
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    }
+  },
+  "stars": {
+    "url": "https://huggingface.co/verstar/STARS/resolve/744a7ad02e1d788452293cd903ea6a933f7862c4/",
+    "folder": "STARS",
+    "files": {
+      "stars_chinese_english_bilingual/model_ckpt_steps_300000.ckpt": "ebb40ceb71661a03a7d85e81a4f8ce5065dbb65a607a6e0723e0d28f720f32e6"
+    }
+  },
+  "kara": {
+    "url": "https://huggingface.co/hcxlabs/echora-kara-300m/resolve/cc20890f098cb4f289eabf4c9124635828dfd421/",
+    "folder": "echora-kara-300m",
+    "files": {
+      "added_tokens.json": "ad6e3518e1ac75c1f277c3af874f8d73e62efe8bfb9ed78ff1745e6cffdd8318",
+      "config.json": "8e889b523df47ec75bba1e1977e2349ee4936939c7efd239902ab4770b98af62",
+      "model.safetensors": "3e6f308dad6a5ac9639ffd500a4487c160be4daab2f6a6bec4cfec93a8094a24",
+      "processor_config.json": "8bc3c8d6d97ea61524d5c15d8554b4baf072d2264c0bda1839bc7a822c200d66",
+      "tokenizer_config.json": "981f5a9b6fbd0103917ac64b9d6b6063835830d718fe535ddf504798925784c5",
+      "vocab.json": "26dc928520b2bde28e1c9e7fd425aae6b4eb40cd992bcb0bcc16ca6fada46491"
+    }
+  },
+  "md": {
+    "url": "https://github.com/fosfrancesco/md_beat_this/releases/download/v1.0/",
+    "folder": "",
+    "files": {
+      "run1.ckpt": "970d40b0b1f834029684c9c19609fa405d1dbb1daabf973d3c4d894776dfd3f0"
+    }
+  }
+}

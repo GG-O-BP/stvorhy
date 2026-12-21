@@ -38,7 +38,7 @@ test('16 kHz area resampling preserves fractional phase and both padded edges', 
     }
   }
 })
-test('real-time Pitchy and RMS at different rates, unvoiced silence', () => {
+test('real-time RT-SWIPE and RMS at different rates, unvoiced silence', () => {
   for (const sr of [44100, 48000]) {
     for (const hz of [55, 73.42, 110, 146.83, 220, 329.63, 440, 523.25, 880, 1046.5, 1318.5]) {
       const x = tone(hz, 0.25, 0.3, sr)

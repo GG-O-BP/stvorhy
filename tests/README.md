@@ -189,7 +189,7 @@ python tests/offline.py
 - lesson.py는 220 Hz와 330 Hz 파일을 각각 가이드와 수강생으로 가져옵니다. 음향 분석표, 맞춤 예시 저장, 노트, 기록 비교, 프로필 변경 후 분리 상태를 검증합니다.
 - 개발 서버에서 `python tests/playback.py`를 실행하면 44.1 kHz와 48 kHz에서 반복 재생 시 가이드·반주·녹음 버퍼의 재사용을 검사합니다. 녹음 교체, 같은 길이의 다른 구간으로 이동, 정지 후 재생을 거쳐 녹음 출력이 새로 재생한 결과와 샘플 단위로 일치하는지 확인합니다.
 - 개발 서버에서 `python tests/analysis_threads.py`를 실행하면 동봉한 VocalSet 음원으로 좌우가 서로 다른 2.5초 입력을 만듭니다. Chrome에서 논리 프로세서 수를 2개와 8개로 설정해 두 피치 검출 방식의 가이드·반주, 피치와 프레임이 일치하는지 확인합니다. 원곡 피치 분석 입력 33개 블록은 순차 계산, 다음 구간 미리 계산, 보조 워커 차단 조건에서 해시를 대조합니다. WASM 초기화를 한 번 차단해 단일 스레드 재시도도 검사합니다. 출력하는 소요 시간은 기기 부하에 따라 달라집니다.
-- `python tests/import_methods.py 일본어보컬.wav`는 같은 음원을 세 경로에 넣어 모델 요청 순서, 분리 생략, 보컬·반주 저장, 보관함 복원, RMVPE 피치에 배속·키를 적용한 결과를 확인합니다. 6.4초를 넘고 목소리가 뚜렷한 WAV 파일을 사용하세요. 실행 예시에는 MIR-1K의 `amy_15_13.wav`도 쓸 수 있습니다. `STVORHY_SHOTS`에 기존 폴더를 지정하면 선택 화면을 저장합니다.
+- `python tests/import_methods.py 일본어보컬.wav`는 같은 음원을 다섯 경로에 넣어 모델 요청 순서, 분리 생략, 보컬·반주 저장, 보관함 복원, RMVPE 피치에 배속·키를 적용한 결과를 확인합니다. 6.4초를 넘고 목소리가 뚜렷한 WAV 파일을 사용하세요. 실행 예시에는 MIR-1K의 `amy_15_13.wav`도 쓸 수 있습니다. `STVORHY_SHOTS`에 기존 폴더를 지정하면 선택 화면을 저장합니다.
 - [일본어 발음과 분리 후 음정 비교](../docs/import-methods.md)는 공개 가창 109개와 MIR-1K 구간 19개의 준비, 실행 방법, 집계 기준을 설명합니다. 단위 검사로는 `node --experimental-strip-types --test tests/{guide,import-methods,lyrics}.test.ts`를 사용합니다.
 - `python tests/lyrics.py 일본어보컬.wav`는 가이드에 실제 모델로 한글을 붙입니다. [PJS 일본어 가창 자료](https://sites.google.com/site/shinnosuketakamichi/research-topics/pjs_corpus)처럼 여러 음절이 있는 보컬 단독 파일을 사용하세요. 두 그래프에 표시되는 글자, 가이드와 발음 표시 전환, 편집, 0.75배속 시간 보정, 곡 보관함에서 모든 발음과 시작 시각 복원, 레슨 기록 복원, ZIPA와 RomajiASR가 차례로 요청되는지, 각 모델을 불러올 수 없을 때 기존 발음 유지와 수동 추가가 가능한지 확인합니다. 가사 정확도 점수는 산출하지 않습니다.
 - imports.py는 오프라인 등록과 재진입, 오프라인 시범 재생, MP4 분석, 원곡 피치 검출과 분리 순서, 저장된 10 ms 피치와 키·속도 변경 후 그래프의 일치, 자동 분리한 가이드와 반주를 오프라인에서 곡 보관함으로 다시 열기, 라이브 AI 점수, 네 가지 트랙 재생, 네 가지 WAV 출력을 검사합니다. 아래 명령의 첫 파일에는 실제 노래와 반주가 함께 있는 5초 이상의 파일을 넣습니다. 이번 측정에서는 MIR-1K의 Ani_1_01 양 채널을 평균한 8.8초 파일을 사용했습니다. 두 번째는 4초 길이의 440 Hz MP4입니다. FFmpeg가 있으면 다음처럼 테스트 영상만 생성할 수 있습니다.
@@ -404,9 +404,12 @@ bash tests/keyboard_network.sh
 
 ## 발성 동시 검출
 
+[트왱 회귀 검사](twang.test.ts)는 공명 주파수를 지정한 합성 모음으로 F1·F2·F3를 확인합니다. 고역이 강한 시점, 약한 시점, 입력 음량 기준 아래, 무음도 검사합니다. [파일 분석 검사](techniques.js)는 음량에 관계없이 모든 시점에 세 주파수 또는 측정 불가(`null`)가 있는지 확인합니다. `resonanceAttempts`는 전체 시점 수, `resolved`는 세 주파수를 구한 시점 수, `frames`는 음량 기준을 넘긴 시점 수입니다. [2026년 12월 21일 비교](../docs/twang-check-20261221.md)는 별도 기록입니다.
+
 `npm test`의 [techniques.test.ts](techniques.test.ts)는 클린·언클린·미정과 나머지 네 특징의 유무를 조합한 48가지 경우, 맞춤 예시, 무성음, 피치 변화와 입력 간격, 보조 모델과 기본 점수의 조합, 실시간 피치 보정과 음색 결과의 도착 순서를 검사합니다. 실제 파일 분석은 `npm run dev`를 실행한 뒤 다른 터미널에서 수행합니다.
 
 ```sh
+.venv-test/bin/python tests/techniques.py --target 트왱 public/vocalset/*.wav
 .venv-test/bin/python tests/techniques.py --target 브레시 public/vocalset/*breathy*.wav
 .venv-test/bin/python tests/techniques.py --target 비브라토 public/vocalset/*vibrato*.wav
 .venv-test/bin/python tests/techniques.py --target 브레시 --modulate public/vocalset/*breathy*.wav
@@ -416,3 +419,10 @@ bash tests/keyboard_network.sh
 로컬 WAV, MP3 또는 오디오가 있는 MP4 파일을 지정합니다. `--target 트왱 --target 벨팅`처럼 여러 번 지정하면 두 이름이 한 시점에 함께 표시돼야 합니다. `--modulate`는 메모리에서 5.5 Hz, 약 ±50센트 변조를 추가하고 비브라토도 요구합니다. `--sweep`은 약 ±55센트로 속도를 4.5 Hz에서 6.5 Hz까지 올립니다. `--resonance`는 2.8 kHz에 +6 dB 피킹 필터(Q 1.4)를 적용하고 원래 채널 RMS로 맞춥니다. 이 경우에도 지정한 발성만 요구합니다. 세 가지 변형 중 하나만 지정합니다. 보조 모델이나 기본 모델 결과가 없으면 검사가 실패합니다. 결과는 파일별 JSON 한 줄과 마지막 합계입니다. `frames`는 −55 dBFS 이상인 시점 수, `hits`는 요청한 이름이 모두 표시된 시점 수이고, `detected`는 그 비율이 절반 이상인지 나타냅니다. `overlap`은 트왱 표시와 벨팅 점수 55% 초과가 겹친 시점 수, `dropped`는 그중 벨팅이 빠진 횟수입니다. `counts`에는 개별 이름 외에 트왱·벨팅, 트왱·벨팅·비브라토를 함께 표시한 시점 수도 포함됩니다.
 
 `--target` 대신 `--check`를 사용하면 [기준표](../docs/technique-results.csv)에서 같은 SHA-256과 변조 조건을 찾아 비교합니다. 원본, `--modulate`, `--sweep`, `--resonance`는 각각 따로 실행합니다. 유효 시점 수, 목표가 있는 경우의 검출 시점 수, 각 이름과 두 가지 조합의 시점 수, 트왱이 뜨면서 벨팅 점수가 높은 시점과 그중 벨팅이 빠진 시점 수를 대조합니다. `differences`에는 차이가 있는 항목만 [기준값, 측정값] 순서로 기록합니다. 차이가 있으면 종료 코드 1, 기준표에 입력이 없으면 2입니다. 브라우저와 디코더에 따라 시점 수가 달라질 수 있습니다. 파일별 과제와 해석은 [발성 검출 점검](../docs/technique-check.ko.md)에 정리했습니다.
+
+
+## 2026-12-21 엔진 교체 검사
+
+- `npm test`에 포함된 `engine-upgrade.test.ts`는 실수 FFT의 DC·나이퀴스트·위상, FCPE의 경계값, Duality 복소 마스크의 합, 긴 무음의 정렬, GAME 수동 병합과 STARS 구간을 검사합니다.
+- `tests/import_methods.py`는 기본 배포본에서 실행합니다. 선택 팩이 있으면 요청 모델이 달라집니다. [실험 조건과 적용 목록](../docs/engine-upgrade-20261221.md)을 참고하세요.
+- `tests/android_assets.py`는 두 ABI의 새 마이크와 추론 라이브러리, 보조 음색 모델, 악보와 실시간 박자 워커 및 16 KiB 메모리 페이지 호환성을 확인합니다.

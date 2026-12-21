@@ -1,3 +1,5 @@
+import { desktopJob, desktopModels, subroformer } from './desktop.ts'
+import { koreanCues } from './hangul.ts'
 import type { Signature, Match } from './match.ts'
 import { serviceJob, taskPorts, taskWorker, type TaskWorker } from './taskWorker.ts'
 import { ExportWriter, withExport } from './androidExport.ts'
@@ -119,8 +121,21 @@ export async function analyze(
   // to the original-song models and SC-Former. RMVPE and the small classifiers
   // need their original reduction order, including at decision thresholds.
   let stems: Stems | undefined
+  if ((mode === 'fcpe' || mode === 'rmvpe') && (await desktopModels(signal)).has('sub')) {
+    progress({ stage: 'SubRoformer Base', progress: 0 })
+    try {
+      stems = await subroformer(left, right ?? left, signal)
+      left = stems.guide
+      right = undefined
+    } catch (error) {
+      signal.throwIfAborted()
+      console.warn(error)
+      warn('SubRoformer → SC-Former / Duality')
+    }
+  }
   if (
-    (mode === 'split' || mode === 'rmvpe') &&
+    !stems &&
+    (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') &&
     globalThis.crossOriginIsolated &&
     typeof SharedArrayBuffer !== 'undefined' &&
     navigator.hardwareConcurrency >= 4 &&
@@ -234,6 +249,24 @@ export async function recognizeLyrics(
     )!
   }
   const duration = guide.length / SR
+  if (language === 'ko') {
+    const models = await desktopModels(signal)
+    for (const model of ['qwen17', 'qwen'] as const) {
+      if (!models.has(model)) continue
+      try {
+        progress({ stage: 'Qwen3-ASR · Qwen3-ForcedAligner', progress: 0 })
+        const words = await desktopJob<Cue[]>(model, guide, signal)
+        const cues = koreanCues(
+          words.filter((v, i) => v.t >= 0 && v.t < duration && (!i || v.t > words[i - 1].t)),
+          duration,
+        )
+        if (cues.length) return { language, cues }
+      } catch (error) {
+        signal.throwIfAborted()
+        console.warn(error)
+      }
+    }
+  }
   // Terminate the ZIPA worker (and its WASM heap) before loading HuBERT.
   // Only compact per-block phone events cross the boundary between passes.
   function pass<T>(anchors?: Cue[][]) {
@@ -279,6 +312,29 @@ export async function alignDiction(
     )!
   }
   const duration = track.samples.length / SR
+  if ((await desktopModels(signal)).has('kara')) {
+    const lines = cues.filter((c) => c.t >= track.start && c.t < track.start + duration)
+    if (lines.length && lines.every((c) => /^[가-힣]$/.test(c.text))) {
+      progress({ stage: 'Echora Kara', progress: 0 })
+      const starts = await desktopJob<(number | null)[]>(
+        'kara',
+        track.samples,
+        signal,
+        lines.map((c) => c.text),
+      ).catch((error) => {
+        signal.throwIfAborted()
+        console.warn(error)
+        return []
+      })
+      if (
+        starts.length === lines.length &&
+        starts.every((t, i) => t != null && t >= 0 && t < duration * 1000 && (!i || t > starts[i - 1]!))
+      ) {
+        const times = new Map(lines.map((c, i) => [c, track.start + starts[i]! / 1000]))
+        cues = cues.map((c) => ({ ...c, t: times.get(c) ?? c.t }))
+      }
+    }
+  }
   const { aligned } = await runWorker<{ aligned: (import('./articulation.ts').Diction | null)[] }>(
     taskWorker('lyrics', signal),
     signal,
@@ -319,11 +375,26 @@ export async function analyzeStructure(
   add(song.backing, offset)
   const x = (await ctx.startRendering()).getChannelData(0).slice()
   signal.throwIfAborted()
+  let ticks: { beats: number[]; bars: number[] } | undefined
+  if (!bpm && (await desktopModels(signal)).has('md')) {
+    progress({ stage: 'MD Beat This!', progress: 0 })
+    try {
+      const estimate = await desktopJob<{ beats: number[]; bars: number[] }>('md', x, signal)
+      if (
+        estimate.beats.length >= 8 &&
+        estimate.beats.every((t, i) => Number.isFinite(t) && t >= 0 && (!i || t > estimate.beats[i - 1]))
+      )
+        ticks = estimate
+    } catch (error) {
+      signal.throwIfAborted()
+      console.warn(error)
+    }
+  }
   const { result } = await runWorker<{ result: import('./structure.ts').Sections }>(
     taskWorker('structure', signal),
     signal,
     progress,
-    (worker) => worker.postMessage({ x, bpm }, [x.buffer]),
+    (worker) => worker.postMessage({ x, bpm, ticks }, [x.buffer]),
   )
   return result
 }

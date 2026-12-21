@@ -1,3 +1,4 @@
+import { engrave, excerpt, measureStart } from './engrave.ts'
 import { ui, format } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { single } from './session.ts'
@@ -33,36 +34,60 @@ export function Paper({
   active?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const from = measureStart(sheet, cursor, bars)
+  const current = useRef({ cursor, active, select })
+  current.current = { cursor, active, select }
+  const highlight = () => {
+    const { cursor, active } = current.current
+    for (const el of ref.current?.querySelectorAll('[data-position]') ?? [])
+      el.classList.toggle('score-current', active && el.getAttribute('data-position') === String(cursor))
+  }
+  useEffect(highlight, [cursor, active])
   useEffect(() => {
     let live = true
-    void import('abcjs')
-      .then(({ renderAbc }) => {
-        if (!ref.current || !live) return
-        const { text, positions } = notation(sheet, cursor, bars)
-        const [tune] = renderAbc(ref.current, text, {
+    const host = ref.current!
+    const draw = async () => {
+      try {
+        const { xml, positions } = excerpt(sheet, from, bars)
+        await engrave(host, xml, positions, bars === 2, () => live)
+      } catch {
+        if (!live) return
+        const { renderAbc } = await import('abcjs')
+        if (!live) return
+        const { text, positions } = notation(sheet, current.current.cursor, bars)
+        renderAbc(host, text, {
           responsive: 'resize',
-          staffwidth: Math.max(265, ref.current.clientWidth - 30),
-          format: { stretchlast: 1 },
-          selectionColor: '#ad210c',
-          foregroundColor: '#152422',
+          staffwidth: Math.max(265, host.clientWidth - 30),
           add_classes: true,
           clickListener: (el) => {
             const pos = positions.get(el.startChar ?? -1)
-            if (pos != null && pos >= 0) select(pos)
+            if (pos != null && pos >= 0) current.current.select(pos)
           },
         })
-        const loc = [...positions].find(([, n]) => n === cursor)
-        if (active && loc) tune?.engraver?.rangeHighlight(loc[0], loc[0] + 1)
-      })
-      .catch(() => {
-        if (live && ref.current)
-          ref.current.textContent = '표시할 수 없는 기보입니다. 아래 음표 목록을 사용하세요.'
-      })
+        const ids = [...positions.values()].filter((n) => n >= 0)
+        host
+          .querySelectorAll('.abcjs-note')
+          .forEach((node, i) => node.setAttribute('data-position', String(ids[i])))
+      }
+      if (live) highlight()
+    }
+    void draw().catch(() => {
+      if (live) host.textContent = '표시할 수 없는 기보입니다. 아래 음표 목록을 사용하세요.'
+    })
     return () => {
       live = false
     }
-  }, [sheet, cursor, select, bars, active])
-  return <div className="score-paper" ref={ref} />
+  }, [sheet, from, bars])
+  return (
+    <div
+      className="score-paper"
+      ref={ref}
+      onClick={(e) => {
+        const node = (e.target as Element).closest('[data-position]')
+        if (node) select(Number(node.getAttribute('data-position')))
+      }}
+    />
+  )
 }
 export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet: Sheet) => void } & Props) {
   const c = s.coach

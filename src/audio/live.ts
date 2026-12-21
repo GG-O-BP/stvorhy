@@ -71,6 +71,12 @@ export function takePitchBatch(pending: Frame[], end: number, pitchAt: number) {
 // Keep at most one request in flight per model. The recorded track already
 // holds the PCM, so a slow model only needs a bounded list of timestamps.
 export class LiveAnalysis {
+  private native?: MessagePort
+  private beats?: Worker
+  private beatReady = false
+  private beatAt = -Infinity
+  private beatsSeen: number[] = []
+  bpm?: number
   private preview = new Worker(new URL('./preview.worker.ts', import.meta.url), { type: 'module' })
   private pitch = inference()
   private style = inference()
@@ -155,11 +161,55 @@ export class LiveAnalysis {
         frames[i].ai = data.ai
     }
     this.pitch.postMessage({ init: 'pitch' })
-    this.style.postMessage({ init: 'style' })
+    if (
+      typeof window !== 'undefined' &&
+      '__TAURI_INTERNALS__' in window &&
+      /Android/i.test(navigator.userAgent)
+    ) {
+      const { port1, port2 } = new MessageChannel()
+      this.native = port1
+      port1.onmessage = async ({ data }) => {
+        try {
+          const { invoke } = await import('@tauri-apps/api/core')
+          const scores = await invoke('android_microphone', { action: 'timbre', features: Array.from(data) })
+          port1.postMessage(scores)
+        } catch {
+          port1.postMessage(null)
+        }
+      }
+      this.style.postMessage({ init: 'style', native: port2 }, [port2])
+    } else this.style.postMessage({ init: 'style' })
   }
 
   start(track: Track, run: number) {
     // Invalidate results from the previous loop before the first new packet.
+    this.beatAt = -Infinity
+    this.beatsSeen = []
+    this.bpm = undefined
+    if (!this.beats) {
+      const worker = (this.beats = new Worker(new URL('./beat.worker.ts', import.meta.url), {
+        type: 'module',
+      }))
+      worker.onmessage = ({ data }) => {
+        this.beatReady = !data.error
+        if (data.run !== this.run || !data.beats) return
+        for (const t of data.beats) {
+          if (t < this.track.start || t > this.end + 0.06 || t <= (this.beatsSeen.at(-1) ?? -Infinity) + 0.2)
+            continue
+          this.beatsSeen.push(t)
+          if (this.beatsSeen.length > 8) this.beatsSeen.shift()
+        }
+        const intervals = this.beatsSeen
+          .slice(1)
+          .map((x, i) => x - this.beatsSeen[i])
+          .filter((d) => d >= 0.25 && d <= 1.5)
+          .sort((a, b) => a - b)
+        this.bpm =
+          intervals.length >= 3 && this.end - this.beatsSeen.at(-1)! < 1.8
+            ? Math.round(60 / intervals[intervals.length >> 1])
+            : undefined
+      }
+    }
     this.run = run
     this.track = track
     this.voicedFrom = track.frames.length
@@ -174,6 +224,15 @@ export class LiveAnalysis {
 
   capture(head: number, t: number, gate: number) {
     this.end = t
+    const size = 127 * 882
+    if (this.beatReady && head >= size && t - this.beatAt >= 0.16) {
+      this.beatReady = false
+      this.beatAt = t
+      const pcm = this.track.samples.slice(head - size, head)
+      this.beats!.postMessage({ pcm, run: this.run, start: this.track.start + (head - size) / SR }, [
+        pcm.buffer,
+      ])
+    }
     const pcm = this.track.samples.slice(Math.max(0, head - Math.ceil(0.065 * SR)), head)
     this.preview.postMessage({ pcm, run: this.run, t, gate }, [pcm.buffer])
   }
@@ -214,6 +273,8 @@ export class LiveAnalysis {
 
   terminate() {
     this.run = -1
+    this.native?.close()
+    this.beats?.terminate()
     this.preview.terminate()
     this.pitch.terminate()
     this.style.terminate()

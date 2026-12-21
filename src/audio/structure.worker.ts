@@ -1,13 +1,7 @@
-import { InferenceSession, Tensor, env } from 'onnxruntime-web/wasm'
+import { installed } from './installed.generated.ts'
+import { Tensor } from 'onnxruntime-web/wasm'
 import { analysisWindows, beatFeatures, sectionFeatures, localPeaks, type Sections } from './structure.ts'
-env.wasm.numThreads = 1
-env.wasm.proxy = false
-env.wasm.wasmPaths = new URL('/runtime/', self.location.href).href
-const load = (name: string) =>
-  InferenceSession.create('/models/' + name + '.onnx', {
-    executionProviders: ['wasm'],
-    executionMode: 'sequential',
-  })
+import { loadModel as load } from './models.ts'
 const status = (stage: string, progress: number) => self.postMessage({ stage, progress })
 async function detect(x: Float32Array) {
   status('Beat This! · 박과 첫 박', 0)
@@ -36,7 +30,11 @@ async function detect(x: Float32Array) {
   }
   return { beats: localPeaks(beats), bars: localPeaks(bars) }
 }
-self.onmessage = async ({ data }: { data: { x: Float32Array; bpm: number } }) => {
+self.onmessage = async ({
+  data,
+}: {
+  data: { x: Float32Array; bpm: number; ticks?: { beats: number[]; bars: number[] } }
+}) => {
   try {
     const { x, bpm } = data,
       duration = x.length / 22050
@@ -45,7 +43,7 @@ self.onmessage = async ({ data }: { data: { x: Float32Array; bpm: number } }) =>
           beats: Array.from({ length: Math.ceil((duration * bpm) / 60) }, (_, i) => (i * 60) / bpm),
           bars: [],
         }
-      : await detect(x)
+      : (data.ticks ?? (await detect(x)))
     const { beats, bars } = ticks
     if (beats.length < 8) throw Error('박을 충분히 찾지 못했습니다. 직접 지정한 BPM으로 다시 분석하세요.')
     const periods = beats
@@ -53,6 +51,15 @@ self.onmessage = async ({ data }: { data: { x: Float32Array; bpm: number } }) =>
       .map((t, i) => t - beats[i])
       .sort((a, b) => a - b)
     const tempo = Math.round(60 / periods[Math.floor(periods.length / 2)])
+    if (installed.has('songformer'))
+      try {
+        const { songformer } = await import('./songformer.ts')
+        const sections = await songformer(x, (n) => status('SongFormer', 0.65 + 0.35 * n))
+        self.postMessage({ done: true, result: { ...sections, beats, bars, bpm: tempo } satisfies Sections })
+        return
+      } catch (error) {
+        console.warn(error)
+      }
     // Bound quadratic link activations and keep overlap on long material.
     let grid = Array.from(new Set([0, ...beats.map((t) => (Math.floor((t * 22050) / 256) * 256) / 22050)]))
     while (grid.length > 1800) grid = grid.filter((_, i) => i % 2 === 0)

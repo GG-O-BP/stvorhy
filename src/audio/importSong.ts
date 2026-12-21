@@ -49,7 +49,7 @@ export async function importSong(
     lyrics,
     backing,
     reference,
-    separated: (mode === 'split' || mode === 'rmvpe') && !bed,
+    separated: (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') && !bed,
     bedName:
       bed?.data instanceof File ? bed.data.name : (bed?.title ?? (backing ? '분리한 반주' : undefined)),
   }

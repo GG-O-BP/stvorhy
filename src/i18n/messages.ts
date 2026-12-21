@@ -26,10 +26,11 @@ export const messages = {
     '2本指で拡大し、上下にドラッグして音域を移動します。',
   ],
   '연습 도구': ['Practice tools', '練習ツール'],
-  '피치 그래프에서 두 손가락을 세로로 벌려 확대하고 위아래로 끌어 음역을 옮기세요. ↕ 버튼으로 전체 음역을 복원하거나 음정 편차와 볼륨 그래프를 켤 수 있습니다. 각 그래프 오른쪽의 손잡이를 끌면 높이가 바뀝니다.': [
-    'Spread two fingers vertically on the pitch graph to zoom in. Drag up or down to shift the range. Use ↕ to restore the full range or show pitch error and volume. Drag the handle on the right of each plot to adjust its height.',
-    'ピッチグラフで2本指を縦に広げると拡大し、上下にドラッグすると音域を移動できます。↕ ボタンで全音域に戻したり、音程のずれと音量のグラフを表示したりできます。各グラフの右側のつまみをドラッグすると高さが変わります。',
-  ],
+  '피치 그래프에서 두 손가락을 세로로 벌려 확대하고 위아래로 끌어 음역을 옮기세요. ↕ 버튼으로 전체 음역을 복원하거나 음정 편차와 볼륨 그래프를 켤 수 있습니다. 각 그래프 오른쪽의 손잡이를 끌면 높이가 바뀝니다.':
+    [
+      'Spread two fingers vertically on the pitch graph to zoom in. Drag up or down to shift the range. Use ↕ to restore the full range or show pitch error and volume. Drag the handle on the right of each plot to adjust its height.',
+      'ピッチグラフで2本指を縦に広げると拡大し、上下にドラッグすると音域を移動できます。↕ ボタンで全音域に戻したり、音程のずれと音量のグラフを表示したりできます。各グラフの右側のつまみをドラッグすると高さが変わります。',
+    ],
   스토보리: ['Stvorhy', 'すとぼり'],
   '연습 메뉴': ['Practice menu', '練習メニュー'],
   레슨: ['Lessons', 'レッスン'],
@@ -487,10 +488,10 @@ export const messages = {
     'スペースで再生と一時停止、左右キーで2秒移動、Escで画面を閉じるか全画面を解除します。',
   ],
   '발성 테크닉은 추정입니다': ['Vocal techniques are estimates', '発声テクニックは推定です'],
-  '트왱과 벨팅, 비브라토처럼 한 목소리에서 함께 검출한 특징은 나란히 표시합니다. 클린·언클린은 EMVD, 벨팅·브레시는 Vibrato v2.2와 음색 보조 모델, 트왱은 주파수 분포와 주기성, 비브라토는 음높이 변화를 참고합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.':
+  '트왱과 벨팅, 비브라토처럼 한 목소리에서 함께 검출한 특징은 나란히 표시합니다. 클린·언클린은 EMVD, 벨팅·브레시는 Vibrato v2.2와 음색 보조 모델, 트왱은 주파수 분포와 주기성, 공명 위치, 비브라토는 음높이 변화를 참고합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.':
     [
-      'Features detected together, such as twang, belting and vibrato, appear side by side. Clean and harsh use EMVD, belting and breathiness use Vibrato v2.2 and a tone model, twang uses frequency distribution and periodicity, and vibrato uses pitch changes. Noise, vowels, mic and backing affect results. The demo uses synthetic voices.',
-      'トワング、ベルティング、ビブラートなど同時に検出した特徴を並べます。クリーンとアンクリーンはEMVD、ベルティングと息漏れ声はVibrato v2.2と補助モデル、トワングは周波数分布と周期性、ビブラートは音高変化を参考にします。雑音、母音、マイク、伴奏で結果は変わります。デモは合成音声です。',
+      'Features detected together, such as twang, belting and vibrato, appear side by side. Clean and harsh use EMVD, belting and breathiness use Vibrato v2.2 and a tone model, twang uses frequency distribution, periodicity and resonance peaks, and vibrato uses pitch changes. Noise, vowels, mic and backing affect results. The demo uses synthetic voices.',
+      'トワング、ベルティング、ビブラートなど同時に検出した特徴を並べます。クリーンとアンクリーンはEMVD、ベルティングと息漏れ声はVibrato v2.2と補助モデル、トワングは周波数分布、周期性、共鳴周波数、ビブラートは音高変化を参考にします。雑音、母音、マイク、伴奏で結果は変わります。デモは合成音声です。',
     ],
   '레슨에 활용하기': ['Using Stvorhy in lessons', 'レッスンでの活用'],
   '수강생 프로필에서 같은 구절을 두 번 녹음하세요. 두 번째에는 숨을 쉬는 위치를 바꿔 보세요. 레슨 기록에서 첫 녹음 옆의 ‘비교’를 누르고, 가사의 흐름과 끝음의 길이가 어떻게 달라졌는지 레슨 노트에 남기세요.':
@@ -552,6 +553,38 @@ export const messages = {
   '활성 성부를 확인할 수 없습니다.': ['No active parts detected.', '歌声のあるパートを特定できません。'],
   '합창 분석 실패': ['Choir analysis failed', '合唱の分析に失敗しました'],
   '키 · 반주': ['st · Backing', '半音 · 伴奏'],
+  'GTSinger · 연구용 추정': ['GTSinger · research estimates', 'GTSinger · 研究用推定'],
+  '세 가수의 일부 자료로 학습해 다른 목소리에서는 오차가 큽니다. 자동 판정에는 반영하지 않습니다.': [
+    'Trained on excerpts from three singers. Errors on other voices are high. Excluded from automatic labels.',
+    '3人の歌唱の一部で学習したため、他の声では誤差が大きく、自動判定から除外しています。',
+  ],
+  혼성: ['Mixed voice', 'ミックスボイス'],
+  '인두 발성': ['Pharyngeal voice', '咽頭発声'],
+  가성: ['Falsetto', '裏声'],
+  글리산도: ['Glissando', 'グリッサンド'],
+  'STARS · 가사와 비브라토 분석': ['STARS · lyrics and vibrato', 'STARS · 歌詞とビブラートを分析'],
+  '로컬 엔진': ['Local engine', 'ローカルエンジン'],
+  'FCPE 출력값을 확인하세요.': ['Check the FCPE output.', 'FCPE の出力を確認してください。'],
+  'Rubber Band R3 출력 길이 오류': [
+    'Unexpected Rubber Band R3 output length',
+    'Rubber Band R3 の出力長が正しくありません',
+  ],
+  'Zipformer 음절 사전 오류': ['Invalid Zipformer syllable dictionary', 'Zipformer の音節辞書が無効です'],
+  '분리 후 · FCPE': ['After separation · FCPE', '分離後 · FCPE'],
+  '분리 전 · MF-TFA B': ['Before separation · MF-TFA B', '分離前 · MF-TFA B'],
+  '분리한 보컬 피치 검출 · FCPE': ['Detecting separated vocal pitch · FCPE', '分離後の音高検出 · FCPE'],
+  '원곡 보컬 피치 검출 · MF-TFA B': [
+    'Detecting pitch in the original · MF-TFA B',
+    '原曲の音高検出 · MF-TFA B',
+  ],
+  '원곡에서 음정을 찾은 뒤 보컬과 반주를 나눕니다.': [
+    'Detect pitch in the mix before separating vocals and accompaniment.',
+    '原曲から音高を検出し、歌声と伴奏を分離します。',
+  ],
+  '분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.': [
+    'Detect pitch in the vocal stem. Sounds lost during separation may be missed.',
+    '分離した歌声から音高を検出します。分離で消えた音は検出できない場合があります。',
+  ],
   '분리 전 · Mamba B + MF-TFA B': ['Before separation · Mamba B + MF-TFA B', '分離前 · Mamba B + MF-TFA B'],
   '분리 후 · RMVPE': ['After separation · RMVPE', '分離後 · RMVPE'],
   '분리 없이 · SwiftF0': ['No separation · SwiftF0', '分離なし · SwiftF0'],
@@ -569,6 +602,14 @@ export const messages = {
   브레시: ['Breathy', '息漏れ声'],
   벨팅: ['Belting', 'ベルティング'],
   불확실: ['Uncertain', '不確か'],
+  '공명 간격과 고역 집중': [
+    'Formant spacing and concentrated upper frequencies',
+    '共鳴周波数の間隔と高域への集中',
+  ],
+  '두 번째와 세 번째 공명 대역에 집중': [
+    'Energy near the second and third formants',
+    '第2・第3フォルマント付近に集中',
+  ],
   '2–4 kHz 집중': ['Energy concentrated at 2–4 kHz', '2～4 kHzに集中'],
   '1–2 kHz 집중과 밝은 음색': ['Bright tone with emphasis at 1–2 kHz', '1～2 kHzが強い明るい音色'],
   '1 kHz 아래 공명과 밝은 고역': ['Resonance below 1 kHz and bright highs', '1 kHz未満の共鳴と明るい高域'],
@@ -4090,10 +4131,10 @@ export const messages = {
       'Features like twang and belting can appear together. Clean and harsh are mutually exclusive. Harsh requires distortion above 70% with periodicity below 88%. Above 95% distortion, the periodicity threshold rises to 96%.',
       'トワングとベルティングなど同時に聴こえる特徴はすべて表示します。クリーンとアンクリーンはどちらか一方です。歪みが70%超で周期性が88%未満ならアンクリーンと判定します。歪みが95%を超える時は周期性の基準を96%未満に広げます。',
     ],
-  '트왱은 저음과 고음 대역에 소리가 어떻게 분포하는지, 주기성과 밝기, 기식성을 함께 봅니다. 벨팅과 브레시는 기본 모델과 두 특징을 각각 평가하는 보조 모델의 점수를 참고합니다. 점수는 해당 음색과의 유사도를 나타냅니다. 비브라토는 음높이가 규칙적으로 오르내리는 속도로 측정합니다.':
+  '트왱은 대역별 에너지와 주기성, 밝기, 기식성을 함께 봅니다. 세 공명 주파수를 안정적으로 구할 수 있으면 공명 간격과 각 대역의 에너지도 확인합니다. 벨팅과 브레시는 기본 모델과 두 특징을 각각 평가하는 보조 모델의 점수를 참고합니다. 점수는 해당 음색과의 유사도를 나타냅니다. 비브라토는 음높이가 규칙적으로 오르내리는 속도로 측정합니다.':
     [
-      'Twang considers energy across low and high frequencies, periodicity, brightness and breathiness. Belting and breathiness use a primary model and separate auxiliary scores. Scores measure similarity. Vibrato rate measures regular pitch oscillations.',
-      'トワングは低域と高域の分布、周期性、明るさ、息漏れ度を総合します。ベルティングと息漏れ声は基本モデルと各補助モデルのスコアを参考にします。スコアは音色の類似度です。ビブラートは規則的な音高の揺れの速さで測ります。',
+      'Twang uses energy across frequency bands, periodicity, brightness and breathiness. When the first three resonances are clear, their spacing and energy also inform the estimate. Belting and breathiness use a primary model and separate auxiliary scores. Scores measure similarity. Vibrato rate measures regular pitch oscillations.',
+      'トワングは帯域ごとのエネルギー、周期性、明るさ、息漏れの度合いから推定します。最初の3つの共鳴周波数を安定して測れる場合は、その間隔と各帯域のエネルギーも確認します。ベルティングと息漏れ声は基本モデルと各補助モデルのスコアを参考にします。スコアは音色の類似度です。ビブラートは規則的な音高の揺れの速さで測ります。',
     ],
   '맞춤 음색 예시': ['Custom tone samples', 'カスタム音色の例'],
   '추가할 음색': ['Tone to add', '追加する音色'],

@@ -4,11 +4,15 @@
 
 ## 소리와 음정의 출처
 
+2026년 12월 21일에 원곡을 불러올 때 기본값을 분리 후 RMVPE로 변경했다. 다음 표는 기본 배포본 기준이다. 설치한 모델이 있을 때 분리기 선택 순서와 새 기능은 [엔진 교체 기록](engine-upgrade-20261221.md)에 정리했다.
+
 [곡 불러오기](../src/dialogs.tsx)에서 피치 검출 방식 하나를 고른다. 원곡의 좌우 채널이 필요할 때 먼저 처리할 수 있도록 분리 전 결합을 첫 선택으로 뒀다. 녹음 조건에 따라 유리한 방식이 달라진다.
 
 | 선택 | [실제 분석 순서](../src/audio/analyze.worker.ts) | 저장 간격 |
 |---|---|---|
 | 분리 전 | Mamba B와 MF-TFA B의 원곡 확률 평균 → SC-Former 분리 | 10 ms |
+| 분리 전 | MF-TFA B 단독 → SC-Former 분리 | 10 ms |
+| 분리 후 | SC-Former 분리 → 보컬만 [FCPE](../src/audio/fcpe.ts)로 분석 | 10 ms |
 | 분리 후 | SC-Former 분리 → 보컬만 [RMVPE](../src/audio/rmvpe.ts)로 분석 | 10 ms |
 | 분리 없이 | 무반주 원본 → SwiftF0와 파형·배음 보정 | 16 ms |
 

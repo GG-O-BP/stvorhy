@@ -1,3 +1,4 @@
+import { warpPath } from './warp.ts'
 import { SR, clamp, midi } from './core.ts'
 import { transform } from './fft.ts'
 
@@ -449,7 +450,14 @@ function musicMatch(a: Signature, b: Signature, limit: number, progress?: (n: nu
     return points
   }
   const radius = Math.max(15, Math.ceil(n / 340))
-  const rough = fit(sections(coarse, radius), coarse, radius + 1)
+  const path = warpPath(a, b, coarse)
+  // Use aligned transients to seed the drift fit. Repeated sections and
+  // percussion-only recordings still need independent timing evidence.
+  const anchors = path
+    .filter(([i, j]) => a.attack[i] > 1 && b.attack[j] > 1)
+    .map(([t, source]) => ({ t, source, strength: 1, unique: false }))
+  const seed = anchors.length >= parts ? (fit(anchors, coarse, radius + 1) ?? coarse) : coarse
+  const rough = fit(sections(seed, radius), seed, radius + 1)
   if (!rough) return none
   const refined = fit(sections(rough, 8), rough, 8) ?? rough
   // Re-open the search across several beats. A chorus repeated on either

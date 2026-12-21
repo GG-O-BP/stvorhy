@@ -27,6 +27,9 @@ def expected_assets():
             hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
     for pattern in (
         "analyze.worker-*.js",
+        "beat.worker-*.js",
+        "opensheetmusicdisplay.min-*.js",
+        "verovio-module-*.js",
         "match.worker-*.js",
         "stretch-*.js",
         "signalsmith-stretch-wasm-*.wasm",
@@ -107,6 +110,11 @@ def check_elf(stream, name):
 
 def check(apk):
     version = json.loads(Path("src-tauri/tauri.conf.json").read_text())["version"]
+    manifest = subprocess.check_output(
+        ["aapt", "dump", "xmltree", apk, "AndroidManifest.xml"], text=True
+    )
+    if "ai.onnxruntime.TelemetryInitializer" in manifest:
+        raise SystemExit(f"{apk}: unexpected ONNX Runtime telemetry provider")
     package = subprocess.check_output(["aapt", "dump", "badging", apk], text=True)
     if f"versionName='{version}'" not in package.splitlines()[0]:
         raise SystemExit(f"{apk}: Android version differs from {version}")
@@ -134,6 +142,8 @@ def check(apk):
     subprocess.run(["zipalign", "-c", "-P", "16", "4", apk], check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
     with ZipFile(apk) as archive:
+        if archive.read("assets/timbre.onnx") != Path("public/models/timbre.onnx").read_bytes():
+            raise SystemExit(f"{apk}: missing or corrupt native timbre classifier")
         for name in archive.namelist():
             if name.startswith("lib/") and name.endswith(".so"):
                 with archive.open(name) as stream:
@@ -144,6 +154,9 @@ def check(apk):
             raise SystemExit(f"{apk}: missing native library")
         for lib in libs:
             abi = lib.split("/")[1]
+            for native in ("libstvorhy_capture.so", "libonnxruntime.so", "libonnxruntime4j_jni.so"):
+                if f"lib/{abi}/{native}" not in archive.namelist():
+                    raise SystemExit(f"{apk}: missing {native}")
             arch = {"arm64-v8a": "aarch64", "x86_64": "x86_64"}[abi]
             build = target / f"{arch}-linux-android/release/build"
             binary = archive.read(lib)

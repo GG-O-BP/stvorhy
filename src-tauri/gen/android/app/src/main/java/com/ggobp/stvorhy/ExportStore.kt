@@ -81,7 +81,14 @@ internal class ExportStore(private val context: Context) {
         }
     }
 
-    fun command(args: JSONObject, reply: (Boolean) -> Unit) = io.execute {
+    // A permission or document picker result may arrive during recreation.
+    // Keep the last discard behind all accepted work and reject late replies.
+    @Synchronized
+    private fun submit(reply: (Boolean) -> Unit, work: Runnable) {
+        if (io.isShutdown) reply(false) else io.execute(work)
+    }
+
+    fun command(args: JSONObject, reply: (Boolean) -> Unit) = submit(reply) {
         val result = runCatching {
             val token = args.getString("token")
             when (args.getString("operation")) {
@@ -101,7 +108,7 @@ internal class ExportStore(private val context: Context) {
 
     private fun session(token: String) = checkNotNull(current?.takeIf { it.token == token })
 
-    fun copy(token: String, uri: Uri, reply: (Boolean) -> Unit) = io.execute {
+    fun copy(token: String, uri: Uri, reply: (Boolean) -> Unit) = submit(reply) {
         val resolver = context.contentResolver
         val result = runCatching {
             val file = checkNotNull(session(token).output)
@@ -127,7 +134,7 @@ internal class ExportStore(private val context: Context) {
     }
 
     // Cancellation can arrive while the Activity event queue is frozen.
-    fun discard(token: String) = io.execute {
+    fun discard(token: String) = submit({}) {
         if (current?.token == token) runCatching { discard() }
     }
 
@@ -137,7 +144,9 @@ internal class ExportStore(private val context: Context) {
         old?.close()
     }
 
+    @Synchronized
     fun close() {
+        if (io.isShutdown) return
         io.execute { discard() }
         io.shutdown()
     }

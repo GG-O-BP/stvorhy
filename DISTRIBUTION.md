@@ -41,3 +41,11 @@ MPL의 2차 라이선스와의 호환을 막는 별도 선언을 적용하지 �
 - [모델 검증 목록](MODELS.sha256)과 [변환 기록](MODELS.md)을 대조하세요. SC-Former의 [원본 가중치](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24)는 MIT로 표시되어 있습니다. [사용한 ONNX 변환본](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/tree/1316cb80ce97ca715805a8566919b5b98da0db9f)에는 별도 라이선스가 표시되지 않아 변환 과정과 추가 권리를 독립적으로 확인할 필요가 있습니다.
 - [M0TET과 VESPA](docs/ensemble-models.md)의 선택형 비상업용 가중치는 포함하지 않습니다. 외부 모델을 추가할 때는 해당 가중치의 조건을 별도로 검토하세요.
 - CC BY 녹음은 출처와 변경 내역을 보존합니다. 프랑스어 낭독과 노래 발췌본은 각각 CC BY-SA 4.0과 3.0으로 유지합니다. 음원과 영상을 새롭게 결합할 때는 해당 개작 조건을 확인하세요. 미국 해군 교육 영상에 표시된 [미국 내 퍼블릭 도메인](https://commons.wikimedia.org/wiki/File:Vocal_Warm-Up_-_United_States_Navy_Band.webm)의 적용 범위는 배포 지역에 따라 확인하세요.
+
+## 2026-12-21 추가 구성요소
+
+[새 엔진 대장](docs/engine-upgrade-20261221.md)과 [고지](public/THIRD-PARTY.txt)를 함께 제공한다. [Rubber Band 원본](https://breakfastquay.com/rubberband/license.html)은 GPL 2 이상을 허용한다. [rubberband-wasm](https://github.com/Daninet/rubberband-wasm)의 npm 메타데이터는 GPLv2로 표기되어 있다. 결합 바이너리를 외부 배포하기 전 래퍼의 GPLv3 호환 여부와 해당 버전의 대응 소스 제공 범위를 확인한다. Verovio는 LGPL 3.0이며 패키지를 교체하고 다시 빌드할 수 있도록 소스와 빌드 절차를 제공한다.
+
+기본 빌드에는 선택 모델을 넣지 않는다. 배포 전 `public/runtime/engines`와 `dist/runtime/engines`에 남아 있는 개인용·비상업용 체크포인트를 확인한다. 별도 설치한 모델 코드는 각 프로젝트의 라이선스와 고지 의무를 따른다. Android 패키지의 Oboe, ONNX Runtime Android, XNNPACK과 추가 라이선스 파일도 확인한다.
+
+`tools/package.py`는 GAME·ZIPA NS·SongFormer·GTSinger가 포함된 웹 빌드를 감지하면 기존 ZIP을 덮어쓰기 전에 중단한다. 허용된 개인 연구용 사본만 `--local-research`와 별도 출력 폴더로 보관한다. 외부 배포 시에는 해당 모델을 제외하고 다시 빌드한다.

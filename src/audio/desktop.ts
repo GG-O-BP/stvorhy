@@ -1,0 +1,75 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
+
+type Task = 'list' | 'qwen' | 'qwen17' | 'sub' | 'md' | 'kara' | 'stars'
+const loopback = () =>
+  typeof location !== 'undefined' &&
+  location.protocol === 'http:' &&
+  ['localhost', '127.0.0.1'].includes(location.hostname)
+async function request(name: Task, data: Blob, signal: AbortSignal) {
+  signal.throwIfAborted()
+  if (isTauri()) {
+    const job = crypto.randomUUID()
+    const headers = (action: string) => ({ 'x-stvorhy-model': action, 'x-stvorhy-job': job })
+    const bytes = await data.arrayBuffer()
+    signal.throwIfAborted()
+    const cancel = () =>
+      void invoke('desktop_engine', new ArrayBuffer(0), { headers: headers('cancel') }).catch(() => {})
+    signal.addEventListener('abort', cancel, { once: true })
+    try {
+      return await invoke<ArrayBuffer>('desktop_engine', bytes, { headers: headers(name) })
+    } finally {
+      signal.removeEventListener('abort', cancel)
+    }
+  }
+  if (!loopback()) throw Error('로컬 엔진')
+  const response = await fetch('/api/engines', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Stvorhy-Model': name },
+    body: data,
+    redirect: 'error',
+    cache: 'no-store',
+    signal,
+  })
+  if (!response.ok) throw Error('로컬 분석 오류 · ' + name)
+  return response.arrayBuffer()
+}
+
+let selected: Promise<Set<Task>> | undefined
+async function discover() {
+  if (typeof window !== 'undefined' && (loopback() || (isTauri() && !/Android/i.test(navigator.userAgent)))) {
+    try {
+      const result = await request('list', new Blob([]), AbortSignal.timeout(5000))
+      return new Set<Task>(JSON.parse(new TextDecoder().decode(result)))
+    } catch {
+      /* Desktop packs are optional. */
+    }
+  }
+  return new Set<Task>()
+}
+export async function desktopModels(signal: AbortSignal) {
+  signal.throwIfAborted()
+  const models = await (selected ??= discover())
+  signal.throwIfAborted()
+  return models
+}
+export async function desktopJob<T>(
+  task: Task,
+  pcm: Float32Array,
+  signal: AbortSignal,
+  text?: string[] | [number, number, string][],
+) {
+  const parts: BlobPart[] = [pcm as Float32Array<ArrayBuffer>]
+  if (text) parts.unshift(JSON.stringify(text) + '\n')
+  const out = await request(task, new Blob(parts), signal)
+  signal.throwIfAborted()
+  return JSON.parse(new TextDecoder().decode(out)) as T
+}
+export async function subroformer(left: Float32Array, right: Float32Array, signal: AbortSignal) {
+  const input = new Blob([left as Float32Array<ArrayBuffer>, right as Float32Array<ArrayBuffer>])
+  const guide = new Float32Array(await request('sub', input, signal))
+  signal.throwIfAborted()
+  if (guide.length !== left.length || !guide.every(Number.isFinite)) throw Error('SubRoformer')
+  const backing = new Float32Array(left.length)
+  for (let i = 0; i < left.length; i++) backing[i] = 0.5 * (left[i] + right[i]) - guide[i]
+  return { guide, backing }
+}

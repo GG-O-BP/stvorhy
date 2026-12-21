@@ -1,4 +1,4 @@
-import FFT from 'fft.js'
+import { realFFT } from './realFft.ts'
 
 // Kaldi-style 16 kHz log Mel filter banks for the two Zipformer encoders.
 // A 25 ms Povey window every 10 ms, zero padded to a 512-point power FFT.
@@ -15,7 +15,7 @@ const filters = Array.from({ length: 256 }, (_, i) => {
   const left = Math.floor(pos)
   return { left: left - 1, fraction: pos - left }
 })
-const fft = new FFT(512)
+const fft = realFFT(512)
 export function filterBanks(pcm: Float32Array) {
   const frames = Math.round(pcm.length / hop)
   const x = new Float32Array(frames * bins)

@@ -79,6 +79,12 @@ function segment<T>(
       notes.push(finish({ start, last, end: last + step, pitch }, source, left, right))
       left = right
     }
+    // The model supplies boundaries, never overwrite measured pitch or user edits.
+    if (run.every((f) => f.game)) {
+      close(run.length, navigation ? run[0].game!.pitch : percentile(pitches))
+      run = []
+      return
+    }
     // Fit pitch plateaus at quarter-semitone resolution. All pitch states
     // have the same change cost so decoding is linear in phrase length.
     // Keep the unsnapped median for actual measurements and comparisons.
@@ -188,7 +194,13 @@ function segment<T>(
       continue
     }
     const last = run.at(-1)
-    if (last && (f.boundary === 'start' || f.t - last.t > (navigation ? 0.09 : 0.072))) flush()
+    if (
+      last &&
+      ((last.game?.index !== f.game?.index && f.boundary !== 'join') ||
+        f.boundary === 'start' ||
+        f.t - last.t > (navigation ? 0.09 : 0.072))
+    )
+      flush()
     run.push(f)
   }
   flush()

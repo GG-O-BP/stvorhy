@@ -1,4 +1,4 @@
-import { SR, step, type Frame } from './core.ts'
+import { SR, step, type AI, type Frame } from './core.ts'
 import { sample16, refine } from './dsp.ts'
 import { classifier, swift } from './models.ts'
 
@@ -9,7 +9,23 @@ self.onmessage = async ({ data }) => {
   try {
     if (data.init) {
       if (data.init === 'pitch') pitch = await swift()
-      else style = await classifier()
+      else {
+        const port: MessagePort | undefined = data.native
+        style = await classifier(
+          port
+            ? (bins) =>
+                new Promise<AI['timbre']>((resolve, reject) => {
+                  const timer = setTimeout(reject, 2500)
+                  port.onmessage = ({ data }) => {
+                    clearTimeout(timer)
+                    if (data) resolve(data)
+                    else reject()
+                  }
+                  port.postMessage(bins, [bins.buffer as ArrayBuffer])
+                })
+            : undefined,
+        )
+      }
       self.postMessage({ ready: true })
       return
     }

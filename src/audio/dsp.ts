@@ -1,7 +1,7 @@
 import { rms, type Frame } from './core.ts'
-import { PitchDetector } from 'pitchy'
+import { swipe } from './swipe.ts'
+import { resonanceEnergy, resonanceProfile, resonances, type ResonanceHistory } from './resonance.ts'
 import { transform } from './fft.ts'
-const detector = PitchDetector.forFloat32Array(1024)
 const window16 = new Float32Array(1024)
 const power = new Float32Array(512)
 const binHz = 16000 / window16.length
@@ -11,6 +11,7 @@ const inRange = (hz: number) => hz >= 46.875 && hz <= 2093.75
 // never copied into a gap or shared between recordings.
 export class PitchState {
   candidate = 0
+  resonance?: ResonanceHistory
   time = -Infinity
 }
 
@@ -68,7 +69,7 @@ function harmonicPitch(total: number, previous: number) {
     }
   }
   if (!inRange(pitch)) return
-  // Check waveform repetition at this specific period. Pitchy's clarity
+  // Check waveform repetition at this specific period. The spectral candidate
   // may describe a completely different, out-of-range lag.
   const lag = Math.round(16000 / pitch)
   let cross = 0,
@@ -213,16 +214,22 @@ export function frame(
   const half = rate * 0.025
   const meter = rms(wave.subarray(Math.max(0, mid - half), mid + half))
   const base = { t, ...meter, clarity: 0, ring: 0, air: 0, center: 0, hz: 0 }
-  const previous = state && t > state.time && t - state.time < 0.06 ? state.candidate : 0
+  const elapsed = state ? t - state.time : Infinity
+  const previous = state && elapsed > 0 && elapsed < 0.06 ? state.candidate : 0
+  const prior = state?.resonance
   if (state) {
     state.time = t
     state.candidate = 0
+    state.resonance = undefined
   }
-  if (meter.level < gate) return base
+  // Every timestamp gets its own estimate, even before voicing, level and
+  // spectral checks. A quiet frame cannot seed the next note's history.
   sample16(wave, rate, mid, window16)
-  const [pitch, longClarity] = detector.findPitch(window16, 16000)
-  const initial = longClarity >= 0.8 && inRange(pitch) ? pitch : 0
+  const peaks = resonances(window16) ?? null
+  if (meter.level < gate) return { ...base, resonance: peaks }
   const bins = transform(1024).forward(window16, 0)
+  const [pitch, longClarity, alternatePeriod] = swipe(window16, bins)
+  const initial = longClarity >= (pitch > 900 ? 0.86 : 0.8) && inRange(pitch) ? pitch : 0
   let total = 1e-12,
     midBand = 0,
     ring = 0,
@@ -253,15 +260,26 @@ export function frame(
     !hz && meter.level >= Math.min(gate + 15, -40)
       ? harmonicPitch(total + power[0] / 2 + power[1] + power[2], previous)
       : undefined
-  if (state) state.candidate = hz || fallback?.pitch || 0
+  const candidateHz = hz || fallback?.pitch || 0
+  if (state) state.candidate = candidateHz
+  const periodicity = fallback?.accept ? fallback.clarity : clarity
+  const alternate = alternatePeriod && alternatePeriod.clarity > periodicity ? alternatePeriod : undefined
+  ring /= total
+  air /= total
+  const continuous = previous > 0 && Math.abs(candidateHz - previous) <= 0.12 * previous
+  const energy =
+    peaks && resonanceEnergy(peaks, power, total, ring, air, continuous ? prior : undefined, elapsed)
+  if (state && energy) state.resonance = energy
   return {
     ...base,
     hz: fallback?.accept ? fallback.pitch : hz,
     harmonic: fallback?.accept,
-    clarity: fallback?.accept ? fallback.clarity : clarity,
+    clarity: periodicity,
+    alternatePeriod: alternate,
+    resonance: (energy && resonanceProfile(energy, ring, air)) ?? peaks,
     midBand: midBand / total,
-    ring: ring / total,
-    air: air / total,
+    ring,
+    air,
     center: (center * 16000) / (1024 * total),
   }
 }

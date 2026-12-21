@@ -1,16 +1,14 @@
-import FFT from 'fft.js'
+import { realFFT } from './realFft.ts'
 const cache = new Map<number, Transform>()
 class Transform {
-  fft: FFT
+  fft: ReturnType<typeof realFFT>
   time: Float32Array
   bins: Float32Array
-  scratch: Float32Array
   window: Float32Array
   constructor(n: number) {
-    this.fft = new FFT(n)
+    this.fft = realFFT(n)
     this.time = new Float32Array(n)
     this.bins = new Float32Array(2 * n)
-    this.scratch = new Float32Array(2 * n)
     this.window = Float32Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n))
   }
   forward(samples: Float32Array, start: number) {
@@ -24,10 +22,9 @@ class Transform {
     return this.bins
   }
   synthesize() {
-    this.fft.completeSpectrum(this.bins)
-    this.fft.inverseTransform(this.scratch, this.bins)
+    this.fft.inverse(this.time, this.bins)
     // 4x overlap-add with periodic Hann analysis and synthesis windows
-    for (let i = 0; i < this.time.length; i++) this.time[i] = (this.scratch[2 * i] * this.window[i]) / 1.5
+    for (let i = 0; i < this.time.length; i++) this.time[i] = (this.time[i] * this.window[i]) / 1.5
     return this.time
   }
 }

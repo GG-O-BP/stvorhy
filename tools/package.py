@@ -6,16 +6,31 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output", type=Path, default=Path("release"))
-output = parser.parse_args().output
+parser.add_argument(
+    "--local-research",
+    action="store_true",
+    help="Include restricted model packs only in a private research archive",
+)
+args = parser.parse_args()
+packs = Path("dist/runtime/engines")
+restricted = [n for n in ("game", "zipa-ns", "songformer", "gt") if (packs / n).exists()]
+if restricted and not args.local_research:
+    parser.error(
+        "Restricted model packs in dist: " + ", ".join(restricted)
+        + ". Rebuild without them for distribution. See DISTRIBUTION.md."
+    )
+output = args.output
 output.mkdir(parents=True, exist_ok=True)
 common = "launch.cmd launch.sh LICENSE DISTRIBUTION.md README.md README.ja.md README.en.md MODELS.md MODELS.sha256 docs vendor/yt-dlp"
-web = common + " dist tools/server.mjs tools/youtube.mjs tools/byte-range.mjs"
+web = common + " dist tools/server.mjs tools/local-engine.mjs tools/local-engine.py tools/youtube.mjs tools/byte-range.mjs"
 source = (
     common
-    + " .gitignore .prettierrc.json .taurignore Cargo.lock Cargo.toml index.html package.json package-lock.json public src src-tauri styles.css tests tools tsconfig.json vite.config.ts"
+    + " .gitignore .prettierrc.json .prettierignore .taurignore Cargo.lock Cargo.toml index.html processing.html package.json package-lock.json public src src-tauri styles.css tests tools tsconfig.json vite.config.ts"
 )
 skip = {
     ".gradle",
+    ".cxx",
+    ".externalNativeBuild",
     ".kotlin",
     ".tauri",
     "build",

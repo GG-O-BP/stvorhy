@@ -1,4 +1,4 @@
-import { Tensor, InferenceSession, env } from 'onnxruntime-web/wasm'
+import { Tensor, type InferenceSession } from 'onnxruntime-web/wasm'
 import { unzipSync } from 'fflate'
 import {
   hop,
@@ -14,10 +14,7 @@ import {
   createTracks,
 } from './choir.ts'
 
-env.wasm.numThreads = 1
-env.wasm.proxy = false
-env.wasm.wasmPaths = new URL('/runtime/', self.location.href).href
-const options: InferenceSession.SessionOptions = { executionProviders: ['wasm'], executionMode: 'sequential' }
+import { session } from './runtime.ts'
 const bad = () => Error('공식 가중치를 변환한 M0TET·VESPA ONNX 묶음을 확인하세요.')
 const progress = (stage: string, progress: number) => self.postMessage({ stage, progress })
 self.onmessage = async ({ data }: { data: { pack: Blob; samples: Float32Array; start: number } }) => {
@@ -35,7 +32,7 @@ self.onmessage = async ({ data }: { data: { pack: Blob; samples: Float32Array; s
     })
     for (const key of ['m0tet.onnx', 'vespa.onnx']) {
       if (!files[key]) throw bad()
-      sessions.push(await InferenceSession.create(files[key], options))
+      sessions.push(await session(files[key]))
       delete files[key]
     }
     const [transcribe, head] = sessions

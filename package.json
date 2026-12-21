@@ -9,7 +9,7 @@
     "dev": "npm run prepare:audio && vite",
     "build": "npm run prepare:audio && tsc --noEmit && vite build && node tools/offline.mjs",
     "preview": "vite preview",
-    "audit:references": "tsc --noEmit && node tests/reference_paths.mjs && python3 tests/audit_references.py",
+    "audit:references": "npm run prepare:audio && tsc --noEmit && node tests/reference_paths.mjs && python3 tests/audit_references.py",
     "test": "npm run prepare:audio && node --experimental-strip-types --test tests/*.test.ts && cargo test -p stvorhy",
     "start": "node tools/server.mjs"
   },
@@ -26,18 +26,22 @@
     "lucide-react": "1.91.0",
     "mediabunny": "1.66.7",
     "onnxruntime-web": "1.31.1",
+    "opensheetmusicdisplay": "3.0.0",
     "pdfjs-dist": "6.5.438",
-    "pitchy": "4.1.0",
+    "pffft-ng": "0.1.1",
     "praat-wasm": "6.4.6200",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "signalsmith-stretch-js": "0.2.0"
+    "rubberband-wasm": "3.3.0",
+    "signalsmith-stretch-js": "0.2.0",
+    "verovio": "6.5.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "pitchy": "4.1.0",
     "prettier": "3.10.3",
     "typescript": "7.0.2",
     "vite": "8.4.2"
