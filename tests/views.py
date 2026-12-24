@@ -41,8 +41,9 @@ FIXTURE = """async options => {
         const t=j*.016, n=(t-.35)/.56,i=Math.floor(n),u=n-i
         if(t<start)continue
         const delta=voice?-.18+.18*Math.sin(34*t)-(i===3?.52:0)+.33*u:0
-        const hz=tone || (i>=0 && i<notes.length && u<.95 ? 440*2**((notes[i]+delta-69)/12) : 0)
-        const gain=tone ? .2 : hz?(.24+.14*Math.sin(7*t))*(Math.sin(Math.PI*u)**.55)*(1+.15*Math.sin(78*t)):0
+        const [cents,db]=(voice && j*16%1000>=800 && options.steps?.[Math.floor(t)]) || [0,0]
+        const hz=tone ? tone * 2**(cents/1200) : (i>=0 && i<notes.length && u<.95 ? 440*2**((notes[i]+delta-69)/12) : 0)
+        const gain=tone ? .2 * 10**(db/20) : hz?(.24+.14*Math.sin(7*t))*(Math.sin(Math.PI*u)**.55)*(1+.15*Math.sin(78*t)):0
         const level=gain?20*Math.log10(gain/Math.SQRT2):-110
         frames.push({t,hz:voice&&t>=1.58&&t<1.75?0:hz,confidence:1,clarity:1,level,peak:level+3,air:0,ring:0,center:hz*2})
         for(let k=Math.round((t-start)*44100);k<Math.round((t+.016-start)*44100);k++){
@@ -64,26 +65,32 @@ TRACE = """
 window.words=[]
 window.pitchRows=[]
 window.pitchDots=[]
-window.pitchRings=[]
+window.pitchMarks=[]
+window.differences=[]
 window.cents={}
 const clear=CanvasRenderingContext2D.prototype.clearRect
 CanvasRenderingContext2D.prototype.clearRect=function(...args){
   if(this.canvas.closest('.plot') && !args[0] && !args[1]) {
     window.pitchRows=[]
     window.pitchDots=[]
-    window.pitchRings=[]
+    window.pitchMarks=[]
+    window.differences=[]
   }
   return clear.apply(this,args)
 }
 const arc=CanvasRenderingContext2D.prototype.arc
 CanvasRenderingContext2D.prototype.arc=function(x,y,...args){
-  if(this.canvas.closest('.plot')) {
-    // Multiple concentric circles represent dynamics at the same pitch point.
-    const last=pitchDots.at(-1)
-    if (last && last[0]===x && last[1]===y) pitchRings.push(args[0])
-    else pitchDots.push([x,y])
-  }
+  if(this.canvas.closest('.plot')) pitchDots.push([x,y])
   return arc.call(this,x,y,...args)
+}
+const roundRect=CanvasRenderingContext2D.prototype.roundRect
+CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,...rest){
+  if(this.canvas.closest('.plot')) {
+    // Guide and singer may have different centres even at the same level.
+    pitchMarks.push([x+w/2, y+h/2, w, h])
+    if(pitchMarks.length===2) pitchDots.push([x+w/2, y+h/2])
+  }
+  return roundRect.call(this,x,y,w,h,...rest)
 }
 const bar=CanvasRenderingContext2D.prototype.fillRect
 CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
@@ -92,7 +99,10 @@ CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
 }
 const fill=CanvasRenderingContext2D.prototype.fillText
 CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
-  if(this.canvas.closest('.plot') && ['0 ct','−100'].includes(text)) cents[text]=y
+  if(this.canvas.closest('.plot')){
+    if (x<48 && ['0 ct','−100'].includes(text)) cents[text]=y
+    if (x>=48 && (text.endsWith(' ct') || text.endsWith(' dB'))) differences.push(text)
+  }
   if(this.canvas.closest('.plot,.sonogram') && [...'아이우에오카키쿠케코'].includes(text))
     words.push([this.canvas.getAttribute('aria-label'), text,x,y])
   return fill.call(this,text,x,y,...rest)
@@ -187,12 +197,14 @@ def run(browser, out):
     # '에' is 38 cents low. The two markers share a cursor and only the
     # pitch scale depends on the range of notes in the melody.
     pitch, delta = page.evaluate("pitchDots")
-    assert page.evaluate("pitchRings.length >= 2")
+    guide, vocal = page.evaluate("pitchMarks")
+    assert guide[0] == vocal[0] and guide[1] < vocal[1] and pitch == vocal[:2]
+    assert page.evaluate("differences") == ["−38 ct", "0.0 dB"]
     zero, low = page.evaluate("[cents['0 ct'],cents['−100']]")
     assert pitch[0] == delta[0] and pitch[1] < zero < delta[1] < low
     assert abs((delta[1] - zero) / (low - zero) - 0.38) < 0.001
     page.locator(".timeline input").fill("1.66")
-    assert page.evaluate("pitchDots") == []  # the input drops out
+    assert page.evaluate("[pitchDots, pitchMarks, differences]") == [[], [], []]  # the input drops out
     page.locator(".timeline input").fill("2.28")
     # Horizontal zoom, a rest and a jump to another register leave the
     # spacing and position of every semitone in the song unchanged.
@@ -210,7 +222,7 @@ def run(browser, out):
         assert page.evaluate("pitchRows") == ruler
     button("가이드").click()
     assert len(page.evaluate("pitchDots")) == 1
-    assert not page.evaluate("pitchRings")
+    assert page.evaluate("[pitchMarks, differences]") == [[], []]
     assert page.locator(".plot canvas").get_attribute("aria-description") is None
     title("꽉 찬 화면").click()
     check(1)

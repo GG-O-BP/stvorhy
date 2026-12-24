@@ -30,7 +30,7 @@
 [![スキスキ星人의 가이드와 합성 보컬을 나란히 분석하는 데스크톱 통합 보기](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android 피치선에 겹쳐 보이는 가이드와 합성 보컬의 음정과 강약"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="합성 보컬이 가이드보다 높고 약하게 부른 구간을 보여 주는 Android 피치 그래프"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Android에서 본 가이드와 보컬의 스펙트로그램과 파형"></a>
   <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="Android에서 각 트랙의 음량과 반주 위치를 맞추는 믹서"></a>
 </p>

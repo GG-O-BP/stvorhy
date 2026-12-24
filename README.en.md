@@ -30,7 +30,7 @@ The demos use [“スキスキ星人” by すとぷり](https://www.youtube.com
 [![Combined desktop view of the guide and synthetic vocal for スキスキ星人](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Pitch and dynamics of the guide and synthetic vocals in the Android app"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android pitch graph showing the synthetic voice singing higher and more softly than the guide"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Spectrograms and waveforms on Android"></a>
   <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="Android mixer with track levels and backing alignment"></a>
 </p>

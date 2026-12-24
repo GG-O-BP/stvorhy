@@ -361,9 +361,9 @@ export const left = 48,
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 function levelHint() {
   return trainerText(
-    '피치선에서 가이드와 보컬의 음량 및 상대적인 강약 변화를 비교합니다.',
-    'The pitch lines compare guide and vocal levels and their relative dynamics.',
-    '音程の線上でガイドとボーカルの音量や相対的な強弱の変化を比較します。',
+    '피치선에서 가이드와 내 보컬의 음정과 상대적인 강약 차이를 비교합니다.',
+    'The pitch lines compare your pitch and relative dynamics with the guide.',
+    'ピッチ曲線上でガイドと自分の歌声の音程や相対的な強弱の差を比べられます。',
   )
 }
 

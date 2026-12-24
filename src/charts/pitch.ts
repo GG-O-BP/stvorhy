@@ -15,7 +15,7 @@ import { dynamicsTrace, type Dynamics } from '../audio/dynamics.ts'
 import { pitchDelta } from '../phrase.ts'
 import { drawLyrics, type CueBox, type CueLayout, type Pen, type Cursor } from './cues.ts'
 import { drawInk, type VoiceInk } from './voiceInk.ts'
-import { drawDynamics, drawLevelMatch } from './dynamicsInk.ts'
+import { drawDynamics, drawPitchMatch, drawPitchGap, drawDifferences, pitchInk } from './dynamicsInk.ts'
 import { deviationScale, drawDeviations } from './deviation.ts'
 
 export type PitchView = Cursor &
@@ -145,6 +145,65 @@ export function drawTimeScale(
 }
 
 type PitchDynamics = { frames: Frame[]; levels: Dynamics }
+
+// Several strokes reuse the same pitch path. Keep every measured point
+// within 0.18 CSS pixels of its segment, even when zoomed far out. Each
+// sample narrows the range of slopes still possible from the last vertex.
+export function pitchPath(
+  c: Pick<Pen, 'moveTo' | 'lineTo'>,
+  frames: Frame[],
+  x: (t: number) => number,
+  y: (note: number) => number,
+  tune: number,
+  begin: number,
+  end: number,
+) {
+  let anchorX = 0,
+    anchorY = 0,
+    prevX = 0,
+    prevY = 0,
+    min = -Infinity,
+    max = Infinity
+  const tolerance = 0.18
+  let prevNote = 0
+  let prev: Frame | undefined
+  for (let i = begin; i < end; i++) {
+    const f = frames[i]
+    if (!f.hz) {
+      if (prev) c.lineTo(prevX, prevY)
+      prev = undefined
+      continue
+    }
+    const note = midi(f.hz, tune)
+    const xx = x(f.t),
+      yy = y(note)
+    if (!prev || xx <= prevX || f.t - prev.t > 0.09 || Math.abs(note - prevNote) > 5) {
+      if (prev) c.lineTo(prevX, prevY)
+      c.moveTo(xx, yy)
+      anchorX = xx
+      anchorY = yy
+      min = -Infinity
+      max = Infinity
+    } else {
+      const slope = (yy - anchorY) / (xx - anchorX)
+      if (slope < min || slope > max) {
+        c.lineTo(prevX, prevY)
+        anchorX = prevX
+        anchorY = prevY
+        min = -Infinity
+        max = Infinity
+      }
+      min = Math.max(min, (yy - anchorY - tolerance) / (xx - anchorX))
+      max = Math.min(max, (yy - anchorY + tolerance) / (xx - anchorX))
+    }
+    prevX = xx
+    prevY = yy
+    prevNote = note
+    prev = f
+  }
+  // Closing a single-frame run also gives it a round cap.
+  if (prev) c.lineTo(prevX, prevY)
+}
 
 // The backing image ends before the playhead and lyrics. Its highlight
 // remains valid only inside the same guide note (or the same gap).
@@ -372,7 +431,7 @@ export function drawPitch(
     c.fillStyle = priorColor
     c.fillRect(p, top, 8, 7)
   }
-  function stroke(color: string, width: number, path?: Path2D) {
+  function stroke(color: string | CanvasGradient, width: number, path?: Path2D) {
     c.lineJoin = 'round'
     c.lineCap = 'round'
     c.strokeStyle = color
@@ -418,26 +477,11 @@ export function drawPitch(
   function trace(frames: Frame[], color: string, width: number, begin = 0, end = frames.length) {
     if (begin >= end) return
     c.beginPath()
-    let last: Frame | undefined
-    let lastPitch = 0
-    for (let i = begin; i < end; i++) {
-      const f = frames[i]
-      if (!f.hz) {
-        last = undefined
-        continue
-      }
-      const xx = x(f.t),
-        note = midi(f.hz, tune),
-        yy = y(note)
-      const pitch = tune === 440 ? note : midi(f.hz)
-      if (!last || f.t - last.t > 0.09 || Math.abs(lastPitch - pitch) > 5) c.moveTo(xx, yy)
-      // A single voiced frame between gaps still needs a round dot.
-      c.lineTo(xx, yy)
-      last = f
-      lastPitch = pitch
-    }
-    if (texture && texture !== 'line' && color === voiceColor) stroke('#0d1111cf', width + 2.4)
-    stroke(color, width)
+    pitchPath(c, frames, x, y, tune, begin, end)
+    if (paired && color === guideColor) stroke('#071013ed', width + 2.2)
+    if (texture && texture !== 'line' && color === voiceColor)
+      stroke('#0d1111df', width + (paired ? 1.5 : 2.4))
+    stroke(color === voiceColor && pitchPaint ? pitchPaint : color, width)
   }
   // Both lower plots are independent of the current note highlight.
   const reuseLower = saved && backing && h >= 100 && c.getTransform().a >= 1
@@ -506,11 +550,14 @@ export function drawPitch(
       first = j
     }
   }
-  // A fine comb joins synchronized measurements to their reference. Its length is pitch error.
-  let lastX = -Infinity
-  const guideAt = frameReader(guide)
+  // Use the space between the two centre lines for intonation. Leave the
+  // outer contours free to show dynamics, including on a compressed scale.
+  const pitchPaint = paired && drawPitchGap(c, voice, guide, x, y, tune, left, gw)
+  // Keep the connector marks for the plain line view.
   c.lineCap = 'round'
-  if (showGuide)
+  if (showGuide && !paired) {
+    let lastX = -Infinity
+    const guideAt = frameReader(guide)
     for (const f of voice) {
       const xx = x(f.t)
       if (xx - lastX < 3.6 || !f.hz || f.harmonic || (f.confidence ?? 1) < 0.5) continue
@@ -522,7 +569,8 @@ export function drawPitch(
         line(c, xx, from, xx, to, paper ? '#263fea64' : '#d5fca865', 1)
       lastX = xx
     }
-  trace(guide, guideColor, texture ? 2 : 1.55)
+  }
+  trace(guide, guideColor, paired ? 2.35 : texture ? 2 : 1.55)
   trace(past, priorColor, 2.3)
   // Join both ends of each provisional run to the neighboring confirmed points.
   // Corrections can arrive out of order while a slow model catches up.
@@ -563,6 +611,7 @@ export function drawPitch(
   return overlay(dynamics)
 
   function overlay(dynamics?: PitchDynamics) {
+    let reading: { cents: number; level: number } | undefined
     c.save()
     c.beginPath()
     // In free practice the recording head sits at the rightmost pixel.
@@ -582,16 +631,20 @@ export function drawPitch(
       if (current?.hz) {
         const xx = s.liveOn ? x(current.t) : px
         const yy = y(midi(current.hz, tune))
+        const target = showGuide && s.student ? at(s.song.guide?.frames, current.t) : undefined
+        const delta = current.leak || target?.leak ? undefined : pitchDelta(current, target)
         c.fillStyle = ink
         c.strokeStyle = paper ? '#faf9f5' : '#121c2d'
         c.lineWidth = 2.5
         c.beginPath()
+        if (dynamics && delta != null && cut - pitchTop >= 40 && Math.abs(current.t - s.time) < 0.5) {
+          const index = frameIndex(dynamics.frames, current.t)
+          if (dynamics.frames[index]?.t === current.t)
+            reading = { cents: delta, level: dynamics.levels.delta[index] }
+        }
         if (yy >= pitchTop && yy < cut) {
-          const level =
-            dynamics && s.student && cut - pitchTop >= 48 && Math.abs(current.t - s.time) < 0.5
-              ? dynamics.levels.delta[frameIndex(dynamics.frames, current.t)]
-              : NaN
-          if (!Number.isFinite(level)) {
+          if (!target || !reading || !Number.isFinite(reading.level)) {
+            if (reading) c.fillStyle = pitchInk(reading.cents)
             c.arc(xx, yy, 6, 0, Math.PI * 2)
             c.fill()
             c.stroke()
@@ -600,7 +653,7 @@ export function drawPitch(
             c.beginPath()
             c.rect(left, pitchTop, gw + right, cut - pitchTop)
             c.clip()
-            drawLevelMatch(c, xx, yy, cut - pitchTop, level)
+            drawPitchMatch(c, xx, yy, cut - pitchTop, reading.level, y(midi(target.hz, tune)), reading.cents)
             c.restore()
           }
         } else if (Number.isFinite(yy)) {
@@ -618,32 +671,31 @@ export function drawPitch(
           c.strokeStyle = ink
           c.stroke()
         }
-        if (deviation && s.student) {
-          const delta = pitchDelta(current, at(s.song.guide?.frames, current.t))
-          if (delta != null) {
-            const radius = Math.min(4.6, deviation.padding * 0.75)
-            c.beginPath()
-            if (Math.abs(delta) <= 100) {
-              c.arc(xx, deviation.y(delta), radius, 0, Math.PI * 2)
-            } else {
-              const d = Math.sign(delta)
-              const tip = deviation.y(100 * d) - d * radius
-              c.moveTo(xx, tip)
-              c.lineTo(xx - radius, tip + d * radius * 1.6)
-              c.lineTo(xx + radius, tip + d * radius * 1.6)
-              c.closePath()
-            }
-            c.strokeStyle = paper ? '#faf9f5' : '#121c2d'
-            c.lineWidth = 2
-            c.stroke()
-            c.fill()
+        if (deviation && s.student && delta != null) {
+          const radius = Math.min(4.6, deviation.padding * 0.75)
+          c.beginPath()
+          if (Math.abs(delta) <= 100) {
+            c.arc(xx, deviation.y(delta), radius, 0, Math.PI * 2)
+          } else {
+            const d = Math.sign(delta)
+            const tip = deviation.y(100 * d) - d * radius
+            c.moveTo(xx, tip)
+            c.lineTo(xx - radius, tip + d * radius * 1.6)
+            c.lineTo(xx + radius, tip + d * radius * 1.6)
+            c.closePath()
           }
+          c.strokeStyle = paper ? '#faf9f5' : '#121c2d'
+          c.lineWidth = 2
+          c.stroke()
+          c.fillStyle = ink
+          c.fill()
         }
       }
     }
     const boxes =
       words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cache?.saved, paper)
     c.restore()
+    if (reading) drawDifferences(c, px, left, left + gw, top, reading.cents, reading.level, paper)
     return { ...size, range, boxes: boxes || [] }
   }
 }

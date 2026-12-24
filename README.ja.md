@@ -30,7 +30,7 @@
 [![「スキスキ星人」のガイドと合成音声を並べたデスクトップの統合表示](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android でガイドと合成ボーカルの音程や強弱を重ねて表示"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="合成ボーカルがガイドより高く弱く歌った箇所を示す Android のピッチグラフ"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Android で見るガイドとボーカルのスペクトログラムと波形"></a>
   <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="トラックの音量と伴奏の位置を調整する Android のミキサー"></a>
 </p>

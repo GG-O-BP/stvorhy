@@ -3,7 +3,7 @@ import test from 'node:test'
 import { step, type Frame } from '../src/audio/core.ts'
 import { dynamicsTrace } from '../src/audio/dynamics.ts'
 import type { Pen } from '../src/charts/cues.ts'
-import { drawLevelMatch, pressure } from '../src/charts/dynamicsInk.ts'
+import { drawPitchMatch, pitchInk, pressure } from '../src/charts/dynamicsInk.ts'
 
 const dynamicsDelta = (voice: Frame[], guide: Frame[], current: Frame) => {
   const level = dynamicsTrace(voice, guide, [current]).delta[0]
@@ -98,32 +98,38 @@ test('pressure is continuous, monotonic and still bounded for large level differ
   }
 })
 
-test('only the size of the vocal dot and overflow change, never the pitch or target ring', () => {
-  const sizes = (delta: number) => {
-    const radii: number[] = []
-    const c = {
-      save() {},
-      restore() {},
-      beginPath() {},
-      fill() {},
-      stroke() {},
-      arc(x: number, y: number, r: number) {
-        assert.deepEqual([x, y], [130, 47])
-        radii.push(r)
-      },
-    } as unknown as Pen
-    drawLevelMatch(c, 130, 47, 250, delta)
-    return radii
+test('the pitch cursor follows pitch vertically and loudness horizontally, independently', () => {
+  for (const cents of [-45, 0, 45]) {
+    const voiceY = 54 - cents * 0.14
+    for (const db of [-9, -4, 0, 4, 9]) {
+      const marks: number[][] = []
+      const c = {
+        beginPath() {},
+        fill() {},
+        stroke() {},
+        roundRect(x: number, y: number, w: number, h: number) {
+          marks.push([x + w / 2, y + h / 2, w, h])
+        },
+      } as unknown as Pen
+      drawPitchMatch(c, 130, voiceY, 250, db, 54, cents)
+      const [target, vocal] = marks
+      assert.deepEqual(target, [130, 54, 28, 11])
+      assert.deepEqual(vocal.slice(0, 2), [130, voiceY])
+      assert.equal(vocal[3], 7)
+      assert.ok(Math.abs(vocal[2] / (target[2] - 2) - pressure(db)) < 1e-6)
+      assert.equal(c.fillStyle, pitchInk(cents))
+    }
   }
-  const same = sizes(0)
-  assert.deepEqual(sizes(1), same)
-  for (const db of [-9, -4, 0, 4, 9]) {
-    const [, dot, target] = sizes(db)
-    assert.equal(target, same[2])
-    assert.ok(Math.abs(dot / target - pressure(db)) < 1e-6)
-  }
-  assert.ok(sizes(-9)[1] < sizes(-4)[1] && sizes(-4)[1] < same[1])
-  assert.ok(sizes(9)[1] > sizes(4)[1] && sizes(4)[1] > same[1])
+})
+
+test('pitch contrast follows absolute error, with a distinct ink for unmeasured frames', () => {
+  assert.equal(pitchInk(0), pitchInk(15))
+  assert.equal(pitchInk(-37.7), pitchInk(38))
+  assert.notEqual(pitchInk(0), pitchInk(38))
+  assert.notEqual(pitchInk(100), pitchInk(38))
+  assert.equal(pitchInk(-1200), pitchInk(100))
+  assert.equal(pitchInk(NaN), pitchInk(undefined))
+  assert.notEqual(pitchInk(undefined), pitchInk(0))
 })
 
 test('a full pitch trace preserves differences when the cursor moves or the viewport changes', () => {

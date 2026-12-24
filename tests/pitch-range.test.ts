@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { freq, type Frame, type Segment } from '../src/audio/core.ts'
 import { deviationScale } from '../src/charts/deviation.ts'
-import { plotSize, showsDeviation } from '../src/charts/pitch.ts'
+import { pitchPath, plotSize, showsDeviation } from '../src/charts/pitch.ts'
 import {
   adjustRange,
   fixedRange,
@@ -31,6 +31,44 @@ function point(t: number, note: number, confidence = 1): Frame {
 function run(start: number, note: number, count = 26) {
   return Array.from({ length: count }, (_, i) => point(start + i * 0.016, note))
 }
+
+test('pitch strokes skip only subpixel detail and keep isolated notes and breaks', () => {
+  const data = Array.from({ length: 1500 }, (_, i) => 64 + Math.sin(i * 0.055) + (i === 219 ? 1.3 : 0))
+  const frames = data.map((note, i) => point(i * 0.016, note))
+  const t = frames.at(-1)!.t
+  frames.push(point(t + 0.016, 0), point(t + 0.032, 64), point(t + 0.048, 72), point(t + 0.2, 72))
+  const runs: number[][][] = []
+  const pen = {
+    moveTo(x: number, y: number) {
+      runs.push([[x, y]])
+    },
+    lineTo(x: number, y: number) {
+      runs.at(-1)!.push([x, y])
+    },
+  }
+  pitchPath(
+    pen,
+    frames,
+    (t) => t * 10,
+    (note) => note * 16,
+    440,
+    0,
+    frames.length,
+  )
+  assert.equal(runs.length, 4)
+  for (const [start, end] of runs.slice(1)) assert.deepEqual(start, end)
+  const path = runs[0]
+  assert.ok(path.length < data.length / 2)
+  let j = 1
+  for (const [i, note] of data.entries()) {
+    const x = frames[i].t * 10
+    while (path[j][0] < x) j++
+    const [x0, y0] = path[j - 1],
+      [x1, y1] = path[j]
+    const y = y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)
+    assert.ok(Math.abs(y - note * 16) <= 0.18001)
+  }
+})
 
 test('zoom anchors a note under the fingers and pan preserves the selected interval', () => {
   assert.deepEqual(adjustRange([48, 72], 12), [54, 66])
