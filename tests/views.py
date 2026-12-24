@@ -66,6 +66,7 @@ window.words=[]
 window.pitchRows=[]
 window.pitchDots=[]
 window.pitchMarks=[]
+window.pitchHead=null
 window.differences=[]
 window.cents={}
 const clear=CanvasRenderingContext2D.prototype.clearRect
@@ -74,6 +75,7 @@ CanvasRenderingContext2D.prototype.clearRect=function(...args){
     window.pitchRows=[]
     window.pitchDots=[]
     window.pitchMarks=[]
+    window.pitchHead=null
     window.differences=[]
   }
   return clear.apply(this,args)
@@ -85,12 +87,33 @@ CanvasRenderingContext2D.prototype.arc=function(x,y,...args){
 }
 const roundRect=CanvasRenderingContext2D.prototype.roundRect
 CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,...rest){
-  if(this.canvas.closest('.plot')) {
-    // Guide and singer may have different centres even at the same level.
-    pitchMarks.push([x+w/2, y+h/2, w, h])
-    if(pitchMarks.length===2) pitchDots.push([x+w/2, y+h/2])
-  }
+  if(this.canvas.closest('.plot')) pitchMarks.push([x,y,w,h])
   return roundRect.call(this,x,y,w,h,...rest)
+}
+const move=CanvasRenderingContext2D.prototype.moveTo
+CanvasRenderingContext2D.prototype.moveTo=function(x,y){
+  if(!pitchHead && Math.abs(this.lineWidth-1.4)<.001 && this.canvas.closest('.plot')) window.pitchHead=[x,y]
+  return move.call(this,x,y)
+}
+// Read the singer's centre line and the outer edges of its green fill
+// beside the playhead. These fixtures use one CSS pixel per canvas pixel.
+window.pitchStroke=(offset=-2)=>{
+  if(!pitchHead) return null
+  const c=document.querySelector('.plot canvas'), [x,top]=pitchHead
+  const data=c.getContext('2d').getImageData(Math.floor(x)+offset,0,1,c.height).data
+  const line=[], fill=[]
+  // The optional deviation strip repeats this colour below the melody.
+  const bottom=pitchDots.length ? pitchDots[0][1]-6 : c.height-4
+  for(let y=Math.ceil(top)+10; y<bottom; y++){
+    const i=4*y, r=data[i], g=data[i+1], b=data[i+2], a=data[i+3]
+    if(a>220 && r>180 && g>120 && b<155 && r-b>45) line.push(y)
+    if(a>120 && g>150 && g-r>25 && g-b>15 && b>100) fill.push(y)
+  }
+  if(!line.length) return null
+  const y=(line[0]+line.at(-1)+1)/2
+  // The dark pitch gap can cover the inner half, so use the exposed radius.
+  const radius=fill.length ? Math.max(y-fill[0],fill.at(-1)+1-y) : 0
+  return [x,y,2*radius]
 }
 const bar=CanvasRenderingContext2D.prototype.fillRect
 CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
@@ -194,11 +217,9 @@ def run(browser, out):
     page.locator(".timeline input").fill("2.28")
     shot("pitch")
     words(True)
-    # '에' is 38 cents low. The two markers share a cursor and only the
-    # pitch scale depends on the range of notes in the melody.
-    pitch, delta = page.evaluate("pitchDots")
-    guide, vocal = page.evaluate("pitchMarks")
-    assert guide[0] == vocal[0] and guide[1] < vocal[1] and pitch == vocal[:2]
+    # '에' is 38 cents low. Only the separate deviation strip has a dot.
+    pitch, [delta], marks = page.evaluate("[pitchStroke(), pitchDots, pitchMarks]")
+    assert pitch and not marks
     assert page.evaluate("differences") == ["−38 ct", "0.0 dB"]
     zero, low = page.evaluate("[cents['0 ct'],cents['−100']]")
     assert pitch[0] == delta[0] and pitch[1] < zero < delta[1] < low
@@ -210,7 +231,7 @@ def run(browser, out):
     # spacing and position of every semitone in the song unchanged.
     for _ in range(4):
         title("확대").click()
-        assert page.evaluate("pitchDots[1][1]") == delta[1]
+        assert page.evaluate("pitchDots[0][1]") == delta[1]
     ruler = page.evaluate("pitchRows")
     assert len(ruler) >= 13
     for t in ("0.08", "0.53", "2.28", "4.40", "6.20"):
@@ -221,8 +242,8 @@ def run(browser, out):
         title("축소").click()
         assert page.evaluate("pitchRows") == ruler
     button("가이드").click()
-    assert len(page.evaluate("pitchDots")) == 1
-    assert page.evaluate("[pitchMarks, differences]") == [[], []]
+    assert page.evaluate("pitchStroke()")
+    assert page.evaluate("[pitchDots, pitchMarks, differences]") == [[], [], []]
     assert page.locator(".plot canvas").get_attribute("aria-description") is None
     title("꽉 찬 화면").click()
     check(1)

@@ -4,7 +4,6 @@ import type { Dynamics } from '../audio/dynamics.ts'
 import type { Pen } from './cues.ts'
 import type { VoiceInk } from './voiceInk.ts'
 
-// Both the brush and its live tip use the same continuous pressure scale.
 // Leave small recording fluctuations alone. Limit the width, not the pitch.
 export function pressure(delta: number) {
   const distance = Math.max(0, Math.abs(delta) - 1.5)
@@ -25,44 +24,19 @@ export function pitchInk(cents: number | undefined) {
     : intonation[Math.min(100, Math.round(Math.abs(cents)))]
 }
 
-// The cursor compares two independent axes. The centres follow the pitches
-// exactly. A change in pressure can only extend the vocal stroke sideways.
-export function drawPitchMatch(
-  c: Pen,
-  x: number,
-  y: number,
-  height: number,
-  delta: number,
-  guideY: number,
-  cents: number,
-) {
-  const half = clamp(height * 0.055, 10, 13)
-  const voice = half * pressure(delta)
-  c.beginPath()
-  c.roundRect(x - half - 1, guideY - 5.5, 2 * half + 2, 11, 5.5)
-  c.fillStyle = '#0b171a'
-  c.fill()
-  c.strokeStyle = '#0b171a'
-  c.lineWidth = 4
-  c.stroke()
-  c.strokeStyle = '#f6fff5'
-  c.lineWidth = 2
-  c.stroke()
-
-  c.beginPath()
-  c.roundRect(x - voice, y - 3.5, 2 * voice, 7, 3.5)
-  c.strokeStyle = '#0b171a'
-  c.lineWidth = 2
-  c.stroke()
-  c.fillStyle = pitchInk(cents)
-  c.fill()
-}
-
 type Point = { x: number; y: number; radius: number; target: number }
 
 // Trace both edges in one pass per side. Round the ends of short attacks
 // and lean slightly into bends without moving the measured centre line.
-function contour(path: Path2D, points: Point[], start: number, end: number, goal: boolean, scale: number) {
+function contour(
+  path: Path2D,
+  points: Point[],
+  start: number,
+  end: number,
+  goal: boolean,
+  scale: number,
+  openEnd: boolean,
+) {
   if (end - start < 2) return
   const first = points[start]
   const last = points[end - 1]
@@ -76,7 +50,10 @@ function contour(path: Path2D, points: Point[], start: number, end: number, goal
       const a = points[Math.max(start, i - 2)]
       const b = points[Math.min(i + 2, end - 1)]
       const slope = clamp((b.y - a.y) / (b.x - a.x), -1, 1)
-      const taper = Math.sqrt(Math.min(1, 0.08 + Math.min(p.x - first.x, last.x - p.x) / 8))
+      // A live trace has no release yet. Show the current pressure up to
+      // its rounded tip instead of fading out the last eight pixels.
+      const endFade = (last.x - p.x) / (openEnd ? 2 : 8)
+      const taper = Math.sqrt(Math.min(1, 0.08 + Math.min((p.x - first.x) / 8, endFade)))
       const r = (goal ? p.target : p.radius) * scale * side * taper
       const nextX = p.x - 0.15 * r * slope
       const nextY = p.y + r * (1 - 0.17 * Math.abs(slope))
@@ -112,10 +89,10 @@ export function drawDynamics(
   const core = style === 'breath' ? new Path2D() : undefined
   const target = levels && new Path2D()
   let start = 0
-  function finish() {
+  function finish(openEnd = false) {
     const end = points.length
-    contour(body, points, start, end, false, 1)
-    if (core) contour(core, points, start, end, false, 0.62)
+    contour(body, points, start, end, false, 1, openEnd)
+    if (core) contour(core, points, start, end, false, 0.62, openEnd)
     if (target) {
       // Keep the reference aligned to the singer even when the pitches
       // diverge. Silence, dropouts and unreliable mic input break the edge.
@@ -127,7 +104,7 @@ export function drawDynamics(
         }
         const from = i++
         while (i < end && Number.isFinite(points[i].target)) i++
-        contour(target, points, from, i, true, 1)
+        contour(target, points, from, i, true, 1, openEnd && i === end)
       }
     }
     start = end
@@ -152,7 +129,7 @@ export function drawDynamics(
     const radius = Number.isFinite(goal) ? goal * pressure(delta) : width(level)
     points.push({ x: xx, y: y(midi(f.hz, tune)), radius, target: goal })
   }
-  finish()
+  finish(!guide && !!prev)
   c.save()
   c.lineJoin = 'round'
   if (core) {

@@ -16,10 +16,10 @@ def run(width, height):
         app.button("이 음절 반복").click()
         timeline.fill("2.28")
         loop = p.locator('.loopbar').inner_text()
-        p.wait_for_function("window.pitchDots.length>0")
+        p.wait_for_function("() => !!window.pitchStroke()")
         p.wait_for_timeout(150)
         app.shot("cue-"+str(width))
-        xy = p.evaluate("pitchDots.slice().sort((a,b)=>a[1]-b[1])[0]")
+        xy = p.evaluate("pitchStroke()")
         canvas = p.locator(".plot canvas")
         canvas.tap(position={"x":xy[0],"y":xy[1]})
         for guide in (False, True):

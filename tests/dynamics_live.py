@@ -37,25 +37,37 @@ def comparison():
         app.button("세로 음역").click()
         app.button("음정 편차").click()
         p.keyboard.press("Escape")
+        # Keep both sides of the playhead inside each steady section.
+        for _ in range(2):
+            p.get_by_title("확대", exact=True).first.click()
         timeline = p.locator(".timeline input")
         # No relative level during warmup, no stale values in a dropout.
         timeline.fill("0.52")
-        assert p.evaluate("differences") == ["0 ct"]
+        assert p.evaluate("[pitchMarks, pitchDots, differences]") == [[], [], ["0 ct"]]
         timeline.fill("1.66")
         assert p.evaluate("[pitchMarks, differences]") == [[], []]
         positions, widths = {}, {}
         for second, (ct, db) in offsets.items():
             timeline.fill(f"{second}.91")
-            rows, dots, values = p.evaluate("[pitchMarks, pitchDots, differences]")
-            target, voice = rows
-            assert dots == [voice[:2]] and target[0] == voice[0], rows
+            # The cursor must stay bright even *through* the pitch and volume strokes.
+            sample, dots, marks, values, dimmest = p.locator(".plot canvas").evaluate("""c => {
+              const [x,top]=pitchHead
+              const rgba=c.getContext('2d').getImageData(Math.floor(x),0,1,c.height).data
+              let min=255
+              for(let y=Math.ceil(top)+8;y<c.height-24;y++){
+                const i=4*y
+                min=Math.min(min, Math.min(rgba[i],rgba[i+1],rgba[i+2])*rgba[i+3]/255)
+              }
+              return [pitchStroke(),pitchDots,pitchMarks,differences,min]
+            }""")
+            assert sample and not dots and not marks and dimmest > 155, (second, sample, dots, marks, dimmest)
             expected = [f"{ct:+d} ct" if ct else "0 ct", f"{db:+.1f} dB" if db else "0.0 dB"]
             assert values == [v.replace("-", "−") for v in expected], (second, values)
-            height = target[1] - voice[1]
-            assert abs(positions.setdefault(ct, height) - height) < 1e-5
-            assert abs(widths.setdefault(db, voice[2]) - voice[2]) < 1e-5
+            _, y, width = sample
+            assert abs(positions.setdefault(ct, y) - y) <= 1, (ct, db, y, positions)
+            assert abs(widths.setdefault(db, width) - width) <= 2, (ct, db, width, widths)
             app.shot(f"pitch-only-{ct}-{db}")
-        assert positions[-45] < positions[0] == 0 < positions[45]
+        assert positions[-45] > positions[0] > positions[45]
         assert widths[-6] < widths[0] < widths[6]
         print("Pitch-only view, measured offsets and widths", positions, widths)
 
@@ -81,9 +93,12 @@ def run():
         # The guide and vocal envelopes must coexist. The earlier low and high
         # sections must still be distinguishable once the mic level recovers.
         pixels = page.locator(".plot canvas").evaluate("""c => {
-          const [[x, y], voice] = window.pitchMarks
-          if (!voice || !differences[0]?.endsWith(" ct") || !differences[1]?.endsWith(" dB"))
+          // Sample the sustained note behind the join with provisional input.
+          const stroke=pitchStroke(-20) ?? pitchStroke(-25)
+          if (!stroke || pitchDots.length || pitchMarks.length ||
+              !differences[0]?.endsWith(" ct") || !differences[1]?.endsWith(" dB"))
             throw new Error("Missing live comparison: " + differences)
+          const [x, y] = stroke
           const {width} = c
           const a = c.getContext('2d').getImageData(0, Math.round(y), width, 21).data
           // Measure the silhouette with luminance alone. Ignore the playhead,
@@ -107,18 +122,19 @@ def run():
             else if (light(col, edge-2)<107) counts.soft++
             else counts.matched++
           }
-          return counts
+          return {counts, y}
         }""")
+        steady = pixels["y"]
+        pixels = pixels["counts"]
         assert min(pixels.values()) > 8, pixels
         for sign in (1, -1):
-            result = page.wait_for_function("""sign => {
-              if (pitchMarks.length !== 2 || differences.length !== 2) return
+            result = page.wait_for_function("""([sign,steady]) => {
+              if (pitchMarks.length || pitchDots.length || differences.length !== 2) return
               const [ct, db] = differences.map(s => parseFloat(s.replace('−','-')))
-              const [guide, voice] = pitchMarks
-              if (Math.abs(ct - sign*45) < 8 && sign*db < -3 &&
-                  sign*(guide[1] - voice[1]) > 0 && sign*(voice[2] - (guide[2]-2)) < 0)
-                return [ct,db]
-            }""", arg=sign, timeout=8500)
+              if (!(Math.abs(ct - sign*45) < 8 && sign*db < -3)) return
+              const stroke=pitchStroke(-8)
+              if (stroke && sign*(steady-stroke[1]) > 1) return [ct,db]
+            }""", arg=[sign,steady], timeout=8500)
             print("Live pitch and level", result.json_value())
             app.shot(f"live-pitch-{sign}")
         stop.click()

@@ -15,7 +15,7 @@ import { dynamicsTrace, type Dynamics } from '../audio/dynamics.ts'
 import { pitchDelta } from '../phrase.ts'
 import { drawLyrics, type CueBox, type CueLayout, type Pen, type Cursor } from './cues.ts'
 import { drawInk, type VoiceInk } from './voiceInk.ts'
-import { drawDynamics, drawPitchMatch, drawPitchGap, drawDifferences, pitchInk } from './dynamicsInk.ts'
+import { drawDynamics, drawPitchGap, drawDifferences } from './dynamicsInk.ts'
 import { deviationScale, drawDeviations } from './deviation.ts'
 
 export type PitchView = Cursor &
@@ -615,12 +615,13 @@ export function drawPitch(
     c.save()
     c.beginPath()
     // In free practice the recording head sits at the rightmost pixel.
-    // Let the marker use the margin without shifting the measured time.
     c.rect(left, top, gw + (s.liveOn ? Math.min(8, right) : 0), bottom - top)
     c.clip()
     c.lineCap = 'round'
     if (px >= left && px <= w - right) {
-      line(c, px, top, px, bottom, paper ? '#1a1b2bdd' : '#f6fcffce', 1.4)
+      // Keep one continuous time reference. Nothing wider covers the
+      // pitch or its dynamics where the playhead crosses the melody.
+      line(c, px, top, px, bottom, paper ? '#1a1b2b' : '#f6fcff', 1.4)
       c.fillStyle = paper ? '#181b32' : '#f6fcff'
       c.beginPath()
       c.moveTo(px - 6, top)
@@ -629,34 +630,18 @@ export function drawPitch(
       c.fill()
       const current = s.student ? (showVoice ? s.student : undefined) : showGuide ? s.frame : undefined
       if (current?.hz) {
-        const xx = s.liveOn ? x(current.t) : px
         const yy = y(midi(current.hz, tune))
         const target = showGuide && s.student ? at(s.song.guide?.frames, current.t) : undefined
         const delta = current.leak || target?.leak ? undefined : pitchDelta(current, target)
-        c.fillStyle = ink
-        c.strokeStyle = paper ? '#faf9f5' : '#121c2d'
-        c.lineWidth = 2.5
-        c.beginPath()
         if (dynamics && delta != null && cut - pitchTop >= 40 && Math.abs(current.t - s.time) < 0.5) {
           const index = frameIndex(dynamics.frames, current.t)
           if (dynamics.frames[index]?.t === current.t)
             reading = { cents: delta, level: dynamics.levels.delta[index] }
         }
-        if (yy >= pitchTop && yy < cut) {
-          if (!target || !reading || !Number.isFinite(reading.level)) {
-            if (reading) c.fillStyle = pitchInk(reading.cents)
-            c.arc(xx, yy, 6, 0, Math.PI * 2)
-            c.fill()
-            c.stroke()
-          } else {
-            c.save()
-            c.beginPath()
-            c.rect(left, pitchTop, gw + right, cut - pitchTop)
-            c.clip()
-            drawPitchMatch(c, xx, yy, cut - pitchTop, reading.level, y(midi(target.hz, tune)), reading.cents)
-            c.restore()
-          }
-        } else if (Number.isFinite(yy)) {
+        const xx = s.liveOn ? x(current.t) : px
+        if (Number.isFinite(yy) && (yy < pitchTop || yy >= cut)) {
+          c.beginPath()
+          c.strokeStyle = paper ? '#faf9f5' : '#121c2d'
           // A transient outside the scale is not a note at the boundary.
           // Point towards it while the monitor continues to show the measurement.
           const direction = yy < pitchTop ? 1 : -1
