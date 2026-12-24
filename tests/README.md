@@ -926,10 +926,20 @@ taskset -c 2 node tests/refresh-bench.mjs "$BEFORE" 32 --cpu --noise > "$OUT/pin
 
 ### 합성 녹음의 로컬 화면 확인
 
-작업 트리에 vocal-design 검사기가 있는 환경에서 수행합니다. `npm run build` 후 다른 터미널에서 `node tools/server.mjs`를 실행합니다. 검사기가 대용량 WASM과 모델까지 Playwright에서 직접 응답할 경우 12.5초의 반복 범위를 넘길 수 있습니다. 이때 아래처럼 같은 dist의 두 경로만 루프백 파일 서버로 보냅니다. 모델 다운로드를 모의하거나 녹음 시계를 조절하지 않습니다. 8초의 동작 대기, 저장 및 비교 검사와 외부 URL 차단 조건은 유지합니다.
+작업 트리에 vocal-design 검사기가 있으면 아래 명령으로 확인합니다. 첫 명령은 시안별 입력과 상태 선택을 검사합니다. 나머지는 기존 `dist/`를 사용해 자유 연습, 반주 설정, 도구 검색과 분석 화면을 여러 크기로 열어 봅니다. `--full`은 합성 마이크로 녹음, 저장, 비교 등도 검사합니다. 별도 서버는 필요 없습니다.
 
 ```bash
+PY=.venv-test/bin/python
+"$PY" .agents/skills/vocal-design/scripts/test_review.py
 "$PY" .agents/skills/vocal-design/scripts/review.py
+"$PY" .agents/skills/vocal-design/scripts/review.py --full --video
+```
+
+시안 비교에는 `--ideas`와 `--states`로 과제에 필요한 화면만 지정할 수 있습니다. 사용 예와 결과 해석은 저장소의 `.agents/skills/vocal-design/references/review.md`에 있습니다.
+
+대용량 WASM과 모델 파일을 Playwright가 직접 전달하는 동안 12.5초의 반복 범위를 넘기는 환경에서는 다른 터미널에서 `node tools/server.mjs`를 실행하고 아래처럼 같은 빌드의 두 경로만 루프백 파일 서버로 보냅니다. 모델 다운로드를 모의하거나 녹음 시계를 조절하지 않습니다. 8초의 동작 대기, 저장 및 비교 검사와 외부 URL 차단 조건은 유지합니다.
+
+```bash
 "$PY" - --full --video <<'PY'
 import sys
 from urllib.parse import unquote, urlsplit

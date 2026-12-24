@@ -31,8 +31,12 @@ without warranty. See the license texts for details.
 
 README demonstrations
 ---------------------
-The screenshots and silent videos in docs/showcase use synthetic examples,
-including the built-in Melody warm-up. They contain no student recordings.
+The README shows graphs for “スキスキ星人” by すとぷり (lyrics and music
+by ナユタン星人) alongside a synthetic practice take. The videos are
+silent. The original recording, music video and student recordings are
+not included in these demonstrations. Rights in the song remain with
+their owners.
+https://www.youtube.com/watch?v=81f_GjSAT2w
 See THIRD-PARTY.txt for the songs excerpted in the Japanese singing trainer.
 Stvorhy is an independent fan project with no endorsement implied.
 

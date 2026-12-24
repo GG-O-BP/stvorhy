@@ -1,4 +1,4 @@
 interface:
-  display_name: "Stvorhy 보컬 연습실 디자인"
-  short_description: "보컬 연습 흐름에 맞는 시안을 비교하고 화면과 모션을 검증합니다"
-  default_prompt: "$vocal-design 추가 결제 없이 보컬 연습에 최적인 시안을 비교해 전 화면과 모션을 전면 개편하고 실제로 검증해 줘."
+  display_name: "Stvorhy 디자인"
+  short_description: "요청한 화면이나 브랜드를 사용 환경에 맞춰 설계하고 검증합니다"
+  default_prompt: "$vocal-design 요청한 범위에서 사용 목적에 맞는 디자인을 검토하고 실제 화면에서 확인해 줘."

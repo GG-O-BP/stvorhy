@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -21,28 +22,56 @@ DIST = ROOT / "dist"
 ORIGIN = "http://127.0.0.1:1421"
 PRIMARY = [(1380, 910), (390, 844)]
 EDGES = [(320, 640), (370, 580), (844, 390), (834, 1112), (1280, 720)]
+DEFAULT_STATES = ("free", "mix", "review", "lesson")
 
 
-def phrase():
-    """Identical, clearly synthetic test material for concept studies."""
-    syllables = list("어제보다멀리노래해")
-    notes = [60, 62, 64, 67, 67, 65, 64, 62, 60]
+def scene(state):
+    """Use the same synthetic inputs for each proposal, scoped to its task."""
+    if state == "free":
+        return dict(
+            id=state, title="자유 연습", recording=True, time=36,
+            backing="NanoMaestro RT Light", bpm=96, levelDb=-18,
+        )
+    if state == "mix":
+        return dict(
+            id=state, title="공연 리허설", time=46, end=193, loop=[42, 66],
+            tracks=[
+                dict(name="가이드", gain=0.35, offsetMs=0),
+                dict(name="반주", gain=0.8, offsetMs=-140),
+                dict(name="내 보컬", gain=1, offsetMs=0),
+            ],
+        )
+    if state == "lesson":
+        return dict(
+            id=state, title="레슨 기록", profile="합성 예시",
+            takes=[dict(title="첫 연습", seconds=65), dict(title="리허설", seconds=114)],
+            notes=[dict(time=25, text="후렴에서 반주와 균형 확인")],
+            assignment="다음 수업까지 두 버전 비교하기",
+        )
+    if state not in ("sing", "review"):
+        # A logo, empty library or other custom study needs no audio model.
+        return {"id": state}
+    singing = state == "sing"
+    notes = [60, 62, 64, 67, 69, 67, 65, 62, 60]
+    cursor = 4.2 if singing else 6.0
     points = []
     for i in range(160):
         t = i / 20
-        k = min(8, i // 16)
-        target = notes[k] if t < 7.2 and not 3.76 < t < 4 else None
+        target = notes[i // 16] if t < 7.2 and not 3.76 < t < 4 else None
         voice = previous = None
-        if target is not None and not 1.75 <= t < 1.95:
-            voice = round(target + 0.12 * math.sin(t * 30) - (0.62 if k == 3 else 0), 2)
-            previous = round(target + 0.16 * math.cos(t * 29) - (0.94 if k == 3 else 0), 2)
+        if target is not None:
+            if (not singing or t <= cursor) and not 1.75 <= t < 1.95:
+                voice = round(target + 0.12 * math.sin(t * 30) + 0.18 * math.sin(t * 2), 2)
+            if not singing:
+                previous = round(target + 0.16 * math.cos(t * 29) + 0.32 * math.cos(t * 2), 2)
         points.append([t, target, voice, previous])
     return {
-        "title": "한 호흡 더 · 두 번째 후렴 연습",
-        "time": 2.85,
+        "id": state,
+        "title": "가이드와 연습" if singing else "녹음 비교",
+        "time": cursor,
         "end": 8,
-        "loop": [2.4, 4.8],
-        "cues": [[round(i * 0.8, 2), s] for i, s in enumerate(syllables)],
+        "loop": [0.8, 7.2],
+        "cues": [[i * 2, s] for i, s in enumerate(["어제보다", "멀리", "노래해"])] if singing else [],
         "points": points,
     }
 
@@ -105,7 +134,7 @@ GEOMETRY = """() => {
 }"""
 
 
-def capture(page, folder, name, report, settle=True):
+def capture(page, folder, name, report, settle=True, *, app=True):
     page.evaluate("() => document.fonts.ready")
     if settle:
         page.wait_for_timeout(320)
@@ -116,7 +145,7 @@ def capture(page, folder, name, report, settle=True):
         report["errors"].append(f"{name} overflow {result['overflow']}px")
     if result["viewport"][0] > page.viewport_size["width"] + 1:
         report["errors"].append(f"{name} viewport wider than device")
-    if name in ("ready", "spectrum", "combined", "focus-combined", "recording", "compare", "saved", "permission-denied"):
+    if app and name in ("ready", "spectrum", "combined", "focus-combined", "recording", "compare", "saved", "permission-denied"):
         action = "녹음 중지" if name == "recording" else "녹음 시작"
         targets = [c for c in result["controls"] if c["name"] == action]
         if not targets:
@@ -150,6 +179,21 @@ def training_transition(page, shot, report, started):
     shot("training")
     page.keyboard.press("Escape")
     button(page, "연습 시작").wait_for(state="hidden")
+
+
+def studio_entry(page, shot):
+    """Check the starting tools before the session has audio or a guide."""
+    button(page, "실시간 반주").click()
+    button(page, "닫기").wait_for()
+    shot("backing")
+    page.keyboard.press("Escape")
+    button(page, "닫기").wait_for(state="hidden")
+    page.keyboard.press("Control+k")
+    search = page.locator(".tool-search input")
+    search.wait_for()
+    shot("tools")
+    page.keyboard.press("Escape")
+    search.wait_for(state="hidden")
 
 
 def walkthrough(page, shot, audio):
@@ -269,7 +313,8 @@ def menu_frames(folder, video_path, report):
 
 
 def render(
-    browser, size, out, *, prototype=None, full=False, reduced=False, video=False, audio=None
+    browser, size, out, *, prototype=None, states=DEFAULT_STATES, full=False, reduced=False,
+    video=False, audio=None
 ):
     w, h = size
     folder = out / (f"{w}x{h}" + ("-reduced" if reduced else ""))
@@ -290,26 +335,32 @@ def render(
     )
     context.route("**/*", lambda r: local_route(r, prototype, errors))
     if prototype:
-        context.add_init_script(f"window.phrase = {json.dumps(phrase())}")
+        scenes = {state: scene(state) for state in states}
+        # Install the active scenario before inline prototype code runs.
+        context.add_init_script("""(() => {
+            const key = new URLSearchParams(location.search).get('state')
+            window.scene = %s[key]
+            if (window.scene?.points) window.phrase = window.scene
+        })()""" % json.dumps(scenes))
     started = time.monotonic()
     page = context.new_page()
     page.set_default_timeout(8000)
     page.on("pageerror", lambda e: errors.append(str(e)[:350]))
 
     def shot(name, settle=True):
-        capture(page, folder, name, report, settle)
+        capture(page, folder, name, report, settle, app=not prototype)
 
     try:
         if prototype:
-            for state in ("sing", "review"):
+            for state in states:
                 page.goto(f"{ORIGIN}/?state={state}")
                 shot(state)
-            if (folder / "sing.png").read_bytes() == (folder / "review.png").read_bytes():
-                report["review"].append("두 상태의 이미지가 동일함")
         else:
             page.goto(ORIGIN)
             button(page, "트레이닝").wait_for()
             shot("ready")
+            if not reduced:
+                studio_entry(page, shot)
             if full or reduced:
                 training_transition(page, shot, report, started)
             if reduced:
@@ -320,6 +371,9 @@ def render(
             elif full:
                 walkthrough(page, shot, audio)
             else:
+                button(page, "예시로 보기").click()
+                button(page, "재생").wait_for()
+                shot("example")
                 page.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
                 button(page, "FFT 설정").wait_for()
                 shot("spectrum")
@@ -347,17 +401,30 @@ def render(
     return len(errors)
 
 
-def main():
+def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--ideas", type=Path, nargs="+", help="2–5 standalone HTML studies")
     mode.add_argument("--full", action="store_true", help="exercise dialogs and synthetic audio")
     parser.add_argument(
+        "--states", nargs="+", metavar="NAME",
+        help=f"with --ideas: choose scenes (default: {' '.join(DEFAULT_STATES)}), sing or custom names",
+    )
+    parser.add_argument(
         "--video", action="store_true", help="record local silent WebM in full mode"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.video and not args.full:
         parser.error("--video requires --full")
+    if args.states:
+        if not args.ideas:
+            parser.error("--states requires --ideas")
+        if len(set(args.states)) != len(args.states) or any(
+            not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", state) for state in args.states
+        ):
+            parser.error("Use distinct state names starting with a-z, followed by a-z, 0-9, - or _")
+    else:
+        args.states = DEFAULT_STATES
     if args.ideas:
         if not 2 <= len(args.ideas) <= 5 or any(not p.is_file() for p in args.ideas):
             parser.error("Provide 2–5 existing HTML files")
@@ -373,24 +440,31 @@ def main():
             for p in sources
         ):
             print("Warning: dist predates some source files. Capture represents dist only.")
+    return args
+
+
+def main():
+    args = arguments()
     base = ROOT / ".dev" / "vocal-design"
     base.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="ideas-" if args.ideas else "run-", dir=base))
     print(out, flush=True)
     failures = 0
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
-        audio = Path(tmp) / "하늘을 건너는 긴 멜로디 · 후렴 두 번째 연습.wav"
-        tone(audio)
+        flags = ["--mute-audio", "--disable-background-networking"]
+        audio = None
+        if args.full:
+            audio = Path(tmp) / "하늘을 건너는 긴 멜로디 · 후렴 두 번째 연습.wav"
+            tone(audio)
+            flags.extend(["--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={audio}"])
         browser = pw.chromium.launch(
             executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
-            args=[
-                "--use-fake-device-for-media-stream",
-                f"--use-file-for-fake-audio-capture={audio}",
-                "--mute-audio",
-                "--disable-background-networking",
-            ],
+            args=flags,
         )
         if args.ideas:
+            (out / "scenes.json").write_text(json.dumps(
+                [scene(state) for state in args.states], ensure_ascii=False, indent=2
+            ))
             order = list(args.ideas)
             random.SystemRandom().shuffle(order)
             key = dict(zip("ABCDE", order))
@@ -399,7 +473,7 @@ def main():
             )
             for code, proto in key.items():
                 for size in PRIMARY:
-                    failures += render(browser, size, out / code, prototype=proto)
+                    failures += render(browser, size, out / code, prototype=proto, states=args.states)
         else:
             for size in PRIMARY + EDGES:
                 primary = args.full and size in PRIMARY

@@ -39,7 +39,7 @@ MPL의 2차 라이선스와의 호환을 막는 별도 선언을 적용하지 �
 
 ## 모델과 수업 자료
 
-- README의 [스크린샷과 무음 영상](docs/showcase/)에는 시연용으로 합성한 구절과 앱에 내장된 ‘멜로디 워밍업’을 사용했습니다. 수강생 녹음과 외부 곡의 음원은 포함하지 않았습니다.
+- README의 [스크린샷과 무음 영상](docs/showcase/)은 すとぷり의 [「スキスキ星人」](https://www.youtube.com/watch?v=81f_GjSAT2w)을 분석한 그래프와 비교용 합성 보컬을 보여 줍니다. 작사·작곡은 ナユタン星人입니다. 원곡 음원, 뮤직비디오와 수강생 녹음은 시연 자료에 포함하지 않았습니다. 곡과 가사에 대한 권리는 각 권리자에게 있습니다.
 - 일본어 트레이너의 [연습곡 12곡](docs/next-tools.ko.md#스토푸리-오리지널-연습곡-12곡)은 すとぷり 그룹 오리지널에서 발음 연습용으로 짧게 인용했습니다. [작사자와 인용 출처](public/THIRD-PARTY.txt)를 표시합니다. 연습용 건반 패턴은 따로 만들었습니다. 외부 배포 전에는 각 가사 발췌와 독음·번역의 이용 조건을 별도로 확인하세요.
 - [모델 검증 목록](MODELS.sha256)과 [변환 기록](MODELS.md)을 대조하세요. SC-Former의 [원본 가중치](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24)는 MIT로 표시되어 있습니다. [사용한 ONNX 변환본](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/tree/1316cb80ce97ca715805a8566919b5b98da0db9f)에는 별도 라이선스가 표시되지 않아 변환 과정과 추가 권리를 독립적으로 확인할 필요가 있습니다.
 - [M0TET과 VESPA](docs/ensemble-models.md)의 선택형 비상업용 가중치는 포함하지 않습니다. 외부 모델을 추가할 때는 해당 가중치의 조건을 별도로 검토하세요.

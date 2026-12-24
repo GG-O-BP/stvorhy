@@ -1,5 +1,5 @@
-// public/mark.svg is the master. Keep its three aligned takes and the
-// playable syllable in every variant, including the transparent header.
+// Keep the strawberry layers and play-shaped seed from public/mark.svg
+// in every variant, including the transparent header.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
