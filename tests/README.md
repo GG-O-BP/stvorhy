@@ -327,6 +327,7 @@ Android 16 x86_64 에뮬레이터(WebView 133, SwiftShader, 4코어, RAM 4 GB)�
 - `.venv-test/bin/python tests/direct_listen.py`는 가사와 보컬 선을 각각 눌러 듣습니다. 같은 음절의 시작점으로 돌아오고 반복 구간과 네 가지 음량 표시 간 전환 시점이 유지되는지 확인합니다.
 - `.venv-test/bin/python tests/shape_lesson.py`는 휴대폰 세로·가로와 데스크톱에서 강약·음높이 조절, 두 소리를 모두 들은 후의 선택, 내려받은 HTML 문제, 세 번 따라 부르기와 원곡 복귀를 확인합니다.
 - `.venv-test/bin/python tests/pitch_mobile.py`는 네 가지 휴대폰 크기에서 멜로디 높이를 측정합니다. 두 손가락 확대와 세로 이동, 음정 편차·볼륨의 개별 표시와 높이 조절, 가로 구간 선택, 꽉 찬 화면 복원과 녹음 저장을 검사합니다.
+- [강약 비교](dynamics.test.ts)는 마이크 감도, 음정 차이, 발성 공백, 확대와 재생 위치 변경을 검사합니다. `.venv-test/bin/python tests/dynamics_live.py`는 일정한 음높이에서 세기를 바꿔 합성 마이크를 녹음하고, 현재 위치 표시를 제외한 피치선의 밝기 분포로 가이드와 내 보컬의 두께를 대조합니다.
 - [느린 영상 저장](next_movie.py)은 WebCodecs를 끄고 3.28초 분량에서 0.85초 뒤 영상 공급을 끊습니다. 실제 녹화기의 WebM을 열고 소리와 1080×1920 프레임 27장, 뒷부분 자막과 끝에서 0.05초 앞의 재생 위치를 검사합니다. [WebP 프레임 검사](next-webp.test.ts)에서는 잘린 입력과 해상도가 다른 입력을 거부합니다.
 - `.venv-test/bin/python tests/movie_aspects.py`는 같은 합성 녹음을 가로 16:9, 세로 4:5와 9:16, 정사각형 1:1로 내보냅니다. 각 비율에서 세 종류의 그래프를 ZIP으로 받은 뒤 영상 12개의 해상도, 발음 자막, 오디오·영상 길이와 끝부분의 프레임 시각을 확인합니다. WebCodecs 영상 인코더를 끈 상태에서도 세로 9:16 통합 영상을 내장 녹화기로 저장해 같은 검사를 합니다. 두 검사 모두 `STVORHY_URL`과 `STVORHY_SHOTS`를 지원합니다.
 - `npm test`에 포함된 `movie-layout.test.ts`는 기본 크기를 포함해 가이드와 발음 자막이 있거나 없는 조합에서 멜로디와 각 그래프가 차지하는 영역을 검사합니다.

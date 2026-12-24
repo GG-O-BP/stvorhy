@@ -30,7 +30,7 @@
 [![スキスキ星人의 가이드와 합성 보컬을 나란히 분석하는 데스크톱 통합 보기](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android에서 본 곡의 멜로디와 녹음의 피치 변화"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android 피치선에 겹쳐 보이는 가이드와 합성 보컬의 음정과 강약"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Android에서 본 가이드와 보컬의 스펙트로그램과 파형"></a>
   <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="Android에서 각 트랙의 음량과 반주 위치를 맞추는 믹서"></a>
 </p>
@@ -47,7 +47,7 @@
 | --- | --- |
 | 자유 연습과 발성 | 건반으로 음역을 확인하고 스케일, 롱톤, 비브라토 등을 연습합니다. 목소리를 따라 연주하는 [실시간 피아노 반주](MODELS.md#자유-연습의-실시간-반주)도 사용할 수 있습니다. |
 | 곡 연습 | 음원에서 보컬과 반주를 분리하거나 [별도 반주를 가이드에 맞춥니다](docs/backing-sync.md). 키와 속도를 바꾸고 원하는 구간을 반복합니다. |
-| 녹음과 분석 | 노래하는 동안 음정과 강약을 확인합니다. 녹음 후에는 두 테이크를 번갈아 들으며 파형, 배음, 음색 변화를 비교합니다. |
+| 녹음과 분석 | 노래하면서 가이드와 내 목소리의 음정과 강약을 피치선에서 비교합니다. 녹음 후에는 두 테이크를 번갈아 들으며 파형, 배음, 음색 변화를 비교합니다. |
 | 가창 훈련 | [일본어 가창 트레이너](docs/next-tools.ko.md)로 발음과 리듬을 익히고, [캬라보 가창](docs/character-voice.ko.md)으로 역할에 따라 말투와 표현을 바꿔 봅니다. |
 | 수업과 복습 | 수강생별로 녹음, 과제, 피드백을 관리합니다. [그룹 수업](docs/guide.ko.md#그룹-수업과-가곡-연습)에서는 건반과 시범을 공유할 수 있습니다. |
 | 내보내기 | 녹음을 WAV로 저장하고 분석 결과를 그래프 영상이나 CSV로 내보냅니다. 가사 정보가 있으면 영상에 자막을 넣을 수 있습니다. |

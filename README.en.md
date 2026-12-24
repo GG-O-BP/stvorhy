@@ -30,7 +30,7 @@ The demos use [“スキスキ星人” by すとぷり](https://www.youtube.com
 [![Combined desktop view of the guide and synthetic vocal for スキスキ星人](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Pitch and volume in the Android app"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Pitch and dynamics of the guide and synthetic vocals in the Android app"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Spectrograms and waveforms on Android"></a>
   <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="Android mixer with track levels and backing alignment"></a>
 </p>
@@ -47,7 +47,7 @@ The demos use [“スキスキ星人” by すとぷり](https://www.youtube.com
 | --- | --- |
 | Warm up | Check your range on the keyboard and practice scales, sustained notes and vibrato. [Live piano backing](MODELS.md#자유-연습의-실시간-반주) can follow your voice. |
 | Rehearse a song | Separate the vocals from a mix or [align a backing track with the guide](docs/backing-sync.md). Change the key or tempo and loop a section. |
-| Record and analyze | Watch pitch and dynamics as you sing. Switch between takes and compare waveforms, harmonics and vocal tone. |
+| Record and analyze | Compare your pitch and dynamics with the guide vocal as you sing. Switch between takes and compare waveforms, harmonics and vocal tone. |
 | Practice expression | Work on pronunciation and rhythm with the [Japanese singing trainer](docs/next-tools.ko.md) or try different roles in [character voice exercises](docs/character-voice.ko.md). |
 | Teach and review | Keep recordings, assignments and feedback for each student. Share keyboard input and demonstrations in [group lessons](docs/guide.ko.md#그룹-수업과-가곡-연습). |
 | Export | Save audio as WAV, analysis data as CSV and graphs as videos with optional captions. |

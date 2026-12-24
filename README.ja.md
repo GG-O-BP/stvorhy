@@ -30,7 +30,7 @@
 [![「スキスキ星人」のガイドと合成音声を並べたデスクトップの統合表示](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android で見る音程と音量"></a>
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android でガイドと合成ボーカルの音程や強弱を重ねて表示"></a>
   <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Android で見るガイドとボーカルのスペクトログラムと波形"></a>
   <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="トラックの音量と伴奏の位置を調整する Android のミキサー"></a>
 </p>
@@ -47,7 +47,7 @@
 | --- | --- |
 | 自由練習・発声 | 鍵盤で音域を確かめ、スケールやロングトーン、ビブラートを練習できます。歌声に合わせた[リアルタイムのピアノ伴奏](MODELS.md#자유-연습의-실시간-반주)も利用できます。 |
 | 曲の練習 | 音源からボーカルと伴奏を分離したり、[別の伴奏をガイドに合わせたり](docs/backing-sync.md)できます。キーやテンポを変えて、好きな区間を繰り返せます。 |
-| 録音・分析 | 歌いながら音程と強弱を確認できます。録音後はテイクを切り替えながら、波形、倍音、声質の変化を比べられます。 |
+| 録音・分析 | 歌いながらガイドボーカルと自分の声の音程や強弱をグラフで比べられます。録音後はテイクを切り替えながら、波形、倍音、声質の変化を比べられます。 |
 | 歌唱表現 | [日本語ボーカルトレーナー](docs/next-tools.ko.md)で発音とリズムを練習し、[キャラボ歌唱](docs/character-voice.ko.md)で役に合わせて話し方や歌い方を変えてみましょう。 |
 | レッスン・復習 | 生徒ごとに録音や課題、フィードバックを管理できます。[グループレッスン](docs/guide.ko.md#그룹-수업과-가곡-연습)では鍵盤やお手本の演奏を共有できます。 |
 | 書き出し | 録音は WAV、分析データは CSV、グラフは動画として保存できます。歌詞がある曲では動画に字幕を付けられます。 |

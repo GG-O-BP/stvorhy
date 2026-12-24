@@ -22,7 +22,9 @@ SIZES = [
     (360, 640),
 ]
 # Non-zero recording start, soft attack, harmonics, rests, clipping and a pitch gap.
-FIXTURE = """async duration => {
+FIXTURE = """async options => {
+    const duration = options.duration ?? options
+    const tone = options.tone
     const db=await new Promise((resolve,reject)=>{
       const q=indexedDB.open('stvorhy',1)
       q.onsuccess=()=>resolve(q.result)
@@ -39,8 +41,8 @@ FIXTURE = """async duration => {
         const t=j*.016, n=(t-.35)/.56,i=Math.floor(n),u=n-i
         if(t<start)continue
         const delta=voice?-.18+.18*Math.sin(34*t)-(i===3?.52:0)+.33*u:0
-        const hz= i>=0 && i<notes.length && u<.95 ? 440*2**((notes[i]+delta-69)/12) : 0
-        const gain=hz?(.24+.14*Math.sin(7*t))*(Math.sin(Math.PI*u)**.55)*(1+.15*Math.sin(78*t)):0
+        const hz=tone || (i>=0 && i<notes.length && u<.95 ? 440*2**((notes[i]+delta-69)/12) : 0)
+        const gain=tone ? .2 : hz?(.24+.14*Math.sin(7*t))*(Math.sin(Math.PI*u)**.55)*(1+.15*Math.sin(78*t)):0
         const level=gain?20*Math.log10(gain/Math.SQRT2):-110
         frames.push({t,hz:voice&&t>=1.58&&t<1.75?0:hz,confidence:1,clarity:1,level,peak:level+3,air:0,ring:0,center:hz*2})
         for(let k=Math.round((t-start)*44100);k<Math.round((t+.016-start)*44100);k++){
@@ -51,7 +53,7 @@ FIXTURE = """async duration => {
       if(voice)samples[44100]=1
       return {samples,frames,start}
     }
-    const song={id,name,uid:id,kind:'내 파일',duration,student:signal(true),guide:signal(false),lyrics:{language:'ko',cues}}
+    const song={id,name,uid:id,kind:'내 파일',duration,student:signal(true),guide:signal(false),lyrics:tone?undefined:{language:'ko',cues}}
     const summary={id,profile:'내 연습',role:'수강생',title:name,source:id,goal:'',created:Date.now(),seconds:duration-.32,match:null,notes:[]}
     tx.objectStore('index').put(summary,id)
     tx.objectStore('audio').put(song,id)
@@ -62,18 +64,25 @@ TRACE = """
 window.words=[]
 window.pitchRows=[]
 window.pitchDots=[]
+window.pitchRings=[]
 window.cents={}
 const clear=CanvasRenderingContext2D.prototype.clearRect
 CanvasRenderingContext2D.prototype.clearRect=function(...args){
   if(this.canvas.closest('.plot') && !args[0] && !args[1]) {
     window.pitchRows=[]
     window.pitchDots=[]
+    window.pitchRings=[]
   }
   return clear.apply(this,args)
 }
 const arc=CanvasRenderingContext2D.prototype.arc
 CanvasRenderingContext2D.prototype.arc=function(x,y,...args){
-  if(this.canvas.closest('.plot')) pitchDots.push([x,y])
+  if(this.canvas.closest('.plot')) {
+    // Multiple concentric circles represent dynamics at the same pitch point.
+    const last=pitchDots.at(-1)
+    if (last && last[0]===x && last[1]===y) pitchRings.push(args[0])
+    else pitchDots.push([x,y])
+  }
   return arc.call(this,x,y,...args)
 }
 const bar=CanvasRenderingContext2D.prototype.fillRect
@@ -178,6 +187,7 @@ def run(browser, out):
     # '에' is 38 cents low. The two markers share a cursor and only the
     # pitch scale depends on the range of notes in the melody.
     pitch, delta = page.evaluate("pitchDots")
+    assert page.evaluate("pitchRings.length >= 2")
     zero, low = page.evaluate("[cents['0 ct'],cents['−100']]")
     assert pitch[0] == delta[0] and pitch[1] < zero < delta[1] < low
     assert abs((delta[1] - zero) / (low - zero) - 0.38) < 0.001
@@ -200,6 +210,7 @@ def run(browser, out):
         assert page.evaluate("pitchRows") == ruler
     button("가이드").click()
     assert len(page.evaluate("pitchDots")) == 1
+    assert not page.evaluate("pitchRings")
     assert page.locator(".plot canvas").get_attribute("aria-description") is None
     title("꽉 찬 화면").click()
     check(1)

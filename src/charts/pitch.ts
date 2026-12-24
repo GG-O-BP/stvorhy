@@ -11,9 +11,11 @@ import {
   type Segment,
 } from '../audio/core.ts'
 import type { Studio } from '../studio.ts'
+import { dynamicsTrace, type Dynamics } from '../audio/dynamics.ts'
 import { pitchDelta } from '../phrase.ts'
 import { drawLyrics, type CueBox, type CueLayout, type Pen, type Cursor } from './cues.ts'
 import { drawInk, type VoiceInk } from './voiceInk.ts'
+import { drawDynamics, drawLevelMatch } from './dynamicsInk.ts'
 import { deviationScale, drawDeviations } from './deviation.ts'
 
 export type PitchView = Cursor &
@@ -31,6 +33,20 @@ export function showsDeviation(s: PitchView, showGuide: boolean, showVoice: bool
     s.song.guide &&
     (showVoice || s.comparison) &&
     !s.conditions?.speech
+  )
+}
+
+// Use track visibility, never the presence of a voiced frame in this window.
+// A rest or a scroll must not switch the guide back to its solo scale.
+export function pairedLevels(s: PitchView, showGuide: boolean, showVoice: boolean, style?: VoiceInk) {
+  return !!(
+    style &&
+    style !== 'line' &&
+    !s.conditions?.speech &&
+    showGuide &&
+    s.song.guide &&
+    showVoice &&
+    s.song.student
   )
 }
 
@@ -128,6 +144,8 @@ export function drawTimeScale(
   c.setLineDash([])
 }
 
+type PitchDynamics = { frames: Frame[]; levels: Dynamics }
+
 // The backing image ends before the playhead and lyrics. Its highlight
 // remains valid only inside the same guide note (or the same gap).
 export type PitchCache = {
@@ -139,6 +157,7 @@ export type PitchCache = {
     from: number
     to: number
     lyrics?: CueLayout
+    dynamics?: PitchDynamics
   }
 }
 
@@ -182,6 +201,7 @@ export function drawPitch(
   // Reserve the band before the first microphone packet and keep it through
   // rests. Hiding the guide or practicing without one restores the full plot.
   const compare = showsDeviation(s, showGuide, showVoice)
+  const paired = pairedLevels(s, showGuide, showVoice, texture)
   const size = plotSize(h, ruler, !!words, compare, bands)
   const { top, pitchTop, bottom, cut, levelTop } = size
   const deviation = cut < levelTop ? deviationScale(cut, levelTop) : undefined
@@ -207,11 +227,15 @@ export function drawPitch(
     c.resetTransform()
     c.drawImage(backing, 0, 0)
     c.restore()
-    return overlay()
+    return overlay(saved.dynamics)
   }
   const guide = showGuide ? dataIn(s.song.guide, start, end) : [],
     voice = showVoice ? dataIn(s.song.student, start, end) : [],
     past = dataIn(s.comparison, start, end)
+  const dynamics =
+    paired && s.song.student && s.song.guide && voice.length
+      ? { frames: voice, levels: dynamicsTrace(s.song.student.frames, s.song.guide.frames, voice) }
+      : undefined
   let before = -Infinity,
     after = Infinity
   const speech = s.conditions?.speech
@@ -432,9 +456,14 @@ export function drawPitch(
   c.beginPath()
   c.rect(left, pitchTop, gw, cut - pitchTop)
   c.clip()
-  if (texture && !speech) {
-    const singing = voice.some((f) => f.hz > 0)
-    drawInk(c, singing ? voice : guide, x, y, tune, left, left + gw, cut - pitchTop, texture, !singing)
+  if (texture && texture !== 'line' && !speech) {
+    if (paired) {
+      drawDynamics(c, guide, x, y, tune, cut - pitchTop, texture, true)
+      drawDynamics(c, voice, x, y, tune, cut - pitchTop, texture, false, dynamics?.levels)
+    } else {
+      drawInk(c, guide, x, y, tune, left, left + gw, cut - pitchTop, texture, true)
+      drawInk(c, voice, x, y, tune, left, left + gw, cut - pitchTop, texture, false)
+    }
   }
   if (guide.length) {
     let first = 0
@@ -529,11 +558,11 @@ export function drawPitch(
     ctx.clearRect(0, 0, image.width, image.height)
     ctx.drawImage(c.canvas, 0, 0)
     const lyrics = saved && low === saved.range[0] && high === saved.range[1] ? saved.lyrics : undefined
-    cache.saved = { range, focus, ink, from: before, to: after, lyrics }
+    cache.saved = { range, focus, ink, from: before, to: after, lyrics, dynamics }
   }
-  return overlay()
+  return overlay(dynamics)
 
-  function overlay() {
+  function overlay(dynamics?: PitchDynamics) {
     c.save()
     c.beginPath()
     // In free practice the recording head sits at the rightmost pixel.
@@ -558,9 +587,22 @@ export function drawPitch(
         c.lineWidth = 2.5
         c.beginPath()
         if (yy >= pitchTop && yy < cut) {
-          c.arc(xx, yy, 6, 0, Math.PI * 2)
-          c.fill()
-          c.stroke()
+          const level =
+            dynamics && s.student && cut - pitchTop >= 48 && Math.abs(current.t - s.time) < 0.5
+              ? dynamics.levels.delta[frameIndex(dynamics.frames, current.t)]
+              : NaN
+          if (!Number.isFinite(level)) {
+            c.arc(xx, yy, 6, 0, Math.PI * 2)
+            c.fill()
+            c.stroke()
+          } else {
+            c.save()
+            c.beginPath()
+            c.rect(left, pitchTop, gw + right, cut - pitchTop)
+            c.clip()
+            drawLevelMatch(c, xx, yy, cut - pitchTop, level)
+            c.restore()
+          }
         } else if (Number.isFinite(yy)) {
           // A transient outside the scale is not a note at the boundary.
           // Point towards it while the monitor continues to show the measurement.

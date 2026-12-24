@@ -1,5 +1,6 @@
 import { ui } from '../i18n/index.ts'
 import { at, SR, type Frame, type Song, type Track } from '../audio/core.ts'
+import { dynamicsWindow } from '../audio/dynamics.ts'
 import type { Studio } from '../studio.ts'
 import { dataIn, drawPitch, frameBounds, guideColor, voiceColor, type PitchView } from './pitch.ts'
 import { fixedRange, LivePitchRange, songRange } from './pitchRange.ts'
@@ -65,6 +66,9 @@ export function windowSources(
   sent = movieCursor([], false),
 ) {
   const from = settings.start + first / fps - settings.span
+  // A tightly zoomed movie still needs the preceding level measurements.
+  // This only extends frame history, never the audio or the visible range.
+  const frameStart = guide ? from - dynamicsWindow : from
   const to = settings.start + end / fps
   function portion(track: Track, until: number, limit: number, previous: typeof sent.student) {
     const pad = settings.spectrum.n
@@ -72,7 +76,7 @@ export function windowSources(
     const stop = sent.pitchOnly
       ? start
       : Math.max(start, Math.min(limit, Math.ceil((until - track.start) * SR) + pad))
-    const [lo, hi] = frameBounds(track.frames, from, until)
+    const [lo, hi] = frameBounds(track.frames, frameStart, until)
     const keepSamples = previous.samples <= stop ? Math.max(0, previous.samples - start) : 0
     const keepFrames = !sent.live && previous.frames <= hi ? Math.max(0, previous.frames - lo) : 0
     previous.samples = stop
@@ -176,7 +180,8 @@ export function moviePainter(
     c.setTransform(scale, 0, 0, scale, 0, 0)
     const time = settings.start + elapsed
     const a = Math.max(settings.start, time - settings.span * 0.68)
-    const voice = { ...student, frames: dataIn(student, a, time, false) }
+    const from = guide ? a - dynamicsWindow : a
+    const voice = { ...student, frames: dataIn(student, from, time, false) }
     const point = at(voice.frames, time)
     const s: PitchView & Pick<Studio, 'shown'> = {
       song: { student: voice, guide, lyrics, kind: '', name: '', duration: a + settings.span },

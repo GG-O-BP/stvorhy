@@ -41,7 +41,7 @@ import {
 import { at, clamp, midi, describe, fullLabel, freq, seconds } from './audio/core.ts'
 import type { Studio } from './studio'
 import { LyricBar } from './lyrics'
-import { drawPitch, showsDeviation, voiceColor, type PitchCache } from './charts/pitch.ts'
+import { drawPitch, pairedLevels, showsDeviation, voiceColor, type PitchCache } from './charts/pitch.ts'
 import { adjustRange, fixedRange, LivePitchRange, openRange, practiceRange } from './charts/pitchRange.ts'
 import type { CueBox } from './charts/cues.ts'
 import { currentCue, firstGuideNote, pitchReading } from './phrase'
@@ -359,6 +359,14 @@ function CueTargets({ s, ref }: { s: Studio; ref: Ref<(boxes: CueBox[]) => void>
 export const left = 48,
   right = 10
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+function levelHint() {
+  return trainerText(
+    '피치선에서 가이드와 보컬의 음량 및 상대적인 강약 변화를 비교합니다.',
+    'The pitch lines compare guide and vocal levels and their relative dynamics.',
+    '音程の線上でガイドとボーカルの音量や相対的な強弱の変化を比較します。',
+  )
+}
+
 export function PitchCanvas({
   s,
   ruler = true,
@@ -491,11 +499,16 @@ export function PitchCanvas({
       <canvas
         aria-label={ui('음정과 볼륨 시간 그래프')}
         aria-description={
-          s.pitchDeviation && showsDeviation(s, showGuide, showVoice)
-            ? ui(
+          [
+            pairedLevels(s, showGuide, showVoice, s.pitchInk) && levelHint(),
+            s.pitchDeviation &&
+              showsDeviation(s, showGuide, showVoice) &&
+              ui(
                 '가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.',
-              )
-            : undefined
+              ),
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
         }
         ref={ref}
         {...events}

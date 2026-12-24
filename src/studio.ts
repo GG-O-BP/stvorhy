@@ -592,9 +592,10 @@ export class Studio {
     this.pitchGuide = this.pitchVoice = true
     this.pitchViewport = undefined
     this.time = 0
+    // Leave room for the two volume contours on a phone, even without lyrics.
+    const detail = song.lyrics || (song.guide?.frames.length && this.pitchInk !== 'line')
     this.zoom =
-      this.coach.book.sweep ??
-      (song.lyrics ? (window.innerWidth < 600 ? 4 : 8) : window.innerWidth < 600 ? 7 : 14)
+      this.coach.book.sweep ?? (detail ? (window.innerWidth < 600 ? 4 : 8) : window.innerWidth < 600 ? 7 : 14)
     this.raw = undefined
     this.mix = { guide: song.guide ? (song.student ? 0 : 0.65) : 0, backing: 0.85, student: 1 }
     this.open(null)
