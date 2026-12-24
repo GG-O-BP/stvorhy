@@ -1,7 +1,46 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { instructions, koreanInstructions } from './src/coach/next/usage.ts'
 import { localEngine } from './tools/local-engine.mjs'
-import { defineConfig } from 'vite'
+import { stageWatch } from './tools/stage-watch.mjs'
+import { defineConfig, type Plugin } from 'vite'
+import { createHash } from 'node:crypto'
 import react from '@vitejs/plugin-react'
 import { youtube } from './tools/youtube.mjs'
+
+// Vite builds each module worker independently. Share immutable ES modules,
+// never live sessions, FFT plans, or the memory of different input streams.
+const modules = new Map<string, string>()
+function audioModules(emit: boolean): Plugin {
+  return {
+    name: 'stvorhy-shared-audio-modules',
+    apply: 'build',
+    enforce: 'pre',
+    buildStart() {
+      if (!emit && modules.size) return
+      for (const [id, name, path] of [
+        ['./pffft.generated.ts', 'pffft', 'src/audio/pffft.generated.ts'],
+        ['onnxruntime-web/wasm', 'ort.wasm', 'node_modules/onnxruntime-web/dist/ort.wasm.min.mjs'],
+        ['onnxruntime-web/webgpu', 'ort.webgpu', 'node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs'],
+      ]) {
+        const source = readFileSync(path, 'utf8')
+        const hash = createHash('sha256').update(source).digest('hex').slice(0, 16)
+        const fileName = `assets/${name}-${hash}.js`
+        modules.set(id, fileName)
+        if (emit) this.emitFile({ type: 'asset', fileName, source })
+      }
+    },
+    resolveId(id) {
+      const module = modules.get(id)
+      if (module) return { id: '/' + module, external: 'absolute' }
+    },
+    transformIndexHtml() {
+      // The recording module imports the FFT synchronously at startup.
+      const fft = modules.get('./pffft.generated.ts')!
+      return [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + fft } }]
+    },
+  }
+}
 const server = {
   headers: {
     'Cross-Origin-Opener-Policy': 'same-origin',
@@ -21,6 +60,31 @@ export default defineConfig({
   resolve: { conditions: ['onnxruntime-web-use-extern-wasm', 'module', 'browser', 'development|production'] },
   plugins: [
     react(),
+    audioModules(true),
+    {
+      // Only the action column belongs in the lazy help panel. Keep chapter
+      // notes, links, and test descriptions in the standalone guides.
+      name: 'stvorhy-tool-help',
+      resolveId(id) {
+        if (id === 'virtual:stvorhy-tool-help') return '\0' + id
+      },
+      load(id) {
+        if (id !== '\0virtual:stvorhy-tool-help') return
+        const text = ['practice-tools', 'next-tools'].map((name) => {
+          const file = fileURLToPath(new URL('./docs/' + name + '.ko.md', import.meta.url))
+          this.addWatchFile(file)
+          return readFileSync(file, 'utf8')
+        })
+        const actions = koreanInstructions(text.join('\n'))
+        if (
+          Object.keys(actions).length !== Object.keys(instructions).length ||
+          Object.keys(instructions).some((key) => !actions[key])
+        ) {
+          this.error('Missing or unknown practice instructions.')
+        }
+        return 'export default ' + JSON.stringify(actions)
+      },
+    },
     {
       name: 'stvorhy-language-startup',
       apply: 'build',
@@ -45,16 +109,28 @@ export default defineConfig({
       configureServer(s) {
         s.middlewares.use('/api/youtube', youtube)
         s.middlewares.use('/api/engines', localEngine)
+        s.middlewares.use('/api/stage-outputs', stageWatch)
       },
       configurePreviewServer(s) {
         s.middlewares.use('/api/youtube', youtube)
         s.middlewares.use('/api/engines', localEngine)
+        s.middlewares.use('/api/stage-outputs', stageWatch)
       },
     },
   ],
   server,
   preview: { ...server, port: 1421 },
-  worker: { format: 'es' },
+  worker: {
+    format: 'es',
+    plugins: () => [audioModules(false)],
+    rolldownOptions: {
+      output: {
+        // Ngan's default URL and the explicit offline fetch use the same binary.
+        assetFileNames: ({ names }) =>
+          names.includes('ngan.wasm') ? 'runtime/ngan.wasm' : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,

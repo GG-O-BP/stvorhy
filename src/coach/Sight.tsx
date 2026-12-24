@@ -1,3 +1,4 @@
+import { degreeName } from './tools/music.ts'
 import { ui, format } from '../i18n/index.ts'
 import { useCallback, useMemo, useState } from 'react'
 import { clamp, midi, seconds } from '../audio/core.ts'
@@ -219,7 +220,10 @@ export function Reading({
   const n = notes[lo],
     next = notes[index]
   const bar = barAt(at)
-  const describe = (v: typeof n) => v?.text || (!blind && v ? keyLabel(v.note, s.coach.naming) : '')
+  const describe = (v: typeof n) =>
+    !blind && v && s.coach.book.solfege
+      ? degreeName(v.note, s.coach.book.tonic ?? 60, s.coach.book.solfege)
+      : v?.text || (!blind && v ? keyLabel(v.note, s.coach.naming) : '')
   return (
     <div className="live-reading" aria-label={ui('진행 악보')} data-note={lo} data-active={active}>
       <div className="paper-meta">

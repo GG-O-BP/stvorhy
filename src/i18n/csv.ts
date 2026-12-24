@@ -24,7 +24,7 @@ const headings = {
   mid_ratio: '중역 비율',
   air_ratio: '고역 비율',
   voicing: '유성 신뢰도',
-  support_of_3: '일치한 분석기 수 (3개 중)',
+  support_of_7: '일치한 분석기 수 (7개 중)',
   engine: '분석 엔진',
   gate_dBFS: '입력 감지 기준 (dBFS)',
   from_s: '시작 (초)',

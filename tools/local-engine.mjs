@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { Readable } from 'node:stream'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -42,8 +43,15 @@ export function localEngine(req, res) {
     if (child.exitCode === null) child.kill()
   })
   child.on('close', (code) => {
-    if (!res.destroyed && !res.writableEnded)
-      finish(code ? 500 : 200, code ? undefined : Buffer.concat(result))
+    if (res.destroyed || res.writableEnded) return
+    if (code !== 0) return finish(500)
+    // Do not publish an incomplete separation on child failure. Stream the
+    // successful parts under HTTP backpressure without a second song-sized PCM.
+    res.writeHead(200, {
+      'Cache-Control': 'no-store',
+      'Content-Length': result.reduce((n, chunk) => n + chunk.length, 0),
+    })
+    Readable.from(result, { objectMode: false }).pipe(res)
   })
   req.pipe(child.stdin)
 }

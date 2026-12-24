@@ -6,14 +6,66 @@
 
 <p align="center">
   <strong>Stvorhy · Recording and analysis for vocal practice and lessons</strong><br>
-  Compare your pitch with a guide vocal as you sing, then listen back to different takes of the same phrase.
+  Watch your pitch against the guide as you sing. Switch between takes on the same beat to hear what changed.
 </p>
 
 <p align="center">
   <a href="#first-take">First&nbsp;take</a> · <a href="#build-and-test">Run</a> · <a href="docs/guide.ko.md">Guide&nbsp;(KO)</a> · <a href="#license">License</a>
 </p>
 
+<p align="center">
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img width="72%" src="docs/showcase/desktop.gif" alt="Play a synthetic phrase, audition one syllable, switch graphs and adjust its dynamics in Chrome"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img width="22%" src="docs/showcase/android.gif" alt="Open Melody warm-up in the Android app, change views and play in full screen"></a>
+</p>
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>Linux · Chrome ↗ MP4</b></a>　 /　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>Android 16 ↗ MP4</b></a><br>
+  Silent screen recordings of synthetic examples in the Korean interface, captured in Chrome on Linux and on an Android 16 emulator.
+</p>
+
+## How far off was that note?
+
+Pause on **에** (*e*) at **2.28 seconds** in the desktop example. The guide in white is at 392.0 Hz. The take in lime is at 383.4 Hz. Both read as G4, but the take is **38 cents flat**.
+
+[![A single playhead lines up pitch, volume, spectrograms and waveforms on the syllable 에 at 2.28 seconds](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
+
+<p align="center">
+  <a href="docs/showcase/desktop-pitch.png">Pitch and dynamics</a> · <a href="docs/showcase/desktop-spectrum.png">Waveforms and frequencies</a> · <a href="docs/showcase/desktop-download.png">Export settings</a> · <a href="docs/showcase/captions.png">Captions in the exported video</a>
+</p>
+
+Pause playback and tap a **lyric** to hear the guide. Tap the **lime line** at the same point to hear your take. Its height shows pitch and the glow around it shows volume. Use the button beside dBFS to switch between glow, width, dots and line.
+
+### Change one note and sing it back
+
+<p align="center">
+  <a href="docs/showcase/studio-syllable.png"><img width="32%" src="docs/showcase/studio-syllable.png" alt="The selected syllable 에 and its pitch difference on a phone-sized browser screen"></a>
+  <a href="docs/showcase/studio-dynamics.png"><img width="32%" src="docs/showcase/studio-dynamics.png" alt="Reducing part of G4 by 5 dB in Melody warm-up"></a>
+  <a href="docs/showcase/studio-reprise.png"><img width="32%" src="docs/showcase/studio-reprise.png" alt="A three-repeat guide built from the opening C4 of Melody warm-up"></a>
+</p>
+
+1. **Pick a syllable.** The left screen shows 에 in the desktop phrase. For the other two exercises, open the built-in *Melody warm-up* demo.
+2. **Listen for a change.** Tap the ear icon and lower part of G4 by 5 dB. Can you tell which version you edited when **Blind test** shuffles the two clips?
+3. **Sing it back.** Try **Sing along** on the opening C4 to hear it three times. Use the return arrow to restore the song and your loop.
+
+Your original recording stays intact. Downloaded listening quizzes contain both clips, so check the audio before sharing.
+
+### Try it on Android
+
+In **Free practice**, tap the eye icon (**Try a demo**) to open *Melody warm-up* without a microphone. Pause at **3.20 seconds**. The example is 20 cents above A4. Switch tabs to see the same instant in each view.
+
+<p align="center">
+  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Pitch and volume of the synthetic take, 20 cents above A4"></a>
+  <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Spectrograms and waveforms of the guide and example at 3.20 seconds"></a>
+  <a href="docs/showcase/android-combined.png"><img width="32%" src="docs/showcase/android-combined.png" alt="Combined view with pitch, volume, spectrograms and waveforms"></a>
+</p>
+
+From left to right, the tabs show **pitch and volume**, **spectrograms and waveforms**, and **all four graphs**. You can start and stop recording in [full screen](docs/showcase/android-full.png).
+
 ## Features
+
+Open **Training → Character voice singing** or search for **CV**. Speak and sing the same line in two roles, listen with the order hidden and save a cue for next time. The [nine lessons and Japanese sources](docs/character-voice.ko.md) are documented in Korean. Open **Review and notes** for the listening prompt and your notes.
+
+Open **Japanese singing** from **Training** or search for **JP**. You can also start from **Quick practice** below the playable notes. Try a short excerpt from one of 12 Strawberry Prince group originals over a separate piano exercise. Select a mora to hear or record it in context. The [Korean guide](docs/next-tools.ko.md) lists each song, its source and the practice steps for N001–N144. Open **How to use** beside a tool’s name for instructions without losing your place.
 
 | Practice task | What you can do in Stvorhy |
 | --- | --- |
@@ -23,44 +75,11 @@
 | Take comparison | Overlay two takes of the same passage. Compare where you enter against the beat, how long you hold the last note, and how you shape the dynamics. |
 | Lessons and review | Keep recordings and time-stamped notes for each student, exchange assignments and feedback, and export WAV files or videos with graphs. |
 
-## Compare your voice with a guide
-
-The combined view aligns pitch, volume, spectrograms, and waveforms on one timeline. Place the playhead at a note change to compare when each voice reaches the new pitch and how the volume changes through the transition.
-
-[![Combined view on Linux with pitch, volume, spectrograms, and waveforms aligned at the playhead](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
-
-<p align="center">
-  <b>Linux</b>　 /　 <a href="docs/showcase/desktop-pitch.png">Pitch</a> · <a href="docs/showcase/desktop-spectrum.png">Waveform</a> · <a href="docs/showcase/desktop-download.png">Export</a>
-</p>
-
-Lavender shows the guide vocal isolated from the song preview. Lime shows a synthetic practice take. This example uses the Korean interface. Japanese syllables appear in Hangul, with a few pronunciation and timing corrections made by hand.
-
-### Switch between graphs on Android
-
-<p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Pitch and volume of the guide and the synthetic vocal through the chorus"></a>
-  <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Spectrogram and waveform. Compare the harmonics and amplitude of the two voices"></a>
-  <a href="docs/showcase/android-combined.png"><img width="32%" src="docs/showcase/android-combined.png" alt="Combined view with all four plots and recording controls"></a>
-</p>
-
-From left to right, the tabs show **pitch and volume**, **spectrogram and waveform**, and **all four graphs**. Syllables appear only on the pitch graph. You can start and stop recording in [full screen](docs/showcase/android-full.png).
-
-### Desktop and mobile walkthroughs
-
-<p align="center">
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img src="docs/showcase/desktop.gif" width="72%" alt="Moving through the chorus and switching views on Linux"></a>
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img src="docs/showcase/android.gif" width="21%" alt="Following the same phrase on Android and entering full screen"></a>
-</p>
-
-<p align="center">
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><b>↓&nbsp;Linux&nbsp;MP4</b></a>　 ·　 <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><b>↓&nbsp;Android&nbsp;MP4</b></a>
-</p>
-
-These silent clips step through screen captures from the Linux app and an Android 15 emulator at a slower pace. Select either preview to download the MP4. Watch the [official music video](https://www.youtube.com/watch?v=FmG1Sbb2n0A) to hear the song.
-
 ## First take
 
-Both [desktop](docs/showcase/desktop-start.png) and [Android](docs/showcase/android-start.png) open in free practice. Check your input with **Monitor**. To explore without a microphone, open the synthetic example under **Training → Open synthetic demo**.
+The [desktop](docs/showcase/desktop-start.png) and [Android](docs/showcase/android-start.png) apps open in **Free practice**. Tap the microphone to check your input without saving a take.
+
+For piano accompaniment, choose **Live backing → NanoMaestro RT Light → Install model** on first use. The model is for noncommercial use. **Record along** records the microphone while the piano plays. **Stop backing** silences the piano and keeps recording. Use headphones to keep the piano out of the mic. [Android emulator and browser test results (KO)](docs/live-performance-20261224.ko.md)
 
 1. **Choose a phrase that ends on a sustained note.** Open a track you have permission to use with **Import song**. Drag across the graph to select the phrase. Leave room for a breath before you come in and a beat after you release the note.
 2. **Record two takes.** In the first, keep the last note at an even volume. In the second, gradually taper the volume over the second half of that note. Aim for the same pitch and duration both times.
@@ -79,7 +98,7 @@ You can switch languages during a take without reloading. The guide analysis lan
 ## Build and test
 
 <details>
-<summary><b>Run in a browser</b>　·　Node.js 24</summary>
+<summary><b>Run in a browser</b>　·　Node.js 26.15.1</summary>
 
 The repository includes the default models. Run these commands at the repository root, then open the [local app](http://127.0.0.1:1421).
 
@@ -97,11 +116,11 @@ Use `npm run dev` for the development server. On the web, **Settings → Set up 
 <details>
 <summary><b>Build the Windows executable</b>　·　Rust / Tauri</summary>
 
-Install Node.js 24, the [Windows prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/) including Microsoft C++ Build Tools and WebView2, the MSVC toolchain for Rust, and Tauri CLI 2. Run these commands in the project root to build the executable without an installer.
+Install Node.js 26.15.1, the [Windows prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/) including Microsoft C++ Build Tools and WebView2, the MSVC toolchain for Rust 1.100.1. The local Tauri CLI 2.13.1 is included. Run these commands in the project root to build the executable without an installer.
 
 ```cmd
 npm ci
-cargo tauri build --no-bundle
+npm run tauri -- build --no-bundle
 ```
 
 For YouTube imports, check that both `python --version` and `node --version` work.
@@ -111,12 +130,12 @@ For YouTube imports, check that both `python --version` and `node --version` wor
 <details>
 <summary><b>Build and test the Linux and Android apps</b>　·　Rust / Tauri</summary>
 
-Run `npm ci` and install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), Rust, and Tauri CLI 2. Linux needs GTK 3 and WebKitGTK 4.1. Android needs SDK 37, NDK 27.3, Java 21, and the matching Rust targets. Build the two APKs sequentially and sign release APKs with your own key.
+Run `npm ci` and install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), Rust 1.100.1. The local Tauri CLI 2.13.1 is included. Linux needs GTK 3 and WebKitGTK 4.1. Android needs SDK 37.2, Build Tools 37.0.0, NDK 30.0.16248370, CMake 4.4.5, Java 21, and the matching Rust targets. Build the two APKs sequentially and sign release APKs with your own key.
 
 ```sh
-cargo tauri build --bundles deb
-cargo tauri android build --apk --split-per-abi -t aarch64
-cargo tauri android build --apk --split-per-abi -t x86_64
+npm run tauri -- build --bundles deb
+npm run tauri -- android build --apk --split-per-abi -t aarch64
+npm run tauri -- android build --apk --split-per-abi -t x86_64
 npm test
 npm run audit:references
 ```
@@ -129,7 +148,7 @@ Further reading in Korean　 [Models and limitations](MODELS.md) · [Test instru
 
 The creator is a fan of **すとぷり (Strawberry Prince, 스토푸리)**. The group’s name inspired Stvorhy, written **스토보리** in Korean and **すとぼり** in Japanese. This is an independent fan project.
 
-[“スキスキ星人”](https://www.youtube.com/watch?v=FmG1Sbb2n0A) is performed by すとぷり and written and composed by ナユタン星人. The repository includes neither the original audio nor the music video.
+The three layers of the [strawberry](public/mark.svg) meet at one point, just as you can switch between the guide, your previous take and your latest take on one beat. The play-shaped seed stands for tapping a syllable to hear it. Inside the app, the [lime version](src/berry.svg) matches the keyboard and pitch graph.
 
 ## License
 

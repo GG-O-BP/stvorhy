@@ -145,7 +145,7 @@ export function formatGrid(grid: Grid) {
   }
   return lines.join('\n') + '\n'
 }
-export const defaultTiers = ['음절', '첫 자음', '모음', '받침', '강사 주석']
+export const defaultTiers = ['음절', '첫 자음', '모음', '끝 자음', '강사 주석']
 export function fromLyrics(cues: Cue[], duration: number): Grid {
   const domain: Segment = [0, duration]
   const tiers: Tier[] = defaultTiers.map((name, i) => ({

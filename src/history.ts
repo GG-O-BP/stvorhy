@@ -1,5 +1,6 @@
 import { type Song, type Segment } from './audio/core.ts'
 export interface Note {
+  marked?: boolean
   t: number
   text: string
 }
@@ -26,6 +27,13 @@ export interface Summary {
   conditions?: {
     key: number
     backingKey?: number
+    bed?: string | false
+    sourceBed?: string | false
+    span?: number
+    rate?: number
+    cents?: number
+    input?: import('./coach/criteria.ts').InputSetup
+    criteria?: import('./coach/criteria.ts').Criteria
     tempo: number
     gate: number
     latency: number
@@ -79,7 +87,13 @@ async function change(update: (tx: IDBTransaction) => void) {
       db.close()
       reject(tx.error)
     }
-    update(tx)
+    try {
+      update(tx)
+    } catch (error) {
+      // A synchronous clone failure must not commit the first half of a take.
+      tx.abort()
+      reject(error)
+    }
   })
 }
 export function persist(entry: Entry) {
@@ -131,13 +145,76 @@ export const read = (id: string) => query<Song>('audio', id)
 // Media and assignment snapshots have their own namespace, outside the list of takes.
 export const assetKey = (profile: string, id: string) => 'coach/' + encodeURIComponent(profile) + '/' + id
 export const readAsset = <T>(profile: string, id: string) => query<T>('audio', assetKey(profile, id))
-export const putAsset = (profile: string, id: string, data: unknown) =>
+// A single read transaction, with just one decoded audio chunk in flight.
+// Callers can consume each block directly into its destination in sample order.
+export async function visitAssets(
+  profile: string,
+  ids: string[],
+  visit: (id: string, value: unknown) => void,
+) {
+  const db = await open()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('audio')
+      const store = tx.objectStore('audio')
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+      let i = 0
+      function next() {
+        if (i === ids.length) return
+        const id = ids[i++]
+        const request = store.get(assetKey(profile, id))
+        request.onsuccess = () => {
+          try {
+            visit(id, request.result)
+            next()
+          } catch (error) {
+            tx.abort()
+            reject(error)
+          }
+        }
+      }
+      next()
+    })
+  } finally {
+    db.close()
+  }
+}
+
+export const putAsset = (profile: string, id: string, data: unknown) => putAssets(profile, [[id, data]])
+export const putAssets = (profile: string, entries: [string, unknown][]) =>
   change((tx) => {
-    const store = tx.objectStore('audio'),
-      key = assetKey(profile, id)
-    if (data == null) store.delete(key)
-    else store.put(data, key)
+    const store = tx.objectStore('audio')
+    for (const [id, data] of entries) {
+      const key = assetKey(profile, id)
+      if (data == null) store.delete(key)
+      else store.put(data, key)
+    }
   })
+// Limit the range to exactly one recovery directory in this profile.
+export function discardRecovery(profile: string, id: string) {
+  if (!/^recover\/[^/]+\/$/.test(id)) return Promise.resolve()
+  const prefix = assetKey(profile, id)
+  return change((tx) => tx.objectStore('audio').delete(IDBKeyRange.bound(prefix, prefix + '\uffff')))
+}
+export async function assetKeys(profile: string, start = '') {
+  const db = await open(),
+    prefix = assetKey(profile, '')
+  return new Promise<string[]>((resolve, reject) => {
+    const req = db
+      .transaction('audio')
+      .objectStore('audio')
+      .getAllKeys(IDBKeyRange.bound(prefix + start, prefix + start + '\uffff'))
+    req.onsuccess = () => {
+      db.close()
+      resolve(req.result.map((v) => String(v).slice(prefix.length)))
+    }
+    req.onerror = () => {
+      db.close()
+      reject(req.error)
+    }
+  })
+}
 // Only keys are listed so opening a class does not decode past film data.
 export async function lessonFilms(profile: string) {
   const db = await open(),

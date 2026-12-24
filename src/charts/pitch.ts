@@ -13,6 +13,7 @@ import {
 import type { Studio } from '../studio.ts'
 import { pitchDelta } from '../phrase.ts'
 import { drawLyrics, type CueBox, type CueLayout, type Pen, type Cursor } from './cues.ts'
+import { drawInk, type VoiceInk } from './voiceInk.ts'
 import { deviationScale, drawDeviations } from './deviation.ts'
 
 export type PitchView = Cursor &
@@ -24,12 +25,22 @@ export type PitchView = Cursor &
   }
 
 export function showsDeviation(s: PitchView, showGuide: boolean, showVoice: boolean) {
-  return !!(showGuide && s.song.guide && (showVoice || s.comparison) && !s.conditions?.speech)
+  return !!(
+    s.song.kind !== '탄푸라' &&
+    showGuide &&
+    s.song.guide &&
+    (showVoice || s.comparison) &&
+    !s.conditions?.speech
+  )
 }
 
 export const voiceColor = '#c3ff72',
-  guideColor = '#b1bfff',
-  priorColor = '#ffad78'
+  guideColor = '#ecefea',
+  priorColor = '#cbb0ff'
+// The combined view and exported movies use light traces on the spectrum's
+// dark ground. These inks are for the paper score and its adjacent lens.
+export const scoreInk = { voice: '#263fea', guide: '#525879', prior: '#bb4718' }
+const nightInk = { voice: voiceColor, guide: guideColor, prior: priorColor }
 function line(c: Pen, x: number, y: number, x2: number, y2: number, color: string, width = 1) {
   c.strokeStyle = color
   c.lineWidth = width
@@ -81,6 +92,7 @@ export function drawTimeScale(
   top: number,
   bottom: number,
   labels = true,
+  paper = false,
 ) {
   const stamp = (t: number, precise: boolean) =>
     end - start < 0.15
@@ -106,12 +118,12 @@ export function drawTimeScale(
         half = c.measureText(text).width / 2
       const center = clamp(xx, 32 + half, w - half - 3)
       if (center - half >= textEnd + 8) {
-        c.fillStyle = '#bbc6d5'
+        c.fillStyle = paper ? '#505769' : '#bbc6d5'
         c.fillText(text, center, bottom + 11)
         textEnd = center + half
       }
     }
-    line(c, xx, top, xx, bottom, '#ffffff29')
+    line(c, xx, top, xx, bottom, paper ? '#2325482b' : '#ffffff29')
   }
   c.setLineDash([])
 }
@@ -141,7 +153,19 @@ export function drawPitch(
   showGuide = true,
   showVoice = true,
   ruler = true,
-  { alternate = false, cache, bands }: { alternate?: boolean; cache?: PitchCache; bands?: PitchBands } = {},
+  {
+    alternate = false,
+    cache,
+    bands,
+    paper = false,
+    texture,
+  }: {
+    texture?: VoiceInk
+    alternate?: boolean
+    cache?: PitchCache
+    bands?: PitchBands
+    paper?: boolean
+  } = {},
 ): (ReturnType<typeof plotSize> & { range: Segment; boxes: CueBox[] }) | undefined {
   if (w <= left + right || h < 38) return
   const [start, end] = s.bounds
@@ -152,6 +176,7 @@ export function drawPitch(
   const tune = s.prefs.a4
   const demo = s.demo
   const focus = Math.round(midi(s.frame?.hz || 0, tune))
+  const { voice: voiceColor, guide: guideColor, prior: priorColor } = paper ? scoreInk : nightInk
   const ink = s.student ? voiceColor : guideColor
   const words = showGuide && s.showLyrics && s.song.lyrics?.cues.length
   // Reserve the band before the first microphone packet and keep it through
@@ -213,31 +238,47 @@ export function drawPitch(
     }
     if (
       i === focus ||
-      (Math.abs(i - focus) * unit >= 15 && i % labelStep === 0 && (!showLimits || y0 <= cut - 6))
+      ((!texture || !name.includes('♯')) &&
+        Math.abs(i - focus) * unit >= 15 &&
+        i % labelStep === 0 &&
+        (!showLimits || y0 <= cut - 6))
     ) {
-      c.fillStyle = i === focus ? '#111925' : name.includes('♯') ? '#9eabbd' : '#d5ddea'
+      c.fillStyle =
+        i === focus
+          ? paper
+            ? '#ffffff'
+            : '#111925'
+          : name.includes('♯')
+            ? paper
+              ? '#5a6072'
+              : '#9eabbd'
+            : paper
+              ? '#373c53'
+              : '#d5ddea'
       c.fillText(name, 18, y0)
     }
     if (i % tickStep && i !== focus) continue
-    if (name.startsWith('C') && !name.includes('♯')) line(c, left, y0, w - right, y0, '#c5dae43a')
-    else line(c, left, y0, w - right, y0, i === focus ? ink + '40' : '#ffffff11')
-    c.fillStyle = name.includes('♯') ? '#637279' : '#a8b1b3'
+    if (name.startsWith('C') && !name.includes('♯'))
+      line(c, left, y0, w - right, y0, paper ? '#23316036' : '#c5dae43a')
+    else if (!texture || !name.includes('♯') || i === focus)
+      line(c, left, y0, w - right, y0, i === focus ? ink + '40' : paper ? '#25346816' : '#ffffff0b')
+    c.fillStyle = name.includes('♯') ? (paper ? '#65718c' : '#637279') : paper ? '#53596f' : '#a8b1b3'
     c.fillRect(left - (name.includes('♯') ? 5 : 9), y0 - 0.5, name.includes('♯') ? 5 : 9, 1)
   }
   if (deviation) {
     const { zero, y } = deviation
-    c.fillStyle = '#0a142448'
+    c.fillStyle = paper ? '#263fea07' : '#0a142448'
     c.fillRect(left, cut, gw, levelTop - cut)
-    c.fillStyle = '#b1bfff13'
+    c.fillStyle = paper ? '#263fea0e' : '#b1bfff13'
     c.fillRect(left, y(15), gw, y(-15) - y(15))
     c.fillStyle = guideColor
     c.fillText('0 ct', 18, zero)
-    line(c, left, zero, w - right, zero, '#b1bfffc0', 1.45)
+    line(c, left, zero, w - right, zero, paper ? '#525879bd' : '#b1bfffc0', 1.45)
     c.setLineDash([3, 4])
-    c.fillStyle = '#b6c1d3'
+    c.fillStyle = paper ? '#54586b' : '#b6c1d3'
     for (const n of [100, -100]) {
       if (showLimits) c.fillText(n > 0 ? '+100' : '−100', 18, y(n) + (n > 0 ? 3 : 0))
-      line(c, left, y(n), w - right, y(n), '#b1bfff4a')
+      line(c, left, y(n), w - right, y(n), paper ? '#273d8540' : '#b1bfff4a')
     }
     c.setLineDash([])
   }
@@ -248,34 +289,34 @@ export function drawPitch(
         ? [0, -60]
         : []) {
       const p = levelY(level)
-      line(c, left, p, w - right, p, '#ffffff1a')
-      c.fillStyle = '#b6c1d3'
+      line(c, left, p, w - right, p, paper ? '#273d8524' : '#ffffff1a')
+      c.fillStyle = paper ? '#54586b' : '#b6c1d3'
       c.fillText(String(level), 18, p)
     }
     if (ruler) c.fillText('dB', 12, bottom + 11)
     else if (bottom - levelTop < 42) c.fillText('dB', 18, (bottom + levelTop) / 2 + 2)
   }
-  drawTimeScale(c, s.bounds, w, gw, x, top, bottom, ruler)
+  drawTimeScale(c, s.bounds, w, gw, x, top, bottom, ruler, paper)
   c.save()
   c.beginPath()
   c.rect(left, top, gw, bottom - top)
   c.clip()
   if (speech) {
-    c.fillStyle = '#81e5ce24'
+    c.fillStyle = paper ? '#38749126' : '#81e5ce24'
     for (const [y1, y2] of [
       [y(midi(speech.hz[1], tune)), y(midi(speech.hz[0], tune))],
       [levelY(speech.level[1]), levelY(speech.level[0])],
     ]) {
       c.fillRect(left, y1, gw, y2 - y1)
-      for (const h of [y1, y2]) line(c, left, h, left + gw, h, '#81e5ce8f')
+      for (const h of [y1, y2]) line(c, left, h, left + gw, h, paper ? '#00659990' : '#81e5ce8f')
     }
   }
   // Saved boundaries are in source time, so they follow the guide through tempo changes.
   for (const mark of s.coach.book.holds)
     if (mark.source === s.song.uid) {
       const xx = x(mark.t / s.coach.tempo)
-      line(c, xx, top, xx, bottom, '#ffd48790')
-      c.fillStyle = '#ffd487'
+      line(c, xx, top, xx, bottom, paper ? '#ad4609ae' : '#ffd48790')
+      c.fillStyle = paper ? '#ac3b08' : '#ffd487'
       c.fillRect(xx - 4, top, 3, 10)
       c.fillRect(xx + 1, top, 3, 10)
     }
@@ -285,9 +326,9 @@ export function drawPitch(
     .sort((a, b) => a.range[0] * a.tempo - b.range[0] * b.tempo)) {
     const xx = x((section.range[0] * section.tempo) / s.coach.tempo)
     if (xx < left || xx > w - right) continue
-    line(c, xx, top, xx, bottom, '#edb27777')
+    line(c, xx, top, xx, bottom, paper ? '#ac520493' : '#edb27777')
     if (xx >= occupied) {
-      c.fillStyle = '#f7c18c'
+      c.fillStyle = paper ? '#9f3e0a' : '#f7c18c'
       c.textAlign = 'left'
       c.fillText(section.label, xx + 5, top + 9, 110)
       c.textAlign = 'center'
@@ -297,13 +338,13 @@ export function drawPitch(
   if (s.loop) {
     const a = x(s.loop[0]),
       b = x(s.loop[1])
-    c.fillStyle = '#b2bdff1a'
+    c.fillStyle = paper ? '#2535e411' : '#b2bdff1a'
     c.fillRect(a, top, b - a, bottom - top)
     for (const p of [a, b]) line(c, p, top, p, bottom, priorColor, 1.5)
   }
   for (const n of s.notes) {
     const p = x(n.t)
-    line(c, p, top, p, bottom, '#edaa48')
+    line(c, p, top, p, bottom, paper ? '#b2440a' : '#edaa48')
     c.fillStyle = priorColor
     c.fillRect(p, top, 8, 7)
   }
@@ -371,6 +412,7 @@ export function drawPitch(
       last = f
       lastPitch = pitch
     }
+    if (texture && texture !== 'line' && color === voiceColor) stroke('#0d1111cf', width + 2.4)
     stroke(color, width)
   }
   // Both lower plots are independent of the current note highlight.
@@ -390,6 +432,10 @@ export function drawPitch(
   c.beginPath()
   c.rect(left, pitchTop, gw, cut - pitchTop)
   c.clip()
+  if (texture && !speech) {
+    const singing = voice.some((f) => f.hz > 0)
+    drawInk(c, singing ? voice : guide, x, y, tune, left, left + gw, cut - pitchTop, texture, !singing)
+  }
   if (guide.length) {
     let first = 0
     let note = Math.round(midi(guide[0].hz, tune))
@@ -410,17 +456,18 @@ export function drawPitch(
             before = xx
             after = edge
           }
-          c.fillStyle = px >= xx && px <= edge ? '#aebdff55' : '#aebdff25'
+          c.fillStyle =
+            px >= xx && px <= edge ? (paper ? '#5261bd38' : '#ffffff24') : paper ? '#5966bf1e' : '#ffffff08'
           c.fillRect(xx, mid - half, length, 2 * half)
           c.fillStyle = guideColor
-          c.fillRect(xx, mid - half, 1.3, half * 2)
+          c.fillRect(xx, mid - 3, 1.3, 6)
           const placed = xx + length * 0.5
           if (!s.song.lyrics && length >= 34 && unit >= 18 && mid > top + 25) {
             const actual = at(voice, f.t + (guide[j - 1].t - f.t) * 0.5)
             if (!actual?.hz || Math.abs(y(midi(actual.hz, tune)) - (mid - half - 9)) > 10) {
               c.font = '600 11px "Manrope Variable", sans-serif'
               c.textAlign = 'center'
-              c.fillStyle = '#bac9e3'
+              c.fillStyle = paper ? '#474c68' : '#ccd3cd'
               c.fillText(keyLabel(note, s.coach.naming), placed, mid - half - 8)
             }
           }
@@ -442,10 +489,11 @@ export function drawPitch(
       if (!g?.hz || g.harmonic || (g.confidence ?? 1) < 0.5 || Math.abs(g.t - f.t) > 0.011) continue
       const from = y(midi(g.hz, tune)),
         to = y(midi(f.hz, tune))
-      if (Math.abs(to - from) > 2 && Math.abs(to - from) < unit * 5) line(c, xx, from, xx, to, '#d5fca865', 1)
+      if (Math.abs(to - from) > 2 && Math.abs(to - from) < unit * 5)
+        line(c, xx, from, xx, to, paper ? '#263fea64' : '#d5fca865', 1)
       lastX = xx
     }
-  trace(guide, guideColor, 1.55)
+  trace(guide, guideColor, texture ? 2 : 1.55)
   trace(past, priorColor, 2.3)
   // Join both ends of each provisional run to the neighboring confirmed points.
   // Corrections can arrive out of order while a slow model catches up.
@@ -494,8 +542,8 @@ export function drawPitch(
     c.clip()
     c.lineCap = 'round'
     if (px >= left && px <= w - right) {
-      line(c, px, top, px, bottom, '#f6fcffce', 1.4)
-      c.fillStyle = '#f6fcff'
+      line(c, px, top, px, bottom, paper ? '#1a1b2bdd' : '#f6fcffce', 1.4)
+      c.fillStyle = paper ? '#181b32' : '#f6fcff'
       c.beginPath()
       c.moveTo(px - 6, top)
       c.lineTo(px + 6, top)
@@ -506,7 +554,7 @@ export function drawPitch(
         const xx = s.liveOn ? x(current.t) : px
         const yy = y(midi(current.hz, tune))
         c.fillStyle = ink
-        c.strokeStyle = '#121c2d'
+        c.strokeStyle = paper ? '#faf9f5' : '#121c2d'
         c.lineWidth = 2.5
         c.beginPath()
         if (yy >= pitchTop && yy < cut) {
@@ -543,7 +591,7 @@ export function drawPitch(
               c.lineTo(xx + radius, tip + d * radius * 1.6)
               c.closePath()
             }
-            c.strokeStyle = '#121c2d'
+            c.strokeStyle = paper ? '#faf9f5' : '#121c2d'
             c.lineWidth = 2
             c.stroke()
             c.fill()
@@ -551,7 +599,8 @@ export function drawPitch(
         }
       }
     }
-    const boxes = words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cache?.saved)
+    const boxes =
+      words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cache?.saved, paper)
     c.restore()
     return { ...size, range, boxes: boxes || [] }
   }

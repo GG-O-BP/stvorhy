@@ -21,7 +21,17 @@ export function excerpt(sheet: Sheet, from: number, bars: number) {
     { at: 0, bpm: sheet.tempo.filter((e) => e.at <= from).at(-1)!.bpm },
     ...sheet.tempo.filter((e) => e.at > from && e.at < to).map((e) => ({ ...e, at: e.at - from })),
   ]
-  const xml = exportXml({ ...sheet, parts: [{ ...part, name: '', notes }], title: '', tempo, selected: 0 })
+  const xml = exportXml({
+    ...sheet,
+    barlines: undefined,
+    changes: undefined,
+    omitted: undefined,
+    sync: undefined,
+    parts: [{ ...part, name: '', notes }],
+    title: '',
+    tempo,
+    selected: 0,
+  })
   const doc = new DOMParser().parseFromString(xml, 'application/xml')
   const clef =
     sheet.clef ?? (part.notes.reduce((s, n) => s + n.note, 0) / part.notes.length < 58 ? 'bass' : 'treble')

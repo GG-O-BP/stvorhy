@@ -1,3 +1,5 @@
+import { tr } from './tools/catalog.ts'
+import { csv } from './next/instruments.ts'
 import { songTitle } from '../i18n/display.ts'
 import { ui, format, locale } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
@@ -5,11 +7,11 @@ import { clamp, seconds, type Segment } from '../audio/core.ts'
 import { read } from '../history.ts'
 import { wave } from '../audio/mix.ts'
 import { saveFile } from '../audio/io.ts'
-import { assemble, envelope, replaceCut, type Cut } from './comp.ts'
+import { assemble, envelope, replaceCut, boundary, restorePiece, type Cut, type Fade } from './comp.ts'
 import { isModel } from './book.ts'
 import { Num, Box, type Props } from './fields.tsx'
 
-type View = Props & { range: Segment }
+type View = Props & { range: Segment; player?: import('./tools/shared.tsx').ToolProps['player'] }
 export function Comp(p: View) {
   const [open, show] = useState(false)
   if (!p.s.coach.related.some((x) => !isModel(x) && !x.conditions?.mixed)) return null
@@ -25,7 +27,7 @@ export function Comp(p: View) {
     </Box>
   )
 }
-function Editor({ s, range }: View) {
+export function Editor({ s, range, player }: View) {
   const c = s.coach,
     b = c.book,
     source = s.song.uid!,
@@ -38,7 +40,11 @@ function Editor({ s, range }: View) {
   const [selection, pick] = useState<Segment>(range)
   const [window, zoom] = useState<Segment>([0, s.duration])
   const [paths, plot] = useState<Map<string, string>>(new Map())
-  const [ms, fade] = useState(18)
+  const [setup, setSetup] = useState<Fade>(list?.fade ?? { ms: 18, balance: 50, margin: 0.32 })
+  const { ms, balance, margin } = setup
+  useEffect(() => {
+    pick(range)
+  }, [range[0], range[1]])
   const [busy, lock] = useState(false),
     [undo, keep] = useState<Cut[][]>([])
   const [a, z] = window
@@ -70,9 +76,16 @@ function Editor({ s, range }: View) {
       generation.current++
     }
   }, [revision, a, z])
+  const save = (next: Cut[], fade: Fade) =>
+    c.update({ comps: [...comps.filter((x) => x !== list), { source, key, tempo, cuts: next, fade }] })
+  function configure(settings: Partial<Fade>) {
+    const chosen = { ...setup, ...settings }
+    player?.stop()
+    if (!list || save(cuts, chosen)) setSetup(chosen)
+  }
   function update(next: Cut[], back = false) {
-    if (c.update({ comps: [...comps.filter((x) => x !== list), { source, key, tempo, cuts: next }] }))
-      keep(back ? undo.slice(0, -1) : [...undo.slice(-19), cuts])
+    player?.stop()
+    if (save(next, setup)) keep(back ? undo.slice(0, -1) : [...undo.slice(-19), cuts])
   }
   const stamp = (r: Segment) => r.map((t) => seconds(t, true)).join(' – ')
   const name = (id: string) => {
@@ -83,15 +96,41 @@ function Editor({ s, range }: View) {
     const gen = ++generation.current
     lock(true)
     try {
-      const result = await assemble(parts, load, ms)
+      const result = await assemble(parts, load, ms, balance / 100)
       if (generation.current !== gen || source !== s.song.uid) return
       if (download) await saveFile(songTitle(s.song) + ui('-편집본.wav'), wave(result.samples), 'audio/wav')
+      else if (player)
+        player.play(ui('편집본 듣기') + ' ' + stamp(result.range), [result.samples], result.range)
       else s.playFiltered(result.samples, result.range)
     } catch (e) {
       s.error(e)
     } finally {
       lock(false)
     }
+  }
+  const saveList = () => {
+    const out = csv([
+      [
+        'take',
+        'from_s',
+        'to_s',
+        'key_st',
+        'tempo_factor',
+        'fade_left_limit_ms',
+        'fade_right_limit_ms',
+        'take_time',
+      ],
+      ...cuts.map((x) => [
+        name(x.take),
+        ...x.range,
+        key,
+        tempo,
+        (ms * balance) / 100,
+        (ms * (100 - balance)) / 100,
+        rows.find((v) => v.id === x.take)?.created,
+      ]),
+    ])
+    void saveFile('Stvorhy-comp.csv', new TextEncoder().encode(out), 'text/csv').catch(s.error)
   }
   const coord = (n: number) => (100 * (n - a)) / (z - a)
   const position = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -107,7 +146,7 @@ function Editor({ s, range }: View) {
         )}
       </p>
       <div className="fields">
-        {['편집 시작', '편집 끝'].map((title, i) => (
+        {[ui('편집 시작'), ui('편집 끝')].map((title, i) => (
           <Num
             key={i}
             title={title}
@@ -118,7 +157,22 @@ function Editor({ s, range }: View) {
             set={(n) => pick(i ? [selection[0], n] : [n, selection[1]])}
           />
         ))}
-        <Num title={ui('교차 길이 (ms)')} min={0} max={100} value={ms} set={fade} />
+        <Num title={ui('교차 길이 (ms)')} min={0} max={100} value={ms} set={(ms) => configure({ ms })} />
+        <Num
+          title={tr('경계 앞 비율 (%)', 'Before cut (%)', '境界の前 (%)')}
+          min={0}
+          max={100}
+          value={balance}
+          set={(balance) => configure({ balance })}
+        />
+        <Num
+          title={tr('들어볼 양쪽 여유 (초)', 'Preview handles (s)', '前後の試聴 (秒)')}
+          min={0.05}
+          max={3}
+          step={0.01}
+          value={margin}
+          set={(margin) => configure({ margin })}
+        />
       </div>
       <div className="tools">
         <button onClick={() => zoom([0, s.duration])}>{ui('전체 파형')}</button>
@@ -222,14 +276,64 @@ function Editor({ s, range }: View) {
           {ui('편집본 WAV')}
         </button>
       </div>
-      {cuts.map((x) => (
-        <div className="coach-item comp-cut" key={x.range[0]}>
-          <button onClick={() => pick(x.range)}>
-            {name(x.take)}　{stamp(x.range)}
-          </button>
-          <button onClick={() => update(cuts.filter((y) => y !== x))}>{ui('빼기')}</button>
-        </div>
-      ))}
+      {!!cuts.length && (
+        <button onClick={saveList}>↓ {tr('조합 출처표', 'Source list', '編集元一覧')} CSV</button>
+      )}
+      {cuts.map((x, i) => {
+        const t = x.range[0]
+        const u = rows.find((r) => r.id === cuts[i - 1]?.take)?.conditions?.range,
+          v = rows.find((r) => r.id === x.take)?.conditions?.range
+        const edge = u && v && boundary(cuts, i, t, u, v)
+        const prior = undo
+          .slice()
+          .reverse()
+          .find((history) => JSON.stringify(restorePiece(cuts, history, x.range)) !== JSON.stringify(cuts))
+        return (
+          <div key={i} className="tool-line">
+            {edge && u && v && (
+              <>
+                <small>
+                  {name(cuts[i - 1].take)} → {name(x.take)} ·{' '}
+                  {tr('겹칠 여유', 'Available handles', '前後余裕')} {Math.max(0, t - v[0]).toFixed(3)} /{' '}
+                  {Math.max(0, u[1] - t).toFixed(3)} s
+                </small>
+                <div className="tools">
+                  <Num
+                    title={tr('교체 지점 (초)', 'Cut time (s)', '切替点 (秒)')}
+                    min={edge.lo}
+                    max={edge.hi}
+                    value={t}
+                    step={0.001}
+                    set={(n) => update(boundary(cuts, i, n, u, v)!.next)}
+                  />
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run([
+                        { take: cuts[i - 1].take, range: [Math.max(t - margin, cuts[i - 1].range[0]), t] },
+                        { take: x.take, range: [t, Math.min(t + margin, x.range[1])] },
+                      ])
+                    }
+                  >
+                    ▶ {tr('경계만', 'Boundary', '境界のみ')}
+                  </button>
+                </div>
+              </>
+            )}
+            <div className="coach-item comp-cut" key={x.range[0]}>
+              <button onClick={() => pick(x.range)}>
+                {name(x.take)}　{stamp(x.range)}
+              </button>
+              <button onClick={() => update(cuts.filter((y) => y !== x))}>{ui('빼기')}</button>
+              {prior && (
+                <button onClick={() => update(restorePiece(cuts, prior, x.range))}>
+                  {tr('이 조각만 복원', 'Restore this piece', 'この部分のみ復元')}
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      })}
     </>
   )
 }

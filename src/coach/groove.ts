@@ -9,13 +9,20 @@ export type Groove = {
   late: number
   root: number
 }
-const chords: Record<string, number[]> = {
+export const qualities: Record<string, number[]> = {
   '': [0, 4, 7],
   m: [0, 3, 7],
   '7': [0, 4, 7, 10],
   maj7: [0, 4, 7, 11],
   m7: [0, 3, 7, 10],
   dim: [0, 3, 6],
+  dim7: [0, 3, 6, 9],
+  aug: [0, 4, 8],
+  sus2: [0, 2, 7],
+  '7sus4': [0, 5, 7, 10],
+  '6': [0, 4, 7, 9],
+  m6: [0, 3, 7, 9],
+  add9: [0, 4, 7, 14],
   sus4: [0, 5, 7],
   m7b5: [0, 3, 6, 10],
   '9': [0, 4, 7, 10, 14],
@@ -23,10 +30,16 @@ const chords: Record<string, number[]> = {
   maj9: [0, 4, 7, 11, 14],
 }
 export function chord(symbol: string) {
-  const m = /^([A-G])([#b]?)([a-z0-9]*)$/.exec(symbol)
-  if (!m || !Object.hasOwn(chords, m[3])) throw Error('코드를 확인하세요. 예) Dm7 G7 Cmaj7 Am7')
-  const base = [0, 2, 4, 5, 7, 9, 11]['CDEFGAB'.indexOf(m[1])] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)
-  return chords[m[3]].map((d) => base + d)
+  return chordInfo(symbol).tones
+}
+const chroma = (s: string) =>
+  [0, 2, 4, 5, 7, 9, 11]['CDEFGAB'.indexOf(s[0])] + (s[1] === '#' ? 1 : s[1] === 'b' ? -1 : 0)
+export function chordInfo(symbol: string) {
+  const m = /^([A-G][#b]?)([a-z0-9]*)(?:\/([A-G][#b]?))?$/.exec(symbol.replace(/♯/g, '#').replace(/♭/g, 'b'))
+  if (!m || !Object.hasOwn(qualities, m[2])) throw Error('코드를 확인하세요. 예) Dm7 G7 Cmaj7 Am7')
+  const root = chroma(m[1]),
+    bass = m[3] ? chroma(m[3]) : root
+  return { root, bass, tones: qualities[m[2]].map((d) => root + d), suffix: m[2], slash: !!m[3] }
 }
 export function groove(g: Groove, a4: number): Song {
   const symbols = g.text.trim().split(/\s+/)
@@ -50,14 +63,14 @@ export function groove(g: Groove, a4: number): Song {
     }
   }
   for (const [i, symbol] of symbols.entries()) {
-    const offsets = chord(symbol),
+    const { tones: offsets, bass } = chordInfo(symbol),
       down = 0.3 + 4 * i * beat
     const root = offsets[0] + 12 * Math.round((g.root - offsets[0]) / 12)
     const notes = offsets.map((v) => v + root - offsets[0])
     for (let j = 0; j < 4; j++) {
       const t = down + j * beat
       strike(j % 2 ? 99 : 87, t, 0.05, j % 2 ? 0.09 : 0.045)
-      if (!(j % 2)) strike(root - 24, t, beat * 1.5, 0.16)
+      if (!(j % 2)) strike(root - 24 + ((bass - offsets[0] + 12) % 12), t, beat * 1.5, 0.16)
       if (j === 0 || j === 2)
         for (const n of notes) strike(n - 12, t + (j ? 0.5 * beat : 0), beat * 0.86, 0.06)
     }
@@ -72,7 +85,7 @@ export function groove(g: Groove, a4: number): Song {
         start: t,
         end: t + Math.min(beat * 0.24, 0.23),
         accent: velocity === 2,
-        text: x === 1 ? symbol : '다',
+        text: x === 1 ? symbol : 'あ',
       })
     })
   }

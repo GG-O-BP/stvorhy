@@ -13,6 +13,7 @@ import time
 from http.client import HTTPConnection
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 if (
@@ -130,6 +131,7 @@ def virtual_keys():
 def keyboard():
     click("음형·청음")
     wait("document.querySelectorAll('.grand button').length===88")
+    js("document.querySelector('.concert').closest('details.coach-fold').querySelector('summary').click()")
     time.sleep(0.75)
     js("document.querySelector('.concert').scrollIntoView({block:'start'})")
     time.sleep(0.35)
@@ -189,7 +191,10 @@ def field(p, name):
 def pair_keys(p, host):
     p.goto(url)
     browser_btn(p, "음형·청음").click()
+    expand(p, "건반으로 음형 만들기")
     p.locator(".concert summary").click()
+    if not js("return document.querySelector('.concert').closest('.coach-box').open"):
+        js("document.querySelector('.concert').closest('.coach-box').querySelector('summary').click()")
     if not js("return document.querySelector('.concert details').open"):
         js("document.querySelector('.concert summary').click()")
     if host:
@@ -384,6 +389,8 @@ def peak():
 
 
 def class_student(p):
+    seconds = int(os.environ.get("STVORHY_CLASS_SECONDS", "10"))
+    assert 10 <= seconds <= 300
     enter_web(p, True)
     click("학생으로 참가")
     browser_btn(p, "＋ 학생 한 명 초대").click()
@@ -404,19 +411,45 @@ def class_student(p):
         const canvas=document.createElement('canvas');canvas.width=160;canvas.height=120
         const g=canvas.getContext('2d',{willReadFrequently:true})
         window.pictureCount=0
+        window.movingCount=0
+        window.lastMovement=performance.now()
+        window.longestStill=0
+        let previous=null
         const sample=setInterval(()=>{
           if(!node.isConnected){clearInterval(sample);return}
           g.drawImage(node,0,0,160,120)
           const pixels=g.getImageData(0,0,160,120).data
-          if(pixels.some((x,i)=>i%4===1&&x>30))pictureCount++
-
+          if(pixels.some((x,i)=>i%4===1&&x>30)){
+            pictureCount++
+            // A visible first frame and an advancing clock can still hide a freeze.
+            let changes=0
+            if(previous)for(let i=1;i<pixels.length;i+=4){
+              if(Math.abs(pixels[i]-previous[i])>18)changes++
+            }
+            if(changes>24){
+              const now=performance.now()
+              longestStill=Math.max(longestStill,now-lastMovement)
+              movingCount++
+              lastMovement=now
+            }
+            previous=pixels
+          }
         },100)""")
     wait("pictureCount>=4")
     level = peak()
     assert level > 0.001, level
     shot("linux-student")
     print("Chrome → Linux nonblank video and audio", js("return pictureCount"), level)
-    wait("document.querySelector('.cast-picture')?.currentTime>10", seconds=17)
+    try:
+        wait("document.querySelector('.cast-picture')?.currentTime>arguments[0]", seconds, seconds=seconds + 7)
+        wait("movingCount>5 && performance.now()-lastMovement<1000", seconds=3)
+        assert js("return longestStill < 3000"), "the moving test pattern stalled"
+    finally:
+        print(
+            "Content changes, samples, last change (ms ago), longest still (ms), playhead (s)",
+            js("""return [movingCount, pictureCount, Math.round(performance.now()-lastMovement),
+                Math.round(longestStill), document.querySelector('.cast-picture')?.currentTime]"""),
+        )
     assert peak() > 0.001
     print(
         "Longer playback",
@@ -429,6 +462,150 @@ def class_student(p):
     wait("!document.querySelector('.broadcast-stage')")
     click("나가기")
     expect(p.locator(".seats [role=listitem]")).to_have_count(0)
+
+
+def trainer_keyboard():
+    """Operate the installed app via WebDriver keys, including the focus handoffs."""
+    assert not Path("/dev/snd").exists()
+    assert [name for _, name in socket.if_nameindex()] == ["lo"]
+    tab, enter, shift, control = "\ue004", "\ue007", "\ue008", "\ue009"
+    home, left, right, end = "\ue011", "\ue012", "\ue014", "\ue010"
+
+    def press(value, modifier=None):
+        def key(k, v):
+            return {"type": "key" + k, "value": v}
+
+        actions = [key("Down", value), key("Up", value)]
+        if modifier:
+            actions = [key("Down", modifier)] + actions + [key("Up", modifier)]
+        keyboard = {"type": "key", "id": "jp", "actions": actions}
+        query("POST", session + "/actions", {"actions": [keyboard]})
+
+    def focused(selector):
+        wait("document.activeElement.matches(arguments[0])", selector)
+
+    def active():
+        return js("return document.activeElement.innerText.trim().slice(0, 30)")
+
+    def advance(selector, maximum=10):
+        for i in range(maximum + 1):
+            if js("return document.activeElement.matches(arguments[0])", selector):
+                return i
+            if i < maximum:
+                press(tab)
+        raise AssertionError((selector, active()))
+
+    wait("document.querySelector('.jp-start button') != null")
+    press("k", control)
+    focused(".tool-search input")
+    for char in "jp":
+        press(char)
+    press(enter)
+    wait("document.querySelectorAll('.jp-preview button').length === 11")
+    focused("[data-tool=JP] h3")
+    press(tab)
+    focused(".jp-skip")
+    shot("linux-jp-skip")
+    press(enter)
+    focused(".jp-primary button:first-child")
+    press(tab, shift)
+    focused(".jp-preview button")
+    for char, ix in ((end, 10), (home, 0), (right, 1), (left, 0), (right, 1)):
+        press(char)
+        wait("document.activeElement === document.querySelectorAll('.jp-preview button')[arguments[0]]", ix)
+        assert not js("return !!document.querySelector('.tool-stop')")
+    assert not js("return !!document.querySelector('.jp-preview button[aria-pressed=true]')")
+    shot("linux-jp-explore")
+    press(enter)
+    wait("document.activeElement.ariaPressed === 'true' && !!document.querySelector('.tool-stop')")
+    press(tab)
+    focused(".jp-primary button:first-child")
+    press(tab)
+    focused(".jp-primary button.primary")
+    press(enter)
+    chosen = ".jp-practice-line .jp-units button[aria-pressed=true]"
+    wait("document.querySelector(arguments[0])?.innerText === 'っ'", chosen)
+    focused(".jp-studio > .jp-primary button:first-child")
+    press(tab)
+    focused(".jp-primary button.primary")
+    press(enter)
+    wait("!!document.querySelector('.record-btn.recording')", seconds=12)
+    wait("!!document.querySelector('.jp-review')", seconds=30)
+    focused("[data-tool=JP] h3")
+    press(tab)
+    focused(".jp-skip")
+    press(enter)
+    focused(".jp-primary button:first-child")
+    assert "내 녹음" in active()
+    advance(chosen, 12)
+    assert active() == "っ"
+    for _ in range(6):
+        if "이 모라에 질문" in active():
+            break
+        press(tab)
+    assert "이 모라에 질문" in active()
+    press(enter)
+    focused("[data-tool=K04] h3")
+    advance("[data-tool=K04] label input")
+    for char in "length":
+        press(char)
+    press(tab)
+    assert "질문 남기기" in active()
+    press(enter)
+    focused("[data-tool=K04] [data-related=JP]")
+    wait("document.querySelector('[data-question]')?.innerText.includes('length')")
+    shot("linux-jp-keyreturn")
+    press(enter)
+    wait("document.querySelector(arguments[0])?.innerText === 'っ'", chosen)
+    print("Linux keyboard-only song, mora selection, recording, K04 and return OK")
+
+
+def trainer():
+    assert not Path("/dev/snd").exists()
+    assert [name for _,name in socket.if_nameindex()] == ["lo"]
+    print("Isolated trainer, loopback only, no host sound device")
+    # linux_peer.sh supplies a private PulseAudio 440 Hz monitor only.
+    wait("document.querySelector('.jp-start button')!=null")
+    shot("linux-jp-entry")
+    js("document.querySelector('.jp-start button').click()")
+    assert wait("document.querySelector('.jp-songs select')?.options.length") == 12
+    js("""const select=document.querySelector('.jp-songs select')
+          select.value='7'
+          select.dispatchEvent(new Event('change',{bubbles:true}))""")
+    click("이 소절로 시작")
+    wait("document.querySelector('.jp-origin')?.innerText.includes('青春チョコレート')")
+    assert js("return document.querySelector('.jp-origin a').href") == (
+        "https://www.uta-net.com/song/313650/"
+    )
+    n = wait("document.querySelectorAll('.jp-units button').length")
+    assert n > 5
+    shot("linux-jp-guide")
+    print("JP twelve group titles, selected song and retained citation OK", n)
+    click("● 소절 녹음")
+    wait("document.querySelector('.record-btn.recording')!==null", seconds=16)
+    shot("linux-jp-recording")
+    wait("document.querySelector('.jp-primary')?.innerText.includes('다시 부르기')", seconds=30)
+    shot("linux-jp-review")
+    click("▶ 가이드 → 내 녹음")
+    wait("document.querySelector('.tool-stop')?.innerText.includes('가이드')")
+    wait("!document.querySelector('.tool-stop')", seconds=28)
+    js("document.querySelectorAll('.jp-units button')[5].click()")
+    click("● 앞뒤 모라와 녹음")
+    wait("document.querySelector('.record-btn.recording')!==null", seconds=16)
+    wait("document.querySelector('.jp-review')?.innerText.includes('부분 녹음')", seconds=28)
+    assert js("return document.querySelectorAll('.jp-units button').length") == n
+    shot("linux-jp-repeat")
+    print("Guide / private tone, full and partial recording, review and return OK")
+    click("이 모라에 질문 →")
+    wait("document.querySelector('[data-tool=K04]')!==null")
+    js("""const input=[...document.querySelectorAll('[data-tool=K04] label')].find(
+            el=>el.innerText.includes('시간에 남길 질문')).querySelector('input')
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'모라 경계 확인')
+          input.dispatchEvent(new Event('input',{bubbles:true}))""")
+    click("이 구간에 질문 남기기")
+    wait("document.querySelector('[data-question]')?.innerText.includes('모라 경계 확인')")
+    shot("linux-jp-question")
+    print("K04 timed question with the partial recording OK")
 
 
 def run():
@@ -447,6 +624,8 @@ def run():
             "return [location.protocol,typeof RTCPeerConnection,typeof navigator.requestMIDIAccess,typeof VideoEncoder]"
         ),
     )
+    if "trainer" in sys.argv:
+        return trainer_keyboard() if "keys" in sys.argv else trainer()
     if "class" not in sys.argv:
         keyboard()
     if "before" in sys.argv:

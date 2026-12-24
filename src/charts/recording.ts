@@ -117,12 +117,17 @@ function render(
   })
 }
 
+export function cancelMovies(student: Track) {
+  captures.get(student)?.cancel.abort()
+  captures.delete(student)
+}
+
 // Cache only silent video. Changing any mixer control after recording must not
 // require re-recording or change the two visible traces.
 export function recordMovies(s: Studio) {
   const { student, guide, lyrics } = s.song
   if (!student || typeof VideoEncoder === 'undefined' || typeof OffscreenCanvas === 'undefined') return
-  captures.get(student)?.cancel.abort()
+  cancelMovies(student)
   const cancel = new AbortController()
   const settings = movieSettings(s)
   const result = render(

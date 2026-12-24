@@ -13,6 +13,8 @@ const weights = Float64Array.from(
   (_, i) => 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (samples - 1)),
 )
 const errors = new Float64Array(samples + 2)
+const scaled = new Float64Array(samples)
+const column = new Float64Array(samples)
 const gram = new Float64Array(order * order)
 const coefficients = new Float64Array(order)
 const first = new Float64Array(3)
@@ -41,16 +43,34 @@ function prepare(pcm: Float32Array) {
 // Regularized weighted least squares for x[n] + sum(a[j] * x[n-j-1]).
 // A second fit limits the influence of large, clustered excitation residuals.
 function fit(p: number, scale: number) {
-  gram.fill(0)
-  coefficients.fill(0)
-  for (let n = 0; n < samples; n++) {
-    const k = n + order
-    let w = weights[n]
-    if (scale > 0) w *= scale / (scale + errors[n] + 2 * errors[n + 1] + errors[n + 2])
-    for (let i = 0; i < p; i++) {
-      const v = w * signal[k - 1 - i]
-      coefficients[i] -= v * signal[k]
-      for (let j = 0; j <= i; j++) gram[i * order + j] += v * signal[k - 1 - j]
+  coefficients.fill(0, p) // peaks() always transforms the full order.
+  let window = weights
+  if (scale > 0) {
+    for (let n = 0; n < samples; n++)
+      scaled[n] = weights[n] * (scale / (scale + errors[n] + 2 * errors[n + 1] + errors[n + 2]))
+    window = scaled
+  }
+  // Accumulate in sample order, keeping the active sums in registers.
+  // Reuse the weighted column in the normal equations and right-hand side.
+  for (let i = 0; i < p; i++) {
+    let rhs = 0
+    for (let n = 0; n < samples; n++) {
+      const v = window[n] * signal[n + order - 1 - i]
+      column[n] = v
+      rhs -= v * signal[n + order]
+    }
+    coefficients[i] = rhs
+    const row = i * order
+    for (let j = 0; j <= i; j += 2) {
+      let a = 0,
+        b = 0
+      for (let n = 0, k = order - 1 - j; n < samples; n++, k++) {
+        const v = column[n]
+        a += v * signal[k]
+        b += v * signal[k - 1]
+      }
+      gram[row + j] = a
+      if (j < i) gram[row + j + 1] = b
     }
   }
   const ridge = gram[0] * 1e-4

@@ -72,13 +72,14 @@ dialog .sheet .bed-editor button {
 }
 dialog .sheet .bed-editor .auto-bed {
   flex: none;
-  background: #d3f69d;
-  color: #163e26;
+  background: transparent;
+  border-bottom: 1px solid currentColor;
+  color: #135340;
   min-height: 44px;
   padding-inline: 14px;
 }
 dialog .sheet .bed-editor .auto-bed:hover {
-  background: #c2f180;
+  background: #dce7df;
 }
 .bed-status {
   color: #214f3e;
@@ -92,7 +93,6 @@ dialog .sheet .bed-editor .auto-bed:hover {
   background: #1d2c2a;
   color: #f4faf8;
   padding: 4px 12px 10px;
-  border-radius: 12px;
 }
 .bed-scrub,
 .bed-lanes {
@@ -169,7 +169,6 @@ dialog .sheet .dialog-body .bed-scrub input[type='range']:focus-visible,
 .bed-cursor {
   background: #fff;
   width: 2px;
-  box-shadow: 0 0 4px #0e160e;
 }
 .bed-listen {
   margin-top: 8px;
@@ -177,19 +176,19 @@ dialog .sheet .dialog-body .bed-scrub input[type='range']:focus-visible,
 }
 dialog .sheet .bed-listen button {
   color: white;
-  background: #ffffff10;
+  background: none;
   flex: 1;
   padding-inline: 4px;
-  border: 1px solid #ffffff26;
+  border: 0;
   font-size: 13px;
 }
 dialog .sheet .bed-listen button:last-child {
-  background: #e5f5e6;
-  color: #183129;
+  color: #b4eadb;
+  border-left: 1px solid #658482;
 }
 dialog .sheet .bed-listen button[aria-pressed='true'] {
-  background: #d3f69d;
-  color: #163e26;
+  color: #ccfc83;
+  box-shadow: inset 0 -2px currentColor;
 }
 .bed-tip {
   display: block;
@@ -228,7 +227,7 @@ dialog .sheet .dialog-body .bed-start input[type='number'] {
 }
 dialog .sheet .bed-start button,
 dialog .sheet .bed-adjust button {
-  background: #e6ebe6;
+  background: none;
   color: #204536;
   border: 0;
   min-width: 0;

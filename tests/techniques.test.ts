@@ -238,7 +238,7 @@ test('late live pitch corrections preserve timbre and live styles stop at rests 
   }
   Object.defineProperty(globalThis, 'Worker', { value: MockWorker, configurable: true })
   try {
-    const live = new LiveAnalysis(assert.fail)
+    const live = new LiveAnalysis(assert.fail, false)
     const frames: Frame[] = []
     const track = { start: 0, samples: new Float32Array(44100), frames }
     live.start(track, 1)

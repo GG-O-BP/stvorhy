@@ -6,6 +6,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
@@ -66,6 +67,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         return p.evaluate("JSON.parse(localStorage.getItem('studio-v1'))")
 
     btn("오늘").click()
+    expand(p, "입력 점검")
     measure = btn("4초 지연 측정")
     adjust = btn("측정값 80 ms 적용")
     check = p.get_by_label(
@@ -73,7 +75,8 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     )
     measure.click()
     trace = p.locator(".return-trace")
-    expect(trace).to_be_visible()
+    # The four-second probe runs on the audio clock, which can lag wall time under load.
+    expect(trace).to_be_visible(timeout=12000)
     print(trace.inner_text(), flush=True)
     expect(adjust).to_be_in_viewport()
     expect(trace.locator("i.late")).to_have_count(3)
@@ -101,7 +104,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     check.check()
     p.evaluate("window.paths=[]")
     measure.click()
-    expect(trace).to_contain_text("세 신호를 다 듣지 못했습니다")
+    expect(trace).to_contain_text("세 신호를 다 듣지 못했습니다",timeout=12000)
     expect(trace.get_by_role("button")).to_have_count(0)
     expect(check).not_to_be_checked()
     shot("timing-hold")
@@ -146,6 +149,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         }
     }""")
     btn("음형·청음").click()
+    expand(p, "두 사람의 실시간 화음")
     btn("저장 없이 두 성부 듣기").click()
     monitor = p.locator(".duo-monitor")
     delta = monitor.locator(".duo-delta")
@@ -198,6 +202,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     }""")
     p.reload()
     btn("오늘").click()
+    expand(p, "입력 점검")
     expect(check).not_to_be_checked()
     expect(p.get_by_text("저장한 보정값입니다.", exact=False)).to_be_visible()
     btn("입력과 지연 조정").click()

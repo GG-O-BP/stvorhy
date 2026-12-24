@@ -28,6 +28,7 @@ export function movieSettings(s: Studio, aspect: MovieAspect = 'standard') {
     naming: s.coach.naming,
     pitchWindow,
     ...(guideRange && { guideRange }),
+    ...(s.pitchInk ? { texture: s.pitchInk } : {}),
     decibels: s.waveDecibels,
   }
 }
@@ -212,7 +213,10 @@ export function moviePainter(
         settings.pitchWindow ??
         (live ??= new LivePitchRange(settings.a4, settings.guideRange)).read(voice.frames, time)
       panel(0, pitchHeight, () =>
-        drawPitch(c, s, w, pitchHeight, left, right, range, true, true, layout === 'pitch', { bands }),
+        drawPitch(c, s, w, pitchHeight, left, right, range, true, true, layout === 'pitch', {
+          bands,
+          texture: settings.texture,
+        }),
       )
     }
     if (layout !== 'pitch') {

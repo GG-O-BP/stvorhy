@@ -136,6 +136,36 @@ struct Peer {
     pending: Option<SdpPendingOffer>,
     events: Channel<Incoming>,
     sockets: HashMap<SocketAddr, Arc<UdpSocket>>,
+    picture_refresh: PictureRefresh,
+}
+
+// A sender can run for minutes on a single VP8 keyframe. The live WebM
+// player needs a newer decoding point before it can trim the old prefix.
+// Each seat uses a local monotonic clock, independent of the RTP origin.
+#[derive(Default)]
+struct PictureRefresh {
+    due: Option<Instant>,
+    retry: Option<Instant>,
+}
+
+impl PictureRefresh {
+    fn request(&mut self, now: Instant, key: bool, contiguous: bool) -> bool {
+        if key {
+            self.due = Some(now + Duration::from_secs(2));
+            self.retry = None;
+            return false;
+        }
+        if !contiguous {
+            self.due = None;
+        }
+        // A lost refresh or an unsupported request must not cause one
+        // feedback packet per delta frame.
+        if self.due.is_some_and(|t| now < t) || self.retry.is_some_and(|t| now < t) {
+            return false;
+        }
+        self.retry = Some(now + Duration::from_millis(750));
+        true
+    }
 }
 
 // Keep the student receive-only and the keyboard data-only. The browser may
@@ -209,6 +239,7 @@ pub async fn peer_open(
         pending: None,
         events,
         sockets: HashMap::new(),
+        picture_refresh: PictureRefresh::default(),
     };
     let sdp = match peer.negotiate(offer).await {
         Ok(sdp) => sdp,
@@ -335,7 +366,12 @@ impl Peer {
                 if d.data.is_empty() || d.data.len() > 524288 {
                     return Ok(());
                 }
-                if video && !d.contiguous && !d.is_keyframe() {
+                let key = !video || d.is_keyframe();
+                if video
+                    && self
+                        .picture_refresh
+                        .request(Instant::now(), key, d.contiguous)
+                {
                     if let Some(mut writer) = self.rtc.writer(d.mid) {
                         let _ =
                             writer.request_keyframe(d.rid, str0m::media::KeyframeRequestKind::Pli);
@@ -343,7 +379,7 @@ impl Peer {
                 }
                 Incoming::Frame {
                     video,
-                    key: !video || d.is_keyframe(),
+                    key,
                     stamp: d.time.as_micros(),
                     data: STANDARD.encode(&d.data),
                 }
@@ -457,6 +493,29 @@ impl Peer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refresh_live_video_before_pruning_and_limit_loss_feedback() {
+        let mut clock = PictureRefresh::default();
+        let origin = Instant::now();
+        let at = |ms| origin + Duration::from_millis(ms);
+        // A newly joined receiver cannot decode a delta by itself.
+        assert!(clock.request(at(0), false, true));
+        assert!(!clock.request(at(20), false, false));
+        assert!(!clock.request(at(50), true, false));
+        assert!(!clock.request(at(2049), false, true));
+        assert!(clock.request(at(2050), false, true));
+        assert!(!clock.request(at(2799), false, false));
+        assert!(clock.request(at(2800), false, true));
+        assert!(!clock.request(at(2850), true, true));
+        // A real gap still requests recovery immediately. Later keyframes
+        // from the sender postpone the next scheduled request.
+        assert!(clock.request(at(2900), false, false));
+        assert!(!clock.request(at(3000), true, true));
+        assert!(!clock.request(at(4800), true, true));
+        assert!(!clock.request(at(5000), false, true));
+        assert!(clock.request(at(6800), false, true));
+    }
 
     #[test]
     fn keys_have_bounded_frames() {

@@ -8,12 +8,16 @@ ort.env.logLevel = 'error'
 let capability: Promise<boolean> | undefined
 export function gpuAvailable() {
   const gpu = (
-    globalThis.navigator as (Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }) | undefined
+    globalThis.navigator as
+      | (Navigator & {
+          gpu?: { requestAdapter(): Promise<{ info?: { isFallbackAdapter?: boolean } } | null> }
+        })
+      | undefined
   )?.gpu
   if (!gpu) return Promise.resolve(false)
   return (capability ??= gpu
     .requestAdapter()
-    .then(Boolean)
+    .then((adapter) => !!adapter && !adapter.info?.isFallbackAdapter)
     .catch(() => false))
 }
 
@@ -65,6 +69,9 @@ export async function session(
         return await execute()
       } catch (error) {
         if (!gpu) throw error
+        // Do not repeatedly compile a failing graph after a device loss.
+        // A fresh worker probes the adapter again on the next job.
+        capability = Promise.resolve(false)
         gpu = false
         await active.release().catch(() => {})
         active = await create(false)
@@ -79,6 +86,7 @@ export async function session(
       },
     })
   } catch {
+    capability = Promise.resolve(false)
     return create(false)
   }
 }

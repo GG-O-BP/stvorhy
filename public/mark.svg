@@ -1,21 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
   <title>스토보리 · すとぼり · Stvorhy</title>
   <defs>
-    <linearGradient id="night" x2=".4" y2="1">
-      <stop stop-color="#273237"/>
-      <stop offset="1" stop-color="#111517"/>
+    <linearGradient id="night" x2=".5" y2="1">
+      <stop stop-color="#24292a"/>
+      <stop offset="1" stop-color="#0a0c0f"/>
     </linearGradient>
-    <linearGradient id="fruit" x1=".2" y1="0" x2=".76" y2="1">
-      <stop stop-color="#ff907b"/>
-      <stop offset=".45" stop-color="#ff5b73"/>
-      <stop offset="1" stop-color="#ed345e"/>
+    <linearGradient id="st-leaves" x1=".4" x2=".65" y2="1">
+      <stop stop-color="#ebff94"/>
+      <stop offset="1" stop-color="#a8ef57"/>
+    </linearGradient>
+    <linearGradient id="st-voice" x2=".75" y2="1">
+      <stop stop-color="#ff8966"/>
+      <stop offset=".54" stop-color="#ff4558"/>
+      <stop offset="1" stop-color="#ec1249"/>
+    </linearGradient>
+    <linearGradient id="st-take" x2=".75" y2="1">
+      <stop stop-color="#ff7e8f"/>
+      <stop offset=".54" stop-color="#fa3066"/>
+      <stop offset="1" stop-color="#ce0c63"/>
+    </linearGradient>
+    <linearGradient id="st-guide" x2=".75" y2="1">
+      <stop stop-color="#ff72bd"/>
+      <stop offset=".54" stop-color="#c85eff"/>
+      <stop offset="1" stop-color="#6f50e9"/>
     </linearGradient>
   </defs>
   <rect width="128" height="128" rx="31" fill="url(#night)"/>
-  <g id="berry">
-    <path fill="#c3ff72" d="M64 35C55 33 45 37 32 30Q27 27 25 20C39 17 48 19 56 25Q56 16 64 9Q73 17 72 25C81 18 93 17 103 20C99 34 82 35 73 34Z"/>
-    <path fill="url(#fruit)" d="M64 43C43 32 19 40 19 63C19 82 46 115 64 115S109 82 109 63C109 40 85 32 64 43Z"/>
-    <path fill="none" stroke="#fff9ea" stroke-width="7.5" stroke-linecap="round" d="M37 65v5M50.5 58v20M64 62v27M77.5 54v23M91 63v7"/>
-    <path fill="#ffe3a2" d="M46 86a3 3 0 0 1 4-1l3 4a3 3 0 0 1-5 3l-2-3q-1-2 0-3M82 86a3 3 0 0 0-4-1l-3 4a3 3 0 0 0 5 3l2-3q1-2 0-3M61 99a3 3 0 0 1 6 0v2a3 3 0 0 1-6 0Z"/>
+  <g transform="translate(64 66) scale(0.92) translate(-64 -64)">
+    <g id="st-layers">
+      <path fill="url(#st-leaves)" d="M64 31C53 28 35 34 24 15Q41 11 55 20Q55 8 68 3Q75 12 71 21Q84 12 103 17C93 33 78 28 64 31Z"/>
+      <path fill="url(#st-voice)" d="M57 118C36 108 8 76 12 55C15 36 34 30 50 37C77 49 71 87 57 118Z"/>
+      <path fill="url(#st-take)" d="M60 118C77 82 79 51 57 37C75 30 94 39 95 56C97 78 77 105 60 118Z"/>
+      <path fill="url(#st-guide)" d="M65 117C86 98 115 55 89 37C112 36 123 58 111 79C101 97 81 111 65 117Z"/>
+    </g>
+    <g id="st-seeds" fill="#fffbdb">
+      <path transform="translate(28 55) rotate(-28)" d="M0-7C4-7 6-3 4 2Q0 13-4 2C-6-3-4-7 0-7Z"/>
+      <path d="M40 62Q40 57 45 59L53 64Q57 67 53 70L45 75Q40 77 40 72Z"/>
+      <path transform="translate(51 88) rotate(-12)" d="M0-7C4-7 6-3 4 2Q0 13-4 2C-6-3-4-7 0-7Z"/>
+    </g>
   </g>
 </svg>

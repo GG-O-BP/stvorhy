@@ -1,17 +1,19 @@
 # 분석 엔진 교체 기록 · 2026년 12월 21일
 
+> 이 문서는 12월 21일의 설치와 시험 기록입니다. 12월 22일판의 [가창 트레이너](next-tools.ko.md)는 일본어 소절만 다룹니다. 한국어 화면과 한글 독음은 계속 사용할 수 있습니다. 아래 한국어 인식·정렬 기록은 당시의 엔진 시험을 재현하기 위한 자료입니다.
+
 새 원곡은 보컬을 먼저 분리하고 RMVPE로 분석한다. 보관함의 기존 피치와 수동 편집은 그대로 둔다. 별도 설치 파일이 없을 때도 기본 빌드에서 불러오기, 마이크 녹음, 악보, 교재와 오프라인 분석을 쓸 수 있다. 선택 모델은 설치할 때만 외부에서 받는다. 추론 단계에서는 로컬 파일과 현재 기기 안의 프로세스를 이용한다.
 
 ## 우선 검토 항목
 
 | 기능 | 적용한 변경 | 작동 범위와 대체 경로 |
 |---|---|---|
-| 원곡의 주선율 | [분리 후 RMVPE](../src/audio/rmvpe.ts)를 기본으로 지정하고 분리 전 MF-TFA B 단독을 추가했다. | 기존 Mamba B와 MF-TFA B 합산, 무반주 SwiftF0도 열 수 있다. 기존 실험의 [19개 클립 결과](open-source.md)는 선택 근거로만 사용했다. |
+| 원곡의 주선율 | [분리 후 RMVPE](../src/audio/rmvpe.ts)를 기본으로 지정하고 분리 전 MF-TFA B 단독을 추가했다. | 기존 Mamba B와 MF-TFA B 합산, 무반주 SwiftF0도 열 수 있다. 기존 실험의 [19개 클립 결과](import-methods.md#분리한-보컬의-음정)는 선택 근거로만 사용했다. |
 | 보컬 분리 | [SubRoformer Base 4-stem FP16](https://huggingface.co/archimickey/SubRoformer)을 설치하면 분리 후 피치 경로에 우선 사용한다. | Linux의 `sub` 팩. 두 채널을 같은 시계로 48 kHz로 바꾸고 44.1 kHz로 복원한다. 가이드 길이를 검사하고 원곡 좌우 평균에서 빼서 반주를 만든다. |
 | 리드와 코러스 | [Duality + KARA 2](https://huggingface.co/musetric/mel-band-roformer-duality-kara2-student-onnx)의 두 복소 마스크를 순차 적용한다. | `duality` 팩. 리드는 가이드에, 코러스는 반주에 남긴다. 분리 전 피치 경로와 SubRoformer를 쓰지 않는 분리에 적용한다. 실패하면 SC-Former가 처리한다. |
 | 한국어 가사 인식 | [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR)의 1.7B, 0.6B를 차례로 탐색한다. | Linux의 `qwen17`, `qwen` 팩. 20초씩 처리하고 결과가 없으면 Zipformer로 돌아간다. 가창에서는 반주·발음·호흡과 구간 경계가 인식에 영향을 준다. |
 | 발음 분석 | [ZIPA Large CRCTC 500k](https://huggingface.co/anyspeech/zipa-large-crctc-500k) INT8을 음소 분석과 한국어 정렬에 연결했다. | `zipa-large` 팩. NS가 있으면 NS부터 시도한다. 두 팩의 토큰 표는 기본 Small과 바이트 단위로 같다. |
-| 모음 지도 | [FormantPath](https://www.fon.hum.uva.nl/praat/manual/FormantPath.html)와 [Fast Track](https://doi.org/10.1515/lingvan-2020-0051)의 복수 상한 방식을 응용했다. | 기본. 7개 Burg 상한에서 F1과 F2의 실제 관측 쌍을 선택한다. 동적 계획법을 직접 구현했다. 신호가 끊기면 경로를 나눈다. |
+| 모음 지도 | 공명 주파수의 [상한을 여러 값으로 설정](https://doi.org/10.1515/lingvan-2020-0051)하고 시간에 따른 후보를 연결한다. | 기본. 7개 Burg 상한에서 F1과 F2의 실제 관측 쌍을 선택한다. 동적 계획법을 직접 구현했다. 신호가 끊기면 경로를 나눈다. |
 | 실수 FFT | [PFFFT](https://github.com/jkl1337/pffft-ng.wasm) WASM SIMD로 교체했다. | 기본. 크기별 계획과 작업 버퍼를 재사용한다. 미지원 환경 및 일부 정밀·복소 연산에는 fft.js를 유지한다. |
 | 실시간 박자 | [Beat This! Live Zero](https://github.com/CPJKU/beat_this_live)를 ONNX로 내보내 마이크 워커에 연결했다. | 기본. 최근 2.54초를 최대 160 ms마다 분석한다. 계산 중인 요청이 있으면 건너뛴다. 전문가 화면에 추정 BPM을 표시하고 재생·녹음 시계는 변경하지 않는다. |
 | 음표 경계 | [GAME 1.0.3 Small](https://github.com/openvpi/GAME/releases/tag/v1.0.3)의 ONNX 그래프 5개를 실행한다. | 비상업용 `game` 팩. 20초 단위로 자르고 양끝에 문맥을 둔다. 음표 이동에 예측 피치를 쓰며 측정 통계는 실제 피치로 구한다. 수동 분할·합치기가 우선이다. |
@@ -39,7 +41,7 @@
 | 추종 반주 | Dixon 2005·Arzt 계열 온라인 DTW → [Nakamura 등의 Outer-Product HMM](https://arxiv.org/abs/1404.2313) 2014 공개, 2016 저널 | 기본. Viterbi의 반복·건너뛰기 전이에 출발과 도착 비용을 분리하는 방법을 적용했다. 소리가 나는 구간 안에서만 후보를 고른다. |
 | 비브라토 | [VibE-SVC](https://arxiv.org/abs/2505.20794) 2025-05-27 → [STARS](https://arxiv.org/abs/2507.06670) 2025-07-09 · 43일 | 영어·중국어 가사가 있는 다국어 가이드에서 전문가 화면의 STARS 분석을 실행한다. 지원 범위의 음소별 검출만 교체하고 측정한 초당 변동 수는 보존한다. 한국어와 실시간 분석은 기존 신호 분석을 쓴다. |
 | 복수 발성 기법 | VocalSet 2018, [트왱 음향 연구](https://pubmed.ncbi.nlm.nih.gov/38656176/) 2024 → [GTSinger](https://arxiv.org/abs/2409.13832) 2024-09-20 | 한국어 자료로 6개 독립 출력을 재학습했다. 검증 성능이 낮아 `gt` 설치 시 전문가 화면의 연구용 점수로 한정했다. 자료에 트왱·벨팅 정답이 없어 이 출력으로 자동 판정하지 않는다. [트왱 공명 분석](twang-check-20261221.md)은 가창 언어와 무관하게 모든 시점에서 별도로 실행한다. |
-| CPP·CPPS | 같은 [Praat 음성 분석](https://praat.org/manual/PowerCepstrogram__Get_CPPS___.html)에서 두 평활화 조건 사용 | 전문가 화면에서 CPP와 CPPS를 나란히 제공한다. Ngan과 Praat에 같은 시간·퀘프런시 평균 창을 적용했다. |
+| CPP·CPPS | 동일한 [파워 켑스트로그램](https://praat.org/manual/PowerCepstrogram__Get_CPPS___.html)에 두 평활화 조건 사용 | 전문가 화면에서 CPP와 CPPS를 나란히 제공한다. Ngan과 Praat에 같은 시간·퀘프런시 평균 창을 적용했다. |
 
 [voice2mode](https://arxiv.org/abs/2602.13928)는 기존 [Vibrato v2.2](https://huggingface.co/Vibrato-ai/vibrato-v2)의 배포보다 앞서고 발성 모드 분류 체계도 다르다. Media3 Transformer도 현재 영상 경로의 Mediabunny 1.66.7보다 앞서므로 이 두 대안은 교체에서 제외했다. 배포 버전이 새롭다는 사실만으로 가창 분석 정확도의 개선을 가정하지 않았다.
 

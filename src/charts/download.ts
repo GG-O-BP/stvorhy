@@ -14,6 +14,7 @@ import {
   type StreamTargetChunk,
   EncodedPacket,
   EncodedPacketSink,
+  EncodedAudioPacketSource,
   EncodedVideoPacketSource,
   Output,
   WebMOutputFormat,
@@ -25,9 +26,11 @@ import { serviceJob, taskPorts } from '../audio/taskWorker.ts'
 import type { Status } from '../audio/io.ts'
 import { SR } from '../audio/core.ts'
 import { exportFilename, saveFile } from '../audio/io.ts'
-import { takeMix, wave } from '../audio/mix.ts'
+import { takeMix, wave, writeWave } from '../audio/mix.ts'
 import type { Studio } from '../studio.ts'
 import { fps, moviePainter, movieSettings, type Packet, type Sources } from './movie.ts'
+import { opusSamples } from './opus.ts'
+import { keyFrame } from './webp.ts'
 import { moviePackets } from './recording.ts'
 
 type Progress = (fraction: number) => void
@@ -109,7 +112,91 @@ async function mux(
   }
 }
 
-class ShortVideo extends Error {}
+class ShortVideo extends Error {
+  readonly recording?: Blob
+  constructor(recording?: Blob) {
+    super('영상 끝부분을 처리하지 못했습니다. 기본 크기로 다시 시도하세요.')
+    this.recording = recording
+  }
+}
+
+// An overloaded recorder can drop the end of a video twice even after
+// halving the frame rate. Redraw from the original tracks on a fixed clock,
+// using the intact Opus packets. Encode at most one full canvas at a time.
+async function redrawMovie(
+  blob: Blob,
+  sources: Sources,
+  settings: ReturnType<typeof movieSettings>,
+  layout: Layout,
+  seconds: number,
+  signal: AbortSignal,
+  progress: Progress,
+  writer?: ExportWriter,
+): Promise<FileData> {
+  const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
+  try {
+    const track = await input.getPrimaryAudioTrack()
+    if (!track || (await track.getCodec()) !== 'opus') throw new ShortVideo()
+    const config = await track.getDecoderConfig()
+    if (!config) throw new ShortVideo()
+    const target = targetFor(writer)
+    const output = new Output({ target, format: new WebMOutputFormat() })
+    const video = new EncodedVideoPacketSource('vp8')
+    const audio = new EncodedAudioPacketSource('opus')
+    output.addVideoTrack(video)
+    output.addAudioTrack(audio)
+    const canvas = document.createElement('canvas')
+    const paint = moviePainter(layout, settings.aspect, canvas)
+    const decoderConfig = { codec: 'vp8', codedWidth: canvas.width, codedHeight: canvas.height }
+    const packets = new EncodedPacketSink(track).packets()
+    const rate = fps / 3
+    try {
+      await output.start()
+      let next = await packets.next()
+      if (next.done) throw new ShortVideo()
+      let audioSamples = 0,
+        first = true
+      for (let i = 0; i < Math.ceil(seconds * rate - 1e-8); i++) {
+        signal.throwIfAborted()
+        const t = i / rate,
+          end = Math.min(seconds, (i + 1) / rate)
+        paint(sources, settings, t)
+        const data = await keyFrame(canvas)
+        signal.throwIfAborted()
+        if (!data) throw new ShortVideo()
+        await video.add(new EncodedPacket(data, 'key', t, end - t), i === 0 ? { decoderConfig } : undefined)
+        while (!next.done && audioSamples < Math.round(end * 48000)) {
+          signal.throwIfAborted()
+          const p = next.value,
+            count = opusSamples(p.data)
+          if (!count) throw new ShortVideo()
+          const packet = p.clone({ timestamp: audioSamples / 48000, duration: count / 48000 })
+          await audio.add(packet, first ? { decoderConfig: config } : undefined)
+          audioSamples += count
+          first = false
+          next = await packets.next()
+        }
+        progress(end / seconds)
+      }
+      if (audioSamples / 48000 < seconds - 0.06) throw new ShortVideo()
+      video.close()
+      audio.close()
+      await output.finalize()
+      return {
+        data: target instanceof BufferTarget ? new Uint8Array(target.buffer!) : undefined,
+        ext: 'webm',
+        mime: 'video/webm',
+      }
+    } catch (error) {
+      await output.cancel()
+      throw error
+    } finally {
+      await packets.return?.(undefined)
+    }
+  } finally {
+    input.dispose()
+  }
+}
 
 // MediaRecorder often emits a live WebM with no seek index or duration.
 // Copy the original compressed tracks into a finalized, seekable container.
@@ -127,7 +214,7 @@ async function finalizeStream(
     const video = await input.getPrimaryVideoTrack()
     const last = video && (await new EncodedPacketSink(video).getPacket(Infinity, { metadataOnly: true }))
     if (!last || last.timestamp < duration - 0.35)
-      throw new ShortVideo('영상 끝부분을 처리하지 못했습니다. 기본 크기로 다시 시도하세요.')
+      throw new ShortVideo(mime === 'video/webm' ? blob : undefined)
     signal.throwIfAborted()
     const target = targetFor(writer)
     const output = new Output({
@@ -268,6 +355,26 @@ async function videoFile(
   } catch (error) {
     signal.throwIfAborted()
     if (!(error instanceof ShortVideo)) throw error
+    if (error.recording) {
+      try {
+        progress(0)
+        return await redrawMovie(
+          error.recording,
+          sources,
+          settings,
+          layout,
+          pcm.length / SR,
+          signal,
+          progress,
+          writer,
+        )
+      } catch (redrawError) {
+        signal.throwIfAborted()
+        if (redrawError instanceof ExportError) throw redrawError
+        await writer?.reset()
+        console.info('기기 영상 녹화기로 재시도합니다.', redrawError)
+      }
+    }
     return streamMovie(sources, settings, layout, pcm, signal, progress, rate / 2, writer)
   }
 }
@@ -301,9 +408,18 @@ export async function renderTake(
         progress: (index + v) / choices.length,
       })
     progress(0)
+    if (id === 'audio' && writer) {
+      let written = 0
+      await writeWave(pcm, chunkSize, async (data) => {
+        signal.throwIfAborted()
+        await writer.write(data)
+        written += data.byteLength
+        progress(written / (44 + pcm.length * 2))
+      })
+    }
     const file =
       id === 'audio'
-        ? { data: wave(pcm), ext: 'wav', mime: 'audio/wav' }
+        ? { data: writer ? undefined : wave(pcm), ext: 'wav', mime: 'audio/wav' }
         : await videoFile(sources, settings, id, pcm, signal, progress, writer)
     signal.throwIfAborted()
     name = exportFilename(base + '-' + term(titles[id], language) + '.' + file.ext)

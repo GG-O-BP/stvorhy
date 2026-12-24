@@ -63,19 +63,24 @@ export function normalizeMora(tokens: Sound[]) {
   return result
 }
 
-export function renderMora(mora: Sound[]) {
+export function renderMora(mora: Sound[], keepTiming = false) {
   const result: Cue[] = []
   for (const [i, { text, t }] of mora.entries()) {
     if (text === 'cl' || text === 'N') {
       const previous = result.at(-1)
       const next = mora[i + 1]?.text ?? ''
       const final = text === 'N' ? 'ㄴ' : /^[kg]/.test(next) ? 'ㄱ' : /^[pbm]/.test(next) ? 'ㅂ' : 'ㅅ'
-      if (previous && t - previous.t < 0.85 && addFinal(previous, final)) continue
-      if (text === 'N') result.push({ t, text: '응' })
+      if (previous && t >= previous.t && t - previous.t < 0.85 && addFinal(previous, final)) {
+        previous.mora?.push({ roman: text, offset: t - previous.t })
+        continue
+      }
+      if (keepTiming) result.push({ t, text: text === 'N' ? '응' : 'っ', mora: [{ roman: text, offset: 0 }] })
+      else if (text === 'N') result.push({ t, text: '응' })
       continue
     }
     const letter = hangulMora(text)
-    if (letter) result.push({ t, text: letter })
+    if (letter)
+      result.push(keepTiming ? { t, text: letter, mora: [{ roman: text, offset: 0 }] } : { t, text: letter })
   }
   return result
 }
@@ -201,6 +206,6 @@ export class JapaneseLine {
     core(mora, this.roman)
   }
   cues(duration: number) {
-    return renderMora(alignMora(normalizeMora(this.roman), this.anchors, duration))
+    return renderMora(alignMora(normalizeMora(this.roman), this.anchors, duration), true)
   }
 }

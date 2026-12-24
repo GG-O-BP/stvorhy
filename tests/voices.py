@@ -8,6 +8,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -97,6 +98,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     click("과제·레슨")
     click("과제 열기")
     click("구간·반복")
+    expand(page, "성부별 리허설")
     expect(page.locator(".voice-stem")).to_have_count(3)
     page.locator(".voice-stem").first.evaluate("e=>e.scrollIntoView({block:'center'})")
     monitor = page.locator(".stem-listen")

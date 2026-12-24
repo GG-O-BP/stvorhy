@@ -124,6 +124,7 @@ with sync_playwright() as pw:
     expect(button("일본어")).to_have_attribute("aria-pressed", "true")
     assert cues() == before
     page.get_by_title("닫기").click()
+    expect(button("일본어 가창 트레이너 열기")).to_be_visible()
     load("student")
     expect(phrase).to_contain_text("연습")
     page.locator(".summary button").click()

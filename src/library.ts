@@ -33,6 +33,7 @@ export type SongInfo = Pick<
 
 type Audio = {
   guide?: Omit<Track, 'samples'> & { samples: Blob }
+  backingVocals?: Blob
   backing?: Blob
   reference?: Song['reference']
   original?: Calibration & { guide?: Blob; backing?: Blob }
@@ -81,8 +82,9 @@ const pcm = async (data: Blob) => new Float32Array(await data.arrayBuffer())
 
 export function saveSong(
   info: SongInfo,
-  audio?: Pick<Song, 'guide' | 'backing' | 'reference'>,
+  audio?: Pick<Song, 'guide' | 'backing' | 'reference' | 'backingVocals'>,
   original?: Original,
+  insertOnly = false,
 ) {
   return transact('readwrite', (songs, tracks) => {
     // Keep large PCM buffers out of the list. Editing cues, names or the
@@ -95,6 +97,7 @@ export function saveSong(
       const data: Audio = {
         guide,
         backing,
+        backingVocals: audio.backingVocals && blob(audio.backingVocals),
         reference: audio.reference,
         original: original && {
           rate: original.rate,
@@ -104,8 +107,13 @@ export function saveSong(
           backing: original.backing === audio.backing ? backing : original.backing && blob(original.backing),
         },
       }
-      tracks.put(data, info.id)
-      songs.put(info)
+      if (insertOnly) {
+        tracks.add(data, info.id)
+        songs.add(info)
+      } else {
+        tracks.put(data, info.id)
+        songs.put(info)
+      }
     } else {
       const existing = songs.getKey(info.id)
       existing.onsuccess = () => {
@@ -171,6 +179,7 @@ export async function readSong(id: string) {
     follow: info.follow,
     guide: audio.guide && { ...audio.guide, samples: await pcm(audio.guide.samples) },
     backing: audio.backing && (await pcm(audio.backing)),
+    backingVocals: audio.backingVocals && (await pcm(audio.backingVocals)),
   }
   const original = audio.original && {
     rate: audio.original.rate,

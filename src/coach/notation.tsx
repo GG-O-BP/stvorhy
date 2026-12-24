@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { songTitle } from '../i18n/display.ts'
 import { ui } from '../i18n/index.ts'
 import { useState, useEffect, useRef } from 'react'
@@ -5,28 +6,12 @@ import { seconds } from '../audio/core.ts'
 import { saveFile } from '../audio/io.ts'
 import { putAsset, readAsset } from '../history.ts'
 import { ScoreEditor, PdfPage } from './ScoreEditor.tsx'
-import { midiSheet, xmlSheet, type Sheet } from './score.ts'
-import { Box, Num, type Props } from './fields.tsx'
+import { tr, title } from './tools/catalog.ts'
+import { newScore, type Sheet } from './score.ts'
+import { timedLyrics, scoreFile } from './next/material.ts'
+import { Box, Num, revealSection, type Props } from './fields.tsx'
 
-export async function compressed(file: Blob) {
-  const { unzipSync } = await import('fflate')
-  let size = 0
-  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-    filter: (entry) => {
-      if (!/\.(musicxml|xml)$/i.test(entry.name)) return false
-      size += entry.originalSize
-      if (size > 16 * 1024 * 1024) throw Error('압축을 풀면 악보가 너무 큽니다.')
-      return true
-    },
-  })
-  const text = new TextDecoder()
-  const path = new DOMParser()
-    .parseFromString(text.decode(files['META-INF/container.xml']), 'application/xml')
-    .querySelector('rootfile')
-    ?.getAttribute('full-path')
-  if (!path || !Object.hasOwn(files, path)) throw Error('MXL 악보의 본문을 찾지 못했습니다.')
-  return text.decode(files[path])
-}
+export { compressed } from './next/material.ts'
 export function ScoreFiles({ s }: Props) {
   const c = s.coach,
     b = c.book,
@@ -35,9 +20,18 @@ export function ScoreFiles({ s }: Props) {
   const [pdf, view] = useState('')
   const [draft, setDraft] = useState<Sheet | undefined>(c.draft ?? s.song.sheet)
   const target = useRef<HTMLDivElement>(null)
+  const files = useRef<HTMLInputElement>(null)
   useEffect(() => {
+    if (c.focusFiles && files.current) {
+      c.focusFiles = false
+      revealSection(files.current)
+      files.current.focus({ preventScroll: true })
+      files.current.scrollIntoView({ block: 'center' })
+      return
+    }
     if (!c.focusDraft || !target.current) return
     c.focusDraft = false
+    revealSection(target.current)
     const input = target.current.querySelector('input')
     input?.focus({ preventScroll: true })
     target.current.scrollIntoView({ block: 'start' })
@@ -66,22 +60,11 @@ export function ScoreFiles({ s }: Props) {
       return
     }
     if (ext === 'lrc') {
-      const lines = (await f.text()).split(/\r?\n/)
-      const cues = lines
-        .flatMap((line) => {
-          const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.+)$/)
-          return m ? [{ t: Number(m[1]) * 60 + Number(m[2]), text: m[3] }] : []
-        })
-        .sort((a, b) => a.t - b.t)
-      if (!cues.length || cues.some((x, i) => x.t >= s.duration || x.t === cues[i - 1]?.t))
-        throw Error('곡 길이 안에 겹치지 않는 LRC 시점이 필요합니다.')
-      if (s.song.uid === source && p === c.profile) await s.updateLyrics({ language: 'ko', cues })
+      const cues = timedLyrics(await f.text(), s.duration)
+      if (s.song.uid === source && p === c.profile) await s.updateLyrics({ language: 'ja', cues })
       return
     }
-    const draft =
-      ext === 'mid' || ext === 'midi'
-        ? midiSheet(new Uint8Array(await f.arrayBuffer()), f.name)
-        : xmlSheet(ext === 'mxl' ? await compressed(f) : await f.text(), f.name, s.prefs.bpm)
+    const draft = await scoreFile(f, s.prefs.bpm)
     if (s.song.uid === source && p === c.profile) create(draft)
   }
   return (
@@ -96,6 +79,7 @@ export function ScoreFiles({ s }: Props) {
         {ui('자료 추가')}
         <input
           type="file"
+          ref={files}
           accept=".mid,.midi,.musicxml,.xml,.mxl,.pdf,.lrc"
           onChange={(e) => {
             const f = e.target.files?.[0]
@@ -105,31 +89,24 @@ export function ScoreFiles({ s }: Props) {
         />
       </label>
       <div className="tools">
-        <button
-          onClick={() =>
-            create({
-              title: '새 악보',
-              meter: [4, 4],
-              selected: 0,
-              tempo: [{ at: 0, bpm: s.prefs.bpm }],
-              parts: [
-                {
-                  name: '선율',
-                  gain: 0.6,
-                  notes: [60, 62, 64, 60].map((note, i) => ({ note, start: i, end: i + 1, text: '아' })),
-                },
-              ],
-            })
-          }
-        >
-          {ui('빈 악보에서 시작')}
-        </button>
+        <button onClick={() => create(newScore(s.prefs.bpm))}>{ui('빈 악보에서 시작')}</button>
         {s.song.sheet && (
           <button onClick={() => create(s.song.sheet!)}>{ui('곡에 저장한 악보 불러오기')}</button>
         )}
       </div>
       {draft && (
         <div ref={target} style={{ scrollMarginTop: 70 }}>
+          {c.scoreReturn?.song === s.song && (
+            <button
+              onClick={() => {
+                const v = c.scoreReturn!
+                c.scoreReturn = undefined
+                c.browse(v.id, v.range)
+              }}
+            >
+              ↩ {title(c.scoreReturn.id)} · {tr('이어 하기', 'Continue', '戻る')}
+            </button>
+          )}
           <ScoreEditor key={version} s={s} initial={draft} keep={keep} />
         </div>
       )}
@@ -176,14 +153,14 @@ export function ScoreFiles({ s }: Props) {
               >
                 {ui('원본 PDF 저장')}
               </button>
-              <button
+              <Command
                 onClick={() => {
                   if (c.update({ sheets: b.sheets.filter((x) => x !== m) }))
                     void putAsset(p, m.id, null).catch(s.error)
                 }}
-              >
-                {ui('삭제')}
-              </button>
+                symbol="delete"
+                label={ui('삭제')}
+              />
             </div>
             {m.id === pdf && <PdfPage s={s} id={m.id} page={m.page} />}
           </div>

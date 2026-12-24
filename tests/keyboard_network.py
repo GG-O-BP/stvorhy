@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 if os.readlink("/proc/self/ns/net") == os.environ["STVORHY_OUTER_NET"]:
@@ -51,6 +52,7 @@ with sync_playwright() as play:
         p.set_default_timeout(22500)
         p.goto("http://127.0.0.1:1421")
         button(p, "음형·청음").click()
+        expand(p, "건반으로 음형 만들기")
         p.locator(".concert summary").click()
         field(p, "88건반").select_option(label="자유 연주")
         return browser, p

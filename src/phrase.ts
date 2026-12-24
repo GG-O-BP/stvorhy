@@ -41,3 +41,12 @@ export function guideNotes(frames: Frame[] | undefined, a4: number) {
     return { t: n.start, end: n.last, note, text: noteName(note) }
   })
 }
+
+// Use the opening note from the same segmentation as the score. An attack can
+// start a semitone low for a few milliseconds. Don't retune the sung contour.
+export function firstGuideNote(frames: Frame[] | undefined, a4: number) {
+  const first = frames?.find(pitched)
+  if (!first || !frames) return
+  const [opening] = notePositions(frames, [first.t, first.t + 2])
+  return Math.round((opening?.pitch ?? midi(first.hz)) + 12 * Math.log2(440 / a4))
+}

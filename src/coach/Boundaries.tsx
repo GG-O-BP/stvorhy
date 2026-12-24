@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, term } from '../i18n/index.ts'
 import { useMemo, useState } from 'react'
 import { noteName, seconds, step, type Frame, type Segment } from '../audio/core.ts'
@@ -150,9 +151,7 @@ export function Boundaries({
         >
           {ui('앞 절반 선택')}
         </button>
-        <button disabled={!edit} onClick={() => select()}>
-          {ui('선택 초기화')}
-        </button>
+        <Command symbol="reset" label={ui('선택 초기화')} disabled={!edit} onClick={() => select()} />
       </div>
       <small role="status">
         {!valid

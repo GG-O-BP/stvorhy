@@ -1,14 +1,6 @@
+import { Command } from './Command.tsx'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import {
-  ArrowLeftRight,
-  Minus,
-  Pin as PinIcon,
-  Play,
-  Plus,
-  RotateCcw,
-  Square,
-  WandSparkles,
-} from 'lucide-react'
+import { ArrowLeftRight, Minus, Pin as PinIcon, Play, Plus, Square, WandSparkles } from 'lucide-react'
 import { clamp, seconds, SR } from './audio/core.ts'
 import { matchBacking, adjustBacking } from './audio/io.ts'
 import {
@@ -471,34 +463,33 @@ export function BackingMixer({ s }: { s: Studio }) {
           change={(cents) => update({ cents })}
         />
         <div className="bed-done">
-          <button
+          <Command
+            symbol="reset"
+            label={ui('초기화')}
             onClick={() => {
               setPin(undefined)
               update({ offset: 0, key: s.key, rate: 1, cents: 0 })
             }}
-          >
-            <RotateCcw />
-            {ui('초기화')}
-          </button>
+          />
           {changed && (
-            <button
+            <Command
+              symbol="undo"
+              label={ui('되돌리기')}
               onClick={() => {
                 setPin(undefined)
                 update(original)
               }}
-            >
-              {ui('되돌리기')}
-            </button>
+            />
           )}
-          <button
+          <Command
+            symbol="accept"
+            label={ui('완료')}
             className="primary"
             onClick={() => {
               stop()
               void s.applyBacking(draft)
             }}
-          >
-            {ui('완료')}
-          </button>
+          />
         </div>
       </fieldset>
     </section>

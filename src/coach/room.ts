@@ -1,3 +1,4 @@
+import { AnonymousTally, type Poll, pollId, voter, forgetPoll } from './next/classPoll.ts'
 import { term, format } from '../i18n/index.ts'
 import type { Studio } from '../studio.ts'
 import { noteStream } from '../audio/noteStream.ts'
@@ -28,6 +29,44 @@ export class Room {
   turn?: Turn
   private turnId = 0
   working = false
+  poll?: Poll
+  tally?: AnonymousTally
+  summary?: ReturnType<AnonymousTally['summary']>
+  openPoll(question: number) {
+    if (!this.host || !this.present.length || this.closed || this.pending || this.tally) return
+    const id = pollId()
+    const available = this.present.filter((seat) => seat.send({ type: 'poll', id, question }))
+    if (!available.length) return
+    this.poll = { id, question }
+    this.summary = undefined
+    this.tally = new AnonymousTally(
+      id,
+      available.map((v) => v.id),
+    )
+    this.update()
+  }
+  finishPoll() {
+    if (!this.host || !this.poll || !this.tally) return
+    this.summary = this.tally.summary()
+    const counts = this.tally.finish()
+    this.tally = undefined
+    this.poll.result = counts
+    for (const s of this.present) s.send({ type: 'distribution', id: this.poll.id, counts })
+    this.update()
+  }
+  vote(option: number) {
+    const x = this.poll
+    if (!x || this.host || this.closed || x.result || x.selected != null) return false
+    const token = voter(x.id)
+    if (!token || !this.present[0]?.send({ type: 'vote', id: x.id, option, token })) return false
+    x.selected = option
+    this.update()
+    return true
+  }
+  private forget() {
+    if (!this.host && this.poll?.result) forgetPoll(this.poll.id)
+    this.poll = this.summary = this.tally = undefined
+  }
   get present() {
     return this.seats.filter((x) => x.open)
   }
@@ -44,10 +83,12 @@ export class Room {
     this.seats = this.seats.filter((s) => s !== seat)
     if (this.pending === seat) this.clearCodes()
     if (!this.host) {
+      this.forget()
       this.media = undefined
       this.phase = 0
       this.stopRound()
     } else if (!this.present.length) {
+      this.forget()
       this.stopRound()
       if (this.phase) this.endSource()
     }
@@ -67,7 +108,16 @@ export class Room {
     this.update()
   }
   async pair() {
-    if (this.busy || this.closed || this.phase || this.sending || this.castBusy || this.proposal) return
+    if (
+      this.busy ||
+      this.closed ||
+      this.phase ||
+      this.sending ||
+      this.castBusy ||
+      this.proposal ||
+      this.tally
+    )
+      return
     this.error = ''
     this.busy = true
     this.update()
@@ -155,6 +205,19 @@ export class Room {
   }
   private receive = (seat: Seat, e: ClassEvent) => {
     if (this.closed || !this.seats.includes(seat)) return
+    if (e.type === 'poll' || e.type === 'vote' || e.type === 'distribution') {
+      if (e.type === 'poll' && !this.host && this.poll?.id !== e.id) {
+        if (this.poll) forgetPoll(this.poll.id)
+        this.poll = { id: e.id, question: e.question }
+      }
+      if (e.type === 'vote' && this.host) this.tally?.respond(e.id, seat.id, e.token, e.option)
+      if (e.type === 'distribution' && !this.host && this.poll?.id === e.id && !this.poll.result) {
+        this.poll.result = e.counts
+        forgetPoll(e.id)
+      }
+      this.update()
+      return
+    }
     if (e.type === 'answer') seat.response = answers[e.value]
     if (e.type === 'prompt') this.message = () => format('강사 · {}', term(prompts[e.value]))
     if (e.type === 'show') this.phase = e.value
@@ -291,6 +354,7 @@ export class Room {
   close = () => {
     if (this.closed) return
     this.closed = true
+    this.forget()
     this.cancel()
     if (this.host) this.endSource()
     this.pending?.close()

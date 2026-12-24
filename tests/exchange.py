@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -58,6 +59,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         return path
 
     def read(path):
+        expand(page, "선택 백업과 복원")
         page.locator('input[accept=".stv"]').set_input_files(path)
 
     example = Path("public/readings/it_it.wav")

@@ -15,7 +15,7 @@ export function Diction({ s }: Props) {
     b = c.book,
     profile = c.profile,
     source = s.song.uid!
-  const [id, choose] = useState('it_it')
+  const [id, choose] = useState('ja_jp')
   const [mode, set] = useState('보통 낭독')
   const sample = recordings.find((r) => r.id === id)!
   const [lang, ipa, text, meaning, diction] = pronunciation[id]
@@ -78,7 +78,23 @@ export function Diction({ s }: Props) {
         guide: { samples: info.guide, frames: info.frames, start: 0 },
         lyrics: item
           ? undefined
-          : { language: 'multi', cues: [{ t: 0, original: sample.original, ipa, text, meaning, diction }] },
+          : {
+              language: id === 'ja_jp' ? 'ja' : 'multi',
+              cues: [
+                {
+                  t: 0,
+                  original: sample.original,
+                  ipa,
+                  text,
+                  meaning,
+                  diction,
+                  kana:
+                    id === 'ja_jp'
+                      ? 'きょうみをそそられるむらをさんじゅっぷんほどさんさくするのはかちがあります'
+                      : undefined,
+                },
+              ],
+            },
       }
       c.practice(song, s.prefs.bpm)
     }, '낭독의 높낮이 분석')
@@ -93,7 +109,7 @@ export function Diction({ s }: Props) {
     >
       <Pick
         title={ui('낭독 언어')}
-        items={recordings.map((r) => pronunciation[r.id][0])}
+        items={recordings.filter((x) => x.id !== 'ko_kr').map((r) => pronunciation[r.id][0])}
         value={lang}
         set={(v) => {
           select('')

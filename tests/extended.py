@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -87,6 +88,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "page.pdf"
         fixture.pdf(path=str(pdf))
         fixture.close()
+        expand(p, "악보와 시간 가사")
         load(pdf)
         click("악보 보기")
         p.wait_for_function("document.querySelector('canvas.pdf-paper')?.width>310")
@@ -150,6 +152,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         click("내 성부 빼기")
         if os.getenv("STVORHY_TRAINING_ONLY") != "1":
             click("구간·반복")
+            expand(p, "가창 추종 반주")
             click("이 구간 추종 녹음")
             expect(p.locator(".run-status")).to_be_visible()
             p.wait_for_timeout(900)
@@ -166,6 +169,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         click("연속 녹음 시작")
         expect(p.locator(".coach-tabs")).to_be_visible(timeout=22000)
         click("곡 연습")
+        expand(p, "성부별 리허설")
         click("분리 성부 추가")
         field("성부 녹음").select_option(index=1)
         click("분리 성부 추가")
@@ -181,10 +185,12 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         wav = dl("합창 WAV 저장", "wav")
         assert wav.stat().st_size > 1000
         click("훈련")
+        expand(p, "리듬 모사와 즉흥")
         click("재즈")
         p.locator(".beats button").first.click()
         p.locator(".beats").evaluate('el=>el.scrollIntoView({block:"center"})')
         shot("groove")
+        expand(p, "전문 가수 시범실")
         click("B　메사 디 보체")
         expect(p.locator("dialog audio")).to_have_attribute(
             "src", "/vocalset/f1_long_messa_a.wav"

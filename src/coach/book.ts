@@ -1,3 +1,4 @@
+import { differences } from './criteria.ts'
 import type { Segment, Song } from '../audio/core.ts'
 import type { Summary } from '../history.ts'
 import type { Original } from '../library.ts'
@@ -33,6 +34,13 @@ export type Section = Setting & {
   tail: number
 }
 export type Assignment = Setting & {
+  parent?: string
+  revision?: number
+  excerpt?: import('./next/assignment.ts').Snippet
+  part?: string
+  initialKey?: number
+  initialBed?: number
+  rubric?: { goal: string; criteria: string; example?: string }[]
   attempt?: '자유 재시도' | '한 번만 확인'
   aid?: '설정 유지' | '첫 음만' | '시범 전체' | '시창' | '가사만' | '무반주'
   prompt?: string
@@ -84,6 +92,21 @@ export function template(t: LessonTemplate): LessonTemplate {
   return { name, goal, criteria, repeats, minutes, order: [...order], focus, genre, intent }
 }
 export type Book = {
+  silentCount?: boolean
+  vibration?: boolean
+  pedalGestures?: {
+    code: string
+    short: import('./tools/pedal.ts').PedalAction
+    long: import('./tools/pedal.ts').PedalAction
+  }
+  limits?: import('./tools/routine.ts').Limits
+  tonic?: number
+  solfege?: number
+  progression?: string
+  favorites?: string[]
+  entries?: import('./tools/log.ts').LogItem[]
+  criteria?: Record<string, import('./criteria.ts').Criteria>
+  inputSetup?: import('./criteria.ts').InputSetup
   speech?: import('./acoustics.ts').Speech
   study?: import('./study.ts').Progress[]
   course?: import('./course.ts').Course
@@ -116,7 +139,16 @@ export type Book = {
   sections: Section[]
   tasks: Assignment[]
   comments: Comment[]
-  sets: { id: string; name: string; take: string; cue: string; range: Segment }[]
+  sets: {
+    stage?: import('./next/stage.ts').StagePlan
+    pause?: number
+    manual?: boolean
+    id: string
+    name: string
+    take: string
+    cue: string
+    range: Segment
+  }[]
   marks: { take: string; range: Segment; genre: string; purpose: string; grades: string[] }[]
   sheets: import('./page.ts').PaperFile[]
   pinned: string
@@ -177,43 +209,7 @@ export function readBook(p: string): Book {
   }
 }
 export const isModel = (r?: Summary) => r?.role === '강사 시범' || r?.role === '낭독'
-export const sameTake = (a: Summary, b: Summary) => {
-  const x = a.conditions,
-    y = b.conditions
-  return (
-    !!x &&
-    !!y &&
-    !!a.source &&
-    a.profile === b.profile &&
-    a.source === b.source &&
-    a.role === b.role &&
-    x.key === y.key &&
-    x.tempo === y.tempo &&
-    x.a4 === y.a4 &&
-    x.device === y.device &&
-    x.gate === y.gate &&
-    x.latency === y.latency &&
-    x.checked === y.checked &&
-    !!x.mixed === !!y.mixed &&
-    x.freeTime === y.freeTime &&
-    x.intent === y.intent &&
-    x.guide === y.guide &&
-    x.backing === y.backing &&
-    x.plan === y.plan &&
-    x.support === y.support &&
-    x.aid === y.aid &&
-    JSON.stringify(x.speech) === JSON.stringify(y.speech) &&
-    x.instruction === y.instruction &&
-    x.part === y.part &&
-    x.layer === y.layer &&
-    x.mixLevel === y.mixLevel &&
-    x.bpm === y.bpm &&
-    a.offset === b.offset &&
-    x.range.every((t, i) => Math.abs(t - y.range[i]) < 0.05) &&
-    JSON.stringify(a.edits?.filter((x) => !['보류', '확인'].includes(x.action)) ?? []) ===
-      JSON.stringify(b.edits?.filter((x) => !['보류', '확인'].includes(x.action)) ?? [])
-  )
-}
+export const sameTake = (a: Summary, b: Summary) => differences(a, b).length === 0
 export function routine(b: Book) {
   const warm = Math.max(1, Math.round(b.minutes * 0.2)),
     apply = Math.max(1, Math.round(b.minutes * 0.3))
@@ -242,5 +238,5 @@ export const coaching = [
   '처음과 끝의 크기를 비교하고 작은 변화로 다시 시작하세요.',
   '곧은 소리와 진동이 시작되는 지점을 번갈아 듣고 같은 구절에 적용하세요.',
   '이웃한 반음 둘을 먼저 구별하고 한 음씩 추가하세요.',
-  '아·이·우를 같은 음으로 바꿔 부르며 전환 직전과 직후를 들어 보세요.',
+  'あ·い·う를 같은 음으로 바꿔 부르며 전환 직전과 직후를 들어 보세요.',
 ]

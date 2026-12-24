@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -153,6 +154,7 @@ def surfaces(browser):
             page.keyboard.press("Escape")
     page.locator("header nav button").first.click()
     page.locator(".coach-hero").wait_for()
+    expand(page, "Studio controls")
     page.locator(".coach-box").get_by_text("Large text and high contrast", exact=True).first.click()
     page.keyboard.press("Escape")
     expect(page.locator(".studio.large")).to_be_visible()

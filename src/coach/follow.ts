@@ -208,6 +208,15 @@ export class Accompanist {
   private wasSilent = false
   private exit?: Pause['exit']
   gate?: EntryGate
+  fixed = false
+  get resumeCode() {
+    return this.plan.resumeCode
+  }
+  toggleTracking() {
+    this.fixed = !this.fixed
+    this.follower.resume(this.head / SR)
+    if (this.fixed) this.follower.rate = 1
+  }
   get silent() {
     return this.plan.silent
   }
@@ -225,7 +234,7 @@ export class Accompanist {
     const point = this.plan.points[this.nextPoint]
     if (!point || point.at > this.position + 1e-8) return false
     if (!this.gate) {
-      if (this.allowance <= 0) {
+      if (this.allowance <= 0 && !this.plan.stopOnLimit) {
         this.nextPoint = this.plan.points.length
         return false
       }
@@ -243,15 +252,18 @@ export class Accompanist {
     this.waits.push({
       at: point.at,
       hz: point.hz,
+      ...(point.label ? { label: point.label, manual: !!point.manual } : {}),
       from: gate.from,
       to: this.head / SR,
       exit: this.exit ?? 'limit',
     })
+    if (!this.exit && this.plan.stopOnLimit) this.finished = true
     this.nextPoint++
     this.follower.resume(this.head / SR)
+    if (this.fixed) this.follower.rate = 1
     this.gate = undefined
     this.exit = undefined
-    return false
+    return this.finished
   }
   private lyrics?: Song['lyrics']
   constructor(
@@ -368,14 +380,15 @@ export class Accompanist {
     while (this.framesRead < frames.length) {
       const f = frames[this.framesRead++]
       if (this.gate) {
-        if (!this.exit && f.t >= until - 0.65 && this.gate.accept(f)) this.exit = 'voice'
-      } else this.follower.listen(f, this.sourceAt(f.t))
+        if (!this.gate.point.manual && !this.exit && f.t >= until - 0.65 && this.gate.accept(f))
+          this.exit = 'voice'
+      } else if (!this.fixed) this.follower.listen(f, this.sourceAt(f.t))
     }
-    if (!this.gate) this.follower.idle(until - 0.25)
+    if (!this.gate && !this.fixed) this.follower.idle(until - 0.25)
     const from = this.head
     while (!this.finished && this.head < until * SR) {
       if (this.waitOrResume()) continue
-      const point = this.allowance > 0 ? this.plan.points[this.nextPoint] : undefined
+      const point = this.allowance > 0 || this.plan.stopOnLimit ? this.plan.points[this.nextPoint] : undefined
       const advance = this.position + (hop / SR) * this.follower.rate
       const expected = Math.round(this.position * SR),
         prior = this.lastStart + hop,
@@ -404,6 +417,8 @@ export class Accompanist {
       if (this.position >= this.end) this.finished = true
     }
     if (from !== this.head) this.project()
+    if (this.finished && this.position < this.end && this.plan.stopOnLimit)
+      this.song.duration = this.head / SR
     return from
   }
   seal(seconds: number) {
@@ -430,6 +445,7 @@ export class Accompanist {
       waits.push({
         at: this.gate.point.at,
         hz: this.gate.point.hz,
+        ...(this.gate.point.label ? { label: this.gate.point.label, manual: !!this.gate.point.manual } : {}),
         from: this.gate.from,
         to: this.head / SR,
         exit: 'stop',

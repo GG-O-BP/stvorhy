@@ -1,3 +1,7 @@
+import { useIconHints } from './useIconHints.ts'
+import berry from './berry.svg'
+import { guideSearch } from './coach/next/guideLink.ts'
+import { HumView } from './coach/next/HumView.tsx'
 import { languageReady } from './i18n/startup.ts'
 import { bindDocumentLanguage } from './i18n/browser.ts'
 import { shiftText, songTitle } from './i18n/display.ts'
@@ -5,15 +9,21 @@ import { ui, term, noticeText, format, profileName, subscribe, snapshot, locale 
 import { useSyncExternalStore, useEffect, useMemo, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  CalendarDays,
   AudioLines,
   Dumbbell,
-  Library,
+  History,
   FolderOpen,
   Settings,
   ChevronDown,
-  Plus,
-  Mic,
+  FileMusic,
   MicOff,
+  ScanEye,
+  ZoomIn,
+  Drum,
+  Mic,
+  AudioWaveform,
+  Search,
   Repeat2,
   Play,
   Pause,
@@ -21,8 +31,8 @@ import {
   SlidersVertical,
   Download,
   NotebookPen,
+  UserRound,
   CircleHelp,
-  ChevronRight,
   RotateCcw,
   RotateCw,
   X,
@@ -33,7 +43,7 @@ import {
 import { Studio } from './studio'
 import { syncAndroidLanguage } from './i18n/android.ts'
 import { androidApp } from './audio/android.ts'
-import { drillIndex } from './audio/exercises.ts'
+import { drillIndex, exercise } from './audio/exercises.ts'
 import { SR, seconds, noteName } from './audio/core'
 import { useCompactPitch } from './PitchTools.tsx'
 import { ViewTabs, spectrum } from './views.tsx'
@@ -42,6 +52,10 @@ import { PitchGraph, Zoom } from './graphs'
 import { Dialog, prepareDialogs } from './DialogShell.tsx'
 import '@fontsource-variable/pretendard/dynamic-subset.css'
 import '@fontsource-variable/manrope/index.css'
+import { tr, title } from './coach/tools/catalog.ts'
+import { Rewind } from './coach/tools/Rewind.tsx'
+import { perform } from './coach/tools/pedal.ts'
+import { Screen } from './coach/tools/Screen.tsx'
 import { prepareWorkspace, Quick, RunStatus } from './coach/Workspace.tsx'
 import { Lens, Overview } from './coach/Lens.tsx'
 import { corrected, comparison } from './coach/analysis.ts'
@@ -50,15 +64,27 @@ import './coach/studio.css'
 import './charts.css'
 import './i18n/layout.css'
 import './pitch-view.css'
+import { Moments, markMoment } from './PracticeField.tsx'
+import './field.css'
+import './live-backing.css'
+import { DrillList, PracticeIndex } from './PracticeIndex.tsx'
+import './score.css'
+import './instrument.css'
+import './rehearsal.css'
 
 const s = new Studio()
+function findTools() {
+  s.coach.category = -1
+  s.coach.browse()
+}
 function Header() {
   const brand = ui('스토보리')
+  const today = s.coach.book.teacher ? ui('레슨') : ui('오늘')
   return (
     <header onPointerEnter={prepareDialogs} onFocus={prepareDialogs}>
       <div className="wrap row">
         <div className="brand" title="Stvorhy">
-          <img src="/mark.svg" alt="" />
+          <img src={berry} className="berry" alt="" draggable={false} />
           {brand}
         </div>
         <nav className="row" aria-label={ui('연습 메뉴')}>
@@ -67,47 +93,53 @@ function Header() {
             onPointerEnter={prepareWorkspace}
             onFocus={prepareWorkspace}
             onClickCapture={prepareWorkspace}
+            aria-label={today}
+            title={today}
             onClick={() => s.coach.show()}
           >
-            <AudioLines />
-            {s.coach.book.teacher ? ui('레슨') : ui('오늘')}
+            <CalendarDays />
           </button>
-          <button disabled={s.liveOn || s.waiting} onClick={() => s.open('training')}>
+          <button
+            title={ui('트레이닝')}
+            aria-label={ui('트레이닝')}
+            disabled={s.liveOn || s.waiting}
+            onClick={() => s.open('training')}
+          >
             <Dumbbell />
-            {ui('트레이닝')}
           </button>
           <button
             disabled={s.liveOn || s.waiting}
+            title={ui('곡 보관함')}
             aria-label={ui('곡 보관함')}
             onClick={() => s.open('library')}
           >
             <FolderOpen />
-            {locale === 'en' ? (
-              <>
-                <span className="nav-long">{ui('곡 보관함')}</span>
-                <span className="nav-short">{ui('곡 목록')}</span>
-              </>
-            ) : (
-              ui('곡 보관함')
-            )}
           </button>
           <button
             disabled={s.liveOn || s.waiting}
+            title={ui('레슨 기록')}
             aria-label={ui('레슨 기록')}
             onClick={() => s.open('records')}
           >
-            <Library />
-            {locale === 'ko' ? (
-              ui('레슨 기록')
-            ) : (
-              <>
-                <span className="nav-long">{ui('레슨 기록')}</span>
-                <span className="nav-short">{ui('기록')}</span>
-              </>
-            )}
+            <History />
           </button>
         </nav>
         <ViewTabs s={s} />
+        <button
+          className="quick-search"
+          onFocus={prepareWorkspace}
+          onPointerEnter={prepareWorkspace}
+          disabled={s.liveOn || s.waiting || !!s.coach.run}
+          onClick={findTools}
+          aria-keyshortcuts="Control+k Meta+k"
+          aria-label={tr('도구 찾기', 'Find tools', 'ツール検索')}
+          title={tr('도구 찾기', 'Find tools', 'ツール検索') + ' (Ctrl + K)'}
+        >
+          <Search />
+        </button>
+        <button title={ui('사용 안내')} className="help" onClick={() => s.open('help')}>
+          <CircleHelp />
+        </button>
         <button className="settings" title={ui('환경 설정')} onClick={() => s.open('settings')}>
           <Settings />
         </button>
@@ -118,49 +150,46 @@ function Header() {
           aria-label={ui('수강생 관리 ·') + ' ' + profileName(s.prefs.profile)}
           onClick={() => s.open('profiles')}
         >
-          <b>{Array.from(profileName(s.prefs.profile))[0]}</b>
-          <span>{profileName(s.prefs.profile)}</span>
-          <ChevronDown />
+          <UserRound aria-hidden="true" />
         </button>
       </div>
     </header>
   )
 }
 
-function Heading() {
+function Heading({ start }: { start: boolean }) {
   const [tools, setTools] = useState(false)
   const song = s.song
   return (
-    <div className="heading row" data-tools={tools}>
+    <div className="heading row" data-tools={tools} data-take={!!s.song.student}>
       <div className="now">
         <h1>
           <strong dir="auto" title={songTitle(song)}>
             {songTitle(song)}
           </strong>
         </h1>
-        <small>
-          {s.library && (
-            <b className={s.library.state}>
-              {term({ saving: '저장 중', saved: '보관됨', failed: '저장 실패' }[s.library.state])}
-            </b>
-          )}
-          {s.demo ? (
-            <>
-              <b>{ui('예시')}</b> {ui('합성 가이드와 보컬')}
-            </>
-          ) : (
-            <>
-              {s.free ? ui('마이크 연습') : term(song.kind)}
-              {s.current ? ' ' + ui('· 레슨 녹음') : song.bedName ? ' ' + ui('· 반주 포함') : ''}
-            </>
-          )}
-          {s.key || s.backingKey ? ' · ' + shiftText(s.key, s.backingKey) : ''}
-        </small>
+        {!start && (
+          <small>
+            {s.library && (
+              <b className={s.library.state}>
+                {term({ saving: '저장 중', saved: '보관됨', failed: '저장 실패' }[s.library.state])}
+              </b>
+            )}
+            {start ? null : s.demo ? (
+              <>
+                <b>{ui('예시')}</b> {ui('합성 가이드와 보컬')}
+              </>
+            ) : (
+              <>
+                {s.free ? ui('마이크 연습') : term(song.kind)}
+                {s.current ? ' ' + ui('· 레슨 녹음') : song.bedName ? ' ' + ui('· 반주 포함') : ''}
+              </>
+            )}
+            {s.key || s.backingKey ? ' · ' + shiftText(s.key, s.backingKey) : ''}
+          </small>
+        )}
       </div>
-      <button title={ui('사용 안내')} className="help" onClick={() => s.open('help')}>
-        <CircleHelp />
-      </button>
-      {!s.liveOn && !s.waiting && (
+      {!start && !s.liveOn && !s.waiting && (
         <>
           <button
             className="tools-toggle"
@@ -173,12 +202,30 @@ function Heading() {
           <Quick s={s} />
         </>
       )}
+      {s.mode === 'listen' && !s.modal && !s.coach.humming && !s.coach.holdMeter && <Rewind s={s} />}
       <div className="actions row">
         {s.liveOn ? (
           <span className={'live live-' + s.mode}>
-            <i />
-            {s.mode === 'record' ? ui('녹음 중') : ui('모니터 중 · 저장 안 함')}
+            {s.mode === 'record' ? (
+              <>
+                <i />
+                {ui('녹음 중')}
+              </>
+            ) : (
+              <Mic aria-label={ui('모니터 중 · 저장 안 함')} />
+            )}
           </span>
+        ) : start ? (
+          <>
+            <button
+              aria-label={tr('예시로 보기', 'Try a demo', 'デモを見る')}
+              title={tr('예시로 보기', 'Try a demo', 'デモを見る')}
+              className="example"
+              onClick={() => s.reset(exercise(0, 60, 84, 1, true, s.prefs.a4))}
+            >
+              <ScanEye />
+            </button>
+          </>
         ) : (
           <button
             className="plain"
@@ -191,12 +238,16 @@ function Heading() {
             }}
           >
             <Mic />
-            {ui('자유 연습')}
           </button>
         )}
-        <button className="primary" disabled={s.liveOn || s.waiting} onClick={() => s.open('import')}>
-          <Plus />
-          {ui('곡 불러오기')}
+        <button
+          className="primary"
+          aria-label={ui('곡 불러오기')}
+          title={ui('곡 불러오기')}
+          disabled={s.liveOn || s.waiting}
+          onClick={() => s.open('import')}
+        >
+          <FileMusic />
         </button>
       </div>
     </div>
@@ -214,8 +265,13 @@ function LoopBar() {
       <small>{s.activeLoop ? (s.mode === 'record' ? ui('한 번 녹음') : ui('반복')) : ui('선택')}</small>
       {!s.liveOn && (
         <>
-          <button disabled={s.waiting} onClick={() => s.setLoop(s.loop, true)}>
-            {ui('구간 확대')}
+          <button
+            title={ui('구간 확대')}
+            aria-label={ui('구간 확대')}
+            disabled={s.waiting}
+            onClick={() => s.setLoop(s.loop, true)}
+          >
+            <ZoomIn />
           </button>
           <button disabled={s.waiting} title={ui('반복 해제')} onClick={() => s.setLoop()}>
             <X />
@@ -255,7 +311,17 @@ function Timeline() {
   )
 }
 
-function Transport() {
+function LessonNotes() {
+  const count = s.notes.length ? ' ' + s.notes.length : ''
+  return (
+    <button aria-label={ui('레슨 노트') + count} title={ui('레슨 노트')} onClick={() => s.open('notes')}>
+      <NotebookPen />
+      {count}
+    </button>
+  )
+}
+
+function Transport({ start }: { start: boolean }) {
   const has = s.hasAudio
   const recording = s.mode === 'record',
     monitoring = s.mode === 'listen'
@@ -269,6 +335,7 @@ function Transport() {
             {s.waiting ? ui('오디오 준비 중…') : noticeText(s.toast)}
           </div>
         )}
+        <Moments s={s} />
         {!s.focus && <LoopBar />}
         <Timeline />
         <div className="dock">
@@ -290,43 +357,61 @@ function Transport() {
           {!s.focus && (
             <div className="mix-controls row">
               <button
-                title={ui('마이크 모니터링')}
-                aria-label={monitoring ? ui('모니터 중지') : ui('마이크 모니터링')}
+                className="monitor-key"
+                title={monitoring ? ui('모니터 중지') : ui('마이크 모니터링')}
+                aria-label={monitoring ? ui('모니터 중지') : start ? ui('자유 연습') : ui('마이크 모니터링')}
+                aria-description={tr(
+                  '마이크 입력만 듣기 · 녹음 안 함',
+                  'Monitor the microphone without recording',
+                  '録音せずにマイクをモニター',
+                )}
                 aria-pressed={monitoring}
                 disabled={s.waiting || recording}
                 onClick={() => s.play('listen')}
               >
-                {monitoring ? (
-                  <>
-                    <Square />
-                    {ui('중지')}
-                  </>
-                ) : (
-                  <>
-                    <MicOff />
-                    <span>{ui('모니터')}</span>
-                  </>
-                )}
+                {monitoring || recording ? <Mic /> : <MicOff />}
+                {monitoring && <AudioWaveform aria-hidden="true" />}
               </button>
               <button
                 title={ui('구간 반복')}
+                aria-label={ui('구간 반복')}
                 aria-pressed={s.activeLoop}
                 disabled={!has || s.liveOn || s.waiting}
                 onClick={() => s.open('loop')}
               >
                 <Repeat2 />
-                <span>{ui('구간 반복')}</span>
               </button>
-              <button
-                className="speed"
-                title={ui('속도와 키')}
-                aria-label={format('속도와 키 {}배 {}', s.tempo, shiftText(s.key, s.backingKey))}
-                disabled={(!s.song.guide && !s.song.backing) || s.liveOn || s.waiting}
-                onClick={() => s.open('tempo')}
-              >
-                {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
-                <small>{shiftText(s.key, s.backingKey, true)}</small>
-              </button>
+              {s.canAccompany && !start ? (
+                <button
+                  className="band-control"
+                  aria-label={ui('실시간 반주')}
+                  aria-haspopup="dialog"
+                  data-on={!!s.accompaniment}
+                  title={ui('실시간 반주')}
+                  disabled={s.waiting || s.mode === 'play'}
+                  onClick={() => s.open('accompany')}
+                >
+                  <Drum />
+                  {s.accompaniment
+                    ? s.accompaniment.playing
+                      ? { 'nano-light': 'Light', 'nano-pro': 'Pro', q4: 'Q4', q8: 'Q8' }[
+                          s.accompaniment.band.model
+                        ]
+                      : tr('준비 중', 'Loading', '準備中')
+                    : null}
+                </button>
+              ) : (
+                <button
+                  className="speed"
+                  title={ui('속도와 키')}
+                  aria-label={format('속도와 키 {}배 {}', s.tempo, shiftText(s.key, s.backingKey))}
+                  disabled={(!s.song.guide && !s.song.backing) || s.liveOn || s.waiting}
+                  onClick={() => s.open('tempo')}
+                >
+                  {s.tempo.toFixed(s.tempo % 1 === 0 ? 1 : 2)}×
+                  <small>{shiftText(s.key, s.backingKey, true)}</small>
+                </button>
+              )}
             </div>
           )}
           <div className="playback row">
@@ -373,28 +458,26 @@ function Transport() {
               disabled={s.waiting}
               onClick={() => s.play('record')}
             >
-              {recording ? (
-                <>
-                  <Square />
-                  {ui('중지')}
-                </>
-              ) : (
-                <>
-                  <i />
-                  {ui('녹음')}
-                </>
-              )}
+              {recording ? <Square /> : <i aria-hidden="true" />}
             </button>
           </div>
           {s.focus && <Zoom s={s} />}
           <div className="outputs row">
-            <button title={ui('트랙 믹서')} onClick={() => s.open('mixer')}>
+            <button aria-label={ui('트랙 믹서')} title={ui('트랙 믹서')} onClick={() => s.open('mixer')}>
               <SlidersVertical />
-              <span>{ui('트랙 믹서')}</span>
             </button>
-            <button title={ui('내보내기')} disabled={!has || s.liveOn} onClick={() => s.open('export')}>
+            {start && (
+              <div className="summary start-notes">
+                <LessonNotes />
+              </div>
+            )}
+            <button
+              aria-label={ui('내보내기')}
+              title={ui('내보내기')}
+              disabled={(!has && !s.monitorReport?.length) || s.liveOn}
+              onClick={() => s.open('export')}
+            >
               <Download />
-              <span>{ui('내보내기')}</span>
             </button>
           </div>
         </div>
@@ -404,6 +487,8 @@ function Transport() {
 }
 
 function Summary() {
+  const score = s.current?.observation?.assessment
+  const rhythm = s.conditions?.criteria?.mode === 'rhythm' || s.conditions?.intent === '리듬만'
   const [expanded, setExpanded] = useState(false)
   const f = s.song.student?.frames
   const summary = useMemo(() => {
@@ -457,12 +542,13 @@ function Summary() {
       <div className="summary-wrap" data-expanded={expanded}>
         <button
           className="summary-toggle"
+          aria-label={s.demo ? ui('예시 분석') : ui('연습 요약')}
           aria-expanded={expanded}
           aria-controls="pitch-summary"
           onClick={() => setExpanded(!expanded)}
         >
           <ListMusic />
-          {s.demo ? ui('예시 분석') : ui('연습 요약')}
+          {s.demo ? ui('예시 분석') : tr('연습 요약', 'Summary', 'まとめ')}
           <ChevronDown />
         </button>
         <section className="summary row" id="pitch-summary" aria-label={ui('연습 요약')}>
@@ -471,21 +557,49 @@ function Summary() {
             {s.demo ? ui('예시 분석') : ui('연습 요약')}
           </span>
           <div>
-            <small>{drillIndex(s.song) === 5 ? ui('음정 중심 편차') : ui('음정 일치')}</small>
+            <small>
+              {rhythm
+                ? tr('리듬', 'Rhythm', 'リズム')
+                : drillIndex(s.song) === 5
+                  ? ui('음정 중심 편차')
+                  : ui('음정 일치')}
+            </small>
             <b>
-              {drillIndex(s.song) === 5
-                ? summary.reason || s.current?.observation?.centers == null
+              {rhythm
+                ? score?.pass == null
                   ? '—'
-                  : s.current.observation.centers + ' ct'
-                : s.song.kind === '탄푸라' ||
-                    s.song.kind === '낭독' ||
-                    (s.conditions && s.conditions.intent !== '따라 부르기') ||
-                    !summary.targets
-                  ? '—'
-                  : term(summary.reason) || summary.match + '%'}
+                  : score.pass + '%'
+                : drillIndex(s.song) === 5
+                  ? summary.reason || s.current?.observation?.centers == null
+                    ? '—'
+                    : s.current.observation.centers + ' ct'
+                  : s.song.kind === '탄푸라' ||
+                      s.song.kind === '낭독' ||
+                      (s.conditions && s.conditions.intent !== '따라 부르기') ||
+                      !f?.length ||
+                      !summary.targets
+                    ? '—'
+                    : term(summary.reason) || summary.match + '%'}
             </b>
-            {summary.coverage != null && (
-              <small className="amount">{format('비교 {}%', summary.coverage)}</small>
+            {rhythm && score?.required && score.verified != null ? (
+              <small className="amount">
+                {tr('확인', 'Verified', '確認')} {score.verified}/{score.required}
+              </small>
+            ) : (
+              !rhythm &&
+              !!f?.length &&
+              summary.coverage != null && (
+                <small
+                  className="amount"
+                  title={tr(
+                    '기준음이 있는 시간 중 내 음정도 확인된 비율',
+                    'Share of guide time with detected vocal pitch',
+                    'ガイドの有音時間のうち自分の音高を検出した割合',
+                  )}
+                >
+                  {format('비교 {}%', summary.coverage)}
+                </small>
+              )
             )}
           </div>
           <div>
@@ -495,7 +609,8 @@ function Summary() {
           <div>
             <small>{ui('평균 편차')}</small>
             <b>
-              {drillIndex(s.song) === 5 ||
+              {rhythm ||
+              drillIndex(s.song) === 5 ||
               s.song.kind === '탄푸라' ||
               s.song.kind === '낭독' ||
               (s.conditions && s.conditions.intent !== '따라 부르기') ||
@@ -504,15 +619,7 @@ function Summary() {
                 : summary.error + ' ct'}
             </b>
           </div>
-          <button
-            aria-label={ui('레슨 노트') + (s.notes.length ? ' ' + s.notes.length : '')}
-            title={ui('레슨 노트')}
-            onClick={() => s.open('notes')}
-          >
-            <NotebookPen />
-            {ui('레슨 노트')} {s.notes.length || ''}
-            <ChevronRight />
-          </button>
+          <LessonNotes />
         </section>
       </div>
     </>
@@ -577,6 +684,7 @@ function Loading() {
   )
 }
 function App() {
+  useIconHints()
   const small = useCompactPitch()
   const language = useSyncExternalStore(subscribe, snapshot)
   useSyncExternalStore(s.subscribe, () => s.revision)
@@ -619,14 +727,103 @@ function App() {
     main.current?.scrollTo(0, 0)
   }, [s.song, s.focus, s.layout])
   useEffect(() => {
+    let pressed: number | undefined
+    function releasePedal(e: KeyboardEvent) {
+      const pedal = s.coach.book.pedalGestures
+      if (pedal?.code === e.code && pressed != null) {
+        e.preventDefault()
+        const ms = performance.now() - pressed
+        pressed = undefined
+        perform(s, ms >= 600 ? pedal.long : pedal.short)
+      }
+    }
     function keyboard(e: KeyboardEvent) {
-      if (s.modal || s.stage || e.isComposing || e.defaultPrevented) return
+      if (s.screenLocked || s.modal || s.stage || e.isComposing || e.defaultPrevented) return
+      if (s.coach.humming || s.coach.holdMeter) {
+        if (e.key === 'Escape' && !s.waiting) s.stop()
+        return
+      }
       if (s.coach.recital) {
-        if (e.key === 'Escape') s.coach.leaveSet()
-        else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+        const show = s.coach.recital
+        const gesture = s.coach.book.pedalGestures
+        if (e.key === 'Escape') {
           e.preventDefault()
-          s.play()
+          pressed = undefined
+          s.coach.leaveSet()
+          return
         }
+        if (e.altKey || e.metaKey || e.ctrlKey) return
+        if (e.code === 'KeyS' || e.code === 'MediaStop' || e.code === 'Pause') {
+          e.preventDefault()
+          pressed = undefined
+          s.coach.cancelTransition()
+          s.stop()
+          return
+        }
+        if (gesture && e.code === gesture.code) {
+          e.preventDefault()
+          if (!e.repeat) pressed = performance.now()
+          return
+        }
+        if (
+          e.code === 'Backspace' ||
+          e.code === 'KeyC' ||
+          e.code === 'KeyB' ||
+          e.code === 'KeyN' ||
+          e.code === s.coach.book.pedal
+        ) {
+          e.preventDefault()
+          if (e.repeat) return
+          if (e.code === 'Backspace' || (e.code === s.coach.book.pedal && show.pending)) s.queueStage()
+          else if (e.code === 'KeyB') s.queueStage('bridge')
+          else if (e.code === 'KeyN') {
+            if (s.coach.book.sets[show.index + 1]) s.queueStage('wait')
+          } else s.queueStage('chorus')
+          return
+        }
+        if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+          e.preventDefault()
+          if (!e.repeat) {
+            s.coach.cancelTransition()
+            s.play()
+          }
+        }
+        return
+      }
+      const follow = s.coach.run?.follow
+      if (
+        follow?.resumeCode &&
+        e.code === follow.resumeCode &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !(e.target instanceof HTMLElement && e.target.closest('input,textarea,select'))
+      ) {
+        e.preventDefault()
+        pressed = undefined
+        if (follow.gate && !e.repeat && !s.countIn) follow.continue()
+        return
+      }
+      if (
+        s.coach.book.pedalGestures?.code === e.code &&
+        !(e.target instanceof HTMLElement && e.target.closest('input,textarea,select'))
+      ) {
+        e.preventDefault()
+        if (!e.repeat) pressed = performance.now()
+        return
+      }
+      const prompt = s.coach.run,
+        cues = s.song.lyrics?.cues
+      if (prompt?.prompter != null && cues && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault()
+        const i = prompt.manualLine ?? cues.reduce((index, x, i) => (x.t <= s.time ? i : index), -1)
+        prompt.manualLine = Math.max(0, Math.min(cues.length - 1, i + (e.key === 'ArrowLeft' ? -1 : 1)))
+        s.emit()
+        return
+      }
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !s.liveOn && !s.waiting) {
+        e.preventDefault()
+        findTools()
         return
       }
       if (e.key === 'Escape') {
@@ -634,6 +831,22 @@ function App() {
         s.lensOpen = false
         s.focus = false
         s.emit()
+        return
+      }
+      if (
+        e.code === 'KeyM' &&
+        s.coach.book.pedal !== e.code &&
+        !(e.target instanceof HTMLElement && e.target.closest('input,textarea,select,[contenteditable]')) &&
+        s.mode === 'record' &&
+        !s.coach.run &&
+        !s.focus &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        e.preventDefault()
+        markMoment(s)
         return
       }
       if (
@@ -670,24 +883,46 @@ function App() {
         s.emit()
       }
     }
+    window.addEventListener('keyup', releasePedal)
     window.addEventListener('keydown', keyboard)
     document.addEventListener('fullscreenchange', fullscreenChanged)
     return () => {
+      window.removeEventListener('keyup', releasePedal)
       window.removeEventListener('keydown', keyboard)
       document.removeEventListener('fullscreenchange', fullscreenChanged)
     }
   }, [])
   // Keep clock-driven plots, timeline and live data updating without
   // rebuilding unchanged menus and desktop controls on every tick.
+  const empty =
+    s.free &&
+    !s.hasAudio &&
+    !s.mode &&
+    !s.waiting &&
+    !s.stage &&
+    !s.coach.run &&
+    !s.song.pulse &&
+    !s.song.lyrics &&
+    !s.song.sheet
+  const start = empty && !s.focus && s.layout === 'pitch' && s.coach.book.liveView !== '건반' && !s.lensOpen
+  const paper =
+    s.layout === 'pitch' &&
+    !s.focus &&
+    !s.song.pulse &&
+    !s.conditions?.speech &&
+    s.coach.book.liveView !== '건반' &&
+    (!s.song.sheet || s.coach.book.liveView === '그래프') &&
+    !s.coach.run &&
+    !s.coach.predict
   const header = useMemo(() => <Header />, [s.stateRevision, locale])
-  const heading = useMemo(() => <Heading />, [s.stateRevision, locale])
+  const heading = useMemo(() => <Heading start={start} />, [s.stateRevision, locale, start])
   const summary = useMemo(
     () => <Summary />,
     [s.stateRevision, locale, s.liveOn ? Math.floor(s.time * 3) : 0, s.song.student?.frames],
   )
   const transport = useMemo(
-    () => <Transport />,
-    [s.stateRevision, locale, s.countIn, s.focus ? s.time : null],
+    () => <Transport start={start} />,
+    [s.stateRevision, locale, start, s.countIn, s.focus ? s.time : null],
   )
   // Coaching can display live charts. Other menus only need their clock
   // labels to subscribe during playback, even with a long lesson history.
@@ -696,19 +931,50 @@ function App() {
     [
       s.stateRevision,
       language,
-      s.modal ? s.duration : null,
-      s.modal === 'coach' || (s.modal && s.liveOn) ? s.revision : null,
+      s.modal && s.modal !== 'accompany' ? s.duration : null,
+      s.modal === 'coach' || s.modal === 'shape' || (s.modal && s.modal !== 'accompany' && s.liveOn)
+        ? s.revision
+        : null,
     ],
   )
+  if (s.screenLocked) return <Screen s={s} />
   return (
     <>
       <div
-        className={'studio' + (s.focus ? ' focused' : '') + (s.coach.book.big ? ' large' : '')}
+        className={
+          'studio' +
+          (s.coach.predict && s.current?.id === s.coach.predict ? ' predicting' : '') +
+          (s.focus ? ' focused' : '') +
+          (s.coach.book.big ? ' large' : '')
+        }
         data-view={s.layout}
+        data-paper={paper}
         data-live={s.liveOn}
-        inert={!!s.stage || !!s.coach.run?.stage || !!s.coach.recital}
+        data-empty={empty}
+        data-instrument={start}
+        inert={!!s.stage || !!s.coach.run?.stage || !!s.coach.recital || !!s.coach.humming}
       >
         {header}
+        {!s.modal && !s.mode && !s.coach.run && !s.waiting && !s.focus && s.pendingRecovery && (
+          <button className="recover-now" onClick={() => s.coach.browse('L03')}>
+            ↩ {title('L03')}
+          </button>
+        )}
+        {!s.modal && !s.mode && s.current && s.coach.predict === s.current.id && (
+          <div className="pending-guess">
+            <button onClick={() => s.coach.browse(s.coach.predictionTool)}>
+              {title(s.coach.predictionTool)}
+            </button>
+            <button
+              onClick={() => {
+                s.coach.predict = undefined
+                s.emit()
+              }}
+            >
+              {tr('건너뛰고 결과 보기', 'Skip to results', '結果を表示')}
+            </button>
+          </div>
+        )}
         <main ref={main} tabIndex={0} id="analysis" role="tabpanel" aria-labelledby={'view-' + s.layout}>
           <div className="wrap">
             {!s.focus && heading}
@@ -718,15 +984,34 @@ function App() {
               <spectrum.Content>{({ Expert }) => <Expert s={s} />}</spectrum.Content>
             ) : (
               <div className={s.lensOpen ? 'desk lens-on' : 'desk'}>
-                <PitchGraph s={s} compactSummary={small ? summary : null} />
-                <Lens s={s} />
+                <PitchGraph
+                  s={s}
+                  paper={paper}
+                  start={start}
+                  compactSummary={small && !start ? summary : null}
+                />
+                <Lens s={s} paper={false} />
+                {paper && !start && !s.lensOpen && !s.liveOn && !s.waiting && !s.coach.before && (
+                  <DrillList s={s} />
+                )}
               </div>
             )}
-            {!s.focus && (s.layout === 'spectrum' || (s.layout === 'pitch' && !small)) && summary}
+            {start && (
+              <>
+                <PracticeIndex s={s} />
+                <Quick s={s} featured />
+              </>
+            )}
+            {!s.focus && (s.layout === 'spectrum' || (s.layout === 'pitch' && !small && !start)) && summary}
           </div>
         </main>
         {transport}
       </div>
+      {s.coach.humming ? (
+        <HumView s={s} />
+      ) : (
+        s.mode === 'listen' && !s.modal && (s.focus || s.coach.holdMeter) && <Rewind s={s} />
+      )}
       <RunStatus s={s} />
       {dialog}
       {s.stage && <Loading />}
@@ -736,6 +1021,18 @@ function App() {
 function start(ready = true) {
   bindDocumentLanguage()
   if (!ready) s.notify('번역을 불러오지 못했습니다. 다시 시도하세요.')
+  if (
+    !androidApp &&
+    location.protocol === 'http:' &&
+    ['127.0.0.1', 'localhost'].includes(location.hostname)
+  ) {
+    const query = guideSearch(location.hash)
+    if (query && s.free && !s.modal && !s.screenLocked && !s.stage && !s.mode) {
+      s.coach.search = query
+      s.coach.browse()
+      history.replaceState(history.state, '', location.href.split('#')[0])
+    }
+  }
   createRoot(document.getElementById('root')!).render(<App />)
 }
 if (languageReady) void languageReady.then(start)

@@ -31,7 +31,6 @@ def expected_assets():
         "opensheetmusicdisplay.min-*.js",
         "verovio-module-*.js",
         "match.worker-*.js",
-        "stretch-*.js",
         "signalsmith-stretch-wasm-*.wasm",
     ):
         files = list((dist / "assets").glob(pattern))
@@ -45,7 +44,13 @@ def expected_assets():
         "structure.worker-*.js",
         "choir.worker-*.js",
         "lyrics.worker-*.js",
+        "Japanese-*.js",
+        "reading.worker-*.js",
+        "ReadingEditor-*.js",
         "expert.worker-*.js",
+        "burg.worker-*.js",
+        "inference.worker-*.js",
+        "preview.worker-*.js",
         "movie.worker-*.js",
         "download-*.js",
         "pdf.worker.min-*.mjs",
@@ -57,6 +62,25 @@ def expected_assets():
         hashes[sha256(assets[0].read_bytes()).hexdigest()] = (
             assets[0].relative_to(dist).as_posix()
         )
+    # Recording and the analysis worker use the same algorithm, but Vite
+    # may emit a separate JS module per context. Verify both entry graphs
+    # and every emitted JS, WASM and stylesheet, not just one name match.
+    bundle = dist / "assets"
+    stretches = {f.name for f in bundle.glob("stretch-*.js")}
+    for entry in ("recording-*.js", "analyze.worker-*.js"):
+        parents = list(bundle.glob(entry))
+        if len(parents) != 1 or not any(
+            name in parents[0].read_text() for name in stretches
+        ):
+            raise SystemExit(f"Missing stretch dependency for {entry}")
+    for path in bundle.iterdir():
+        if path.suffix in {".js", ".css", ".mjs", ".wasm"}:
+            hashes[sha256(path.read_bytes()).hexdigest()] = path.relative_to(dist).as_posix()
+    for asset in ("ipadic.bin", "connections.bin"):
+        path = Path("public/dictionaries") / asset
+        if not path.stat().st_size:
+            raise SystemExit(f"Empty dictionary asset {path.name}")
+        hashes[sha256(path.read_bytes()).hexdigest()] = path.relative_to("public").as_posix()
     examples = list(Path("public/vocalset").glob("*.wav"))
     if len(examples) < 26:
         raise SystemExit("Expected packaged singing examples")
@@ -113,6 +137,15 @@ def check(apk):
     manifest = subprocess.check_output(
         ["aapt", "dump", "xmltree", apk, "AndroidManifest.xml"], text=True
     )
+    # Validate the packed MainActivity rather than just the source manifest.
+    # Android ActivityInfo.CONFIG_DENSITY, FONT_SCALE, FONT_WEIGHT_ADJUSTMENT
+    # and COLOR_MODE keep the WebView's microphone plugin alive on resize.
+    main = next((block for block in re.split(r"(?m)^ *E: ", manifest)
+                 if block.startswith("activity ") and ".MainActivity" in block), "")
+    flags = re.search(r"android:configChanges.*\)(0x[0-9A-Fa-f]+)", main)
+    required = 0x1000 | 0x40000000 | 0x10000000 | 0x4000
+    if not flags or int(flags[1], 16) & required != required:
+        raise SystemExit(f"{apk}: display scale changes can tear down the microphone plugin")
     if "ai.onnxruntime.TelemetryInitializer" in manifest:
         raise SystemExit(f"{apk}: unexpected ONNX Runtime telemetry provider")
     package = subprocess.check_output(["aapt", "dump", "badging", apk], text=True)
@@ -166,6 +199,7 @@ def check(apk):
             for file in build.glob("stvorhy*/**/out/tauri-codegen-assets/*"):
                 if file.suffix not in {
                     ".js",
+                    ".bin",
                     ".css",
                     ".wasm",
                     ".mjs",
@@ -189,7 +223,7 @@ def check(apk):
                     f"{apk} ({abi}) missing or corrupt: {', '.join(missing.values())}"
                 )
             print(
-                f"{apk} ({abi}) verified the UI, take exports, audio runtimes, lesson recordings, scores, film and models"
+                f"{apk} ({abi}) verified the UI, Japanese dictionary, take exports, audio runtimes, lesson recordings, scores, film and models"
             )
 
 

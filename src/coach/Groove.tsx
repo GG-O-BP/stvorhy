@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, term } from '../i18n/index.ts'
 import { useState } from 'react'
 import { groove, type Groove } from './groove.ts'
@@ -100,7 +101,7 @@ export function GroovePanel({ s }: Props) {
         )}
       </p>
       <div className="tools">
-        <button onClick={() => begin()}>{ui('그루브 듣기')}</button>
+        <Command symbol="play" label={ui('그루브 듣기')} onClick={() => begin()} />
         <button onClick={() => begin('리듬만')}>{ui('듣고 리듬 모사')}</button>
         <button onClick={() => begin('즉흥 변주')}>{ui('반주 위에 즉흥 녹음')}</button>
       </div>

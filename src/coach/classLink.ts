@@ -1,9 +1,13 @@
+import { validPollID } from './next/classPoll.ts'
 import { connect, type Direct } from './direct.ts'
 import type { LessonCue } from './keys.ts'
 
 export const answers = ['한 번 더', '조금 느리게', '질문 있어요', '여기까지 완료'] as const
 export const prompts = ['시범 듣기', '함께 부르기', '숨 고르기', '개별 연습'] as const
 export type ClassEvent =
+  | { type: 'poll'; id: number; question: number }
+  | { type: 'vote'; id: number; token: number; option: number }
+  | { type: 'distribution'; id: number; counts: number[] }
   | { type: 'invite'; id: number; cue: LessonCue; tuning: number }
   | { type: 'start'; id: number; time: number }
   | { type: 'stop' | 'ready' | 'decline'; id: number }
@@ -25,6 +29,8 @@ export function decodeClass(data: unknown, host: boolean): Wire | undefined {
   const [tag, id, drill, root, bpm, tuning] = fields
   const n = fields.length
   if (host) {
+    if (tag === 12 && n === 4 && validPollID(id) && validPollID(drill) && root < 4)
+      return { type: 'vote', id, token: drill, option: root }
     if (n !== 2) return
     if (tag === 1) return { type: 'ping', at: id }
     if (tag === 2 && id > 0) return { type: 'ready', id }
@@ -32,6 +38,14 @@ export function decodeClass(data: unknown, host: boolean): Wire | undefined {
     if (tag === 4 && id < answers.length) return { type: 'answer', value: id }
     return
   }
+  if (tag === 11 && n === 3 && validPollID(id) && drill < 2) return { type: 'poll', id, question: drill }
+  if (
+    tag === 13 &&
+    n === 6 &&
+    validPollID(id) &&
+    fields.slice(2).every((v: number) => v === 0 || (v >= 3 && v < 100000))
+  )
+    return { type: 'distribution', id, counts: fields.slice(2) }
   if (tag === 5 && n === 3) return { type: 'pong', at: id, clock: drill }
   if (
     tag === 6 &&
@@ -54,6 +68,12 @@ export function decodeClass(data: unknown, host: boolean): Wire | undefined {
 
 function encode(event: Wire) {
   switch (event.type) {
+    case 'poll':
+      return [11, event.id, event.question]
+    case 'vote':
+      return [12, event.id, event.token, event.option]
+    case 'distribution':
+      return [13, event.id, ...event.counts]
     case 'ping':
       return [1, event.at]
     case 'ready':

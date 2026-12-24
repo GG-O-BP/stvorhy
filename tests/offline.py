@@ -207,6 +207,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server, sync_playwright() 
         timeout=20000,
     )
     new.locator(".coach-tabs").get_by_role("button", name="곡 연습", exact=True).click()
+    new.locator(".classic-study summary").first.click()
     new.get_by_label("시와 가곡", exact=True).select_option(index=1)
     new.get_by_role("button", name="낭독 다음 연주 듣기", exact=True).click()
     new.wait_for_function(

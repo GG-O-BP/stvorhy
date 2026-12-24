@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { songTitle } from '../i18n/display.ts'
 import { ui, term } from '../i18n/index.ts'
 import { useEffect, useMemo, useState } from 'react'
@@ -352,14 +353,14 @@ function Layers({ s, range, set }: View) {
               {kind === 'TextTier' ? ui('위치 층 추가') : ui('구간 층 추가')}
             </button>
           ))}
-          <button
+          <Command
+            symbol="delete"
+            label={ui('선택한 층 삭제')}
             disabled={!tier}
             onClick={() => {
               if (commit({ ...grid, tiers: grid.tiers.filter((_, i) => i !== layer) })) select(0)
             }}
-          >
-            {ui('선택한 층 삭제')}
-          </button>
+          />
         </div>
         <Num
           title={ui('가져올 주석 이동 (초)')}

@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.20)
+project(stvorhy_mrt LANGUAGES C CXX)
+
+# The optional runtime stays outside dist/ and the app's default build.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "")
+set(GGML_CUDA_GRAPHS ON CACHE BOOL "")
+add_subdirectory("${MRT_SOURCE}" upstream EXCLUDE_FROM_ALL)
+set(HTTP "${MRT_SOURCE}/vendor/cpp-httplib")
+add_executable(stvorhy-mrt main.cpp "${HTTP}/httplib.cpp")
+target_include_directories(stvorhy-mrt PRIVATE "${MRT_SOURCE}/src" "${HTTP}")
+target_compile_definitions(stvorhy-mrt PRIVATE CPPHTTPLIB_WEBSOCKET_MAX_PAYLOAD_LENGTH=4096)
+target_link_libraries(stvorhy-mrt PRIVATE mrt)
+if(WIN32)
+    target_link_libraries(stvorhy-mrt PRIVATE ws2_32)
+endif()

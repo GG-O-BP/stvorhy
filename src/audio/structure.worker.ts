@@ -1,19 +1,25 @@
 import { installed } from './installed.generated.ts'
 import { Tensor } from 'onnxruntime-web/wasm'
-import { analysisWindows, beatFeatures, sectionFeatures, localPeaks, type Sections } from './structure.ts'
+import {
+  analysisWindows,
+  beatFrameCount,
+  beatWindows,
+  sectionFeatures,
+  localPeaks,
+  type Sections,
+} from './structure.ts'
 import { loadModel as load } from './models.ts'
 const status = (stage: string, progress: number) => self.postMessage({ stage, progress })
 async function detect(x: Float32Array) {
   status('Beat This! · 박과 첫 박', 0)
   const model = await load('beats')
-  const mel = beatFeatures(x),
-    frames = mel.length / 128
+  const frames = beatFrameCount(x)
   const beats = new Float32Array(frames),
     bars = new Float32Array(frames)
   try {
     // Discard boundary context in adjacent windows; never average unrelated tracks.
-    for (const { first, end, start, stop } of analysisWindows(frames, 1200, 150)) {
-      const input = new Tensor('float32', mel.subarray(first * 128, end * 128), [1, end - first, 128])
+    for (const { first, end, start, stop, mel } of beatWindows(x)) {
+      const input = new Tensor('float32', mel, [1, end - first, 128])
       const out = await model.run({ mel: input })
       for (const [target, field] of [
         [beats, 'beat_logits'],

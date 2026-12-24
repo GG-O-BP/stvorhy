@@ -5,7 +5,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-# Commons Compress 1.12 registers these via Class.newInstance() in ExtraFieldUtils.
+# Also keep the original ZIP fields constructible with Commons Compress 1.28.
 ZIP_FIELDS = """
 AsiExtraField X5455_ExtendedTimestamp X7875_NewUnix JarMarker UnicodePathExtraField
 UnicodeCommentExtraField Zip64ExtendedInformationExtraField X000A_NTFS X0014_X509Certificates

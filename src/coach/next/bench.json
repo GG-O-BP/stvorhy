@@ -1,0 +1,30 @@
+[
+  {
+    "name": "solo",
+    "files": 19,
+    "counts": {
+      "sung": 5068,
+      "quiet": 2174,
+      "hit": 4741,
+      "missing": 257,
+      "falseVoiced": 210,
+      "octave": 4,
+      "other": 66,
+      "unknown": 0
+    }
+  },
+  {
+    "name": "mix",
+    "files": 19,
+    "counts": {
+      "sung": 5068,
+      "quiet": 2174,
+      "hit": 693,
+      "missing": 3865,
+      "falseVoiced": 351,
+      "octave": 143,
+      "other": 367,
+      "unknown": 0
+    }
+  }
+]

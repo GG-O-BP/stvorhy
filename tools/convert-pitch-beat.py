@@ -1,20 +1,21 @@
 """Export TorchFCPE 0.0.4 and Beat This! Live Zero for local inference.
 PYTHONPATH=.../beat_this_live python tools/convert-pitch-beat.py beat_this_live_zero.ckpt
-Torch 2.8 CPU, onnx 1.24, onnxruntime, numpy, torchfcpe, beat_this_live
+Torch 2.16 CPU, onnx 1.24, onnxruntime, numpy, torchfcpe, beat_this_live
 353065f154b50442b1bddfa5c020a40f0e64c564. No audio files are used.
 """
 
+import argparse
 import hashlib
 from pathlib import Path
-import sys
+
+import numpy as np
+import onnx
+import onnxruntime as ort
 import torch
 import torchfcpe
-import numpy as np
-import onnxruntime as ort
 
 torch.set_num_threads(4)
 torch.manual_seed(17)
-output = Path("public/models")
 
 
 def export(module, x, name, labels):
@@ -37,6 +38,11 @@ def export(module, x, name, labels):
         result, expected if isinstance(expected, tuple) else (expected,), strict=True
     ):
         np.testing.assert_allclose(a, b.numpy(), atol=1e-4, rtol=1e-4)
+    if args.compare:
+        original = onnx.load(args.compare / path.name)
+        graph = onnx.load(path)
+        if original.graph != graph.graph or original.opset_import != graph.opset_import:
+            raise ValueError(f"ONNX graph or opset changed for {name}")
     print(hashlib.sha256(path.read_bytes()).hexdigest(), path)
 
 
@@ -78,7 +84,14 @@ class Live(torch.nn.Module):
 
 
 if __name__ == "__main__":
-    export(
-        Live(Path(sys.argv[1])), torch.rand(1, 128, 128), "beat-live", ["beat", "bar"]
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("checkpoint", type=Path)
+    parser.add_argument("--dest", type=Path, default=Path("public/models"))
+    parser.add_argument("--compare", type=Path)
+    args = parser.parse_args()
+    output = args.dest
+    if args.compare and args.compare.resolve() == output.resolve():
+        parser.error("Choose a separate --dest for graph comparison")
+    output.mkdir(parents=True, exist_ok=True)
+    export(Live(args.checkpoint), torch.rand(1, 128, 128), "beat-live", ["beat", "bar"])
     export(Pitch(), torch.rand(1, 512, 513), "fcpe", ["scores"])

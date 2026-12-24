@@ -4,9 +4,9 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 from urllib.parse import quote
 from urllib.request import urlretrieve
 
@@ -87,12 +87,22 @@ def environment(name, requirements="", upstream=()):
     pip = ("uv", "pip", "install", "--python", python)
     run(
         *pip,
-        "torch==2.8.0",
-        "torchaudio==2.8.0",
+        "torch==2.16.0+cpu",
+        "torchaudio==2.11.1+cpu",
         "--index-url",
         "https://download.pytorch.org/whl/cpu",
     )
-    run(*pip, "soxr", "soundfile", "setuptools<81", *requirements.split())
+    # The CPU index also carries older copies of these pure Python / Jinja
+    # dependencies. Resolve them from PyPI after installing the CPU builds.
+    run(
+        *pip,
+        "filelock==4.7.0",
+        "markupsafe==3.0.4",
+        "soxr==1.2.0",
+        "soundfile",
+        "setuptools<81",
+        *requirements.split(),
+    )
     if upstream:
         run(*pip, "--no-deps", *["git+https://github.com/" + repo for repo in upstream])
     return python
@@ -113,19 +123,21 @@ if not args.verify:
             )
         environment(
             "py",
-            "numpy scipy einops einops-exts rotary-embedding-torch safetensors ml-collections omegaconf librosa huggingface-hub lightning beat-this==1.1.0 pedalboard onnx",
+            "numpy==2.5.5 scipy==1.18.1 einops einops-exts rotary-embedding-torch safetensors ml-collections omegaconf librosa huggingface-hub lightning beat-this==1.1.0 pedalboard onnx==1.24.0 onnxruntime==1.32.0",
             source,
         )
     if names & {"qwen", "qwen17", "align"}:
+        # This local transcribe + forced alignment path is tested separately
+        # from the upstream demo servers. Keep its Transformers API pinned.
         environment(
             "qpy",
-            "transformers==4.57.6 nagisa==0.2.11 soynlp==0.0.493 accelerate==1.12.0 qwen-omni-utils librosa sox pytz",
+            "transformers==4.57.6 nagisa==0.3.2 soynlp==0.0.493 accelerate==1.16.0 qwen-omni-utils==0.0.9 librosa==1.0.1 sox pytz",
             ["QwenLM/Qwen3-ASR@7c6daf77a2421100f5fb066495372c00129d39ff"],
         )
     if "kara" in names:
         py = environment(
             "kara",
-            "transformers==5.16.1 safetensors librosa phonemizer nltk num2words pyphen fasttext-wheel pykakasi Janome jaconv pypinyin OpenCC ToJyutping pythainlp uroman",
+            "transformers==5.27.1 safetensors librosa phonemizer nltk num2words pyphen fasttext-wheel pykakasi Janome jaconv pypinyin OpenCC ToJyutping pythainlp uroman",
             ["hcx-labs/echora-kara@36924a823eae724acad1e23abf0957f6dc428316"],
         )
         run(py, "-m", "nltk.downloader", "-d", root / "nltk_data", "cmudict")
@@ -166,6 +178,36 @@ for key in sorted(names - {"gt"}):
             root / "weights" / pack["folder"] / file, pack["url"] + quote(file), sha
         )
     print("Verified", key)
+
+if "kara" in names:
+    # The pip wheel omits the document/line language detector. The exact
+    # digest is required by upstream's v3-sung rules, even in offline mode.
+    install(
+        root / "resources/lid.176.ftz",
+        "https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz",
+        "8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83",
+    )
+    print("Verified fastText lid.176")
+
+if "stars" in names and not args.verify:
+    # A one-time reader for the pre-ZIP checkpoint. Do not disable
+    # weights_only or change the original upstream asset.
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        legacy = Path(temp) / "reader"
+        run("uv", "venv", "--python", "3.12", legacy)
+        reader = legacy / "bin/python"
+        run(
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            reader,
+            "torch==2.8.0+cpu",
+            "numpy==1.26.4",
+            "--index",
+            "https://download.pytorch.org/whl/cpu",
+        )
+        run(reader, here / "repack-stars.py", root)
 
 if "gt" in names:
     url = "https://huggingface.co/datasets/AaronZ345/GTSinger/resolve/d78cd68d00135b1995da03f25fccb3a221efd8c1/"

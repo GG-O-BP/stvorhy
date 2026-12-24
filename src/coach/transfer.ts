@@ -1,12 +1,11 @@
+import { savedTools } from './next/backupScope.ts'
+import { saveSong, removeSong, type SongInfo, type Original } from '../library.ts'
+import { mergeSubmission, mergeReply } from './next/lessonFlow.ts'
+import { validSnippet } from './next/assignment.ts'
+import { validStage } from './next/stage.ts'
 import { ui, term, notice } from '../i18n/index.ts'
-import {
-  handIn,
-  keepReply,
-  matchingTake,
-  receiptOf,
-  submittedTake,
-  retainSubmissions,
-} from './submissions.ts'
+import { matchingTake, receiptOf, submittedTake, retainSubmissions } from './submissions.ts'
+import { validTools, validCriteria, validSetup } from './tools/validate.ts'
 import { validMap } from './followMap.ts'
 import { validSpeech } from './acoustics.ts'
 import { validEar } from './ear.ts'
@@ -24,13 +23,23 @@ import { type Book, blank, type Material, isModel, storageKey, genres } from './
 import type { Session } from './session.ts'
 import { saveFile } from '../audio/io.ts'
 
-type Archive = {
+export type Archive = {
   version: 1
   mode: '백업' | '과제' | '제출' | '교재' | '피드백'
   response?: { id: string; type: 'audio' | 'video' }
-  feedback?: { id: string; task: string; source: string; receipt: string; reply: string; at: number }
+  feedback?: {
+    parent?: string
+    revision?: number
+    id: string
+    task: string
+    source: string
+    receipt: string
+    reply: string
+    at: number
+  }
   book: Book
   entries: Entry[]
+  media?: [string, unknown][]
   assets: [string, Material | Blob][]
 }
 export type Selection = {
@@ -91,11 +100,21 @@ function checkDiction(d?: import('../audio/articulation.ts').Diction | null) {
   return (
     d == null ||
     (str(d.phones) &&
+      (d.parts == null ||
+        (Array.isArray(d.parts) &&
+          d.parts.length <= 10000 &&
+          d.parts.every(
+            (p) =>
+              p == null ||
+              (str(p.phones) &&
+                Number.isFinite(p.evidence) &&
+                [p.vowel, p.consonant, p.coda].every((x) => x == null || Number.isFinite(x))),
+          ))) &&
       Number.isFinite(d.evidence) &&
       [d.vowel, d.consonant, d.coda].every((x) => x == null || Number.isFinite(x)))
   )
 }
-function validSong(s: Song) {
+export function validSong(s: Song) {
   const track = (t?: Track) =>
     !t ||
     (t.samples instanceof Float32Array &&
@@ -103,6 +122,15 @@ function validSong(s: Song) {
       t.start >= 0 &&
       Array.isArray(t.frames) &&
       t.frames.every((f) => [f.t, f.hz, f.level, f.peak].every(Number.isFinite)) &&
+      (t.effectReturn == null ||
+        (t.effectReturn instanceof Float32Array && t.effectReturn.length === t.samples.length)) &&
+      (!t.preRoll || t.preRoll instanceof Float32Array) &&
+      (!t.originalFrames ||
+        (Array.isArray(t.originalFrames) &&
+          t.originalFrames.every((f) => [f.t, f.hz, f.level, f.peak].every(Number.isFinite)))) &&
+      (!t.priorFrames ||
+        (Array.isArray(t.priorFrames) &&
+          t.priorFrames.every((f) => [f.t, f.hz, f.level, f.peak].every(Number.isFinite)))) &&
       (!t.diction || (Array.isArray(t.diction) && t.diction.every(checkDiction))) &&
       (!t.pitch ||
         (t.pitch.hz instanceof Float32Array &&
@@ -129,16 +157,60 @@ function validSong(s: Song) {
         s.lyrics.cues.every(
           (v) =>
             str(v.text) &&
+            (v.locked == null || typeof v.locked === 'boolean') &&
+            (!v.melisma || (Array.isArray(v.melisma) && v.melisma.every(Number.isFinite))) &&
             Number.isFinite(v.t) &&
-            [v.ipa, v.original, v.meaning, v.diction, v.breath, v.alternate].every(
-              (x) => x == null || str(x),
-            ) &&
+            (v.planned == null || typeof v.planned === 'boolean') &&
+            (v.plannedEnd == null || (Number.isFinite(v.plannedEnd) && v.plannedEnd > v.t)) &&
+            (v.stress == null || typeof v.stress === 'boolean') &&
+            (v.strongBeat == null || typeof v.strongBeat === 'boolean') &&
+            (v.response == null || typeof v.response === 'boolean') &&
+            (v.repeat == null ||
+              (Array.isArray(v.repeat) &&
+                v.repeat.length === 2 &&
+                v.repeat.every(Number.isInteger) &&
+                v.repeat[0] >= 0 &&
+                v.repeat[0] <= v.repeat[1] &&
+                v.repeat[1] <= 32)) &&
+            (v.marks == null ||
+              (Array.isArray(v.marks) &&
+                v.marks.length <= 10000 &&
+                v.marks.every((x, i, a) => Number.isFinite(x) && x >= 0 && (!i || x > a[i - 1])))) &&
+            (v.adlib == null || typeof v.adlib === 'boolean') &&
+            (v.lang == null || ['ja', 'en', 'other'].includes(v.lang)) &&
+            (v.turns == null || (Array.isArray(v.turns) && v.turns.every(Number.isFinite))) &&
+            (v.mora == null ||
+              (Array.isArray(v.mora) &&
+                v.mora.every(
+                  (m, i, a) =>
+                    m &&
+                    str(m.roman) &&
+                    /^(?:N|cl|[a-z]{1,6})$/.test(m.roman) &&
+                    Number.isFinite(m.offset) &&
+                    m.offset >= 0 &&
+                    m.offset < 86400 &&
+                    (!i || m.offset >= a[i - 1].offset),
+                ))) &&
+            [
+              v.direction,
+              v.spoken,
+              v.readingKo,
+              v.allowed,
+              v.kana,
+              v.accent,
+              v.ipa,
+              v.original,
+              v.meaning,
+              v.diction,
+              v.breath,
+              v.alternate,
+            ].every((x) => x == null || str(x)) &&
             [v.vowel, v.consonant, v.coda].every((x) => x == null || Number.isFinite(x)) &&
             checkDiction(v.alignment),
         )))
   )
 }
-function validate(data: Archive) {
+export function validate(data: Archive) {
   const b = data.book
   if (
     data.version !== 1 ||
@@ -152,6 +224,8 @@ function validate(data: Archive) {
   if (data.mode === '피드백') {
     if (
       !feedback ||
+      (feedback.parent != null && (!str(feedback.parent) || !feedback.parent.trim())) ||
+      (feedback.revision != null && (!Number.isSafeInteger(feedback.revision) || feedback.revision < 1)) ||
       ![feedback.id, feedback.task, feedback.source, feedback.receipt, feedback.reply].every(
         (x) => str(x) && x.trim(),
       ) ||
@@ -258,6 +332,16 @@ function validate(data: Archive) {
       !Number.isFinite(r.created) ||
       !Number.isFinite(r.seconds) ||
       (r.conditions && !range(r.conditions.range)) ||
+      (r.observation?.issues != null &&
+        (!Array.isArray(r.observation.issues) ||
+          r.observation.issues.some(
+            (x) => !x || !range([x.start, x.end]) || !['pitch', 'rhythm', 'hold'].includes(x.kind),
+          ))) ||
+      (r.observation?.assessment?.missing != null &&
+        (!Array.isArray(r.observation.assessment.missing) ||
+          !r.observation.assessment.missing.every(Number.isSafeInteger))) ||
+      (r.conditions?.criteria && !validCriteria(r.conditions.criteria, range)) ||
+      (r.conditions?.input && !validSetup(r.conditions.input)) ||
       (r.conditions?.speech && !validSpeech(r.conditions.speech)) ||
       r.edits?.some(
         (e) =>
@@ -287,6 +371,11 @@ function validate(data: Archive) {
       throw invalid()
     media.add(id)
   }
+  if (
+    !validTools(b, range, ids, data.mode === '백업', data.media ?? [], validSong) ||
+    data.media?.some(([k]) => media.has(k) || ids.has(k))
+  )
+    throw invalid()
   if (data.response) {
     const r = data.response,
       file = data.assets.find((x) => x[0] === r.id)?.[1]
@@ -319,6 +408,16 @@ function validate(data: Archive) {
           !str(x.source) ||
           !Number.isFinite(x.key) ||
           !Number.isFinite(x.tempo) ||
+          (x.fade != null &&
+            (![x.fade.ms, x.fade.balance, x.fade.margin].every(Number.isFinite) ||
+              !Number.isInteger(x.fade.ms) ||
+              !Number.isInteger(x.fade.balance) ||
+              x.fade.ms < 0 ||
+              x.fade.ms > 100 ||
+              x.fade.balance < 0 ||
+              x.fade.balance > 100 ||
+              x.fade.margin < 0.05 ||
+              x.fade.margin > 3)) ||
           !Array.isArray(x.cuts) ||
           x.cuts.some(
             (v, i) =>
@@ -380,7 +479,18 @@ function validate(data: Archive) {
   for (const x of b.tasks) {
     if (
       !media.has(x.id) ||
+      (x.revision != null && (!Number.isSafeInteger(x.revision) || x.revision < 1)) ||
+      (x.parent != null && !str(x.parent)) ||
+      (x.excerpt != null && !validSnippet(x.excerpt)) ||
       !str(x.goal) ||
+      (x.part != null && !str(x.part)) ||
+      (x.initialKey != null && !Number.isFinite(x.initialKey)) ||
+      (x.initialBed != null && !Number.isFinite(x.initialBed)) ||
+      (x.rubric != null &&
+        (!Array.isArray(x.rubric) ||
+          x.rubric.some(
+            (v) => !v || !str(v.goal) || !str(v.criteria) || (v.example && !ids.has(v.example)),
+          ))) ||
       (x.attempt != null && !['자유 재시도', '한 번만 확인'].includes(x.attempt)) ||
       (x.aid != null && !['설정 유지', '첫 음만', '시범 전체', '시창', '가사만', '무반주'].includes(x.aid)) ||
       (x.prompt != null && !str(x.prompt)) ||
@@ -416,6 +526,7 @@ function validate(data: Archive) {
     )
       throw invalid()
   }
+  if (b.sets.some((x) => x.stage != null && !validStage(x.stage))) throw invalid()
   for (const x of [...b.comments, ...b.marks, ...b.sets])
     if (!ids.has(x.take) || !range(x.range)) throw invalid()
   for (const x of b.comments)
@@ -495,7 +606,14 @@ export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
   if (pos !== bytes.length) throw invalid()
   return validate(data)
 }
-export async function download(c: Session, sel: Selection, mode: Archive['mode'] = '백업', taskId?: string) {
+export async function download(
+  c: Session,
+  sel: Selection,
+  mode: Archive['mode'] = '백업',
+  taskId?: string,
+  collect?: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>,
+  split?: { protectedCopy: boolean; build: (data: Archive) => Promise<void> },
+) {
   const p = c.profile,
     b = c.book,
     records = c.records
@@ -505,6 +623,8 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     throw Error('선택한 녹음이 변경되었습니다. 다시 선택하세요.')
   let book = blank()
   const shared = mode !== '백업'
+  const protectedCopy = split ? split.protectedCopy : !!collect
+  if (split && (shared || collect)) throw invalid()
   const notes = !shared && sel.notes !== false
   const file = mode === '피드백' || mode === '제출' ? sel.attachment : undefined
   if (file && (!/^(audio|video)\//.test(file.type) || file.size > 100 * 1024 * 1024))
@@ -518,6 +638,8 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     const feedback = {
       id: crypto.randomUUID(),
       at: task.answeredAt ?? Date.now(),
+      parent: task.parent,
+      revision: task.revision,
       receipt,
       task: task.id,
       source: task.source,
@@ -578,6 +700,7 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     book.tasks = [
       {
         ...task,
+        rubric: task.rubric?.map((v) => ({ ...v, example: v.example === demo ? demo : undefined })),
         paper: book.sheets[0]?.id,
         clip: mode === '과제' ? task.clip : undefined,
         demo,
@@ -593,8 +716,16 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     ]
   } else {
     const include = (x: { take: string }) => ids.has(x.take)
+    const logs = savedTools(b, sel, protectedCopy)
+    const setup = sel.privateNotes ? b.inputSetup : undefined
     book = {
       ...b,
+      entries: logs,
+      inputSetup: setup && {
+        ...setup,
+        room: logs?.some((e) => e.tool === 'N126' && e.id === setup.room && e.media) ? setup.room : undefined,
+      },
+      limits: undefined,
       privateNote: sel.privateNotes ? b.privateNote : '',
       teacher: false,
       pedal: '',
@@ -602,6 +733,10 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
       tasks: sel.lessons
         ? b.tasks.map((t) => ({
             ...retainSubmissions(t, (id) => ids.has(id)),
+            rubric: t.rubric?.map((v) => ({
+              ...v,
+              example: v.example && ids.has(v.example) ? v.example : undefined,
+            })),
             clip: t.clip && (t.clip.type === 'video' ? sel.video : sel.audio) ? t.clip : undefined,
             demo: t.demo && ids.has(t.demo) ? t.demo : undefined,
             submission: t.submission && ids.has(t.submission) ? t.submission : undefined,
@@ -618,7 +753,16 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
       readings: sel.audio && sel.lessons ? b.readings : [],
       grids: sel.lessons ? b.grids : [],
       sheets: sel.lessons ? b.sheets : [],
-      sets: b.sets.filter(include),
+      sets: b.sets.filter(include).map((x) => ({
+        ...x,
+        stage:
+          sel.privateNotes && x.stage
+            ? {
+                ...x.stage,
+                teacher: x.stage.teacher && ids.has(x.stage.teacher) ? x.stage.teacher : undefined,
+              }
+            : undefined,
+      })),
       voices: b.voices
         ?.filter((v) => ids.has(v.take))
         .map((v) => ({ ...v, model: v.model && ids.has(v.model) ? v.model : undefined })),
@@ -635,7 +779,11 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     const summary: Summary = {
       ...r,
       profile: '',
-      conditions: r.conditions && { ...r.conditions, device: shared ? '외부 입력' : r.conditions.device },
+      conditions: r.conditions && {
+        ...r.conditions,
+        device: shared ? '외부 입력' : r.conditions.device,
+        input: shared ? undefined : r.conditions.input,
+      },
     }
     if (!notes) {
       summary.notes = []
@@ -647,6 +795,10 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
       summary.alias = undefined
       summary.folder = undefined
       song.catalog = undefined
+      if (song.student) {
+        delete song.student.preRoll
+        delete song.student.effectReturn
+      }
       summary.link = undefined
       summary.taskId = taskId
     }
@@ -675,14 +827,62 @@ export async function download(c: Session, sel: Selection, mode: Archive['mode']
     assets.push([item.id, data])
   }
   if (c.profile !== p) return
-  const bytes = await pack(validate({ version: 1, mode, book, response, entries, assets }))
+  const media: [string, unknown][] = []
+  if (protectedCopy && mode === '백업')
+    for (const e of book.entries ?? []) {
+      if (e.media) media.push([e.media, await readAsset(p, e.media)])
+    }
+  const archive = validate({ version: 1, mode, book, response, entries, assets, media })
+  if (split) {
+    if (c.profile !== p) throw invalid()
+    return split.build(archive)
+  }
+  const bytes = await pack(archive)
+  if (c.profile === p && collect) return collect(bytes)
   if (c.profile === p) await saveFile('Stvorhy-' + term(mode) + '.stv', bytes, 'application/octet-stream')
 }
-export async function inspectFile(f: File) {
+export async function inspectFile(f: Blob) {
   if (f.size > limit) throw invalid()
   return unpack(new Uint8Array(await f.arrayBuffer()))
 }
-export async function restore(c: Session, input: Archive) {
+export type PortableSong = { info: SongInfo; song: Song; original?: Original }
+export function validLibrary(library: PortableSong[]) {
+  if (!Array.isArray(library) || library.length > 50000) return false
+  const ids = new Set<string>()
+  for (const item of library) {
+    if (!item?.info || !item.song) return false
+    const { info, song, original } = item
+    if (
+      !info.id ||
+      !str(info.id) ||
+      ids.has(info.id) ||
+      !validSong(song) ||
+      song.student ||
+      !(song.guide?.samples.length || song.backing?.length) ||
+      !song.uid ||
+      !str(song.uid) ||
+      (info.uid ?? info.id) !== song.uid ||
+      info.name !== song.name ||
+      info.kind !== song.kind ||
+      info.duration !== song.duration ||
+      info.hasGuide !== !!song.guide ||
+      info.hasBacking !== !!song.backing ||
+      ![info.mix?.guide, info.mix?.backing].every((x) => Number.isFinite(x) && x >= 0 && x <= 4) ||
+      ![info.tempo, info.key, info.offset, info.updated].every(Number.isFinite) ||
+      info.tempo <= 0 ||
+      info.tempo > 4 ||
+      ![original?.rate, original?.cents, info.backingKey].every((x) => x == null || Number.isFinite(x)) ||
+      ![song.backingVocals, original?.guide, original?.backing].every(
+        (v) => v == null || v instanceof Float32Array,
+      )
+    )
+      return false
+    ids.add(info.id)
+  }
+  return true
+}
+export async function restore(c: Session, input: Archive, library: PortableSong[] = []) {
+  if ((library.length && input.mode !== '백업') || !validLibrary(library)) throw invalid()
   const data = validate(input),
     s = c.s
   const ids = new Map<string, string>()
@@ -736,21 +936,12 @@ export async function restore(c: Session, input: Archive) {
       !c.records.some((r) => r.id === take && matchingTake(local, r))
     )
       throw Error('현재 수강생의 과제와 제출본에 해당하는 답변이 아닙니다.')
-    if (
-      local.replies?.some((x) => x.id === f.id || (!clip && x.receipt === f.receipt && x.reply === f.reply))
-    ) {
+    const next = mergeReply(local, f, !!clip)
+    if (next === local) {
       s.notify('이미 받은 답변입니다.')
       return
     }
     const current = receiptOf(local) === f.receipt
-    const replies = [
-      ...(current && local.reply !== f.reply ? keepReply(local) : (local.replies ?? [])),
-      { id: f.id, reply: f.reply, receipt: f.receipt, at: f.at },
-    ]
-    const latest = replies.filter((x) => x.receipt === f.receipt).sort((a, b) => b.at - a.at)[0]
-    const next = current
-      ? { ...local, replies, reply: latest.reply, answeredAt: latest.at }
-      : { ...local, replies }
     await commit(local, next, [], take, '강사 답변', f.reply)
     s.notify(current ? '이 제출본에 답변을 연결했습니다.' : '이전 제출본의 답변 이력에 추가했습니다.')
     return
@@ -767,7 +958,14 @@ export async function restore(c: Session, input: Archive) {
       return
     }
     const submission = remap(task.submission)!
-    const next = handIn(local, submission, task.question ?? '', receipt, task.submittedAt ?? Date.now())
+    const next = mergeSubmission(
+      local,
+      submission,
+      receipt,
+      task.question ?? '',
+      task.submittedAt ?? result.summary.created,
+      task.revision,
+    )
     await commit(
       local,
       next,
@@ -799,28 +997,108 @@ export async function restore(c: Session, input: Archive) {
     ...book,
     teacher: false,
     pedal: '',
+    entries: book.entries?.map((v) => {
+      let data = v.data
+      if (v.tool === 'N113' && data) data = remap(data) ?? ''
+      if (v.tool === 'K01' && data) {
+        try {
+          const original = JSON.parse(data)?.original
+          if (typeof original === 'string') data = JSON.stringify({ original: remap(original) })
+        } catch {
+          /* older entry */
+        }
+      }
+      if (v.tool === 'E06' && data) {
+        const batch = JSON.parse(data)
+        batch.ids = batch.ids.map((id: string) => remap(id) ?? id)
+        data = JSON.stringify(batch)
+      }
+      return { ...v, data, take: remap(v.take), link: remap(v.link) ?? v.link }
+    }),
     journal: book.journal?.map((x) => ({ ...x, take: remap(x.take) })),
     comps: book.comps?.map((x) => ({ ...x, cuts: x.cuts.map((v) => ({ ...v, take: remap(v.take)! })) })),
     pinned: remap(book.pinned) ?? '',
     voices: book.voices?.map((v) => ({ ...v, take: remap(v.take)!, model: remap(v.model) })),
     tasks: book.tasks.map((t) => ({
       ...t,
+      rubric: t.rubric?.map((v) => ({ ...v, example: remap(v.example) })),
       demo: remap(t.demo),
       submission: remap(t.submission),
       prior: t.prior?.map((row) => ({ ...row, take: remap(row.take)! })),
     })),
     comments: book.comments.map((x) => ({ ...x, take: remap(x.take)! })),
-    sets: book.sets.map((x) => ({ ...x, take: remap(x.take)! })),
+    sets: book.sets.map((x) => ({
+      ...x,
+      take: remap(x.take)!,
+      stage: x.stage ? { ...x.stage, teacher: remap(x.stage.teacher) } : undefined,
+    })),
     marks: book.marks.map((x) => ({ ...x, take: remap(x.take)! })),
   }
+  const added: string[] = []
+  const mapped = new Map(library.map((x) => [x.info.id, crypto.randomUUID()]))
+  const media = (data.media ?? []).map(([id, value]): [string, unknown] => {
+    if (!book.entries?.some((e) => e.tool === 'N127' && e.media === id)) return [id, value]
+    const v = value as import('./next/recovered.ts').Damaged
+    return [id, v.info?.library ? { ...v, info: { ...v.info, library: mapped.get(v.info.library) } } : v]
+  })
   localStorage.setItem(storageKey(name), JSON.stringify(book))
   try {
-    await restoreEntries(name, entries, data.assets)
+    for (const { info, song, original } of library) {
+      const id = mapped.get(info.id)!
+      const {
+        catalog,
+        uid,
+        name: title,
+        kind,
+        duration,
+        bedName,
+        separated,
+        lyrics,
+        sheet,
+        pulse,
+        groove,
+        follow,
+      } = song
+      await saveSong(
+        {
+          catalog,
+          uid,
+          name: title,
+          kind,
+          duration,
+          bedName,
+          separated,
+          lyrics,
+          sheet,
+          pulse,
+          groove,
+          follow,
+          id,
+          profile: name,
+          mix: info.mix,
+          offset: info.offset,
+          tempo: info.tempo,
+          key: info.key,
+          backingKey: info.backingKey,
+          updated: info.updated,
+          hasGuide: info.hasGuide,
+          hasBacking: info.hasBacking,
+        },
+        song,
+        original,
+        true,
+      )
+      added.push(id)
+    }
+    if (p !== c.profile) throw invalid()
+    await restoreEntries(name, entries, [...data.assets, ...media])
   } catch (e) {
     localStorage.removeItem(storageKey(name))
+    await Promise.all(added.map((id) => removeSong(id)))
     throw e
   }
   s.set({ profiles: [...s.prefs.profiles, name] })
   await s.sync()
   s.notify(notice('{} 수강생에 추가했습니다. 수강생 관리에서 전환하세요.', name))
+  return { name, takes: entries.map((e) => e.summary.id), library: added }
 }

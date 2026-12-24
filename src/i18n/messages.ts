@@ -1,5 +1,68 @@
 // Korean source → [English, Japanese]. Keep both translations with the source.
 export const messages = {
+  '세트의 반주 파일과 구간을 확인하세요.': [
+    'Check the backing file and playback range in this set.',
+    'セットの伴奏ファイルと再生区間を確認してください。',
+  ],
+  '녹음 조각을 다시 확인하세요.': [
+    'Check the recording fragments again.',
+    '録音の断片をもう一度確認してください。',
+  ],
+  '더 짧은 구간으로 나눠 주세요.': ['Divide this into shorter sections.', 'もっと短い区間に分けてください。'],
+  '두 지점 이상 선택하세요.': ['Choose at least two points.', '2点以上を選んでください。'],
+  '지점의 순서와 간격을 확인하세요.': [
+    'Check the order and spacing of the points.',
+    '各点の順序と間隔を確認してください。',
+  ],
+  '잠근 위치를 확인하세요.': ['Check the locked positions.', '固定した位置を確認してください。'],
+  '가이드와 구간을 확인하세요.': [
+    'Check the guide and the selected range.',
+    'ガイドと選択区間を確認してください。',
+  ],
+  '제출본이 없습니다.': ['No submission is available.', '提出物がありません。'],
+  '날짜가 있는 일정을 고르세요.': [
+    'Choose a scheduled item with a date.',
+    '日付のある予定を選んでください。',
+  ],
+  '구간을 확인하세요.': ['Check the selected range.', '選択区間を確認してください。'],
+  '마디 순서와 간격을 확인하세요.': [
+    'Check the bar order and spacing.',
+    '小節の順序と間隔を確認してください。',
+  ],
+  '가사 시각이 겹칩니다.': ['Lyric timestamps overlap.', '歌詞の時刻が重なっています。'],
+  '복원한 음원을 확인하세요.': ['Check the restored audio.', '復元した音源を確認してください。'],
+  '세트 목록과 원본을 확인하세요.': [
+    'Check the setlist and the source files.',
+    'セットリストと元のファイルを確認してください。',
+  ],
+  '반주와 구간을 확인하세요.': [
+    'Check the backing track and the selected range.',
+    '伴奏と選択区間を確認してください。',
+  ],
+  '묶음을 저장하지 못했습니다.': ['Could not save the collection.', '一式を保存できませんでした。'],
+  '성부의 음표와 생략한 마디를 확인하세요.': [
+    'Check the notes for each part and the skipped bars.',
+    '各声部の音符と省略した小節を確認してください。',
+  ],
+  '마이크 입력을 확인하세요.': ['Check the microphone input.', 'マイク入力を確認してください。'],
+  '입력이 중단됐습니다.': ['Input was interrupted.', '入力が中断されました。'],
+  '출력 장치를 다시 확인하세요.': ['Check the output device again.', '出力機器をもう一度確認してください。'],
+  '출력을 분리할 수 없습니다.': ['The outputs cannot be routed separately.', '出力先を分けられません。'],
+  '임시 녹음 보관에 실패했습니다.': ['Temporary recording unavailable.', '一時録音の保存に失敗しました。'],
+  '오늘의 최고음을 넘습니다.': ['Above today’s pitch limit.', '今日の最高音を超えます。'],
+  '오늘의 반복 횟수에 도달했습니다.': ['Today’s repeat limit reached.', '今日の回数上限です。'],
+  '진입을 확인하지 못해 속도를 유지합니다. 지연을 먼저 확인하세요.': [
+    'Tempo held. Check latency to assess attacks.',
+    '入りが未確認のため速度を維持します。遅延を確認してください。',
+  ],
+  '과제에 필요한 소리가 부족합니다. 현재 속도로 다시 측정하세요.': [
+    'Insufficient evidence for this drill. Repeat at this tempo.',
+    '課題の判定材料が足りません。同じ速度でもう一度。',
+  ],
+  '음정 중심과 검출 범위를 기준으로 속도를 올립니다.': [
+    'Raising tempo based on pitch centres and coverage.',
+    '音程の中心と検出率に基づいて速度を上げます。',
+  ],
   '영상 화면 비율': ['Video aspect ratio', '動画の縦横比'],
   '영상 끝부분을 처리하지 못했습니다. 기본 크기로 다시 시도하세요.': [
     'The last part of the video could not be encoded. Try the default size.',
@@ -78,6 +141,32 @@ export const messages = {
   '5초 앞으로': ['Forward 5 seconds', '5秒進む'],
   녹음: ['Record', '録音'],
   '트랙 믹서': ['Track mixer', 'ミキサー'],
+  '반주 출력을 시작할 수 없습니다.': ['Cannot start backing audio.', '伴奏を再生できません。'],
+  '실시간 반주': ['Live backing', 'リアルタイム伴奏'],
+  '반주 생성이 늦어 반주만 중지했습니다. 마이크 입력은 계속됩니다.': [
+    'Backing stopped because generation fell behind. The microphone is still active.',
+    '生成が追いつかず伴奏のみ停止しました。マイク入力は続きます。',
+  ],
+  '반주 생성이 늦어 중지했습니다. NanoMaestro RT Light를 사용해 보세요.': [
+    'Backing stopped because generation fell behind. Try NanoMaestro RT Light.',
+    '生成が追いつかず伴奏が停止しました。NanoMaestro RT Light をお試しください。',
+  ],
+  '기기에서 MRT3 엔진을 실행한 뒤 다시 시도하세요.': [
+    'Start the local MRT3 engine and try again.',
+    'この端末で MRT3 エンジンを起動してから再試行してください。',
+  ],
+  'MRT3를 다른 연습에서 사용 중입니다.': [
+    'MRT3 is in use by another session.',
+    '別の練習で MRT3 を使用中です。',
+  ],
+  '선택한 MRT3 가중치와 코덱, 실행 장치를 확인하세요.': [
+    'Check the selected MRT3 weights, codec and device.',
+    '選択した MRT3 の重み、コーデック、実行デバイスを確認してください。',
+  ],
+  '피아노 모델을 열 수 없습니다. 모델 설치 상태를 확인하세요.': [
+    'Cannot open the piano model. Check the installation.',
+    'ピアノモデルを開けません。インストール状況を確認してください。',
+  ],
   내보내기: ['Export', '書き出し'],
   '같은 구간 비교': ['Compare the same passage', '同じ区間を比較'],
   '이전 녹음': ['Previous take', '前の録音'],
@@ -446,10 +535,10 @@ export const messages = {
     'Above the middle 0 ct line is sharp relative to the guide. Below it is flat. Arrows indicate a difference of more than one semitone.',
     '中央の0 ctの線より上はガイドより高く、下は低い音です。矢印は半音を超えるずれを示します。',
   ],
-  '보라색 띠는 가이드, 연두색 실선은 보컬, 살구색 점선은 이전 녹음입니다. 왼쪽 음이름을 누르면 기준음이 납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한 반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을 기준으로 합니다.':
+  '왼쪽 음이름을 누르면 기준음이 납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한 반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을 기준으로 합니다.':
     [
-      'Purple shows the guide, lime your vocals and the dotted peach line a previous take. Tap a note on the left to hear it. The difference from the guide is shown in cents (100 ct per semitone). Rests and unclear notes are excluded. Free practice uses the nearest note.',
-      '紫の帯はガイド、黄緑の実線はボーカル、薄橙の点線は前の録音です。左の音名を押すと基準音が鳴ります。ガイドとの差はセント（100 ctで半音）で表示し、休符や不明瞭な音は比較しません。自由練習では最も近い音を基準にします。',
+      'Tap a note on the left to hear it. The difference from the guide is shown in cents (100 ct per semitone). Rests and unclear notes are excluded. Free practice uses the nearest note.',
+      '左の音名を押すと基準音が鳴ります。ガイドとの差はセント（100 ctで半音）で表示し、休符や不明瞭な音は比較しません。自由練習では最も近い音を基準にします。',
     ],
   '음정 일치율은 두 음이 모두 검출된 시점 중 차이가 ±50 ct 이내인 비율입니다. 평균 편차는 차이의 절댓값을 평균합니다. 아래 면적은 기기 신호의 음량(RMS dBFS)입니다.':
     [
@@ -692,9 +781,9 @@ export const messages = {
     'No pronunciation detected. Enter it manually in the pronunciation editor.',
     '発音を検出できません。発音編集で手入力できます。',
   ],
-  'ZIPA · 초성·모음·받침 정렬': [
+  'ZIPA · 첫 자음·모음·끝 자음 정렬': [
     'ZIPA · Aligning initial consonants, vowels and codas',
-    'ZIPA · 初声・母音・終声を整列中',
+    'ZIPA · 最初の子音・母音・末尾の子音を整列中',
   ],
   '분석 작업을 시작할 수 없습니다.': ['Can’t start analysis.', '分析を開始できません。'],
   '발음 모델 출력 크기가 올바르지 않습니다.': [
@@ -1399,6 +1488,9 @@ export const messages = {
     '32 MB以下の朗読音声を選んでください。',
   ],
   '낭독 예시를 열 수 없습니다.': ['Can’t open the reading sample.', '朗読例を開けません。'],
+  무성: ['Unvoiced', '無声'],
+  레이어: ['Layer', 'レイヤー'],
+  듀엣: ['Duet', 'デュエット'],
   '낭독 재현': ['Recreate reading', '朗読の再現'],
   '원문과 낭독': ['Text and reading', '原文と朗読'],
   '내장 예시는 원어민의 일반 낭독입니다. IPA와 한글은 대략적인 발음을 안내하며 강사와 조정할 수 있습니다.': [
@@ -1436,14 +1528,13 @@ export const messages = {
   '·　위 기준 / 아래 더블': ['· Reference above / Double below', '· 上が基準 / 下がダブル'],
   '더블 원음': ['Original double', 'ダブル原音'],
   '기준 원음': ['Original reference', '基準原音'],
-  '두 녹음의 복습에서 각각 발음을 정렬하면 초성·모음·받침 추정 위치가 표시됩니다. 마지막 소리는 원음으로 확인하세요.':
+  '두 녹음의 복습에서 각각 발음을 정렬하면 첫 자음·모음·끝 자음 추정 위치가 표시됩니다. 마지막 소리는 원음으로 확인하세요.':
     [
       'Align pronunciation in Review for both takes to see estimated onsets, vowels and codas. Check the ending by ear.',
-      '両録音の復習で発音を整列すると初声・母音・終声の推定位置が出ます。語尾は原音で確認してください。',
+      '両録音の復習で発音を整列すると最初の子音・母音・末尾の子音の推定位置が出ます。語尾は原音で確認してください。',
     ],
-  초성: ['Initial consonant', '初声'],
-  받침: ['Coda', '終声'],
   '·　녹음 위치 차': ['· Recording offset', '· 録音位置の差'],
+  '가창 표현': ['Vocal expression', '歌唱表現'],
   '기준음과 프레이즈': ['Reference and phrase', '基準音とフレーズ'],
   '탄푸라와 스와라': ['Tanpura and swaras', 'タンプーラとスワラ'],
   '네 현을 합성한 지속음입니다. 음계는 고정 주파수 비율로 만든 입문 예시로, 지역과 연주자에 따른 억양은 강사와 비교하세요.':
@@ -2556,7 +2647,7 @@ export const messages = {
   '내 녹음 발음 자동 정렬': ['Auto-align pronunciation in my recording', '自分の録音の発音を自動整列'],
   '/ 반복': ['/ Loop', '/ 反復'],
   '· 모음': ['· Vowel', '· 母音'],
-  '· 받침': ['· Coda', '· 終声'],
+  '· 끝 자음': ['· Coda', '· 末尾の子音'],
   '· 모음 차이': ['· Vowel difference', '· 母音の差'],
   '음색이 달라진 후보': ['Possible tone changes', '音色の変化の候補'],
   '비슷한 음높이에서 스펙트럼 중심과 대역 비율이 함께 변한 곳입니다. 음역 전환 여부는 직접 들어 보세요.': [
@@ -2834,14 +2925,13 @@ export const messages = {
     '他の発音と重ならない開始時刻を確認してください。',
   ],
   '가사·발음과 프레이징': ['Lyrics, pronunciation and phrasing', '歌詞・発音とフレージング'],
-  '한 음절의 원문과 들리는 발음을 따로 남기세요. 음절을 기준으로 첫 자음과 모음, 받침을 추정합니다. 직접 지정한 시각이 우선합니다.':
-    [
-      'Keep original syllables and heard sounds separate. Initial consonants, vowels and codas are estimated per syllable. Manual timing takes priority.',
-      '原文と聴こえた発音を別々に記録します。音節ごとに最初の子音、母音、終声を推定し、手動の時刻を優先します。',
-    ],
+  '원문과 들리는 발음을 따로 남기세요. 첫 자음·모음·끝 자음은 추정값이며 직접 지정한 시각이 우선합니다.': [
+    'Keep original syllables and heard sounds separate. Initial consonants, vowels and codas are estimated per syllable. Manual timing takes priority.',
+    '原文と聴こえた発音を別々に記録します。音節ごとに最初の子音、母音、末尾の子音を推定し、手動の時刻を優先します。',
+  ],
   '가이드 발음 자동 정렬': ['Auto-align guide pronunciation', 'ガイドの発音を自動整列'],
   'ZIPA 추정 /': ['ZIPA estimate /', 'ZIPA推定 /'],
-  '초성 미확인': ['Initial consonant unknown', '初声未確認'],
+  '첫 자음 미확인': ['Initial consonant unknown', '最初の子音未確認'],
   '· 20 ms 단위에서 소리 변화로 보정': [
     '· Refined from sound changes in 20 ms steps',
     '· 20 ms単位の音の変化で補正',
@@ -2853,12 +2943,12 @@ export const messages = {
   '국제음성기호 (IPA)': ['International Phonetic Alphabet (IPA)', '国際音声記号（IPA）'],
   발음: ['Pronunciation', '発音'],
   뜻: ['Meaning', '意味'],
-  '받침·연음·강세': ['Codas, linking and stress', '終声・連音・アクセント'],
+  '장음·연결·강세': ['Long vowels, linking and stress', '長音・つなぎ・アクセント'],
   '숨과 연결 A': ['Breathing and phrasing A', '息継ぎとつなぎ A'],
   '숨과 연결 B': ['Breathing and phrasing B', '息継ぎとつなぎ B'],
   '첫 자음': ['Initial consonant', '最初の子音'],
   '모음 진입': ['Vowel onset', '母音の入り'],
-  '받침 진입': ['Coda onset', '終声の入り'],
+  '끝 자음 진입': ['Coda onset', '末尾の子音の入り'],
   '자음에서 모음까지': ['Consonant to vowel', '子音から母音まで'],
   '멜리스마 후보': ['Possible melisma', 'メリスマ候補'],
   '확인 대기': ['Awaiting review', '確認待ち'],
@@ -3122,7 +3212,10 @@ export const messages = {
     'Formant calculation failed. Select a shorter passage.',
     'フォルマント計算が完了しません。短い区間を選んでください。',
   ],
-  '세 가지 주파수 상한으로 비교하는 중…': ['Comparing three frequency ceilings…', '3つの周波数上限で比較中…'],
+  '일곱 가지 주파수 상한으로 비교하는 중…': [
+    'Comparing seven frequency ceilings…',
+    '7つの周波数上限で比較中…',
+  ],
   '· 앞 12초': ['· First 12 s', '· 最初の12秒'],
   '상한 5,000·5,500·6,000 Hz 중 두 설정 이상에서 비슷한 F1·F2를 얻은 유성 구간입니다. 고음과 겹친 목소리에서는 모음을 확정할 수 없습니다.':
     [
@@ -3330,7 +3423,7 @@ export const messages = {
     'Distinguish two adjacent semitones, then add notes one by one.',
     'まず隣り合う半音を聴き分け、1音ずつ加えましょう。',
   ],
-  '아·이·우를 같은 음으로 바꿔 부르며 전환 직전과 직후를 들어 보세요.': [
+  'あ·い·う를 같은 음으로 바꿔 부르며 전환 직전과 직후를 들어 보세요.': [
     'Alternate ah, ee and oo at the same pitch. Listen just before and after each change.',
     '同じ高さでア・イ・ウを切り替え、直前と直後を聴きましょう。',
   ],
@@ -3776,6 +3869,8 @@ export const messages = {
     'MIDIまたはMusicXMLの音符、拍子、テンポを確認してください。',
   ],
   트랙: ['Track', 'トラック'],
+  '마디를 선택하세요.': ['Select a measure.', '小節を選択してください。'],
+  '성부를 선택하세요.': ['Select a part.', '声部を選択してください。'],
   '15분 미만의 악보를 선택하세요.': ['Choose a score under 15 minutes.', '15分未満の楽譜を選んでください。'],
   '다음 회 준비': ['Get ready for next take', '次の回の準備'],
   '내 차례': ['My turn', '自分の番'],
@@ -4373,6 +4468,10 @@ export const messages = {
   '파일 읽기': ['Reading file', 'ファイルを読み込み中'],
   'YouTube 반주 가져오기': ['Importing YouTube backing', 'YouTube伴奏を読み込み中'],
   '한글 발음 준비': ['Preparing Hangul readings', 'ハングル表記を準備中'],
+  '모음 위치를 찾지 못했어요. 노래할 소리와 모라별 시각을 확인하고 반주 없이 다시 불러 보세요.': [
+    'No vowel positions found. Check the sung reading and mora times, then try again without backing.',
+    '母音の位置を見つけられませんでした。歌う読みと各モーラの時刻を確認し、伴奏なしで試してください。',
+  ],
   '모음의 근거가 부족합니다. 한글 발음 한 음절과 가사 시각을 확인하세요.': [
     'Insufficient vowel evidence. Check the Hangul syllable and lyric timing.',
     '母音の根拠が不足しています。ハングル1音節と歌詞の時刻を確認してください。',
@@ -4669,7 +4768,7 @@ export const messages = {
   '중역 비율': ['Midrange ratio', '中域の比率'],
   '고역 비율': ['High-frequency ratio', '高域の比率'],
   '유성 신뢰도': ['Voicing confidence', '有声の信頼度'],
-  '일치한 분석기 수 (3개 중)': ['Estimators in agreement (out of 3)', '一致した推定器の数（3つ中）'],
+  '일치한 분석기 수 (7개 중)': ['Estimators in agreement (out of 7)', '一致した推定器の数（7つ中）'],
   '입력 감지 기준 (dBFS)': ['Input threshold (dBFS)', '入力しきい値（dBFS）'],
   '하한 (Hz)': ['Lower limit (Hz)', '下限（Hz）'],
   '상한 (Hz)': ['Upper limit (Hz)', '上限（Hz）'],

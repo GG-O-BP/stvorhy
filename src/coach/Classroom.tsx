@@ -1,3 +1,5 @@
+import { Command } from '../Command.tsx'
+import { PollPanel } from './next/Poll.tsx'
 import { ui, term, format } from '../i18n/index.ts'
 import { presentations } from './peerAV.ts'
 import { canTeach } from './direct.ts'
@@ -15,7 +17,7 @@ import './classroom.css'
 function Pairing({ r }: { r: Room }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const [copied, label] = useState('')
-  if ((!r.host && r.present.length) || r.phase || r.castBusy || r.proposal) return null
+  if ((!r.host && r.present.length) || r.phase || r.castBusy || r.proposal || r.tally) return null
   const listen = !r.host && !r.pending
   const ready = r.pending?.state === '연결 중'
   const sendLabel = r.host ? '학생 초대 코드' : '강사용 응답 코드'
@@ -84,14 +86,14 @@ function Pairing({ r }: { r: Room }) {
         </>
       )}
       {r.pending && (
-        <button
+        <Command
+          symbol="cancel"
+          label={ui('연결 취소')}
           onClick={() => {
             r.cancelPair()
             label('')
           }}
-        >
-          {ui('연결 취소')}
-        </button>
+        />
       )}
       {!r.present.length && (
         <small>
@@ -389,6 +391,7 @@ export function Classroom({ s, host, exit }: Props & { host: boolean; exit: () =
       {!host && (
         <small>{ui('학생의 카메라와 마이크는 사용하지 않습니다. 누른 신호만 강사에게 전달합니다.')}</small>
       )}
+      <PollPanel r={r} />
       {seats.length > 0 && (
         <section className="attendance">
           {host && (

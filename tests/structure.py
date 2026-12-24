@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     p.locator("input[type=file]").first.set_input_files(file)
     p.locator("dialog select").select_option("bed")
     btn("불러오기").click()
-    expect(p.locator(".now strong")).to_have_text(file.name, timeout=8000)
+    expect(p.locator(".now strong")).to_have_text(file.stem, timeout=8000)
     btn("구간·반복").click()
     btn("곡 구조 분석").click()
     p.wait_for_function("!document.querySelector('.loading')", timeout=180000)

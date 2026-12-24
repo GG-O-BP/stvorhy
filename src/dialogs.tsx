@@ -1,4 +1,7 @@
+import { Command } from './Command.tsx'
+import { DrillScore } from './PracticeIndex.tsx'
 import { BackingMixer, StartControl } from './BackingMixer.tsx'
+import { LiveBacking } from './LiveBacking.tsx'
 import { csvHeader } from './i18n/csv.ts'
 import { takeTitle, songTitle } from './i18n/display.ts'
 import {
@@ -14,11 +17,30 @@ import {
   locale,
   type Preference,
 } from './i18n/index.ts'
-import { Globe } from 'lucide-react'
+import {
+  LocateFixed,
+  Repeat2,
+  Globe,
+  Volume2,
+  VolumeX,
+  Mic,
+  Timer,
+  NotebookPen,
+  Headphones,
+  FolderOpen,
+  BookOpen,
+  ListMusic,
+  AudioWaveform,
+  SlidersVertical,
+} from 'lucide-react'
 import { canInstall, offline, offlineSize, watchOffline } from './offline'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useRef, useSyncExternalStore } from 'react'
 import {
   FileAudio,
+  Upload,
+  Split,
+  Disc3,
+  ChartSpline,
   Link,
   Link2,
   Unlink2,
@@ -32,15 +54,16 @@ import {
   Trash2,
   X,
   AudioLines,
+  Drama,
   Users,
   FileMusic,
-  Layers2,
   ArrowRight,
 } from 'lucide-react'
 import { type Studio } from './studio'
 import { drills, exercise } from './audio/exercises.ts'
 import {
   noteName,
+  type Segment,
   SR,
   clamp,
   seconds,
@@ -77,7 +100,7 @@ function FilePick({ file, select, title }: { file?: File; select: (f?: File) => 
         select(e.dataTransfer.files[0])
       }}
     >
-      <FileAudio />
+      {file ? <FileAudio /> : <Upload />}
       <strong>{file?.name ?? title}</strong>
       {file ? (
         <button
@@ -160,6 +183,11 @@ function Import({ s }: { s: Studio }) {
   const song = useAudioInput()
   const bed = useAudioInput()
   const [mode, change] = useState<ImportMode>('rmvpe')
+  const [previous, remember] = useState<ImportMode>('rmvpe')
+  const chooseMode = (next: ImportMode) => {
+    if (mode !== 'student') remember(mode)
+    change(next)
+  }
   const [dual, setDual] = useState(false)
   const [lyrics, showLyrics] = useState(false)
   const [language, select] = useState<LyricLanguage>('ja')
@@ -169,9 +197,18 @@ function Import({ s }: { s: Studio }) {
     <>
       <div className="dialog-body">
         <AudioPicker input={song} />
-        <label>
-          {ui('피치 검출 방식')}
-          <select value={mode} onChange={(e) => change(e.target.value as ImportMode)}>
+        <div className="import-mode">
+          <div className="import-method">
+            <label htmlFor="import-method">{ui('피치 검출 방식')}</label>
+            <button
+              type="button"
+              aria-pressed={mode === 'student'}
+              onClick={() => chooseMode(mode === 'student' ? previous : 'student')}
+            >
+              {toolText('내 녹음 분석', 'Analyze my take', '自分の録音を解析')}
+            </button>
+          </div>
+          <select id="import-method" value={mode} onChange={(e) => chooseMode(e.target.value as ImportMode)}>
             <optgroup label={ui('가이드 음정 분석')}>
               {Object.entries(guideMethods).map(([key, text]) => (
                 <option value={key} key={key}>
@@ -179,29 +216,77 @@ function Import({ s }: { s: Studio }) {
                 </option>
               ))}
             </optgroup>
-            <optgroup label={ui('현재 곡에 추가')}>
-              {s.song.guide && <option value="student">{ui('수강생 음성 · 현재 가이드와 비교')}</option>}
+            <optgroup
+              label={
+                s.song.guide || s.song.backing
+                  ? ui('현재 곡에 추가')
+                  : toolText('녹음과 반주', 'Recordings and backing', '録音と伴奏')
+              }
+            >
+              <option value="student">
+                {s.song.guide
+                  ? ui('수강생 음성 · 현재 가이드와 비교')
+                  : s.song.backing
+                    ? toolText(
+                        '내 녹음 · 현재 반주에 추가',
+                        'My take · Add to backing',
+                        '自分の録音 · 伴奏に追加',
+                      )
+                    : toolText('내 녹음 · 가이드 없이 분석', 'My take · No guide', '自分の録音 · ガイドなし')}
+              </option>
               <option value="bed">{ui('반주만 불러오기 · 현재 반주 교체')}</option>
             </optgroup>
           </select>
-        </label>
+        </div>
+        {mode === 'student' && (
+          <small role="status">
+            {s.song.guide
+              ? toolText(
+                  '현재 가이드와 같은 시작점에서 내 녹음을 비교합니다.',
+                  'Your take and the current guide start together.',
+                  '現在のガイドと同じ時刻から録音を比較します。',
+                )
+              : toolText(
+                  '내 보컬의 음정과 음량을 봅니다. 가이드와의 일치율은 표시하지 않습니다.',
+                  'View pitch and level. A match score requires a guide.',
+                  '自分の音程と音量を確認します。ガイドがないため一致率は表示しません。',
+                )}{' '}
+            {toolText(
+              '레슨 기록에 남기려면 직접 저장하세요.',
+              'Save it to keep it in your lesson history.',
+              'レッスン履歴に残すには保存してください。',
+            )}
+          </small>
+        )}
         {canAddBed && (
           <>
             <div className="import-order" aria-live="polite">
               <div>
-                <span>{mode === 'solo' ? ui('무반주 원본') : ui('원곡')}</span>
+                <span title={mode === 'solo' ? ui('무반주 원본') : ui('원곡')}>
+                  {mode === 'solo' ? (
+                    <Mic aria-label={ui('무반주 원본')} />
+                  ) : (
+                    <Disc3 aria-label={ui('원곡')} />
+                  )}
+                </span>
                 <ArrowRight aria-hidden="true" />
                 {(mode === 'rmvpe' || mode === 'fcpe') && (
                   <>
-                    <span>{ui('보컬 분리')}</span>
+                    <span title={ui('보컬 분리')}>
+                      <Split aria-label={ui('보컬 분리')} />
+                    </span>
                     <ArrowRight aria-hidden="true" />
                   </>
                 )}
-                <strong>{ui('피치 검출')}</strong>
+                <strong title={ui('피치 검출')}>
+                  <ChartSpline aria-label={ui('피치 검출')} />
+                </strong>
                 {(mode === 'split' || mode === 'mftfa') && (
                   <>
                     <ArrowRight aria-hidden="true" />
-                    <span>{ui('보컬 분리')}</span>
+                    <span title={ui('보컬 분리')}>
+                      <Split aria-label={ui('보컬 분리')} />
+                    </span>
                   </>
                 )}
               </div>
@@ -239,6 +324,8 @@ function Import({ s }: { s: Studio }) {
       <div className="import-action">
         <button
           className="primary"
+          title={ui('불러오기')}
+          aria-label={ui('불러오기')}
           disabled={!song.source || (withBed && !bed.source)}
           onClick={() =>
             song.source &&
@@ -250,7 +337,6 @@ function Import({ s }: { s: Studio }) {
             )
           }
         >
-          {ui('불러오기')}
           <ArrowRight />
         </button>
       </div>
@@ -258,114 +344,156 @@ function Import({ s }: { s: Studio }) {
   )
 }
 function Training({ s }: { s: Studio }) {
-  const [drill, d] = useState(0),
+  const [drill, d] = useState(s.trainingDrill),
     [root, r] = useState(60),
     [bpm, b] = useState(s.prefs.bpm),
     [rounds, t] = useState(1)
+  const preview = useRef<AudioBufferSourceNode | null>(null)
+  const [sounding, showSound] = useState(false)
+  function silence() {
+    const source = preview.current
+    if (source) {
+      source.onended = null
+      source.stop()
+      source.disconnect()
+      preview.current = null
+    }
+    showSound(false)
+  }
+  useEffect(() => silence, [root, bpm])
+  function hear(i: number) {
+    silence()
+    if (s.liveOn || s.waiting || s.mode) return
+    try {
+      const ctx = (s.ctx ??= new AudioContext())
+      const pcm = exercise(i, root, bpm, 1, false, s.prefs.a4).guide!.samples
+      const offset = Math.round(SR * 0.22)
+      const buffer = ctx.createBuffer(1, Math.min(3 * SR, pcm.length - offset), SR)
+      const out = buffer.getChannelData(0)
+      for (let j = 0; j < out.length; j++)
+        out[j] = pcm[j + offset] * 0.5 * Math.min(1, (out.length - j) / 1400)
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.connect(ctx.destination)
+      preview.current = source
+      source.onended = () => {
+        if (preview.current === source) silence()
+      }
+      showSound(true)
+      void ctx
+        .resume()
+        .then(() => {
+          if (preview.current === source) source.start()
+        })
+        .catch(s.error)
+    } catch (error) {
+      silence()
+      s.error(error)
+    }
+  }
+  const selected = drills[drill]
+  const low = root + Math.min(...selected.seq)
+  const high = root + rounds - 1 + Math.max(...selected.seq)
   return (
-    <>
+    <div className="workshop">
+      <div className="singing-courses">
+        <button className="jp-training" onClick={() => s.coach.browse('JP')}>
+          <AudioLines />
+          {toolText('일본어 가창 트레이너', 'Japanese singing', '日本語ボーカルトレーナー')}
+        </button>
+        <button onClick={() => s.coach.browse('CV')}>
+          <Drama />
+          {toolText('캬라보 가창', 'Character voice singing', 'キャラボ歌唱')}
+        </button>
+      </div>
       <div className="drills" role="group" aria-label={ui('트레이닝 선택')}>
         {drills.map((item, i) => (
-          <button key={i} aria-pressed={drill === i} onClick={() => d(i)}>
+          <button
+            key={i}
+            aria-pressed={drill === i}
+            onClick={() => {
+              d(i)
+              if (drill === i && sounding) silence()
+              else hear(i)
+            }}
+          >
             <small aria-hidden="true">{String(i + 1).padStart(2, '0')}</small>
             <span>{term(item.name)}</span>
-            <svg viewBox="0 0 180 36" role="presentation" aria-hidden="true" preserveAspectRatio="none">
-              {[6, 12, 18, 24, 30].map((y) => (
-                <path key={y} d={'M0 ' + y + 'H180'} stroke="currentColor" opacity=".15" strokeWidth=".65" />
-              ))}
-              {item.seq.map((note, j) => {
-                const width = 176 / item.seq.length,
-                  x = 2 + width * j,
-                  y = 28 - note * 1.82
-                if (i === 5)
-                  return (
-                    <path
-                      key={j}
-                      d={
-                        'M' +
-                        x +
-                        ' ' +
-                        y +
-                        Array.from(
-                          { length: 4 },
-                          () => 'q' + width / 16 + ' -5 ' + width / 8 + ' 0t' + width / 8 + ' 0',
-                        ).join('')
-                      }
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      fill="none"
-                    />
-                  )
-                if (i === 4)
-                  return (
-                    <path
-                      key={j}
-                      d={
-                        'M' +
-                        x +
-                        ' 19 q' +
-                        width * 0.48 +
-                        ' -13 ' +
-                        width * 0.94 +
-                        ' 0 q-' +
-                        width * 0.46 +
-                        ' 13 -' +
-                        width * 0.94 +
-                        ' 0'
-                      }
-                      fill="currentColor"
-                    />
-                  )
-                return (
-                  <path
-                    key={j}
-                    d={'M' + x + ' ' + y + 'h' + (width - 2)}
-                    stroke="currentColor"
-                    strokeWidth="3.3"
-                  />
-                )
-              })}
-            </svg>
+            <DrillScore index={i} />
             {i === drill && <Check />}
           </button>
         ))}
       </div>
-      <p className="instruction">{term(drills[drill].guide)}</p>
-      <button className="list-row" onClick={() => s.reset(exercise(0, 60, 84, 1, true, s.prefs.a4))}>
-        <FileMusic />
-        {ui('합성 예시 열기')}
-      </button>
-      <button className="list-row" onClick={() => s.coach.show('훈련')}>
-        <AudioLines />
-        {ui('교대 녹음 · 건반 제작 · 청음')}
-      </button>
-      <label>
-        {ui('시작 음')} <b>{noteName(root)}</b>
-        <input type="range" min="36" max="76" value={root} onChange={(e) => r(+e.target.value)} />
-      </label>
-      <label>
-        {ui('속도')} <b>{bpm} BPM</b>
-        <input type="range" min="45" max="160" value={bpm} onChange={(e) => b(+e.target.value)} />
-      </label>
-      <label>
-        {ui('반음씩 높여 반복')}{' '}
-        <b>
-          {rounds}
-          {ui('회')}
-        </b>
-        <input type="range" min="1" max="8" value={rounds} onChange={(e) => t(+e.target.value)} />
-      </label>
-      <button
-        className="primary full"
-        onClick={() => {
-          s.coach.practice(exercise(drill, root, bpm, rounds, false, s.prefs.a4), bpm)
-          s.play()
-        }}
-      >
-        <Play />
-        {ui('연습 시작')}
-      </button>
-    </>
+      <div className="rehearse">
+        <div className="drill-preview" aria-live="polite">
+          <div className="row spread">
+            <h3>
+              <small>{String(drill + 1).padStart(2, '0')}</small> {term(selected.name)}
+            </h3>
+            <b>
+              {noteName(low)}
+              {low !== high && ' – ' + noteName(high)}
+            </b>
+          </div>
+          <button
+            className="play-drill"
+            title={ui('기준음 듣기')}
+            aria-label={toolText('선택한 훈련 미리 듣기', 'Preview drill', '練習を試聴')}
+            aria-pressed={sounding}
+            disabled={!!s.mode || s.liveOn || s.waiting}
+            onClick={() => (sounding ? silence() : hear(drill))}
+          >
+            <DrillScore key={drill} index={drill} />
+            <Volume2 />
+          </button>
+          <p className="instruction">{term(selected.guide)}</p>
+        </div>
+        <details className="drill-settings">
+          <summary>
+            {noteName(root)} · {bpm} BPM · {rounds}
+            {ui('회')}
+          </summary>
+          <label>
+            {ui('시작 음')} <b>{noteName(root)}</b>
+            <input type="range" min="36" max="76" value={root} onChange={(e) => r(+e.target.value)} />
+          </label>
+          <label>
+            {ui('속도')} <b>{bpm} BPM</b>
+            <input type="range" min="45" max="160" value={bpm} onChange={(e) => b(+e.target.value)} />
+          </label>
+          <label>
+            {ui('반음씩 높여 반복')}{' '}
+            <b>
+              {rounds}
+              {ui('회')}
+            </b>
+            <input type="range" min="1" max="8" value={rounds} onChange={(e) => t(+e.target.value)} />
+          </label>
+        </details>
+        <button
+          className="primary full"
+          aria-label={ui('연습 시작')}
+          title={ui('연습 시작')}
+          onClick={() => {
+            silence()
+            s.coach.practice(exercise(drill, root, bpm, rounds, false, s.prefs.a4), bpm)
+            s.play()
+          }}
+        >
+          <Play />
+        </button>
+      </div>
+      <div className="drill-extras">
+        <button className="list-row" onClick={() => s.reset(exercise(0, 60, 84, 1, true, s.prefs.a4))}>
+          <FileMusic />
+          {ui('합성 예시 열기')}
+        </button>
+        <button className="list-row" onClick={() => s.coach.show('훈련')}>
+          <AudioLines />
+          {ui('교대 녹음 · 건반 제작 · 청음')}
+        </button>
+      </div>
+    </div>
   )
 }
 function Profiles({ s }: { s: Studio }) {
@@ -402,17 +530,47 @@ function Profiles({ s }: { s: Studio }) {
           placeholder={ui('수강생 이름')}
           onChange={(e) => set(e.target.value)}
         />
-        <button disabled={!name.trim()} className="primary">
-          <Plus />
-          {ui('추가')}
-        </button>
+        <Command type="submit" disabled={!name.trim()} className="primary" symbol="add" label={ui('추가')} />
       </form>
     </>
+  )
+}
+// Apply one pitch axis across a profile, including while filtering. A single
+// note is a dot. Missing or unvoiced takes have no range to draw.
+function TakeRange({ low, high, axis }: { low: number; high: number; axis: Segment }) {
+  if (!Number.isFinite(low) || !Number.isFinite(high) || low < 0 || high < low || high > axis[1]) return null
+  const [a, b] = axis
+  const x = (m: number) => 2 + (96 * (m - a)) / (b - a)
+  const start = x(low),
+    end = x(high)
+  return (
+    <span className="take-range" title={ui('음역')}>
+      <svg viewBox="0 0 100 16" aria-hidden="true" fill="none" stroke="currentColor">
+        <path d="M2 8H98" opacity=".35" />
+        {Array.from({ length: (b - a) / 12 + 1 }, (_, i) => (
+          <path key={i} d={'M' + x(a + 12 * i) + ' 3v10'} opacity=".6" />
+        ))}
+        <g stroke="var(--blue)" fill="var(--blue)">
+          <path d={'M' + start + ' 8H' + end} strokeWidth="3" />
+          <circle cx={start} cy="8" r="2.25" />
+          <circle cx={end} cy="8" r="2.25" />
+        </g>
+      </svg>
+      {noteName(low)}
+      {Math.round(low) !== Math.round(high) && ' – ' + noteName(high)}
+    </span>
   )
 }
 function Records({ s }: { s: Studio }) {
   const [confirm, set] = useState('')
   const records = s.records.filter((r) => r.profile === s.prefs.profile)
+  const axis: Segment = [48, 72]
+  for (const { low, high } of records) {
+    if (Number.isFinite(low) && Number.isFinite(high) && low >= 0 && high >= low && high < 144) {
+      axis[0] = Math.min(axis[0], 12 * Math.floor(low / 12))
+      axis[1] = Math.max(axis[1], 12 * Math.ceil(high / 12))
+    }
+  }
   const [folder, filter] = useState(''),
     [q, find] = useState('')
   const folders = [
@@ -478,18 +636,25 @@ function Records({ s }: { s: Studio }) {
                   {new Date(r.created).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}
                 </small>
               </div>
-              <p>
-                {term(r.role)} {seconds(r.seconds)} · {noteName(r.low)} – {noteName(r.high)}
-                {r.match == null || (r.coverage ?? 0) < 55
-                  ? r.coverage != null && r.coverage < 55
-                    ? ' ' + ui('· 비교') + ' ' + r.coverage + ui('% · 일치율 보류')
-                    : ''
-                  : ' ' +
-                    ui('· 일치율') +
-                    ' ' +
-                    r.match +
-                    '%' +
-                    (r.coverage != null ? ' ' + ui('· 비교') + ' ' + r.coverage + '%' : '')}
+              <p className="take-facts">
+                <TakeRange low={r.low} high={r.high} axis={axis} />
+                <span>
+                  <Timer />
+                  {seconds(r.seconds)}
+                </span>
+                {r.role && (
+                  <span>
+                    <Mic />
+                    {term(r.role)}
+                  </span>
+                )}
+                {r.coverage != null && (r.coverage < 55 || r.match != null) && (
+                  <span className="take-match">
+                    {r.coverage < 55
+                      ? ui('비교') + ' ' + r.coverage + ui('% · 일치율 보류')
+                      : ui('음정 일치') + ' ' + r.match + '%　' + ui('비교') + ' ' + r.coverage + '%'}
+                  </span>
+                )}
               </p>
               {r.alias && <p>{takeTitle(r)}</p>}
               {r.folder && <small>{r.folder}</small>}
@@ -501,7 +666,10 @@ function Records({ s }: { s: Studio }) {
                 </p>
               )}
               <details>
-                <summary>{ui('이름과 폴더')}</summary>
+                <summary>
+                  <FolderOpen />
+                  {ui('이름과 폴더')}
+                </summary>
                 <form
                   className="fields"
                   onSubmit={(e) => {
@@ -529,20 +697,24 @@ function Records({ s }: { s: Studio }) {
                       defaultValue={r.folder}
                     />
                   </label>
-                  <button className="mini">{ui('녹음 정보 저장')}</button>
+                  <Command type="submit" className="mini" symbol="save" label={ui('녹음 정보 저장')} />
                 </form>
               </details>
               <div className="row">
-                <button className="mini active" onClick={() => s.recall(r)}>
-                  <Play />
-                  {ui('열기')}
-                </button>
-                <button className="mini" onClick={() => s.recall(r, true)}>
-                  <Layers2 />
-                  {ui('비교')}
-                </button>
+                <Command
+                  className="mini active"
+                  onClick={() => s.recall(r)}
+                  symbol="open"
+                  label={ui('열기')}
+                />
+                <Command
+                  className="mini"
+                  onClick={() => s.recall(r, true)}
+                  symbol="compare"
+                  label={ui('비교')}
+                />
                 <small>
-                  {ui('노트')} {r.notes.length}
+                  <NotebookPen aria-label={ui('노트')} /> {r.notes.length}
                 </small>
                 <button
                   title={ui('녹음 삭제')}
@@ -603,9 +775,7 @@ function Notes({ s }: { s: Studio }) {
           placeholder={ui('이 구간에서 관찰한 변화와 다음 연습 과제')}
         />
       </label>
-      <button className="primary full" onClick={save}>
-        {ui('저장')}
-      </button>
+      <Command className="primary full" onClick={save} symbol="save" label={ui('저장')} />
       {s.notes.map((n, i) => (
         <div key={i} className="row">
           <button
@@ -619,7 +789,7 @@ function Notes({ s }: { s: Studio }) {
             {seconds(n.t, true)}　{n.text}
           </button>
           <button title={ui('메모 삭제')} onClick={() => s.note(s.notes.filter((_, j) => j !== i))}>
-            <X />
+            <Trash2 />
           </button>
         </div>
       ))}
@@ -659,8 +829,14 @@ function Loop({ s }: { s: Studio }) {
               value={+value.toFixed(3)}
               onChange={(e) => update(+e.target.value)}
             />
-            <button className="mini" onClick={() => update(s.time)}>
-              {ui('현재 위치')}
+            <button
+              className="mini"
+              aria-label={ui('현재 위치')}
+              title={ui('현재 위치')}
+              onClick={() => update(s.time)}
+            >
+              <LocateFixed />
+              {seconds(s.time, true)}
             </button>
           </label>
         ))}
@@ -673,22 +849,27 @@ function Loop({ s }: { s: Studio }) {
         {ui('초')}
       </small>
       <div className="row">
-        <button className="mini" onClick={() => s.setLoop()}>
-          {ui('해제')}
-        </button>
-        <button disabled={!ok} className="mini" onClick={() => s.setLoop([a, b], true)}>
-          {ui('구간 확대')}
-        </button>
+        <Command className="mini" onClick={() => s.setLoop()} symbol="cancel" label={ui('해제')} />
+        <Command
+          disabled={!ok}
+          className="mini"
+          onClick={() => s.setLoop([a, b], true)}
+          symbol="zoom"
+          label={ui('구간 확대')}
+        />
         <button
           disabled={!ok}
           className="primary"
+          aria-label={ui('반복 재생')}
+          title={ui('반복 재생')}
           onClick={() => {
             s.stop()
             s.setLoop([a, b])
             s.play()
           }}
         >
-          {ui('반복 재생')}
+          <Repeat2 />
+          <Play />
         </button>
       </div>
     </>
@@ -706,7 +887,7 @@ function MixerControls({ s, availableOnly = false }: { s: Studio; availableOnly?
       )
         .filter(([, , data]) => (!availableOnly && !s.hasAudio) || data)
         .map(([id, name, data]) => (
-          <div key={id} className="track-level">
+          <div key={id} className="track-level" data-track={id} data-muted={!s.mix[id]}>
             <span>{term(name)}</span>
             <input
               disabled={!data}
@@ -721,11 +902,12 @@ function MixerControls({ s, availableOnly = false }: { s: Studio; availableOnly?
             <output>{data ? Math.round(s.mix[id] * 100) + '%' : ui('없음')}</output>
             <button
               className="mini"
+              title={s.mix[id] ? ui('음소거') : ui('켜기')}
               aria-label={term(name) + (s.mix[id] ? ' ' + ui('음소거') : ' ' + ui('켜기'))}
               disabled={!data}
               onClick={() => s.gain(id, s.mix[id] ? 0 : 1)}
             >
-              {s.mix[id] ? ui('음소거') : ui('켜기')}
+              {s.mix[id] ? <Volume2 /> : <VolumeX />}
             </button>
           </div>
         ))}
@@ -767,14 +949,12 @@ function Mixer({ s }: { s: Studio }) {
         {ui('녹음 다운로드의 오디오와 영상에 이 설정을 적용합니다. 음소거한 보컬도 영상에는 표시됩니다.')}
       </p>
       {(!s.song.guide || !s.song.backing || s.mode || s.waiting) && (
-        <button className="primary full" onClick={() => s.open(null)}>
-          {ui('완료')}
-        </button>
+        <Command className="primary full" onClick={() => s.open(null)} symbol="accept" label={ui('완료')} />
       )}
     </>
   )
 }
-function OfflineStorage() {
+export function OfflineStorage() {
   const [state, show] = useState<'' | 'busy' | 'ready' | 'waiting' | 'error'>('')
   useEffect(() => (state === 'busy' ? undefined : watchOffline(show)), [state === 'busy'])
   return (
@@ -885,7 +1065,6 @@ function Settings({ s }: { s: Studio }) {
           ))}
         </select>
       </label>
-      <h3>{ui('마이크와 음정')}</h3>
       <label>
         {ui('마이크')}
         <select value={p.device} onChange={(e) => s.set({ device: e.target.value })}>
@@ -907,80 +1086,90 @@ function Settings({ s }: { s: Studio }) {
             : ui('마이크 권한을 허용한 후 목록이 표시됩니다.')}
         </small>
       </label>
-      <label>
-        {ui('기준음 A4')}
-        {'　'}
-        {p.a4} Hz
-        <input
-          type="range"
-          min={420}
-          max={460}
-          value={p.a4}
-          onChange={(e) => s.set({ a4: +e.target.value })}
-        />
-      </label>
-      <label>
-        {ui('입력 감지 기준')}
-        {'　'}
-        {p.gate} dBFS
-        <input
-          type="range"
-          min={-80}
-          max={-20}
-          value={p.gate}
-          onChange={(e) => s.set({ gate: +e.target.value })}
-        />
-      </label>
-      <label>
-        {ui('녹음 지연 보정')}
-        {'　'}
-        {span(p.latency)} ms
-        <input
-          type="range"
-          min={-200}
-          max={600}
-          step={1}
-          value={p.latency}
-          onChange={(e) => s.set({ latency: +e.target.value })}
-        />
-        <small>
-          {term(s.timingHint) || ui('기기 출력 지연을 자동 보정합니다. 녹음이 늦으면 값을 높이세요.')}
-        </small>
-      </label>
-      <h3>{ui('연습과 녹음')}</h3>
-      <label className="check">
-        <input type="checkbox" checked={p.metronome} onChange={() => s.set({ metronome: !p.metronome })} />
-        {ui('메트로놈')}
-      </label>
-      <label>
-        {ui('박자')}
-        {'　'}
-        {p.bpm} BPM
-        <input
-          type="range"
-          min="40"
-          max="220"
-          value={p.bpm}
-          onChange={(e) => s.set({ bpm: +e.target.value })}
-        />
-      </label>
-      <label>
-        {ui('녹음 준비 박자')}
-        <select value={p.count} onChange={(e) => s.set({ count: +e.target.value })}>
-          <option value="0">{ui('없음')}</option>
-          <option value="4">{ui('4박')}</option>
-          <option value="8">{ui('8박')}</option>
-        </select>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={p.stayAwake} onChange={() => s.set({ stayAwake: !p.stayAwake })} />
-        {ui('연습 중 화면 켜짐 유지')}
-      </label>
+      {s.timingHint && <p>{term(s.timingHint)}</p>}
+      <details className="menu-section">
+        <summary>
+          <Timer />
+          {toolText('음정과 녹음 지연', 'Tuning and recording delay', '音程と録音の遅延')}
+        </summary>
+        <label>
+          {ui('기준음 A4')}
+          {'　'}
+          {p.a4} Hz
+          <input
+            type="range"
+            min={420}
+            max={460}
+            value={p.a4}
+            onChange={(e) => s.set({ a4: +e.target.value })}
+          />
+        </label>
+        <label>
+          {ui('입력 감지 기준')}
+          {'　'}
+          {p.gate} dBFS
+          <input
+            type="range"
+            min={-80}
+            max={-20}
+            value={p.gate}
+            onChange={(e) => s.set({ gate: +e.target.value })}
+          />
+        </label>
+        <label>
+          {ui('녹음 지연 보정')}
+          {'　'}
+          {span(p.latency)} ms
+          <input
+            type="range"
+            min={-200}
+            max={600}
+            step={1}
+            value={p.latency}
+            onChange={(e) => s.set({ latency: +e.target.value })}
+          />
+          {!s.timingHint && (
+            <small>{ui('기기 출력 지연을 자동 보정합니다. 녹음이 늦으면 값을 높이세요.')}</small>
+          )}
+        </label>
+      </details>
+      <details className="menu-section">
+        <summary>
+          <Mic />
+          {ui('연습과 녹음')}
+        </summary>
+        <label className="check">
+          <input type="checkbox" checked={p.metronome} onChange={() => s.set({ metronome: !p.metronome })} />
+          {ui('메트로놈')}
+        </label>
+        <label>
+          {ui('박자')}
+          {'　'}
+          {p.bpm} BPM
+          <input
+            type="range"
+            min="40"
+            max="220"
+            value={p.bpm}
+            onChange={(e) => s.set({ bpm: +e.target.value })}
+          />
+        </label>
+        <label>
+          {ui('녹음 준비 박자')}
+          <select value={p.count} onChange={(e) => s.set({ count: +e.target.value })}>
+            <option value="0">{ui('없음')}</option>
+            <option value="4">{ui('4박')}</option>
+            <option value="8">{ui('8박')}</option>
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={p.stayAwake} onChange={() => s.set({ stayAwake: !p.stayAwake })} />
+          {ui('연습 중 화면 켜짐 유지')}
+        </label>
+      </details>
       {canInstall && <OfflineStorage />}
       <Licenses />
-      <button className="primary full" onClick={() => s.open(null)}>
-        {ui('완료')}
-      </button>
+      <Command className="primary full" onClick={() => s.open(null)} symbol="accept" label={ui('완료')} />
     </>
   )
 }
@@ -1086,18 +1275,21 @@ function Tempo({ s }: { s: Studio }) {
         {s.current && ' ' + ui('이전 녹음은 레슨 기록에서 다시 열 수 있습니다.')}
       </p>
       <div className="row">
-        <button
+        <Command
           className="mini"
           onClick={() => {
             setTempo(1)
             original()
           }}
-        >
-          {ui('초기화')}
-        </button>
-        <button className="primary" onClick={() => s.change(tempo, key, { backingKey })}>
-          {ui('적용하기')}
-        </button>
+          symbol="reset"
+          label={ui('초기화')}
+        />
+        <Command
+          className="primary"
+          onClick={() => s.change(tempo, key, { backingKey })}
+          symbol="accept"
+          label={ui('적용하기')}
+        />
       </div>
     </>
   )
@@ -1141,7 +1333,7 @@ function TakeExport({ s }: { s: Studio }) {
           const size = id !== 'audio' && movieSize(id, aspect)
           const dimensions = size ? size.width + ' × ' + size.height : 'WAV'
           return (
-            <label key={id}>
+            <label key={id} title={label}>
               <input
                 type="checkbox"
                 checked={choices.includes(id)}
@@ -1151,7 +1343,6 @@ function TakeExport({ s }: { s: Studio }) {
                 }
               />
               {id === 'audio' ? <AudioLines aria-hidden /> : <ViewIcon layout={id} />}
-              <span>{label}</span>
               <small>{dimensions}</small>
             </label>
           )
@@ -1200,10 +1391,19 @@ function TakeExport({ s }: { s: Studio }) {
       {s.song.lyrics && hasVideo && (
         <p className="export-words">{ui('영상 아래에 발음과 음절별 진행이 표시됩니다.')}</p>
       )}
-      <button className="primary full" disabled={!choices.length} onClick={download}>
+      <button
+        className="primary full"
+        disabled={!choices.length}
+        onClick={download}
+        aria-label={
+          choices.length
+            ? format('{}개 다운로드', choices.length) + (choices.length > 1 ? ' · ZIP' : '')
+            : ui('형식을 선택하세요')
+        }
+        title={choices.length ? format('{}개 다운로드', choices.length) : ui('형식을 선택하세요')}
+      >
         <Download />
-        {choices.length ? format('{}개 다운로드', choices.length) : ui('형식을 선택하세요')}
-        {choices.length > 1 && ' · ZIP'}
+        {choices.length > 1 && choices.length + ' · ZIP'}
       </button>
     </section>
   )
@@ -1224,7 +1424,7 @@ function Export({ s }: { s: Studio }) {
       'audio/wav',
     ).catch(s.error)
   const report = (csv: boolean) => {
-    const f = s.song.student?.frames ?? s.song.guide?.frames ?? []
+    const f = s.song.student?.frames ?? s.song.guide?.frames ?? s.monitorReport ?? []
     const guide = s.song.guide?.frames
     const rows = f.map((x) =>
       [
@@ -1287,25 +1487,37 @@ function Export({ s }: { s: Studio }) {
   return (
     <>
       {!!s.song.student?.samples.length && <TakeExport s={s} />}
-      <h3>{ui('트랙별 WAV')}</h3>
-      <p>
-        {ui('44.1 kHz · 16비트 모노 WAV로 저장합니다.')}
-        {s.demo && ' ' + ui('현재 보컬은 합성 예시입니다.')}
-      </p>
-      {(
-        [
-          ['mix', s.demo ? '예시 보컬 + 반주' : '내 보컬 + 반주', s.song.student && s.song.backing],
-          ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
-          ['guide', '가이드 보컬', s.song.guide],
-          ['backing', '반주', s.song.backing],
-        ] as const
-      ).map(([id, title, enabled]) => (
-        <button className="list-row" key={id} disabled={!enabled} onClick={() => audio(id)}>
-          <Download />
-          {term(title)}
-          <small>WAV</small>
-        </button>
-      ))}
+      {!s.hasAudio && s.monitorReport?.length ? (
+        <p>
+          {toolText(
+            '자유 모니터 · 최근 분석 수치만 CSV로 저장할 수 있습니다. 원음은 지웠습니다.',
+            'Free monitor · recent measurements only, as CSV. Audio was discarded.',
+            'モニターの直近の計測結果だけをCSVで保存できます。原音は消去しました。',
+          )}
+        </p>
+      ) : (
+        <>
+          <h3>{ui('트랙별 WAV')}</h3>
+          <p>
+            {ui('44.1 kHz · 16비트 모노 WAV로 저장합니다.')}
+            {s.demo && ' ' + ui('현재 보컬은 합성 예시입니다.')}
+          </p>
+          {(
+            [
+              ['mix', s.demo ? '예시 보컬 + 반주' : '내 보컬 + 반주', s.song.student && s.song.backing],
+              ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
+              ['guide', '가이드 보컬', s.song.guide],
+              ['backing', '반주', s.song.backing],
+            ] as const
+          ).map(([id, title, enabled]) => (
+            <button className="list-row" key={id} disabled={!enabled} onClick={() => audio(id)}>
+              <Download />
+              {term(title)}
+              <small>WAV</small>
+            </button>
+          ))}
+        </>
+      )}
       <h3>{ui('레슨 자료')}</h3>
       <label className="check">
         <input
@@ -1320,7 +1532,7 @@ function Export({ s }: { s: Studio }) {
         {ui('음정·볼륨·음색 데이터')}
         <small>CSV</small>
       </button>
-      <button className="list-row" onClick={() => report(false)}>
+      <button disabled={!s.hasAudio} className="list-row" onClick={() => report(false)}>
         <Download />
         {ui('레슨 요약과 노트')}
         <small>TXT</small>
@@ -1328,69 +1540,146 @@ function Export({ s }: { s: Studio }) {
     </>
   )
 }
+import { tr as toolText } from './coach/tools/catalog.ts'
 function Help({ s }: { s: Studio }) {
   return (
     <>
-      <h3>{ui('음정과 볼륨 읽기')}</h3>
+      <button disabled={s.liveOn || s.waiting || !!s.coach.run} onClick={() => s.coach.browse()}>
+        {toolText('도구 찾기', 'Find tools', 'ツール検索')} · Ctrl / ⌘ + K
+      </button>
       <p>
-        {ui('가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.')}
-      </p>
-      <p>
-        {ui(
-          '보라색 띠는 가이드, 연두색 실선은 보컬, 살구색 점선은 이전 녹음입니다. 왼쪽 음이름을 누르면 기준음이 납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한 반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을 기준으로 합니다.',
+        {toolText(
+          '‘고음’, ‘촉음’처럼 연습할 내용으로 검색하세요. 별표를 누르면 즐겨찾기에 저장됩니다.',
+          'Search by topic and star the tools you use often.',
+          '練習したい言葉で検索し、よく使うツールに星をつけましょう。',
         )}
       </p>
-      <p>
-        {ui(
-          '음정 일치율은 두 음이 모두 검출된 시점 중 차이가 ±50 ct 이내인 비율입니다. 평균 편차는 차이의 절댓값을 평균합니다. 아래 면적은 기기 신호의 음량(RMS dBFS)입니다.',
-        )}
-      </p>
-      <p>
-        {ui(
-          '마이크를 켜면 음높이를 가는 연두색 실선으로 바로 표시합니다. 보정이 끝난 부분은 같은 자리에서 선이 굵어집니다. ≈는 배음 간격으로 추정한 음높이입니다. 음높이가 뚜렷하지 않으면 선을 비워 둡니다.',
-        )}
-      </p>
-      <h3>{ui('그래프 선택')}</h3>
-      <p>
-        {ui(
-          '위쪽 아이콘은 왼쪽부터 피치-볼륨, 스펙트로그램-파형, 통합입니다. 통합에서 재생선을 따라 한 음의 높이와 크기, 배음과 파형을 함께 읽을 수 있어요. 모서리 네 개가 있는 버튼으로 꽉 찬 화면을 여세요.',
-        )}
-      </p>
-      <p>
-        {ui(
-          '피치 그래프에서 두 손가락을 세로로 벌려 확대하고 위아래로 끌어 음역을 옮기세요. ↕ 버튼으로 전체 음역을 복원하거나 음정 편차와 볼륨 그래프를 켤 수 있습니다. 각 그래프 오른쪽의 손잡이를 끌면 높이가 바뀝니다.',
-        )}
-      </p>
-      <p>
-        {ui(
-          '파형에서 짧게 튀는 소리를 찾고 드래그해 구간을 지정하세요. dB는 작은 소리도 크게 보여 주고 ±1은 표본의 원래 진폭을 보여 줍니다. 확대하면 표본을 잇는 선까지 볼 수 있습니다.',
-        )}
-      </p>
-      <h3>{ui('프레이즈를 이어 부르기')}</h3>
-      <p>
-        {ui(
-          '고음에 늦게 도달한다면 앞 구절부터 들어 보세요. 직전 모음을 얼마나 길게 끌었는지, 다음 단어의 모음이 어느 박에 시작되는지 확인합니다. 발음이나 음명을 누르면 그 위치로 이동합니다.',
-        )}
-      </p>
-      <p>
-        {ui(
-          '그래프를 드래그해 숨을 들이쉬는 곳부터 다음 구절로 이어지는 곳까지 선택하세요. 구간 반복에서 시작과 끝을 조절할 수 있습니다. 재생하면 구간이 반복되고, 녹음하면 한 번 부른 뒤 저장됩니다. 모니터링은 자동 저장되지 않습니다.',
-        )}
-      </p>
-      <p>{ui('스페이스바는 재생과 정지, 좌우 방향키는 2초 이동, Esc는 창 닫기와 꽉 찬 화면 해제입니다.')}</p>
-      <h3>{ui('발성 테크닉은 추정입니다')}</h3>
-      <p>
-        {ui(
-          '트왱과 벨팅, 비브라토처럼 한 목소리에서 함께 검출한 특징은 나란히 표시합니다. 클린·언클린은 EMVD, 벨팅·브레시는 Vibrato v2.2와 음색 보조 모델, 트왱은 주파수 분포와 주기성, 공명 위치, 비브라토는 음높이 변화를 참고합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.',
-        )}
-      </p>
-      <h3>{ui('레슨에 활용하기')}</h3>
-      <p>
-        {ui(
-          '수강생 프로필에서 같은 구절을 두 번 녹음하세요. 두 번째에는 숨을 쉬는 위치를 바꿔 보세요. 레슨 기록에서 첫 녹음 옆의 ‘비교’를 누르고, 가사의 흐름과 끝음의 길이가 어떻게 달라졌는지 레슨 노트에 남기세요.',
-        )}
-      </p>
-      <p>{ui('처리는 기기에서 이루어집니다. 기기 데이터를 지우기 전에 중요한 녹음과 기록은 내보내세요.')}</p>
+      <details className="menu-section">
+        <summary>
+          <AudioWaveform />
+          {ui('음정과 볼륨 읽기')}
+        </summary>
+        <p>
+          {toolText(
+            '자유 연습에서 음표를 누르거나 쓸어 멜로디를 만드세요. 따라 부르기를 누르면 한 음씩 한 박으로 연주합니다. 마이크 켜기는 녹음 없이 소리를 확인할 때 씁니다.',
+            'Tap or slide across the notes in free practice. Sing along plays your melody one beat per note. Enable mic lets you listen without saving a take.',
+            '自由練習では音を押したり、なぞったりしてメロディーを作ります。「歌ってみる」で1音1拍ずつ再生します。「マイクをオン」では録音せずに声を確認できます。',
+          )}
+        </p>
+        <p>
+          {toolText(
+            '음명 주위의 연두색 원은 보라색 기준보다 높게 부르면 위로, 낮게 부르면 아래로 움직입니다. 두 원이 겹칠수록 음정이 가깝습니다.',
+            'The green ring moves up when you sing above the purple reference and down when you sing below it. The closer the rings, the closer the pitches.',
+            '音名を囲む黄緑の輪は、紫の基準より高く歌うと上へ、低く歌うと下へ動きます。輪が重なるほど音程が近づきます。',
+          )}
+        </p>
+        <p>
+          {ui(
+            '가운데 0 ct 선보다 위는 가이드보다 높고, 아래는 낮습니다. 화살표는 한 반음을 넘는 차이입니다.',
+          )}
+        </p>
+        <p>
+          {ui(
+            '왼쪽 음이름을 누르면 기준음이 납니다. 목표가 있으면 같은 시점의 가이드와 얼마나 다른지 센트(ct)로 표시합니다. 100 ct는 한 반음입니다. 가이드가 쉬거나 음이 불분명할 때는 비교하지 않습니다. 자유 연습은 가장 가까운 음을 기준으로 합니다.',
+          )}
+        </p>
+        <p>
+          {ui(
+            '음정 일치율은 두 음이 모두 검출된 시점 중 차이가 ±50 ct 이내인 비율입니다. 평균 편차는 차이의 절댓값을 평균합니다. 아래 면적은 기기 신호의 음량(RMS dBFS)입니다.',
+          )}
+        </p>
+        <p>
+          {ui(
+            '마이크를 켜면 음높이를 가는 연두색 실선으로 바로 표시합니다. 보정이 끝난 부분은 같은 자리에서 선이 굵어집니다. ≈는 배음 간격으로 추정한 음높이입니다. 음높이가 뚜렷하지 않으면 선을 비워 둡니다.',
+          )}
+        </p>
+      </details>
+      <details className="menu-section">
+        <summary>
+          <SlidersVertical />
+          {ui('그래프 선택')}
+        </summary>
+        <p>
+          {ui(
+            '위쪽 아이콘은 왼쪽부터 피치-볼륨, 스펙트로그램-파형, 통합입니다. 통합에서 재생선을 따라 한 음의 높이와 크기, 배음과 파형을 함께 읽을 수 있어요. 모서리 네 개가 있는 버튼으로 꽉 찬 화면을 여세요.',
+          )}
+        </p>
+        <p>
+          {toolText(
+            '선의 중심은 음높이입니다. 큰 소리일수록 빛이 넓어집니다. dBFS 옆 표시를 누르면 폭, 점, 선으로 바뀝니다. 흰색은 가이드, 연두색은 이번 소리, 보라색 점선은 이전 녹음입니다.',
+            'The centre shows pitch. Louder notes spread further. Tap the mark by dBFS to switch between glow, width, dots and line. White is the guide, lime is this take, and violet dashes mark an earlier take.',
+            '中心の線は音高で、大きな音ほど光が広がります。dBFS の横で光、幅、粒、線を切り替えます。白がガイド、黄緑が今回、紫の破線が前の録音です。',
+          )}
+        </p>
+        <p>
+          {toolText(
+            '녹음에서 음절이나 짧은 구간을 고르고 귀 아이콘을 누르세요. dB는 좌우로 위치를, 위아래로 강약을 바꿉니다. ct는 구간의 음높이를 바꿉니다. 두 소리를 가려 듣거나 바꾼 소리를 세 번 따라 부르세요. 문제 파일에는 선택한 음성이 포함됩니다.',
+            'Select a syllable or short range in a take and tap the ear. In dB, drag sideways for time and up or down for gain. In ct, change pitch. Listen blind or sing back three times. Saved quizzes contain the selected audio.',
+            '録音から音節か短い区間を選び耳をタップします。dB は左右で位置、上下で強弱、ct は音高を変えます。聴き比べたり、3 回歌ったりできます。保存した問題は選択した音声を含みます。',
+          )}
+        </p>
+        <p>
+          {ui(
+            '피치 그래프에서 두 손가락을 세로로 벌려 확대하고 위아래로 끌어 음역을 옮기세요. ↕ 버튼으로 전체 음역을 복원하거나 음정 편차와 볼륨 그래프를 켤 수 있습니다. 각 그래프 오른쪽의 손잡이를 끌면 높이가 바뀝니다.',
+          )}
+        </p>
+        <p>
+          {ui(
+            '파형에서 짧게 튀는 소리를 찾고 드래그해 구간을 지정하세요. dB는 작은 소리도 크게 보여 주고 ±1은 표본의 원래 진폭을 보여 줍니다. 확대하면 표본을 잇는 선까지 볼 수 있습니다.',
+          )}
+        </p>
+      </details>
+      <details className="menu-section">
+        <summary>
+          <ListMusic />
+          {ui('프레이즈를 이어 부르기')}
+        </summary>
+        <p>
+          {toolText(
+            '녹음 중 다시 듣고 싶은 곳에서 ‘여기 표시’나 M 키를 누르세요. 방금 부른 음절을 눌러도 됩니다. 중지 후 표시 시각을 누르면 그 주변을 내 목소리로 반복해서 듣습니다. 레슨 노트에서 표시를 지울 수 있습니다.',
+            'Use Mark now or M during a recording. You can also tap a syllable you just sang. After stopping, pick a timestamp to replay your voice around that moment. Remove marks in lesson notes.',
+            '録音中に「ここを記録」かMキーを押します。歌ったばかりの音節も押せます。停止後、記録した時刻を押すとその前後の自分の声を繰り返し聴けます。レッスンノートでマークを削除できます。',
+          )}
+        </p>
+        <p>
+          {ui(
+            '고음에 늦게 도달한다면 앞 구절부터 들어 보세요. 직전 모음을 얼마나 길게 끌었는지, 다음 단어의 모음이 어느 박에 시작되는지 확인합니다. 발음이나 음명을 누르면 그 위치로 이동합니다.',
+          )}
+        </p>
+        <p>
+          {ui(
+            '그래프를 드래그해 숨을 들이쉬는 곳부터 다음 구절로 이어지는 곳까지 선택하세요. 구간 반복에서 시작과 끝을 조절할 수 있습니다. 재생하면 구간이 반복되고, 녹음하면 한 번 부른 뒤 저장됩니다. 모니터링은 자동 저장되지 않습니다.',
+          )}
+        </p>
+        <p>
+          {ui('스페이스바는 재생과 정지, 좌우 방향키는 2초 이동, Esc는 창 닫기와 꽉 찬 화면 해제입니다.')}
+        </p>
+      </details>
+      <details className="menu-section">
+        <summary>
+          <Headphones />
+          {ui('발성 테크닉은 추정입니다')}
+        </summary>
+        <p>
+          {ui(
+            '트왱과 벨팅, 비브라토처럼 한 목소리에서 함께 검출한 특징은 나란히 표시합니다. 클린·언클린은 EMVD, 벨팅·브레시는 Vibrato v2.2와 음색 보조 모델, 트왱은 주파수 분포와 주기성, 공명 위치, 비브라토는 음높이 변화를 참고합니다. 잡음·모음·마이크·반주에 따라 결과가 달라집니다. 예시는 합성 가이드와 보컬입니다.',
+          )}
+        </p>
+      </details>
+      <details className="menu-section">
+        <summary>
+          <BookOpen />
+          {ui('레슨에 활용하기')}
+        </summary>
+        <p>
+          {ui(
+            '수강생 프로필에서 같은 구절을 두 번 녹음하세요. 두 번째에는 숨을 쉬는 위치를 바꿔 보세요. 레슨 기록에서 첫 녹음 옆의 ‘비교’를 누르고, 가사의 흐름과 끝음의 길이가 어떻게 달라졌는지 레슨 노트에 남기세요.',
+          )}
+        </p>
+        <p>
+          {ui('처리는 기기에서 이루어집니다. 기기 데이터를 지우기 전에 중요한 녹음과 기록은 내보내세요.')}
+        </p>
+      </details>
       <button
         className="primary full"
         onClick={() => {
@@ -1403,13 +1692,16 @@ function Help({ s }: { s: Studio }) {
     </>
   )
 }
+import { ShapeLesson } from './ShapeLesson.tsx'
 export const views = {
+  shape: ShapeLesson,
   import: Import,
   lyrics: Lyrics,
   training: Training,
   records: Records,
   library: SongLibrary,
   mixer: Mixer,
+  accompany: LiveBacking,
   settings: Settings,
   loop: Loop,
   profiles: Profiles,

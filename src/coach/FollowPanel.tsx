@@ -1,3 +1,4 @@
+import { title } from './tools/catalog.ts'
 import { ui, term } from '../i18n/index.ts'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { midi, seconds, clamp, SR, type Frame } from '../audio/core.ts'
@@ -92,6 +93,7 @@ export function FollowSetup({ s }: Props) {
             : ''
   return (
     <Box title={ui('가창 추종 반주')} detail={ui('이어폰으로 부르면 음의 변화에 맞춰 72~128%로 진행합니다.')}>
+      <button onClick={() => c.browse('N100')}>{title('N100')} →</button>
       <div className={waiting ? 'entry-fields' : ''}>
         <Pick
           title={ui('진입 대기')}
@@ -324,7 +326,8 @@ export function FollowReview({ s, map }: Props & { map: FollowMap }) {
           </option>
           {waits.map((w, i) => (
             <option key={i} value={i}>
-              {i + 1}　{note(s, w.hz)} · {((w.to - w.from) / speed).toFixed(2)}
+              {i + 1}　{w.label ? w.label + ' · ' : ''}
+              {note(s, w.hz)} · {((w.to - w.from) / speed).toFixed(2)}
               {ui('초 ·')} {term(outcome[w.exit])}
             </option>
           ))}

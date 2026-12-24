@@ -1,4 +1,5 @@
 // Only shipped, immutable application resources belong in Cache Storage.
+import { fileHash } from './file-hash.mjs'
 import { byteRange } from './byte-range.mjs'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -18,15 +19,25 @@ writeFileSync(
 const hash = createHash('sha256')
 const resources = {}
 for (const file of files) {
-  const digest = createHash('sha256')
-    .update(readFileSync(join('dist', file)))
-    .digest('hex')
+  const digest = fileHash(join('dist', file))
   hash.update(file).update(digest)
   // Vite already fingerprints assets. Version the other local resources
   // by content so two releases can coexist during a lesson.
   if (file.includes('/') && !file.startsWith('assets/')) resources['/' + file] = digest
 }
-const code = byteRange.toString() + '\n' + readFileSync('tools/service-worker.js', 'utf8')
+// Module preload entries include shared runtime chunks. A warm tab can still
+// run when one of them has been evicted, so check the next cold start as well.
+const entryFiles = [
+  ...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:css|js))"/g)].map((v) => v[1])),
+]
+if (!entryFiles.length) throw Error('Missing offline entry scripts')
+const code =
+  'const entryFiles=' +
+  JSON.stringify(entryFiles) +
+  ';\n' +
+  byteRange.toString() +
+  '\n' +
+  readFileSync('tools/service-worker.js', 'utf8')
 const keys = JSON.stringify(resources)
 const version = hash.update(keys).update(code).digest('hex').slice(0, 20)
 writeFileSync(

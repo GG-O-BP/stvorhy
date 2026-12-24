@@ -1,0 +1,155 @@
+.cv-course {
+  color: #173b32;
+  word-break: keep-all;
+}
+.cv-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.cv-progress select {
+  width: 100%;
+  min-width: 0;
+  font-weight: 740;
+}
+dialog .sheet .coach .cv-progress .cv-tune {
+  min-height: 40px;
+  padding: 4px;
+  font-size: 13px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cv-settings,
+.cv-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  background: #ebf1ed;
+}
+.cv-course .cv-goal {
+  text-align: center;
+  padding-top: 6px;
+}
+.cv-reflect summary small {
+  float: inline-end;
+  font-variant-numeric: tabular-nums;
+}
+.cv-course .cv-safety {
+  text-align: center;
+}
+.cv-course :is(p, small) {
+  margin: 0;
+  line-height: 1.55;
+}
+.cv-course small {
+  color: #405c53;
+}
+.cv-cue {
+  padding-left: 10px;
+  border-left: 3px solid #1e795e;
+  overflow-wrap: anywhere;
+}
+.cv-course :is(.tools, h4) {
+  margin: 0;
+}
+.cv-score {
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  text-align: center;
+  background: #f0f5ee;
+}
+.cv-score .cv-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 4px;
+}
+.cv-score .jp-units {
+  margin-top: 0;
+}
+.cv-score .cv-listen {
+  justify-content: center;
+}
+dialog .sheet .coach .cv-course .cv-score {
+  padding-block: 12px 5px;
+  border: 0;
+}
+dialog .sheet .coach .cv-course .cv-directions button {
+  min-height: 42px;
+}
+.cv-course .cv-directions p {
+  color: #415e54;
+}
+.cv-course .cv-directions {
+  margin-block: 0;
+}
+.cv-course .cv-reflect summary {
+  padding-block: 12px;
+}
+.cv-directions > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border-block-end: 1px solid #c4d3ca;
+  padding-block: 8px;
+}
+.cv-course .cv-directions button {
+  min-width: 86px;
+  padding-inline: 9px;
+}
+.cv-course .cv-playback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-block: 8px;
+  border-left: 3px solid #1e795e;
+  padding-inline: 10px;
+  background: #e5eee9;
+}
+.cv-playback .tools button {
+  min-width: 58px;
+}
+.cv-course .cv-navigation {
+  justify-content: space-between;
+}
+.cv-course summary {
+  cursor: pointer;
+}
+/* Each bar belongs to the same timed note as its kana. A closure gets only
+   the lower rest mark. Keep all eight targets in reach on a narrow phone. */
+dialog .sheet .coach .cv-score .jp-preview button {
+  position: relative;
+  padding: 13px 3px 3px;
+  min-height: 42px;
+  min-width: clamp(30px, 9vw, 44px);
+}
+.cv-score .jp-preview i {
+  display: block;
+  position: absolute;
+  height: 3px;
+  background: currentColor;
+}
+.cv-listen,
+.cv-playback {
+  scroll-margin-bottom: 10px;
+}
+@media (max-width: 370px) {
+  .cv-course .cv-directions button {
+    min-width: 82px;
+    padding-inline: 6px;
+  }
+  dialog .sheet .coach .cv-score .jp-preview button {
+    min-width: 30px;
+  }
+  .cv-course .cv-score {
+    gap: 3px;
+  }
+  .cv-progress select {
+    padding-inline: 4px;
+  }
+}

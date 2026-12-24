@@ -1,8 +1,8 @@
 import { csvHeader } from '../i18n/csv.ts'
 import { songTitle } from '../i18n/display.ts'
 import { ui, term } from '../i18n/index.ts'
-import { useState, useEffect } from 'react'
-import { SR, clamp, seconds } from '../audio/core.ts'
+import { useState, useEffect, useRef } from 'react'
+import { SR, clamp, frameIndex, seconds } from '../audio/core.ts'
 import { saveFile } from '../audio/io.ts'
 import type { VowelPoint } from '../audio/vowels.ts'
 import type { Props } from './fields.tsx'
@@ -12,7 +12,7 @@ const y = (f: number) => 15 + (240 * (f - 150)) / 1200
 export function VowelMap({ s }: Props) {
   const [visible, show] = useState(false)
   return (
-    <details className="more region-panel" onToggle={(e) => show(e.currentTarget.open)}>
+    <details id="lab-vowels" className="more region-panel" onToggle={(e) => show(e.currentTarget.open)}>
       <summary>{ui('모음 궤적 · F1과 F2')}</summary>
       {visible && (s.liveOn ? <p>{ui('녹음을 마친 뒤 분석합니다.')}</p> : <MapBody s={s} />)}
     </details>
@@ -28,21 +28,56 @@ function MapBody({ s }: Props) {
   const end = Math.min(right, left + 12),
     t = left + clamp(position, 0, end - left)
   const gate = s.conditions?.gate ?? s.prefs.gate
+  const idle = useRef<Worker | null>(null)
+  const expiry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const names = [s.comparison ? s.coach.comparisonName || '비교' : '가이드', s.demo ? '예시' : '녹음']
+  // Reuse a completed analysis worker while adjusting this pair's region.
+  // Closing the panel or changing either track releases the active WASM PCM.
+  useEffect(
+    () => () => {
+      clearTimeout(expiry.current)
+      idle.current?.terminate()
+      idle.current = null
+    },
+    [a, b],
+  )
   useEffect(() => {
     set(undefined)
     warn(false)
     mark(0)
-    const worker = new Worker(new URL('../audio/expert.worker.ts', import.meta.url), { type: 'module' })
-    worker.onerror = () => warn(true)
-    worker.onmessage = ({ data }) => (data.error ? warn(true) : set(data))
+    clearTimeout(expiry.current)
+    const worker =
+      idle.current ?? new Worker(new URL('../audio/expert.worker.ts', import.meta.url), { type: 'module' })
+    idle.current = null
+    let finished = false
+    worker.onerror = worker.onmessageerror = () => {
+      worker.terminate()
+      warn(true)
+    }
+    worker.onmessage = ({ data }) => {
+      if (data.error) {
+        worker.terminate()
+        warn(true)
+        return
+      }
+      finished = true
+      idle.current = worker
+      expiry.current = setTimeout(() => {
+        worker.terminate()
+        idle.current = null
+      }, 8000)
+      set(data)
+    }
     const vowels = [a, b].map((tr) => {
       if (!tr) return null
       const lo = Math.max(0, Math.round((left - tr.start) * SR)),
         hi = Math.round((end - tr.start) * SR)
       if (hi <= lo) return null
+      const from = frameIndex(tr.frames, left)
+      let to = frameIndex(tr.frames, end)
+      while (tr.frames[to]?.t === end) to++
       return {
-        frames: tr.frames.filter((f) => f.t >= left && f.t <= end),
+        frames: tr.frames.slice(from, to),
         start: tr.start + lo / SR,
         samples: tr.samples.slice(lo, hi),
         gate,
@@ -52,15 +87,18 @@ function MapBody({ s }: Props) {
       { vowels },
       vowels.flatMap((v) => (v ? [v.samples.buffer] : [])),
     )
-    return () => worker.terminate()
+    return () => {
+      worker.onmessage = worker.onerror = worker.onmessageerror = null
+      if (!finished) worker.terminate()
+    }
   }, [a, b, left, end, gate])
   if (error) return <p>{ui('포먼트 계산을 마치지 못했습니다. 더 짧은 구간을 선택하세요.')}</p>
-  if (!result) return <p>{ui('세 가지 주파수 상한으로 비교하는 중…')}</p>
+  if (!result) return <p>{ui('일곱 가지 주파수 상한으로 비교하는 중…')}</p>
   const series = result.paths.map((row) => (row.length >= 4 ? row : []))
   const nearest = series.map((points) => points.find((p) => Math.abs(p.t - t) <= 0.0101))
   function download() {
     const rows = [
-      csvHeader('track,time_s,F0_Hz,F1_Hz,F2_Hz,support_of_3,engine,gate_dBFS', s.prefs.technicalCsv),
+      csvHeader('track,time_s,F0_Hz,F1_Hz,F2_Hz,support_of_7,engine,gate_dBFS', s.prefs.technicalCsv),
     ]
     series.forEach((points, i) =>
       points.forEach((p) =>

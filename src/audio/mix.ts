@@ -66,14 +66,13 @@ export function takeMix(
   )
 }
 
-export function wave(samples: Float32Array) {
-  const buffer = new ArrayBuffer(44 + samples.length * 2),
-    v = new DataView(buffer)
+function header(v: DataView, length: number) {
+  if (length > (0xffffffff - 36) / 2) throw RangeError('WAV')
   const word = (i: number, s: string) => {
     for (let j = 0; j < s.length; j++) v.setUint8(i + j, s.charCodeAt(j))
   }
   word(0, 'RIFF')
-  v.setUint32(4, buffer.byteLength - 8, true)
+  v.setUint32(4, 36 + 2 * length, true)
   word(8, 'WAVEfmt ')
   v.setUint32(16, 16, true)
   v.setUint16(20, 1, true)
@@ -83,8 +82,39 @@ export function wave(samples: Float32Array) {
   v.setUint16(32, 2, true)
   v.setUint16(34, 16, true)
   word(36, 'data')
-  v.setUint32(40, 2 * samples.length, true)
+  v.setUint32(40, 2 * length, true)
+}
+
+function encode(v: DataView, start: number, samples: Float32Array) {
   for (let i = 0; i < samples.length; i++)
-    v.setInt16(44 + 2 * i, Math.round(clamp(samples[i], -1, 1) * 32767), true)
-  return new Uint8Array(buffer)
+    v.setInt16(start + 2 * i, Math.round(clamp(samples[i], -1, 1) * 32767), true)
+}
+
+export function wave(samples: Float32Array) {
+  const bytes = new Uint8Array(44 + samples.length * 2)
+  const v = new DataView(bytes.buffer)
+  header(v, samples.length)
+  encode(v, 44, samples)
+  return bytes
+}
+
+// The consumer acknowledges each block before its storage is reused.
+export async function writeWave(
+  samples: Float32Array,
+  limit: number,
+  write: (data: Uint8Array<ArrayBuffer>) => Promise<void>,
+) {
+  if (limit < 44 || !Number.isInteger(limit)) throw RangeError('WAV')
+  const bytes = new Uint8Array(Math.min(44 + samples.length * 2, limit))
+  const v = new DataView(bytes.buffer)
+  header(v, samples.length)
+  let offset = 44,
+    first = 0
+  do {
+    const stop = Math.min(first + Math.floor((bytes.length - offset) / 2), samples.length)
+    encode(v, offset, samples.subarray(first, stop))
+    await write(bytes.subarray(0, offset + (stop - first) * 2))
+    offset = 0
+    first = stop
+  } while (first < samples.length)
 }

@@ -5,9 +5,10 @@
   font-variant-numeric: tabular-nums;
 }
 .note-paper {
-  background: #16211f;
-  color: #f6faf4;
-  padding: 13px 14px 11px;
+  background: var(--paper);
+  color: var(--print);
+  padding: 13px 0 11px;
+  border-block: 1px solid var(--rule);
 }
 .note-head,
 .note-caption {
@@ -20,7 +21,7 @@
 .note-head,
 .note-timing {
   font-size: 12px;
-  color: #cad7d3;
+  color: var(--pencil);
   line-height: 1.55;
 }
 .note-head i {
@@ -28,11 +29,11 @@
   width: 14px;
   margin: 0 4px 3px 0;
   height: 3px;
-  background: #c6c8ff;
+  background: #525b7c;
 }
 .note-head i:last-child {
   height: 2px;
-  background: #c1ff73;
+  background: var(--blue);
 }
 .note-caption {
   margin: 5px 0 9px;
@@ -43,32 +44,32 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 52%;
-  color: #fff;
+  color: var(--print);
   font-size: clamp(24px, 7cqw, 34px);
   letter-spacing: -0.04em;
 }
 .note-caption span {
-  color: #d7deda;
+  color: var(--pencil);
   font-size: 14px;
 }
 .note-caption b {
-  color: #c1ff73;
+  color: var(--blue);
   font-size: clamp(15px, 4.8cqw, 22px);
   margin-left: auto;
 }
 .note-caption b[data-attention='true'] {
-  color: #ffcf8c;
+  color: #a94b00;
 }
 .note-trace {
   position: relative;
   cursor: crosshair;
   height: clamp(144px, 39cqw, 220px);
-  background: #101918;
+  background: var(--paper);
   user-select: none;
   touch-action: pan-y;
 }
 .note-trace:focus-visible {
-  outline: 2px solid #beff7e;
+  outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
 .note-trace svg {
@@ -81,14 +82,14 @@
   bottom: 4px;
   font-size: 13px;
   line-height: 18px;
-  color: #c4d0ca;
+  color: var(--pencil);
   white-space: nowrap;
   max-width: 10%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .note-trace span[data-focus='true'] {
-  color: #fff;
+  color: var(--print);
   font-weight: 800;
 }
 .note-timing {

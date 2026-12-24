@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import {
+  Ear,
   AudioLines,
   FileMusic,
   Captions,
@@ -14,13 +15,16 @@ import {
   CircleHelp,
   NotebookPen,
   Gauge,
+  Music2,
   ChevronLeft,
   Square,
   X,
 } from 'lucide-react'
 import { ui, term, profileName, noticeText } from './i18n/index.ts'
+import { tr } from './coach/tools/catalog.ts'
 import { songTitle } from './i18n/display.ts'
-import type { Studio, Modal } from './studio.ts'
+import { savedTakeNotice, type Studio, type Modal } from './studio.ts'
+import { hidesSource } from './coach/next/registry.ts'
 import { Workspace } from './coach/Workspace.tsx'
 import { deferred } from './deferred.tsx'
 
@@ -34,7 +38,9 @@ const titles: Record<NonNullable<Modal>, string> = {
   records: '레슨 기록',
   library: '곡 보관함',
   training: '트레이닝',
+  shape: '강약 바꾸고 가려 듣기',
   mixer: '트랙 믹서',
+  accompany: '실시간 반주',
   settings: '환경 설정',
   loop: '구간 반복',
   profiles: '수강생 관리',
@@ -50,7 +56,9 @@ const symbols = {
   records: Library,
   library: FolderOpen,
   training: Dumbbell,
+  shape: Ear,
   mixer: SlidersVertical,
+  accompany: Music2,
   settings: Cog,
   loop: Repeat2,
   profiles: Users,
@@ -70,9 +78,19 @@ export function Dialog({ s }: { s: Studio }) {
   }, [visible])
   useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = 0
-    if (s.modal) dialog.current?.querySelector('button')?.focus({ preventScroll: true })
+    if (s.modal) {
+      const target =
+        s.modal === 'coach'
+          ? body.current?.querySelector<HTMLElement>('.tool-space [data-initial-focus], .tool-title h3')
+          : undefined
+      ;(target ?? dialog.current?.querySelector('button'))?.focus({ preventScroll: true })
+    }
   }, [s.modal])
   const menu = s.modal
+  // The first tap on Retry must land in the same place before and after
+  // the transient save notice, including WebViews caching accessibility bounds.
+  const saved = menu === 'coach' && s.toast === savedTakeNotice
+  const hiddenSource = menu === 'shape' || (menu === 'coach' && hidesSource(s.coach.tool))
   const Icon = s.modal && symbols[s.modal]
   const back = () => s.open(s.parentMenu)
   return (
@@ -80,6 +98,7 @@ export function Dialog({ s }: { s: Studio }) {
       ref={dialog}
       aria-labelledby="dialog-title"
       data-menu={s.modal}
+      data-hidden-source={hiddenSource || undefined}
       onCancel={(event) => {
         event.preventDefault()
         back()
@@ -102,10 +121,23 @@ export function Dialog({ s }: { s: Studio }) {
             )
           )}
           <div>
-            <small>
-              {profileName(s.prefs.profile)}　/　{songTitle(s.song)}
-            </small>
-            <h2 id="dialog-title">{s.modal && term(titles[s.modal])}</h2>
+            {!hiddenSource && (
+              <small>
+                {profileName(s.prefs.profile)}　/　{songTitle(s.song)}
+              </small>
+            )}
+            <div className="dialog-caption">
+              <h2 id="dialog-title">
+                {s.modal === 'shape'
+                  ? tr('음높이와 강약', 'Pitch and dynamics', '音高と強弱')
+                  : s.modal && term(titles[s.modal])}
+              </h2>
+              {saved && (
+                <span className="take-saved" role="status">
+                  {noticeText(savedTakeNotice)}
+                </span>
+              )}
+            </div>
           </div>
           {s.liveOn && (
             <button className="live-stop" onClick={() => s.stop()}>
@@ -117,7 +149,7 @@ export function Dialog({ s }: { s: Studio }) {
             <X />
           </button>
         </div>
-        {s.modal && s.toast && (
+        {s.modal && s.toast && !saved && (
           <div className="inline-message" role="status">
             {noticeText(s.toast)}
           </div>

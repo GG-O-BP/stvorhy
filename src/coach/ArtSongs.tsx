@@ -13,7 +13,7 @@ export function ArtSongs({ s }: Props) {
   const [n, pick] = useState(0)
   const piece = poems[n]
   return (
-    <Box title={ui('가곡의 말과 노래')}>
+    <Box collapsible={false} title={ui('가곡의 말과 노래')}>
       <Pick
         title={ui('시와 가곡')}
         items={poems.map((p) => p.name)}

@@ -57,19 +57,43 @@ function reflected(i: number, length: number) {
   return i < 0 ? -i : i >= length ? 2 * length - 2 - i : i
 }
 
-export function beatFeatures(x: Float32Array) {
-  const edge = new Float32Array(1024),
-    frames = Math.floor(x.length / 441) + 1,
-    data = new Float32Array(frames * 128)
-  for (let i = 0; i < frames; i++) {
+export const beatFrameCount = (x: Float32Array) => Math.floor(x.length / 441) + 1
+
+export function beatFeatures(
+  x: Float32Array,
+  data = new Float32Array(beatFrameCount(x) * 128),
+  edge = new Float32Array(1024),
+  first = 0,
+) {
+  for (let k = 0, i = first; k < data.length; k += 128, i++) {
     const pos = i * 441 - 512
-    if (pos >= 0 && pos + edge.length <= x.length) bands(x, pos, false, data, i * 128, 1)
+    if (pos >= 0 && pos + edge.length <= x.length) bands(x, pos, false, data, k, 1)
     else {
-      for (let j = 0; j < edge.length; j++) edge[j] = x[reflected(pos + j, x.length)]
-      bands(edge, 0, false, data, i * 128, 1)
+      for (let j = 0; j < edge.length; j++) edge[j] = x[reflected(pos + j, x.length)] ?? 0
+      bands(edge, 0, false, data, k, 1)
     }
   }
   return data
+}
+
+// Consume each view before advancing. Reflections are relative to the song,
+// never to the current chunk, including the clamped final context.
+export function* beatWindows(x: Float32Array) {
+  const count = beatFrameCount(x)
+  const stride = 1200,
+    context = 150
+  const mel = new Float32Array(Math.min(count, stride + 2 * context) * 128)
+  const edge = new Float32Array(1024)
+  let previous = 0,
+    filled = 0
+  for (const range of analysisWindows(count, stride, context)) {
+    const { first, end } = range
+    if (filled > first) mel.copyWithin(0, (first - previous) * 128)
+    beatFeatures(x, mel.subarray((filled - first) * 128), edge, filled)
+    previous = first
+    filled = end
+    yield { ...range, mel }
+  }
 }
 export function sectionFeatures(
   x: Float32Array,

@@ -1,3 +1,7 @@
+import { DrillScore } from '../PracticeIndex.tsx'
+import { Command } from '../Command.tsx'
+import { pendingVideos } from './next/lessonFlow.ts'
+import { tr } from './tools/catalog.ts'
 import { ui, term, profileName, calendar, localDay } from '../i18n/index.ts'
 import { Synthesis, Spoken } from './Acoustics.tsx'
 import { attemptCount, nextAssignment } from './submissions.ts'
@@ -24,7 +28,7 @@ import { Memory } from './Memory.tsx'
 import { patternDefault, piano, sequence, rootAt } from './piano.ts'
 import { recommend, tessitura, percentile } from './analysis.ts'
 import { Repetition } from './SongPractice.tsx'
-import { Box, Field, Num, Pick, Check, type Props } from './fields.tsx'
+import { Box, Field, Num, Pick, Check, revealSection, type Props } from './fields.tsx'
 import { ScoreFiles } from './notation.tsx'
 const label = (v: number[]) => v.map(noteName).join(' – ')
 export function Today({ s }: Props) {
@@ -35,8 +39,9 @@ export function Today({ s }: Props) {
     if (!c.focusCalibration) return
     const frame = requestAnimationFrame(() => {
       c.focusCalibration = false
+      revealSection(measurement.current)
       measurement.current?.focus({ preventScroll: true })
-      measurement.current?.closest('section')?.scrollIntoView({ block: 'center' })
+      measurement.current?.closest('.coach-box')?.scrollIntoView({ block: 'center' })
     })
     return () => cancelAnimationFrame(frame)
   }, [c])
@@ -64,6 +69,7 @@ export function Today({ s }: Props) {
   const latest = c.records.find((r) => r.id === b.pinned) ?? c.records[0]
   const next = nextAssignment(b.tasks, c.records, b.teacher)
   const selected = next?.task
+  const prompts = pendingVideos(b, c.records).filter((v) => (b.teacher ? !!v.done && !v.done.done : !v.done))
   const visit = () => {
     if (!next) return
     if (next.record) return void s.recall(next.record)
@@ -76,7 +82,7 @@ export function Today({ s }: Props) {
         <small>
           {profileName(c.profile)}　/　{b.teacher ? ui('강사 보기') : ui('개인 연습')}
         </small>
-        <h3>{selected?.goal || b.target || ui('오늘은 어디를 다시 부를까요?')}</h3>
+        {(selected?.goal || b.target) && <h3>{selected?.goal || b.target}</h3>}
         {selected && next && (
           <div className="lesson-next">
             <small>
@@ -96,19 +102,59 @@ export function Today({ s }: Props) {
               {term(next?.action)}
             </button>
           )}
-          {latest && <button onClick={() => s.recall(latest, false, true)}>{ui('지난 녹음 열기')}</button>}
-          <button
+          {selected && (
+            <button
+              onClick={() => {
+                c.drafts.set('preflight-task', selected.id)
+                c.browse('N128')
+              }}
+            >
+              {tr('오프라인 자료 점검', 'Check offline materials', 'オフライン資料確認')}
+            </button>
+          )}
+          {latest && (
+            <Command
+              symbol="open"
+              label={ui('지난 녹음 열기')}
+              onClick={() => s.recall(latest, false, true)}
+            />
+          )}
+          <Command
+            symbol="mic"
+            label={ui('자유 녹음')}
             onClick={() => {
               s.reset()
               s.goal = b.target
               s.play('record')
             }}
-          >
-            {ui('자유 녹음')}
-          </button>
-          <button onClick={() => s.open('profiles')}>{ui('수강생 변경')}</button>
+          />
+          <Command symbol="person" label={ui('수강생 변경')} onClick={() => s.open('profiles')} />
         </div>
       </div>
+      {prompts.length > 0 && (
+        <Box
+          collapsible={false}
+          title={
+            (b.teacher
+              ? tr('영상 답변 확인', 'Review video responses', '動画の返信を確認')
+              : tr('오늘 남은 영상 질문', 'Video prompts left today', '今日の動画質問')) +
+            ' · ' +
+            prompts.length
+          }
+        >
+          {prompts.map(({ q }) => (
+            <button
+              key={q.id}
+              onClick={() => {
+                c.drafts.set('video-prompt', q.id)
+                c.browse('N114')
+              }}
+            >
+              ▶ {seconds(q.value!, true)} · {q.text}
+            </button>
+          ))}
+        </Box>
+      )}
       <Journal s={s} />
       <Course s={s} />
       <Study s={s} />
@@ -286,23 +332,25 @@ export function Today({ s }: Props) {
       <Spoken s={s} />
       <Box title={ui('반복되는 어려움')}>
         <Field title={ui('기술과 발생 조건')} value={problem} set={write} />
-        <button
+        <Command
+          symbol="add"
+          label={ui('관찰 추가')}
           disabled={!problem.trim()}
           onClick={() => {
             c.update({ problems: [{ date: localDay(new Date()), text: problem }, ...b.problems] })
             write('')
           }}
-        >
-          {ui('관찰 추가')}
-        </button>
+        />
         {b.problems.map((r, i) => (
           <div key={i} className="coach-item">
             <span>
               {calendar(r.date)} · {r.text}
             </span>
-            <button onClick={() => c.update({ problems: b.problems.filter((x) => x !== r) })}>
-              {ui('삭제')}
-            </button>
+            <Command
+              onClick={() => c.update({ problems: b.problems.filter((x) => x !== r) })}
+              symbol="delete"
+              label={ui('삭제')}
+            />
           </div>
         ))}
       </Box>
@@ -397,33 +445,36 @@ export function Training({ s }: Props) {
   return (
     <>
       <Repetition s={s} />
-      <Box title={ui('기술별 훈련')}>
+      <Box collapsible={false} title={ui('기술별 훈련')}>
         <Pick
           title={ui('연습 목표')}
           items={drills.map((d) => d.name)}
           value={drills[b.focus].name}
           set={(v) => c.update({ focus: drills.findIndex((d) => d.name === v) })}
         />
-        <p>
-          {term(drills[b.focus].guide)} {term(coaching[b.focus])}
-        </p>
+        <div className="focus-score">
+          <DrillScore key={b.focus} index={b.focus} />
+        </div>
+        <p>{term(coaching[b.focus])}</p>
         <div className="tools">
-          <button
+          <Command
+            symbol="play"
+            label={ui('합성 예시 듣기')}
             className="primary"
             onClick={() => {
               c.drill(b.focus)
               s.play()
             }}
-          >
-            {ui('합성 예시 듣기')}
-          </button>
-          <button onClick={() => s.open('training')}>{ui('시작 음·속도 설정')}</button>
+          />
+          <Command
+            symbol="settings"
+            label={ui('시작 음·속도 설정')}
+            onClick={() => {
+              s.trainingDrill = b.focus
+              s.open('training')
+            }}
+          />
         </div>
-        <p>
-          {ui(
-            '강사 시범은 음형을 연 뒤 위에서 녹음하세요. 복습 후 곡으로 돌아가 같은 소리를 가사에 붙이세요.',
-          )}
-        </p>
       </Box>
       <Demonstrations s={s} />
       <Synthesis s={s} />
@@ -447,29 +498,29 @@ export function Training({ s }: Props) {
               ...patternDefault,
               name: '블루스 리프',
               score: '!0:0.5 3:0.5 5:0.5 6:0.25 7:0.25 10:0.5 7:0.5 5:0.5 3:0.5 0:2',
-              vowel: '야 예 에',
+              vowel: 'や いぇ え',
             },
             {
               ...patternDefault,
               name: '팝 앞꾸밈',
               score: '-:0.5 2:0.25 4:0.25 !7:1.5 4:0.5 2 0:2',
-              vowel: '아',
+              vowel: 'あ',
             },
             {
               ...patternDefault,
               name: '펜타토닉 런',
               score: '12:0.5 9:0.25 7:0.25 4:0.5 2:0.25 4:0.25 !0:2',
-              vowel: '우',
+              vowel: 'う',
             },
-            { ...patternDefault, name: '옥타브 도착', score: '0 4 7 !12:2 7 4 0:2', vowel: '니 네 나' },
+            { ...patternDefault, name: '옥타브 도착', score: '0 4 7 !12:2 7 4 0:2', vowel: 'に ね な' },
             {
               ...patternDefault,
               name: '허밍에서 모음으로',
               score: '0:2 2:2 4:2 2:2 0:2',
-              vowel: '음 아 음 아 음',
+              vowel: 'ん あ ん あ ん',
             },
             { ...patternDefault, name: '엇박과 쉼', score: '!0:0.5 -:0.5 0:0.5 !0:0.5 - 0:1' },
-            { ...patternDefault, name: '모음 바꾸기', vowel: '아 이 우', score: '0:2 0:2 0:2' },
+            { ...patternDefault, name: '모음 바꾸기', vowel: 'あ い う', score: '0:2 0:2 0:2' },
           ].map((p) => (
             <button key={p.name} onClick={() => set({ ...p, name: term(p.name) })}>
               {term(p.name)}
@@ -592,19 +643,24 @@ export function Training({ s }: Props) {
           >
             {ui('한 조씩 시범과 응답 녹음')}
           </button>
-          <button disabled={!!warning} onClick={() => c.update({ patterns: [pattern, ...b.patterns] })}>
-            {ui('교재에 저장')}
-          </button>
+          <Command
+            symbol="save"
+            label={ui('교재에 저장')}
+            disabled={!!warning}
+            onClick={() => c.update({ patterns: [pattern, ...b.patterns] })}
+          />
         </div>
         {b.patterns.map((p, i) => (
           <div className="coach-item" key={i}>
             <button onClick={() => set(p)}>
               {p.name} {ui('편집')}
             </button>
-            <button onClick={() => open(p)}>{ui('열기')}</button>
-            <button onClick={() => c.update({ patterns: b.patterns.filter((x) => x !== p) })}>
-              {ui('삭제')}
-            </button>
+            <Command onClick={() => open(p)} symbol="open" label={ui('열기')} />
+            <Command
+              onClick={() => c.update({ patterns: b.patterns.filter((x) => x !== p) })}
+              symbol="delete"
+              label={ui('삭제')}
+            />
           </div>
         ))}
       </Box>

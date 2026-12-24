@@ -1,3 +1,4 @@
+import { detector } from './provenance.ts'
 import { SR, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
 import { analyze, captureReference, decode, mono, recognizeLyrics, type Status } from './io.ts'
 import { saveSong } from '../library.ts'
@@ -20,12 +21,24 @@ export async function importSong(
   signal: AbortSignal,
   progress: (status: Status) => void,
   commit = false,
+  serial = false,
 ) {
   const { left, right } = await decode(data, signal)
   let warning = ''
-  const result = await analyze(left, right, mode, mode === 'solo' ? -55 : gate, signal, progress, (text) => {
-    warning = text
-  })
+  const result = await analyze(
+    left,
+    right,
+    mode,
+    mode === 'solo' ? -55 : gate,
+    signal,
+    progress,
+    (text) => {
+      warning = text
+    },
+    false,
+    serial,
+  )
+  const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
   if (bed) progress({ stage: '반주 준비', progress: 0 })
   const reference =
@@ -45,7 +58,8 @@ export async function importSong(
     name: title,
     kind: data instanceof File ? '내 파일' : 'YouTube',
     duration: track.samples.length / SR,
-    guide: track,
+    guide: { ...track, engine: detector(result.engine), selected: mode, fallback: fallback || undefined },
+    backingVocals: bed ? undefined : result.backingVocals,
     lyrics,
     backing,
     reference,

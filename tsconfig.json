@@ -8,6 +8,8 @@
     "noUnusedParameters": true,
     "jsx": "react-jsx",
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.cache/stvorhy.tsbuildinfo",
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["vite/client", "node"]

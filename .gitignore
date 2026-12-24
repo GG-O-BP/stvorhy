@@ -11,5 +11,6 @@
 /.ruff_cache/
 __pycache__/
 /src-tauri/gen/android/.kotlin/
+/src-tauri/gen/android/buildSrc/.kotlin/
 /src/audio/pffft.generated.ts
 /src/audio/installed.generated.ts

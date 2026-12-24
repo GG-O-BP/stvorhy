@@ -15,14 +15,15 @@ name = "stvorhy_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+blake3 = "1"
 brotli-decompressor = "6"
 cc = "1"
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
-tauri-plugin-dialog = "2"
-tauri-plugin-fs = "2"
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-fs = "2.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -30,8 +31,13 @@ serde_json = "1"
 tokio = { version = "1", features = ["io-util", "macros", "process", "sync"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-webkit2gtk = { version = "2", features = ["v2_40"] }
+webkit2gtk = { version = "3", features = ["v2_40"] }
 str0m = { version = "0.26", default-features = false, features = ["openssl"] }
 if-addrs = "0.16"
-base64 = "0.22"
+base64 = "0.23"
 tokio = { version = "1", features = ["net", "time"] }
+
+[dev-dependencies]
+blake3 = "1"
+brotli = "9"
+brotli-decompressor = "6"

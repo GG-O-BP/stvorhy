@@ -1,3 +1,6 @@
+import { listenHere, signal } from './lessonAudio.ts'
+import { Instrument } from './PracticeField.tsx'
+import { tr as trainerText } from './coach/tools/catalog.ts'
 import { PitchTools, BandHandle, visibleBands, useCompactPitch } from './PitchTools.tsx'
 import { ui, term, format, locale } from './i18n/index.ts'
 import { contour, inside } from './coach/acoustics.ts'
@@ -16,6 +19,11 @@ import {
   type PointerEvent,
 } from 'react'
 import {
+  Ear,
+  Undo2,
+  Piano,
+  ChartSpline,
+  Music4,
   LocateFixed,
   ZoomIn,
   ZoomOut,
@@ -24,8 +32,10 @@ import {
   ArrowUp,
   ArrowDown,
   Volume2,
+  TriangleAlert,
   Info,
   AudioLines,
+  Drum,
   X,
 } from 'lucide-react'
 import { at, clamp, midi, describe, fullLabel, freq, seconds } from './audio/core.ts'
@@ -34,11 +44,18 @@ import { LyricBar } from './lyrics'
 import { drawPitch, showsDeviation, voiceColor, type PitchCache } from './charts/pitch.ts'
 import { adjustRange, fixedRange, LivePitchRange, openRange, practiceRange } from './charts/pitchRange.ts'
 import type { CueBox } from './charts/cues.ts'
-import { pitchReading } from './phrase'
+import { currentCue, firstGuideNote, pitchReading } from './phrase'
+// The observer measures after layout. Avoid forcing a layout for each chart
+// on every transport tick, while still sizing the initial paint synchronously.
+const sizes = new WeakMap<HTMLCanvasElement, { w: number; h: number }>()
+function measureCanvas(el: HTMLCanvasElement) {
+  const size = { w: el.clientWidth, h: el.clientHeight }
+  sizes.set(el, size)
+  return size
+}
 export function canvas2d(el: HTMLCanvasElement) {
-  const w = el.clientWidth,
-    h = el.clientHeight,
-    dpr = Math.min(devicePixelRatio, 2)
+  const { w, h } = sizes.get(el) ?? measureCanvas(el)
+  const dpr = Math.min(devicePixelRatio, 2)
   if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
     el.width = Math.round(w * dpr)
     el.height = Math.round(h * dpr)
@@ -69,11 +86,12 @@ export function useCanvas(
     // ResizeObserver also delivers an initial notification and can fire
     // after React has already painted the new size in a layout effect.
     const observer = new ResizeObserver(() => {
+      const { w, h } = measureCanvas(el)
       const dpr = Math.min(devicePixelRatio, 2)
       if (
         dpr < 1 ||
-        el.width !== Math.round(el.clientWidth * dpr) ||
-        el.height !== Math.round(el.clientHeight * dpr) ||
+        el.width !== Math.round(w * dpr) ||
+        el.height !== Math.round(h * dpr) ||
         el.getContext('2d')!.getTransform().a !== dpr
       )
         redraw()
@@ -85,6 +103,7 @@ export function useCanvas(
     document.fonts.addEventListener('loadingdone', redraw)
     return () => {
       observer.disconnect()
+      sizes.delete(el)
       document.fonts.removeEventListener('loadingdone', redraw)
     }
   }, [])
@@ -210,6 +229,30 @@ export function pointer(s: Studio, left: number, right: number, pitch?: { curren
       s.loop = p.loop
       s.activeLoop = p.active
       if (s.mode) s.stop()
+      else if (
+        p.axis === 'pending' &&
+        p.plot &&
+        s.layout === 'pitch' &&
+        s.pitchVoice &&
+        !s.conditions?.mixed
+      ) {
+        const frame = at(s.song.student?.frames, t)
+        const {
+          cut,
+          pitchTop,
+          range: [lo, hi],
+        } = p.plot
+        const yy = e.clientY - box.top
+        if (frame && signal(frame) && Math.abs(frame.t - t) <= 0.025 && yy >= pitchTop && yy <= cut) {
+          const unit = (cut - pitchTop) / (hi - lo + 1)
+          const centre = cut - unit * (midi(frame.hz, s.prefs.a4) - lo + 0.5)
+          if (
+            Math.abs(centre - yy) <= Math.min(12, Math.max(5, unit * 0.52)) &&
+            listenHere(s, t, s.song.student)
+          )
+            return
+        }
+      }
       s.seek(t)
     } else s.setLoop([Math.min(t, p.t), Math.max(t, p.t)])
   }
@@ -292,9 +335,19 @@ function CueTargets({ s, ref }: { s: Studio; ref: Ref<(boxes: CueBox[]) => void>
           type="button"
           aria-current={current ? 'true' : undefined}
           disabled={s.waiting || s.liveOn}
-          title={cue.text + ' · ' + seconds(cue.t, true) + ' ' + ui('이동')}
+          title={
+            cue.text +
+            ' · ' +
+            seconds(cue.t, true) +
+            ' ' +
+            (!s.mode && !s.coach.run && s.song.guide
+              ? trainerText('가이드 듣기', 'Hear guide', 'ガイドを聴く')
+              : ui('이동'))
+          }
           style={{ left: x - half, top: y - 12, width: half * 2 }}
-          onClick={() => s.seek(cue.t)}
+          onClick={() => {
+            if (!listenHere(s, cue.t, s.song.guide)) s.seek(cue.t)
+          }}
         >
           {cue.text}
         </button>
@@ -306,7 +359,15 @@ function CueTargets({ s, ref }: { s: Studio; ref: Ref<(boxes: CueBox[]) => void>
 export const left = 48,
   right = 10
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
-export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean }) {
+export function PitchCanvas({
+  s,
+  ruler = true,
+  paper = false,
+}: {
+  s: Studio
+  ruler?: boolean
+  paper?: boolean
+}) {
   const showGuide = s.layout !== 'pitch' || s.pitchGuide
   const showVoice = s.layout !== 'pitch' || s.pitchVoice
   const labels = useRef<((boxes: CueBox[]) => void) | null>(null)
@@ -361,11 +422,13 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
       small,
       s.pitchViewport,
       s.pitchVolume,
+      s.pitchInk,
       s.pitchDeviation,
       s.bandFractions,
       showGuide,
       showVoice,
       ruler,
+      paper,
       locale,
       s.demo,
       s.mode,
@@ -400,6 +463,8 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
       s.displayedRange = range
       const plot = drawPitch(c, s, w, h, left, right, range, showGuide, showVoice, ruler, {
         alternate: s.coach.planB,
+        paper,
+        texture: s.pitchInk,
         cache,
         bands: visibleBands(s, h, small),
       })
@@ -460,8 +525,17 @@ export function PitchCanvas({ s, ruler = true }: { s: Studio; ruler?: boolean })
   )
 }
 
-export function PitchGraph({ s, compactSummary }: { s: Studio; compactSummary: ReactNode }) {
-  const small = !!compactSummary
+export function PitchGraph({
+  s,
+  compactSummary,
+  start,
+}: {
+  s: Studio
+  paper: boolean
+  compactSummary: ReactNode
+  start: boolean
+}) {
+  const small = useCompactPitch()
   const showGuide = s.pitchGuide
   const controls = useMemo(
     () => <PitchControls s={s} zoom={!small || !!s.song.pulse} />,
@@ -486,13 +560,56 @@ export function PitchGraph({ s, compactSummary }: { s: Studio; compactSummary: R
       {!s.song.pulse && s.coach.book.liveView === '건반' && <KeyMonitor s={s} />}
       {!s.song.pulse && (
         <div className="read-modes">
-          {!s.conditions?.speech && <PitchTools s={s} />}
-          {(['그래프', '건반', '악보'] as const).map((v) =>
-            v === '악보' && !s.song.sheet ? null : (
-              <button key={v} aria-pressed={v === view} onClick={() => s.coach.update({ liveView: v })}>
-                {term(v)}
+          {s.coach.before && !s.liveOn && !s.coach.run && (
+            <button
+              className="return-song"
+              disabled={s.waiting}
+              aria-label={ui('곡으로 복귀')}
+              title={ui('곡으로 복귀')}
+              onClick={() => s.coach.before?.()}
+            >
+              <Undo2 />
+            </button>
+          )}
+          {s.song.student && !s.liveOn && !s.coach.run && !s.coach.predict && (
+            <button
+              className="sound-lesson"
+              title={trainerText('강약 바꾸고 가려 듣기', 'Shape and compare', '強弱を変えて聴き比べる')}
+              aria-haspopup="dialog"
+              disabled={s.waiting}
+              onClick={() => s.open('shape')}
+            >
+              <Ear />
+            </button>
+          )}
+          {!s.conditions?.speech && !start && <PitchTools s={s} />}
+          {(['그래프', '건반', '악보'] as const).map((v) => {
+            if (v === '악보' && !s.song.sheet) return null
+            const label = start && v === '그래프' ? trainerText('멜로디', 'Melody', 'メロディー') : term(v)
+            const Icon = v === '건반' ? Piano : v === '악보' || start ? Music4 : ChartSpline
+            return (
+              <button
+                key={v}
+                className="mode-key"
+                aria-pressed={v === view}
+                title={label}
+                aria-label={label}
+                onClick={() => s.coach.update({ liveView: v })}
+              >
+                <Icon aria-hidden="true" />
               </button>
-            ),
+            )
+          })}
+          {start && s.canAccompany && (
+            <button
+              className="band-start"
+              title={ui('실시간 반주')}
+              aria-label={ui('실시간 반주')}
+              aria-haspopup="dialog"
+              onClick={() => s.open('accompany')}
+            >
+              <Drum />
+            </button>
           )}
           {small && <Zoom s={s} />}
         </div>
@@ -518,7 +635,10 @@ export function PitchGraph({ s, compactSummary }: { s: Studio; compactSummary: R
           ))}
         </div>
       )}
-      <div className="plot" hidden={!!s.song.pulse && !s.liveOn && !s.current}>
+      {start && (
+        <Instrument key={s.prefs.profile} s={s} sound={(n) => void playReference(s, n).catch(s.error)} />
+      )}
+      <div className="plot" hidden={start || (!!s.song.pulse && !s.liveOn && !s.current)}>
         <PitchCanvas s={s} />
       </div>
       <div className="pitch-bottom">
@@ -591,6 +711,48 @@ function signed(n: number) {
   return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + ' ct'
 }
 
+function InkKey({ s }: { s: Studio }) {
+  const styles = ['breath', 'ribbon', 'grain', 'line'] as const
+  const i = styles.indexOf(s.pitchInk)
+  const label =
+    trainerText('강약 표시 바꾸기', 'Change level display', '強弱表示を変更') +
+    ' · ' +
+    [
+      trainerText('번짐', 'Glow', '光'),
+      trainerText('폭', 'Width', '幅'),
+      trainerText('입자', 'Dots', '粒'),
+      trainerText('선', 'Line', '線'),
+    ][i]
+  return (
+    <button
+      className="ink-key"
+      title={label}
+      aria-label={label}
+      onClick={() => {
+        s.pitchInk = styles[(i + 1) % styles.length]
+        s.emit()
+      }}
+    >
+      <svg key={i} viewBox="0 0 32 24" aria-hidden="true">
+        {Array.from({ length: 11 }, (_, j) => {
+          const r = [1, 3, 5, 4, 8, 11, 7, 6, 2, 4, 1][j]
+          return (
+            <path
+              key={j}
+              d={'M' + (1 + j * 3) + ' ' + (12 - r) + 'v' + 2 * r}
+              stroke="currentColor"
+              strokeWidth={i === 1 ? 3 : 1.5}
+              strokeDasharray={i === 2 ? '1.5 2' : undefined}
+              opacity={i === 3 ? 0 : 1}
+            />
+          )
+        })}
+        <path d="M0 12H32" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </button>
+  )
+}
+
 export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolean }) {
   const f = s.frame,
     vocal = s.student
@@ -598,10 +760,44 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
   const reference = !!s.song.guide
   const difference = reference ? delta : nearest
   const entry = s.coach.run?.follow?.gate
-  const referenceNote = Math.round(midi(entry?.point.hz ?? (reference ? target : f)?.hz ?? 0, s.prefs.a4))
+  const swara = s.song.kind === '탄푸라'
+  const degrees = swara && s.song.lyrics?.cues
+  const syllable = degrees && degrees[currentCue(degrees, s.time)]
+  const current = syllable && showGuide ? syllable : undefined
+  // At the start of a score the playhead can be in the lead-in. Keep
+  // the live readout empty, but make the first guide note audible.
+  const upcoming = useMemo(() => {
+    if (s.time !== 0 || !showGuide || entry || swara || target?.hz) return
+    return firstGuideNote(s.song.guide?.frames, s.prefs.a4)
+  }, [s.song.guide?.frames, s.prefs.a4, s.time === 0, showGuide, !!entry, swara, !!target?.hz])
+  const pitch = upcoming ?? midi(entry?.point.hz ?? (reference ? target : f)?.hz ?? 0, s.prefs.a4)
+  const referenceNote = swara ? pitch : Math.round(pitch)
   const n = keyLabel(midi(f?.hz ?? 0, s.prefs.a4), s.coach.naming)
   const dB = f?.level ?? -120,
     alert = (f?.peak ?? -120) > -1
+  const lit = clamp(Math.ceil(((dB + 60) / 60) * 38), 0, 38)
+  const meter = useMemo(
+    () => (
+      <div className="segments" aria-hidden="true">
+        {Array.from({ length: 38 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              background:
+                i < lit
+                  ? i < 30
+                    ? 'var(--voice,' + voiceColor + ')'
+                    : i < 35
+                      ? '#f4b047'
+                      : '#ff6b77'
+                  : undefined,
+            }}
+          />
+        ))}
+      </div>
+    ),
+    [lit],
+  )
   const gesture = s.liveOn && s.song.student ? contour(s.song.student.frames.slice(-13)) : undefined
   const recent = useRef<{ at: number; name: string } | undefined>(undefined)
   useLayoutEffect(() => {
@@ -635,15 +831,19 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
           : s.liveOn || !s.hasAudio
             ? '입력 대기'
             : '음성 없음'
+  const stage =
+    s.layout === 'pitch' && !s.conditions?.speech && !swara && !entry && s.coach.book.liveView !== '건반'
   return (
-    <div className="monitor">
+    <div className="monitor" data-stage={stage}>
       <div className={'reading row' + (hearingGuide ? ' reference' : '')}>
         <div className="current-pitch">
           <small>
             {term(status)}
             {vocal?.hz && !s.demo ? (pending ? ' ' + ui('· 추정') : ' ' + ui('· 보정')) : ''}
           </small>
-          <div className="note">{n}</div>
+          <div className="pitch-core">
+            <div className="note">{n}</div>
+          </div>
         </div>
         <div className="pitch-info">
           <button
@@ -652,14 +852,28 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
             disabled={!Number.isFinite(referenceNote)}
             onClick={() => void playReference(s, referenceNote).catch(s.error)}
           >
-            {format(
-              entry ? '진입음 {}' : reference ? '목표 {}' : '가까운 음 {}',
-              keyLabel(referenceNote, s.coach.naming),
-            )}{' '}
+            {current
+              ? current.text
+              : upcoming != null
+                ? trainerText('첫 음', 'First', '最初') + ' ' + keyLabel(referenceNote, s.coach.naming)
+                : format(
+                    entry ? '진입음 {}' : reference ? '목표 {}' : '가까운 음 {}',
+                    keyLabel(referenceNote, s.coach.naming),
+                  )}{' '}
             <Volume2 />
           </button>
           <strong className="cent">
-            {entry ? (
+            {swara ? (
+              current?.allowed === 'slide' ? (
+                trainerText('미끄러지기', 'Glide', '滑らせる')
+              ) : current?.allowed === 'oscillate' ? (
+                trainerText('흔들기', 'Oscillate', '揺らす')
+              ) : current?.allowed === 'steady' ? (
+                trainerText('유지', 'Hold', '伸ばす')
+              ) : (
+                trainerText('자유롭게', 'Free', '自由')
+              )
+            ) : entry ? (
               entry.ready ? (
                 ui('음 기다림')
               ) : (
@@ -679,13 +893,15 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
               <>
                 {difference !== 0 && (difference > 0 ? <ArrowUp /> : <ArrowDown />)}
                 {Math.abs(difference)} ct{' '}
-                {difference === 0 ? ui('일치') : difference > 0 ? ui('높음') : ui('낮음')}
+                <span className="cent-direction" data-signed={difference !== 0}>
+                  {difference === 0 ? ui('일치') : difference > 0 ? ui('높음') : ui('낮음')}
+                </span>
               </>
             )}
           </strong>
           <span className="hz">
             {f?.hz ? (f.harmonic ? '≈' : '') + f.hz.toFixed(1) + ' Hz' : '— Hz'}
-            {s.comparison && (
+            {s.comparison && !swara && (
               <span className="past-delta">
                 {ui('이전')} {past.delta == null ? '—' : signed(past.delta)}
               </span>
@@ -693,9 +909,9 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
           </span>
         </div>
       </div>
-      {reference && s.layout === 'spectrum' ? null : reference ? (
+      {swara && !reference ? null : reference && s.layout === 'spectrum' ? null : reference ? (
         showGuide ? (
-          <LyricBar s={s} />
+          <LyricBar s={s} reading={n} />
         ) : (
           <span className="muted-guide">{ui('가이드 숨김')}</span>
         )
@@ -712,32 +928,24 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
       <div className="voice-meta">
         <div className="meter">
           <div className="row spread">
-            <span>
-              <Volume2 />
-              {ui('볼륨')}
-            </span>
+            {stage && !alert ? (
+              <InkKey s={s} />
+            ) : (
+              <span
+                className={alert ? 'red' : ''}
+                role="img"
+                aria-label={alert ? ui('입력 과다') : ui('볼륨')}
+                title={alert ? ui('입력 과다') : ui('볼륨')}
+              >
+                {alert ? <TriangleAlert /> : <Volume2 />}
+                {alert && ui('입력 과다')}
+              </span>
+            )}
             <strong className={alert ? 'red' : ''}>
-              {alert ? ui('입력 과다') + '　' : ''}
               {!f ? '—' : dB <= -100 ? '−∞' : dB.toFixed(1)} <small>dBFS</small>
             </strong>
           </div>
-          <div className="segments" aria-hidden="true">
-            {Array.from({ length: 38 }, (_, i) => (
-              <i
-                key={i}
-                style={{
-                  background:
-                    i / 38 < (dB + 60) / 60
-                      ? i < 30
-                        ? voiceColor
-                        : i < 35
-                          ? '#f4b047'
-                          : '#ff6b77'
-                      : undefined,
-                }}
-              />
-            ))}
-          </div>
+          {meter}
         </div>
         <div className="tech">
           <button title={ui('음색 분석 도움말')} onClick={() => s.open('help')}>

@@ -70,9 +70,10 @@ export function webmCluster(data: Uint8Array, ms: number) {
 
 export class Pictures {
   private header?: Uint8Array<ArrayBuffer>
-  private clusters: Uint8Array<ArrayBuffer>[] = []
+  private clusters: { bytes: Uint8Array<ArrayBuffer>; keyAt?: number }[] = []
   private first = 0
   private prunedAt = 0
+  private keyAt = 0
   private waitingForKey = false
   private last = 0
   private node?: HTMLVideoElement
@@ -112,7 +113,7 @@ export class Pictures {
       URL.revokeObjectURL(this.url)
     }
     this.clusters = []
-    this.prunedAt = 0
+    this.prunedAt = this.keyAt = 0
     this.waitingForKey = false
     this.header = this.node = this.sink = this.feed = undefined
   }
@@ -125,16 +126,30 @@ export class Pictures {
       if (buf.length) {
         const end = buf.end(buf.length - 1)
         if (end - el.currentTime > 0.38) el.currentTime = Math.max(buf.start(buf.length - 1), end - 0.12)
-        // A remove may leave the first keyframe in place. Do not loop on
-        // updateend if a decoder cannot trim to the exact requested boundary.
-        if (el.currentTime > this.prunedAt + 4 && buf.start(0) < el.currentTime - 6) {
+        // MSE removes dependent frames through the next decoding point.
+        // Without a replacement it can empty the entire buffer, even when
+        // only an old prefix was requested. Keep a keyframe already behind
+        // the playhead and throttle repeated trims on updateend.
+        const cut = Math.min(el.currentTime - 2, this.keyAt - 0.01)
+        if (
+          el.currentTime > this.prunedAt + 4 &&
+          buf.start(0) < el.currentTime - 6 &&
+          cut > buf.start(0) &&
+          this.keyAt >= buf.start(buf.length - 1) &&
+          this.keyAt < Math.min(el.currentTime, end)
+        ) {
           this.prunedAt = el.currentTime
-          sb.remove(0, el.currentTime - 2)
+          sb.remove(0, cut)
           return
         }
       }
       const next = this.clusters.shift()
-      if (next) sb.appendBuffer(next)
+      if (next) {
+        sb.appendBuffer(next.bytes)
+        // Only count anchors actually sent to this sink. Several frames can
+        // still be queued or dropped while the decoder catches up.
+        if (next.keyAt !== undefined && next.keyAt >= this.keyAt + 0.5) this.keyAt = next.keyAt
+      }
     } catch {
       this.fail()
     }
@@ -145,7 +160,7 @@ export class Pictures {
     if (this.clusters.length > 48) {
       // Discard a stalled decoder's backlog. A live decoder must retain the
       // origin of its playback clock. A yet-to-open decoder can start fresh.
-      if (!this.sink || this.clusters[0] === this.header) this.header = undefined
+      if (!this.sink || this.clusters[0]?.bytes === this.header) this.header = undefined
       this.clusters = []
       this.waitingForKey = true
     }
@@ -155,7 +170,7 @@ export class Pictures {
       if (!key) return
       this.header = webmInit(data)
       if (!this.header) return
-      this.clusters.push(this.header)
+      this.clusters.push({ bytes: this.header })
       this.first = stamp
       this.last = -1
     }
@@ -163,7 +178,7 @@ export class Pictures {
     if (ms <= this.last) return
     this.last = ms
     this.waitingForKey = false
-    this.clusters.push(webmCluster(data, ms))
+    this.clusters.push({ bytes: webmCluster(data, ms), keyAt: key ? ms / 1000 : undefined })
     this.flush()
   }
 }

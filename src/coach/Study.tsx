@@ -141,13 +141,7 @@ export function Study({ s }: Props) {
               }
             />
             <small>
-              {ui('온라인 · YouTube에서 열립니다.')}{' '}
-              {i === 2
-                ? ui('Estill Master Trainer의 공개 수업입니다.')
-                : ui(
-                    'Intune Music의 2020년 공개 시범입니다. 강사는 2025년에 Estill Mentor & Course Instructor 자격을 취득했습니다.',
-                  )}{' '}
-              {ui('아래 문제와 지시는 이 앱에서 만든 연습입니다.')}
+              {ui('온라인 · YouTube에서 열립니다.')} {ui('아래 문제와 지시는 이 앱에서 만든 연습입니다.')}
             </small>
           </>
         )}

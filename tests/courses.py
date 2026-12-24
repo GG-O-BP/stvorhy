@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
@@ -35,7 +36,10 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
 
     btn("구간·반복").click()
     stage = p.locator(".coach-box").filter(has_text="원문과 낭독")
-    for i in range(8):
+    expand(p, "원문과 낭독")
+    languages = field("낭독 언어").locator("option").all_text_contents()
+    assert len(languages) == 7 and "일본어" in languages and "한국어" not in languages, languages
+    for i in range(len(languages)):
         field("낭독 언어").select_option(index=i)
         btn("느린 재생 · 0.68×").click()
         p.wait_for_function(
@@ -74,6 +78,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     btn("낭독 열기").click()
     expect(p.locator(".now strong")).to_contain_text("이탈리아어", timeout=45000)
     btn("구간·반복").click()
+    expand(p, "가사·발음과 프레이징")
     assert "ap" in field("국제음성기호 (IPA)").input_value()
     assert "물살" in field("뜻").input_value()
     btn("닫기").click()
@@ -82,9 +87,11 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         flush=True,
     )
     btn("음형·청음").click()
+    expand(p, "청음과 따라 부르기")
     field("문제").select_option(label="화성 간격")
     btn("새 문제 듣기").click()
     btn("12반음").click()
+    expand(p, "탄푸라와 스와라")
     field("음악 전통과 음계").select_option(index=1)
     field("연습 단계").select_option(index=1)
     for n, v in [("주기 속도 (BPM)", "164"), ("주기 수", "1")]:

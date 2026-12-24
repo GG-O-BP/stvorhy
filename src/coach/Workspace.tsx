@@ -1,14 +1,29 @@
+import { Contents, sectionTargets, jumpToSection } from './Contents.tsx'
+import { Command } from '../Command.tsx'
+import { ClassroomJoin } from './next/Poll.tsx'
+import { StageReadout, StageQueue } from './next/OnStage.tsx'
+import { tr } from './tools/catalog.ts'
 import { deferred } from '../deferred.tsx'
 import { songTitle, takeTitle } from '../i18n/display.ts'
 import { ui, term, locale } from '../i18n/index.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { keyLabel } from './keys.ts'
 import { midi } from '../audio/core.ts'
-import { List, CalendarDays, Music2, AudioLines, Headphones, NotebookPen, Square } from 'lucide-react'
+import {
+  Undo2,
+  RotateCw,
+  GraduationCap,
+  Search,
+  List,
+  CalendarDays,
+  Music2,
+  Headphones,
+  Square,
+} from 'lucide-react'
 import { Reading } from './Sight.tsx'
 import { pages } from './session.ts'
 import { currentCue } from '../phrase.ts'
-import type { Props } from './fields.tsx'
+import { SectionList, type Props } from './fields.tsx'
 // Keep the original cascade before the shared studio and locale styles.
 import './classroom.css'
 import './study.css'
@@ -30,14 +45,41 @@ function LessonPanel({ s, tools }: Props & { tools: Tools }) {
     ref = useRef<HTMLDivElement>(null)
   const [host, join] = useState<boolean>()
   const previous = useRef<'teacher' | 'student' | null>(null)
-  const [index, list] = useState<HTMLHeadingElement[]>([])
-  const icons = [CalendarDays, AudioLines, Music2, Headphones, NotebookPen]
+  const [index, list] = useState<HTMLElement[]>()
+  const contents = useRef<HTMLButtonElement>(null)
+  const find = () => {
+    list(undefined)
+    coach.category = -1
+    coach.search = ''
+    coach.browse()
+    ref.current?.querySelector<HTMLInputElement>('.tool-search input')?.focus()
+  }
+  const icons = [CalendarDays, Music2, RotateCw, Headphones, GraduationCap]
   const { Classroom, ClassEntry } = tools
   const Content = tools.panels[coach.page]
+  // The tabs change height with the locale, text size and orientation.
+  // Keep playback and search actions below them, including keyboard focus.
   useLayoutEffect(() => {
-    list([])
+    const tabs = ref.current?.querySelector<HTMLElement>('.coach-tabs')
+    const body = tabs?.closest<HTMLElement>('.dialog-body')
+    if (!tabs || !body) return
+    const update = () => {
+      // A nested layout effect can run before Dialog.showModal(). Leave the
+      // sticky offset at its CSS fallback until the tabs have a real height.
+      if (tabs.offsetHeight) body.style.setProperty('--coach-tabs-height', tabs.offsetHeight + 'px')
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(tabs)
+    return () => {
+      observer.disconnect()
+      body.style.removeProperty('--coach-tabs-height')
+    }
+  }, [host])
+  useLayoutEffect(() => {
+    list(undefined)
     if (ref.current?.parentElement) ref.current.parentElement.scrollTop = 0
-  }, [coach.page])
+  }, [coach.page, coach.tool])
   useLayoutEffect(() => {
     if (host == null && previous.current) {
       const target = ref.current?.querySelector<HTMLButtonElement>('[data-join="' + previous.current + '"]')
@@ -46,15 +88,58 @@ function LessonPanel({ s, tools }: Props & { tools: Tools }) {
       previous.current = null
     }
   }, [host])
+  const enter = (v: boolean) => {
+    if (s.liveOn || s.stage) return s.notify('먼저 현재 연습을 마치세요.')
+    s.stop()
+    list(undefined)
+    previous.current = v ? 'teacher' : 'student'
+    join(v)
+  }
   if (host != null) return <Classroom host={host} s={s} exit={() => join(undefined)} />
   return (
-    <div ref={ref} className="coach">
-      <div className="coach-tabs" role="group" aria-label={ui('수업 메뉴')}>
+    <div
+      ref={ref}
+      className="coach"
+      data-page={coach.page}
+      data-contents={!coach.tool && !coach.run}
+      onPointerDownCapture={(e) => {
+        if (index && e.target instanceof Element && !e.target.closest('.coach-tabs')) list(undefined)
+      }}
+      onKeyDown={(e) => {
+        if (index && e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          e.stopPropagation()
+          list(undefined)
+          contents.current?.focus()
+          return
+        }
+        if (
+          !e.nativeEvent.isComposing &&
+          !e.defaultPrevented &&
+          (e.ctrlKey || e.metaKey) &&
+          e.code === 'KeyK' &&
+          !coach.run
+        ) {
+          e.preventDefault()
+          find()
+        }
+      }}
+    >
+      <div
+        className="coach-tabs"
+        role="group"
+        aria-label={ui('수업 메뉴')}
+        onBlur={(e) => {
+          if (index && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget))
+            list(undefined)
+        }}
+      >
         {pages.map((p, i) => {
           const Icon = icons[i]
           return (
             <button
               key={p}
+              title={term(p)}
               aria-label={term(p)}
               aria-pressed={p === coach.page}
               onClick={() => coach.show(p)}
@@ -72,95 +157,108 @@ function LessonPanel({ s, tools }: Props & { tools: Tools }) {
           )
         })}
         <button
+          ref={contents}
           className="coach-list"
+          disabled={!!coach.run}
           title={ui('이 화면의 도구 찾기')}
           aria-label={ui('이 화면의 도구 찾기')}
-          aria-expanded={!!index.length}
+          aria-expanded={!!index}
           onClick={() => {
-            if (index.length || !ref.current) return list([])
-            list(Array.from(ref.current.querySelectorAll<HTMLHeadingElement>('.coach-box > h3')))
+            if (index || !ref.current) return list(undefined)
+            list(sectionTargets(ref.current))
           }}
         >
           <List />
         </button>
-        {!!index.length && (
+        {!coach.tool && !coach.run && <Contents key={coach.page + locale} />}
+        {index && !coach.run && (
           <nav className="coach-index" aria-label={ui('현재 화면의 도구')}>
+            <button onClick={find}>
+              <Search aria-hidden />
+              {tr('도구 찾기', 'Find tools', 'ツール検索')}
+            </button>
             {index.map((h, i) => (
               <button
                 key={i}
                 onClick={() => {
-                  list([])
-                  h.tabIndex = -1
-                  h.focus({ preventScroll: true })
-                  h.scrollIntoView({ block: 'start' })
+                  list(undefined)
+                  jumpToSection(h)
                 }}
               >
-                <small>{String(i + 1).padStart(2, '0')}</small>
-                {h.textContent}
+                <small aria-hidden>{String(i + 1).padStart(2, '0')}</small>
+                <span>{h.dataset.jumpLabel ?? h.textContent}</span>
               </button>
             ))}
           </nav>
         )}
       </div>
-      {!coach.run && coach.page === '레슨' && (
-        <ClassEntry
-          join={(v) => {
-            if (s.liveOn || s.stage) return s.notify('먼저 현재 연습을 마치세요.')
-            s.stop()
-            list([])
-            previous.current = v ? 'teacher' : 'student'
-            join(v)
-          }}
-        />
+      {!coach.run && (
+        <ClassroomJoin.Provider value={enter}>
+          <tools.Toolbox s={s} />
+        </ClassroomJoin.Provider>
       )}
-      {coach.before && (
+      {!coach.run && !coach.tool && coach.page === '레슨' && <ClassEntry join={enter} />}
+      {coach.before && !['JP', 'N144'].includes(coach.tool ?? '') && (
         <button className="return-song" onClick={coach.before}>
           {ui('↩ 연습하던 곡에 적용하기')}
         </button>
       )}
-      {coach.run ? <button onClick={() => s.stop()}>{ui('진행 중인 연습 중지')}</button> : <Content s={s} />}
+      {coach.run ? (
+        <button onClick={() => s.stop()}>{ui('진행 중인 연습 중지')}</button>
+      ) : (
+        !coach.tool && (
+          <SectionList.Provider value={coach}>
+            <Content s={s} />
+          </SectionList.Provider>
+        )
+      )}
     </div>
   )
 }
 function Concert({ s }: Props) {
   const c = s.coach,
-    { index, cue } = c.recital!,
+    { index } = c.recital!,
     list = c.book.sets
-  const cues = s.song.lyrics?.cues ?? [],
-    i = currentCue(cues, s.time)
   const next = list[index + 1],
     song = next && c.records.find((r) => r.id === next.take)
-  const active = cues[i]
   const range = s.loop!
   const start = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => start.current?.focus(), [index])
   return (
     <div className="stage-mode in-set" role="region" aria-label={ui('공연 세트')}>
       <span>
-        {index + 1} / {list.length}　{list[index].name}　·　{songTitle(s.song)}　·　
-        {s.current?.conditions?.bpm ?? s.prefs.bpm} BPM
+        {index + 1} / {list.length}　{list[index].name}
+        {list[index].name !== songTitle(s.song) ? '　·　' + songTitle(s.song) : ''}　·　
+        {c.recital!.plan.bpm} BPM
       </span>
-      <div>
-        <p>{cue}</p>
-        <strong>{active?.original || active?.text || ui('간주')}</strong>
-        <p>
-          {cues
-            .slice(i + 1, i + 7)
-            .filter((v) => v.t < range[1])
-            .map((t) => t.original || t.text)
-            .join(' ')}
-        </p>
-      </div>
+      <StageReadout s={s} />
       <progress
         max={range[1] - range[0]}
         value={Math.max(0, s.time - range[0])}
         aria-label={ui('세트 진행')}
       />
-      <div className="tools">
-        <button ref={start} onClick={() => s.play()}>
+      <StageQueue s={s} />
+      <div className="tools stage-main">
+        {c.recital?.transition != null && (
+          <button
+            onClick={() => {
+              c.cancelTransition()
+              s.emit()
+            }}
+          >
+            <RestTime until={c.recital.transition} /> · {tr('직접 넘기기', 'Manual cue', '手動へ')}
+          </button>
+        )}
+        <button
+          ref={start}
+          onClick={() => {
+            c.cancelTransition()
+            s.play()
+          }}
+        >
           {s.mode ? ui('무대 일시 정지') : ui('무대 재생')}
         </button>
-        {s.song.guide && !!s.song.backing && (
+        {!c.recital!.safe && s.song.guide && !!s.song.backing && (
           <button aria-pressed={!!s.mix.guide} onClick={() => s.gain('guide', s.mix.guide ? 0 : 0.5)}>
             {ui('가이드')} {s.mix.guide ? ui('끄기') : ui('켜기')}
           </button>
@@ -248,20 +346,57 @@ export function RunStatus({ s }: Props) {
             </button>
           </>
         )}
-        <button onClick={() => s.stop()}>{ui('중지')}</button>
+        <Command symbol="stop" label={ui('중지')} onClick={() => s.stop()} />
       </div>
     )
   if (c.recital) return <Concert s={s} />
   if (!r) return null
   const cues = s.song.lyrics?.cues ?? [],
-    index = currentCue(cues, s.time)
+    index = r.manualLine ?? currentCue(cues, s.time)
   return (
     <div className={r.stage ? 'stage-mode' : 'run-status'} role="region" aria-label={ui('진행 중인 연습')}>
       {r.stage === '시창' && <Reading s={s} blind />}
       {r.stage === '가사' && (
         <div>
+          {r.prompter != null && (
+            <small>
+              {r.prompter} · ♩{' '}
+              {Math.max(0, Math.ceil((((cues[index + 1]?.t ?? s.time) - s.time) * s.prefs.bpm) / 60))}
+            </small>
+          )}
           <strong>{cues[index]?.original || cues[index]?.text}</strong>
           <p>{cues[index + 1]?.original || cues[index + 1]?.text}</p>
+          {r.prompter != null && (
+            <div className="tools">
+              {[-1, 1].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => {
+                    r.manualLine = Math.max(0, Math.min(cues.length - 1, index + d))
+                    s.emit()
+                  }}
+                >
+                  {d < 0 ? '←' : '→'}
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  r.manualLine = undefined
+                  s.emit()
+                }}
+              >
+                {tr('자동', 'Auto', '自動')}
+              </button>
+              <button
+                onClick={() => {
+                  r.stage = undefined
+                  s.emit()
+                }}
+              >
+                {tr('그래프', 'Graph', 'グラフ')}
+              </button>
+            </div>
+          )}
         </div>
       )}
       <span role="status">
@@ -269,7 +404,10 @@ export function RunStatus({ s }: Props) {
           ui('준비') + ' ' + s.countIn
         ) : r.follow ? (
           r.follow.gate ? (
-            keyLabel(midi(r.follow.gate.point.hz, s.prefs.a4), c.naming) + ' ' + ui('진입 대기')
+            (r.follow.gate.point.label ? r.follow.gate.point.label + ' · ' : '') +
+            keyLabel(midi(r.follow.gate.point.hz, s.prefs.a4), c.naming) +
+            ' ' +
+            ui('진입 대기')
           ) : (
             term(r.follow.follower.state) + ' · ' + Math.round(r.follow.follower.rate * 100) + '%'
           )
@@ -281,6 +419,8 @@ export function RunStatus({ s }: Props) {
           ) : (
             ui('실전 녹음')
           )
+        ) : r.log?.tool === 'CV' && r.phase === '내 차례' ? (
+          r.instruction
         ) : r.phase === '휴식' && r.restEnd ? (
           <>
             <RestTime until={r.restEnd} />　{r.round} / {r.rounds}
@@ -295,7 +435,30 @@ export function RunStatus({ s }: Props) {
           {ui('초')}
         </small>
       )}
+      {r.follow?.resumeCode && !s.countIn && !r.follow.gate && (
+        <button
+          aria-pressed={r.follow.fixed}
+          onClick={() => {
+            r.follow?.toggleTracking()
+            s.emit()
+          }}
+        >
+          {r.follow.fixed
+            ? tr('추종 켜기', 'Follow', '追従を再開')
+            : tr('추종 끄기', 'Hold tempo', '追従を停止')}
+        </button>
+      )}
       {r.follow?.gate && !s.countIn && <button onClick={() => r.follow?.continue()}>{ui('이어가기')}</button>}
+      {!r.stage && r.prompter != null && (
+        <button
+          onClick={() => {
+            r.stage = '가사'
+            s.emit()
+          }}
+        >
+          {tr('가사', 'Lyrics', '歌詞')}
+        </button>
+      )}
       {r.pattern && r.pattern.shift !== 0 && r.round < r.rounds && (
         <button
           onClick={() => {
@@ -325,20 +488,56 @@ export function RunStatus({ s }: Props) {
     </div>
   )
 }
-export function Quick({ s }: Props) {
+export function Quick({ s, featured = false }: Props & { featured?: boolean }) {
   const c = s.coach
   const task = c.book.tasks.find((t) => t.id === c.taskId)
+  const actions = [
+    {
+      icon: Music2,
+      label: ui('음형·청음'),
+      hint: tr('멜로디와 리듬', 'Melody & rhythm', 'メロディーとリズム'),
+      run: () => c.show('훈련'),
+    },
+    {
+      icon: RotateCw,
+      label: ui('구간·반복'),
+      hint: tr('한 구절씩 연습', 'Phrase by phrase', 'フレーズごとに'),
+      run: () => c.show('곡 연습'),
+    },
+    {
+      icon: Headphones,
+      label: ui('테이크 복습'),
+      hint: tr('녹음 비교와 분석', 'Compare takes', '録音を比較'),
+      run: () => c.show('복습'),
+    },
+    {
+      icon: GraduationCap,
+      label: ui('과제·레슨'),
+      hint: tr('수업과 피드백', 'Lessons & feedback', '授業とフィードバック'),
+      run: () => c.show('레슨'),
+    },
+  ]
   return (
     <div
-      className="coach-quick"
+      className={featured ? 'start-links' : 'coach-quick'}
       onPointerEnter={prepareWorkspace}
       onFocus={prepareWorkspace}
       onClickCapture={prepareWorkspace}
     >
-      <button onClick={() => c.show('훈련')}>{ui('음형·청음')}</button>
-      <button onClick={() => c.show('곡 연습')}>{ui('구간·반복')}</button>
-      <button onClick={() => c.show('복습')}>{ui('테이크 복습')}</button>
-      <button onClick={() => c.show('레슨')}>{ui('과제·레슨')}</button>
+      {actions.map(({ icon: Icon, label, hint, run }, i) => (
+        <button
+          key={i}
+          className={i === 2 ? 'quick-review' : undefined}
+          aria-label={label}
+          title={label + ' · ' + hint}
+          onClick={run}
+        >
+          <i aria-hidden="true">
+            <Icon />
+          </i>
+          {featured && <span>{label}</span>}
+        </button>
+      ))}
       {task && (
         <>
           <button disabled={!!c.exhausted} onClick={() => void c.beginTask().catch(s.error)}>
@@ -354,7 +553,11 @@ export function Quick({ s }: Props) {
           </button>
         </>
       )}
-      {c.before && <button onClick={c.before}>{ui('곡으로 복귀')}</button>}
+      {c.before && (s.layout !== 'pitch' || s.song.pulse) && (
+        <button onClick={c.before} title={ui('곡으로 복귀')} aria-label={ui('곡으로 복귀')}>
+          <Undo2 />
+        </button>
+      )}
     </div>
   )
 }

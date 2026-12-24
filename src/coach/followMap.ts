@@ -1,6 +1,6 @@
 import { clamp, midi, SR, type Frame, type Segment, type Song } from '../audio/core.ts'
 
-export type StopAt = { at: number; hz: number }
+export type StopAt = { at: number; hz: number; manual?: boolean; label?: string }
 export type EntryPoint = StopAt & { reason: '첫 음' | '쉼 뒤' | '대기 신호' }
 export type Pause = StopAt & { from: number; to: number; exit: 'voice' | 'hand' | 'limit' | 'stop' }
 export type FollowMap = {
@@ -12,7 +12,13 @@ export type FollowMap = {
   silent?: boolean
   speed?: number
 }
-export type FollowPlan = { points: StopAt[]; limit: number; silent: boolean }
+export type FollowPlan = {
+  points: StopAt[]
+  limit: number
+  silent: boolean
+  stopOnLimit?: boolean
+  resumeCode?: string
+}
 export const waitingFor = ['대기 없이 진행', '첫 음', '첫 음과 쉼 뒤', '지정한 신호'] as const
 export type Policy = (typeof waitingFor)[number]
 export const modes = ['기준 속도', '추종 중', '입력 대기', '진입 대기'] as const
@@ -145,6 +151,8 @@ export function validMap(m: FollowMap) {
             x.at <= m.positions.at(-1)! + 0.0001 &&
             x.hz > 0 &&
             x.hz < 24000 &&
+            (x.label == null || (typeof x.label === 'string' && x.label.length <= 100)) &&
+            (x.manual == null || typeof x.manual === 'boolean') &&
             (!i || x.from >= m.waits![i - 1].to) &&
             ['voice', 'hand', 'limit', 'stop'].includes(x.exit),
         )))
@@ -182,4 +190,32 @@ export function excerpt(song: Song, at: number, guide: number, backing: number, 
   for (let i = 0; i < samples.length; i++)
     samples[i] *= Math.min(1, i / 160, (samples.length - i - 1) / 160) / peak
   return { samples, range }
+}
+export function rememberWaits(text: string | undefined, range: Segment) {
+  if (!text) return
+  try {
+    const data = JSON.parse(text) as { points: [number, number, boolean][]; limit: number; silent: boolean }
+    if (
+      !Number.isInteger(data.limit) ||
+      data.limit < 1 ||
+      data.limit > 8 ||
+      typeof data.silent !== 'boolean' ||
+      !Array.isArray(data.points) ||
+      data.points.length > 1000
+    )
+      return
+    const points = data.points.filter(
+      ([t, k, m]) =>
+        Number.isFinite(t) &&
+        t >= range[0] &&
+        t < range[1] &&
+        Number.isInteger(k) &&
+        k >= 0 &&
+        k < 4 &&
+        typeof m === 'boolean',
+    )
+    if (points.length) return { ...data, points }
+  } catch {
+    /* Incomplete entries have no reusable plan. */
+  }
 }

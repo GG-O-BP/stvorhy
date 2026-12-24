@@ -7,6 +7,7 @@ import random
 import shutil
 import struct
 import tempfile
+import time
 import wave
 from pathlib import Path
 
@@ -61,9 +62,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             window.pitchStrokes = []
             const stroke = CanvasRenderingContext2D.prototype.stroke
             CanvasRenderingContext2D.prototype.stroke = function (...args) {
-                // The thinner green line below the pitch graph is volume.
-                if (this.canvas.matches('.plot canvas') && this.strokeStyle === '#c3ff72'
-                        && this.lineWidth >= 2)
+                // The thinner voice-coloured line below the pitch graph is volume.
+                if (this.canvas.matches('.plot canvas') && this.lineWidth >= 2
+                        && this.strokeStyle === getComputedStyle(this.canvas).getPropertyValue('--voice').trim())
                     pitchStrokes.push([this.lineWidth, this.getLineDash()])
                 return stroke.apply(this, args)
             }
@@ -84,7 +85,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         expect(page.locator(".note")).to_have_text("A3")
         expect(page.locator(".hz")).to_contain_text("≈")
         page.wait_for_function("points.length >= 40 && pitchStrokes.length")
-        assert len(held) == 1
+        # On a cold start the independent pitch worker can still be starting
+        # when the preview has drawn 40 samples. Wait for its request without
+        # releasing it. The model must make exactly one request per page.
+        deadline = time.monotonic() + 6
+        while not held and time.monotonic() < deadline:
+            page.wait_for_timeout(20)
+        assert len(held) == 1, (width, len(held))
         assert page.evaluate("checked.length") == 0
         preview = page.evaluate("pitchStrokes.at(-1)")
         assert preview == [2, []], preview

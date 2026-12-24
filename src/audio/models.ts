@@ -12,8 +12,7 @@ export async function loadModel(name: string) {
 }
 // Nine overlapping 64 ms Hann windows cover the same 250 ms as the
 // original classifier. Match tools/train_timbre.py without a second resample.
-function timbreSpectrum(pcm: Float32Array) {
-  const magnitude = new Float32Array(9 * 512)
+function timbreSpectrum(pcm: Float32Array, magnitude: Float32Array) {
   const fft = transform(1024)
   for (let i = 0; i < 9; i++) {
     const bins = fft.forward(pcm, i * 372)
@@ -22,28 +21,50 @@ function timbreSpectrum(pcm: Float32Array) {
   return magnitude
 }
 export async function classifier(native?: (bins: Float32Array) => Promise<AI['timbre']>) {
-  let technique = installed.has('gt')
-    ? await loadPack('gt/techniques', false).catch(() => undefined)
-    : undefined
-  const clean = await loadModel('distortion'),
-    sing = await loadModel('vibrato')
-  // Devices with a partial offline cache can still use the original models.
-  let support = native
-    ? undefined
-    : await loadModel('timbre').catch((error) => {
-        console.warn(error)
-        return undefined
-      })
+  // These are independent, small CPU graphs. Overlap the local reads and
+  // share ORT's WASM backend instead of serialising four cold starts.
+  const results = await Promise.allSettled([
+    loadModel('distortion'),
+    loadModel('vibrato'),
+    native
+      ? undefined
+      : loadModel('timbre').catch((error) => {
+          console.warn(error)
+          return undefined
+        }),
+    installed.has('gt') ? loadPack('gt/techniques', false).catch(() => undefined) : undefined,
+  ] as const)
+  const [cleanResult, singResult, auxiliary, research] = results
+  if (cleanResult.status === 'rejected' || singResult.status === 'rejected') {
+    // A late sibling can still succeed after the first failure. Wait for all
+    // local reads and release them even if the file import continues as DSP.
+    await Promise.allSettled(results.map((r) => r.status === 'fulfilled' && r.value?.release()))
+    throw cleanResult.status === 'rejected'
+      ? cleanResult.reason
+      : (singResult as PromiseRejectedResult).reason
+  }
+  const clean = cleanResult.value,
+    sing = singResult.value
+  let technique = research.status === 'fulfilled' ? research.value : undefined,
+    support = auxiliary.status === 'fulfilled' ? auxiliary.value : undefined
+  // One outstanding request per worker. Android transfers ownership to
+  // the bridge, whereas WASM can use the same magnitude plane each time.
+  let storage = new Float32Array(0)
+  function spectrum(pcm: Float32Array) {
+    if (!storage.byteLength) storage = new Float32Array(9 * 512)
+    return timbreSpectrum(pcm, storage)
+  }
   return async (pcm: Float32Array): Promise<AI> => {
     const audio = new ort.Tensor('float32', pcm, [1, 4000])
     const { rough } = await clean.run({ audio })
     const { style, vowel, quality } = await sing.run({ audio })
     const scores = [0, 2, 3, 4].map((i) => Number(style.data[i]))
-    const p = scores.map((n) => Math.exp(n - Math.max(...scores)))
+    const maxScore = Math.max(...scores)
+    const p = scores.map((n) => Math.exp(n - maxScore))
     const sum = p.reduce((a, b) => a + b)
-    const v = Array.from(vowel.data as Float32Array).slice(0, 5)
+    const v = (vowel.data as Float32Array).subarray(0, 5)
     let timbre: AI['timbre']
-    const bins = native || support || technique ? timbreSpectrum(pcm) : undefined
+    const bins = native || support || technique ? spectrum(pcm) : undefined
     let gt: number[] | undefined
     if (technique)
       try {
@@ -63,15 +84,12 @@ export async function classifier(native?: (bins: Float32Array) => Promise<AI['ti
     }
     if (support) {
       try {
-        const magnitudes = new ort.Tensor(
-          'float32',
-          bins?.byteLength ? bins : timbreSpectrum(pcm),
-          [1, 9, 512],
-        )
+        const magnitudes = new ort.Tensor('float32', bins?.byteLength ? bins : spectrum(pcm), [1, 9, 512])
         const { scores } = await support.run({ magnitudes })
         timbre = { belt: Number(scores.data[0]), breathy: Number(scores.data[1]) }
       } catch (error) {
         console.warn(error)
+        await support.release().catch(() => {})
         support = undefined
       }
     }

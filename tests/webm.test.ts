@@ -1,8 +1,44 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { webmCluster, webmInit } from '../src/coach/webm.ts'
+import { Pictures, webmCluster, webmInit } from '../src/coach/webm.ts'
 
 const vp8 = Uint8Array.of(16, 0, 0, 0x9d, 1, 42, 0x80, 2, 0x68, 1)
+
+test('the live class keeps its only decoding point until a later keyframe can be played', () => {
+  const film = new Pictures(() => assert.fail('unexpected media error'))
+  const cuts: number[] = []
+  const player = { currentTime: 0 }
+  const buffer = {
+    updating: false,
+    buffered: { length: 1, start: () => 0, end: () => player.currentTime + 0.1 },
+    appendBuffer: () => {},
+    remove: (start: number, end: number) => {
+      assert.equal(start, 0)
+      cuts.push(end)
+    },
+  }
+  // Use the real packet queue and trim logic, with a local synchronous sink.
+  Object.assign(film, { node: player, sink: buffer, feed: { readyState: 'open' } })
+  const delta = Uint8Array.of(1, 0, 0)
+  const add = (ms: number, frame = delta) => {
+    player.currentTime = ms / 1000
+    film.add(frame, 801000000 + ms * 1000)
+  }
+  add(0, vp8)
+  for (let ms = 50; ms <= 8000; ms += 50) add(ms)
+  assert.equal(cuts.length, 0)
+  // A malformed sync word cannot be used as a replacement.
+  add(8050, vp8.slice(0, 4))
+  add(8100)
+  assert.equal(cuts.length, 0)
+  add(8150, vp8)
+  for (let ms = 8200; ms <= 9000; ms += 50) add(ms)
+  assert.equal(cuts.length, 1)
+  assert.ok(cuts[0] > 0 && cuts[0] < 8.15)
+  // A second trim may never advance past the last usable decoding point.
+  add(15000)
+  assert.ok(cuts.every((end) => end < 8.15))
+})
 
 test('VP8 initialization waits for a keyframe with valid sync bytes and bounded dimensions', () => {
   assert.equal(webmInit(vp8.slice(0, 9)), undefined)

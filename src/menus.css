@@ -27,7 +27,6 @@ dialog[open]::backdrop {
   flex-direction: column;
   overflow: hidden;
   background: white;
-  box-shadow: -12px 0 60px #10182925;
 }
 dialog[open] .sheet {
   animation: unfold 0.26s var(--curve);
@@ -36,7 +35,7 @@ dialog[open] .sheet {
   min-height: 100px;
   flex: none;
   padding: calc(24px + env(safe-area-inset-top)) calc(26px + env(safe-area-inset-right)) 24px 28px;
-  background: radial-gradient(ellipse at top left, #2b3951, #172132 75%);
+  background: #181d22;
   color: white;
   gap: 16px;
 }
@@ -48,8 +47,25 @@ dialog[open] .sheet {
   font-size: 26px;
   line-height: 1.25;
 }
+.dialog-caption {
+  position: relative;
+}
+.dialog-caption:has(.take-saved) h2 {
+  opacity: 0;
+}
+.dialog-caption .take-saved {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  color: var(--green);
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: auto;
+}
 .dialog-head small {
-  color: #c6cede;
+  color: #51665e;
   margin-bottom: 3px;
 }
 .dialog-head button {
@@ -60,7 +76,6 @@ dialog[open] .sheet {
 .dialog-head .live-stop {
   color: white;
   background: var(--alert);
-  border-radius: 24px;
   padding: 8px 14px;
 }
 .live-stop svg {
@@ -75,7 +90,6 @@ dialog[open] .sheet {
   height: 50px;
   background: var(--green);
   color: var(--ink);
-  border-radius: 15px;
 }
 .menu-icon svg {
   width: 26px;
@@ -115,12 +129,48 @@ dialog:is([data-menu='notes'], [data-menu='records'], [data-menu='profiles'], [d
 .dialog-body p + p {
   margin-top: 8px;
 }
+.menu-section {
+  border-bottom: 1px solid #bac6c5;
+}
+.dialog-body > .menu-section + .menu-section {
+  margin-top: 0;
+}
+.menu-section summary {
+  padding-block: 14px;
+  font-size: 16px;
+  color: #244b40;
+  font-weight: 720;
+  cursor: pointer;
+}
+.menu-section[open] {
+  padding-bottom: 16px;
+}
+.menu-section label:not(.check) {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+}
+.menu-section label + label {
+  margin-top: 16px;
+}
+.drill-settings summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 12px;
+  font-weight: 730;
+  color: #24533f;
+}
+.drill-settings label {
+  padding-block: 8px;
+}
+.drill-settings label,
 .dialog-body > label,
 .config label {
   display: block;
   font-size: 15px;
   font-weight: 750;
 }
+.drill-settings label > b,
 .dialog-body > label > b {
   float: right;
   color: var(--violet);
@@ -158,7 +208,6 @@ select {
   font-weight: 600;
   line-height: 1.45;
   border: 1px solid #8591a1;
-  border-radius: 11px;
   padding: 10px 12px;
   min-width: 0;
   max-width: 100%;
@@ -231,28 +280,24 @@ textarea::placeholder {
 .selection {
   height: 9px;
   position: relative;
-  border-radius: 7px;
   background: #ebedf1;
   overflow: hidden;
 }
 .selection i {
   height: 100%;
-  background: #7c5ec1;
+  background: #29755c;
   position: absolute;
-  border-radius: 7px;
 }
 .tabs {
   display: flex;
   background: var(--wash);
   padding: 5px;
-  border-radius: 13px;
   gap: 4px;
 }
 .tabs button {
   flex: 1;
   font-size: 14px;
   min-height: 38px;
-  border-radius: 9px;
   color: var(--sub);
 }
 .tabs svg {
@@ -261,7 +306,6 @@ textarea::placeholder {
 }
 .tabs [aria-pressed='true'] {
   background: white;
-  box-shadow: 0 1px 5px #18233819;
   color: var(--ink);
 }
 .file {
@@ -276,7 +320,6 @@ textarea::placeholder {
   cursor: pointer;
   border: 1.5px dashed #8577a3;
   background: #f7f5ff;
-  border-radius: 16px;
   color: #544581;
   overflow-wrap: anywhere;
 }
@@ -338,7 +381,6 @@ textarea::placeholder {
   padding: 13px 15px;
   gap: 7px;
   border: 1px solid var(--line);
-  border-radius: 14px;
   text-align: left;
   font-size: 15px;
   min-height: 82px;
@@ -370,10 +412,10 @@ textarea::placeholder {
   padding: 12px 14px;
   color: #50368c;
   background: #f3efff;
-  border-radius: 10px;
   margin-top: 12px;
 }
-.list-row {
+.list-row,
+.singing-courses button {
   display: flex;
   width: 100%;
   min-height: 57px;
@@ -382,7 +424,6 @@ textarea::placeholder {
   gap: 12px;
   text-align: left;
   overflow-wrap: anywhere;
-  border-radius: 13px;
   background: #f4f6f8;
 }
 .dialog-body .row > .list-row {
@@ -468,9 +509,7 @@ textarea::placeholder {
 }
 .record[aria-current='true'] .take,
 .current-song {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: #efeafa;
+  padding: 3px 0;
 }
 .empty {
   display: flex;
@@ -486,7 +525,6 @@ textarea::placeholder {
   background: #eee9ff;
   color: #6447a1;
   padding: 12px;
-  border-radius: 18px;
 }
 [data-menu='loop'] .two + .row {
   gap: 8px;
@@ -509,7 +547,7 @@ textarea::placeholder {
 .key-mode [role='group'] {
   flex: 1;
   gap: 0;
-  background: #e3e9e4;
+  background: transparent;
   color: #40534b;
 }
 .key-mode [aria-pressed] {
@@ -519,8 +557,8 @@ textarea::placeholder {
   gap: 5px;
 }
 .key-mode [aria-pressed='true'] {
-  background: #1e4437;
-  color: white;
+  color: #1e4437;
+  box-shadow: inset 0 -2px currentColor;
 }
 .key-panel svg {
   width: 17px;
@@ -534,7 +572,7 @@ textarea::placeholder {
   font-size: 16px;
 }
 .key-adjust button {
-  background: #e3e9e4;
+  background: transparent;
   color: #1a4837;
 }
 .key-adjust button:hover:not(:disabled) {
@@ -608,7 +646,6 @@ dialog .sheet .dialog-body .key-adjust input[type='range'] {
   gap: 18px;
   justify-items: center;
   background: white;
-  border-radius: 23px;
   text-align: center;
   animation: reveal 0.16s ease-out;
 }
@@ -617,7 +654,6 @@ dialog .sheet .dialog-body .key-adjust input[type='range'] {
   padding: 12px;
   width: 53px;
   height: 53px;
-  border-radius: 16px;
   color: var(--green);
 }
 .loading h2 {
@@ -633,7 +669,6 @@ dialog .sheet .dialog-body .key-adjust input[type='range'] {
 .loading button {
   min-width: 104px;
   min-height: 44px;
-  border-radius: 3px;
 }
 .loading .background-status {
   font-size: 14px;
@@ -655,7 +690,6 @@ progress {
   border: 0;
   height: 8px;
   background: #e3e7ed;
-  border-radius: 8px;
   overflow: hidden;
   accent-color: var(--violet);
 }
@@ -680,7 +714,10 @@ progress:indeterminate {
   .sheet {
     max-height: calc(100dvh - env(safe-area-inset-top) - 10px);
     height: auto;
-    border-radius: 21px 21px 0 0;
+  }
+  dialog:is([data-menu='coach'], [data-menu='help'], [data-menu='settings']),
+  dialog:is([data-menu='coach'], [data-menu='help'], [data-menu='settings']) .sheet {
+    height: calc(100dvh - env(safe-area-inset-top) - 10px);
   }
   dialog[open] .sheet {
     animation-name: lift;
@@ -693,7 +730,6 @@ progress:indeterminate {
   .menu-icon {
     width: 39px;
     height: 39px;
-    border-radius: 12px;
   }
   .menu-icon svg {
     width: 21px;
@@ -797,6 +833,27 @@ progress:indeterminate {
   .import-action {
     padding: 6px 18px calc(16px + env(safe-area-inset-bottom));
   }
+}
+.import-method {
+  display: flex;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+  font-weight: 750;
+  font-size: 15px;
+}
+.import-mode .import-method button {
+  border: 1px solid currentColor;
+  color: #165c47;
+  font-size: 13px;
+  padding: 5px 9px;
+  min-height: 36px;
+}
+.import-mode .import-method button[aria-pressed='true'] {
+  background: #165c47;
+  color: white;
 }
 .import-order > div {
   display: flex;

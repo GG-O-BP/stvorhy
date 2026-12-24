@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
@@ -45,6 +46,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     try:
         p.goto(url)
         btn("오늘").click()
+        expand(p, "시범과 확인 문제")
         stage = p.locator(".study-desk")
         for i in range(8):
             field("발성 주제").select_option(index=i)
@@ -59,9 +61,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         snap(stage, "study")
         p.reload()
         btn("오늘").click()
+        expand(p, "시범과 확인 문제")
         expect(field("나의 관찰")).to_have_value("두 번째 음부터 부드럽게")
         expect(btn("책갈피 해제")).to_be_visible()
         btn("레슨").click()
+        expand(p, "선택 백업과 복원")
         for personal in (False, True):
             if personal:
                 field("강사 개인 메모와 나의 관찰 포함").check()
@@ -78,6 +82,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         for i, name in enumerate(["Erlkönig", "Il pleure dans mon cœur"]):
             btn("구간·반복").click()
             p.set_viewport_size({"width": 320 if not i else 1100, "height": 844})
+            p.locator(".classic-study summary").first.click()
             field("시와 가곡").select_option(index=i)
             btn("낭독 다음 연주 듣기").click()
             p.wait_for_function(
@@ -100,13 +105,16 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
             btn("첫 구절과 반주 열기").click()
             expect(p.locator("body")).to_contain_text(name + " · 첫 구절")
             btn("음형·청음").click()
+            expand(p, "악보와 시간 가사")
             btn("곡에 저장한 악보 불러오기").click()
             expect(field("악보 제목")).to_have_value(name + " · 첫 구절")
             btn("곡 연습").click()
+            p.locator(".classic-study summary").first.click()
             field("시와 가곡").select_option(index=i)
             btn("전체 악보 편집").click()
             expect(field("악보 제목")).to_have_value(name)
             btn("곡 연습").click()
+            p.locator(".classic-study summary").first.click()
             field("시와 가곡").select_option(index=i)
             btn("낭독으로 연습").click()
             expect(p.locator("body")).to_contain_text(name + " · 낭독", timeout=25000)

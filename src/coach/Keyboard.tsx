@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, format, term } from '../i18n/index.ts'
 import { canPair } from './direct.ts'
 import { useRef, useState, useEffect, useLayoutEffect } from 'react'
@@ -296,15 +297,15 @@ export function Keyboard({
           {listening ? ui('연주를 음형에 적용') : ui('연주 길이와 쉼 기록')}
         </button>
         {listening && (
-          <button
+          <Command
+            symbol="cancel"
+            label={ui('연주 취소')}
             onClick={() => {
               recording.current = false
               listen(false)
               silence()
             }}
-          >
-            {ui('연주 취소')}
-          </button>
+          />
         )}
         {hasMidi && (
           <button onClick={midi ? unplug : attach}>

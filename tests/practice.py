@@ -106,13 +106,24 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     expect(page.locator(".pitch-info")).to_contain_text("목표 C4")
     reachable(title("녹음 중지"))
     shot("g4-c4")
+    # The selected 3.48 s note ends on its own even if screenshot capture
+    # blocks the test process. Check the rewind, then use the full exercise
+    # for a manual stop after switching views. Keep the default tempo.
+    expect(page.locator(".toast")).to_contain_text("레슨 기록에 저장",timeout=14000)
+    reachable(title("녹음 시작"))
+    expect(page.locator(".timeline input")).to_have_value("0.24")
+    title("반복 해제").tap()
+    expect(title("구간 반복")).to_be_visible()
+    title("녹음 시작").tap()
+    expect(page.locator(".note")).to_have_text("G4")
+    reachable(title("녹음 중지"))
     page.get_by_role("tab", name="스펙트로그램-파형", exact=True).tap()
     reachable(title("녹음 중지"))
     page.get_by_role("tab", name="피치-볼륨", exact=True).tap()
+    reachable(title("녹음 중지"))
     title("녹음 중지").tap()
     expect(page.locator(".toast")).to_contain_text("레슨 기록에 저장")
     reachable(title("녹음 시작"))
-    title("반복 해제").tap()
     button("곡 보관함").click()
     button("현재 곡 저장").click()
     expect(button("열기")).to_be_visible()
@@ -125,7 +136,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
           read.onsuccess=()=>{
             const [info]=read.result
             info.name='합성 롱톤 · 발음과 가이드 표시 확인을 위한 긴 제목'
-            info.lyrics={language:'ko',cues:['한','걸','음','더','다음음절이길어진다면','끝'].map(
+            info.lyrics={language:'ko',cues:['아','이','우','에','아에이오우아이우에오','오'].map(
               (text,i)=>({t:0.5+i*0.85,text}))}
             songs.put(info)
           }
@@ -134,9 +145,9 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         }
     })""")
     button("열기").click()
-    button("걸").tap()
+    button("이").tap()
     expect(page.locator(".timeline input")).to_have_value("1.35")
-    expect(button("걸")).to_have_attribute("aria-current", "true")
+    expect(button("이")).to_have_attribute("aria-current", "true")
     button("이 음절 반복").tap()
     expect(page.locator(".loopbar")).to_contain_text("00:01.35 – 00:02.20")
     reachable(title("녹음 시작"))
@@ -144,7 +155,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     expect(page.locator(".toast")).to_contain_text("레슨 기록에 저장")
     expect(title("녹음 시작")).to_be_visible()
     expect(page.locator(".timeline input")).to_have_value("1.35")
-    expect(button("걸")).to_have_attribute("aria-current", "true")
+    expect(button("이")).to_have_attribute("aria-current", "true")
     shot("syllable-saved")
     title("반복 해제").tap()
     page.locator(".timeline input").fill("3.9")
@@ -153,8 +164,8 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         page.wait_for_timeout(120)
         reachable(title("녹음 시작"))
         reachable(title("구간 반복"))
-        reachable(button("끝"))
-        expect(button("다음음절이길어진다면")).to_have_attribute("aria-current", "true")
+        reachable(button("오"))
+        expect(button("아에이오우아이우에오")).to_have_attribute("aria-current", "true")
         assert page.evaluate("""()=>{
             const main=document.querySelector('main')
             const cue=document.querySelector('.phrase [aria-current]')

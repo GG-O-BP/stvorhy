@@ -102,7 +102,12 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
         )
         assert result["split"] == (mode != "solo")
         p.get_by_role("tab", name="스펙트로그램-파형", exact=True).click()
+        # Before the first take, the guide-only evidence is initially folded.
+        details = p.locator("details.more").filter(has=p.locator(".evidence"))
+        if not details.evaluate("el => el.open"):
+            details.locator("summary").first.click()
         evidence = p.locator(".evidence").first
+        expect(evidence).to_be_visible()
         expect(evidence).to_contain_text(label)
         evidence.screenshot(path=shots / f"evidence-{mode}.png", animations="disabled")
         p.get_by_role("tab", name="피치-볼륨", exact=True).click()

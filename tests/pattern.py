@@ -31,6 +31,9 @@ with sync_playwright() as pw:
         p.locator("dialog").get_by_label(name, exact=True).fill(str(n))
         p.keyboard.press("Tab")
 
+    p.locator(".studio").wait_for()
+    if not btn("음형·청음").is_visible() and p.locator(".tools-toggle").is_visible():
+        p.locator(".tools-toggle").click()
     click("음형·청음")
     click("이 화면의 도구 찾기")
     p.locator(".coach-index").get_by_text("건반으로 음형 만들기").click()

@@ -7,12 +7,12 @@ import { saveFile } from '../audio/io.ts'
 import { wave } from '../audio/mix.ts'
 import { isolate, measureRegion } from '../audio/region.ts'
 import { Num, type Props } from './fields.tsx'
-const colors = ['#b8beff', '#b2e785']
+import { guideColor, priorColor, voiceColor } from '../charts/pitch.ts'
 const modes = ['장기 평균 스펙트럼', '배음 궤적', '대역 에너지']
 export function Region({ s, n }: { n: number } & Props) {
   const [visible, show] = useState(false)
   return (
-    <details className="more region-panel" onToggle={(e) => show(e.currentTarget.open)}>
+    <details id="lab-region" className="more region-panel" onToggle={(e) => show(e.currentTarget.open)}>
       <summary>{ui('구간 스펙트럼 · 배음 추적과 필터 청취')}</summary>
       {visible &&
         (s.liveOn ? <p>{ui('녹음이 끝나면 같은 범위에서 비교할 수 있습니다.')}</p> : <Inspect s={s} n={n} />)}
@@ -20,6 +20,7 @@ export function Region({ s, n }: { n: number } & Props) {
   )
 }
 function Inspect({ s, n }: { n: number } & Props) {
+  const colors = [s.comparison ? priorColor : guideColor, voiceColor]
   const c = s.coach
   const a = s.comparison ?? s.song.guide,
     b = s.song.student

@@ -33,6 +33,7 @@ self.onmessage = async ({ data }) => {
     }
     let guide: Float32Array = data.left,
       backing: Float32Array | undefined,
+      backingVocals: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
     const split = mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa'
@@ -78,6 +79,7 @@ self.onmessage = async ({ data }) => {
           try {
             const { duality } = await import('./duality.ts')
             const { lead, instrumental, chorus } = await duality(guide, right ?? guide, report)
+            backingVocals = chorus
             guide = lead
             backing = instrumental
             for (let i = 0; i < backing.length; i++) backing[i] += chorus[i]
@@ -92,13 +94,27 @@ self.onmessage = async ({ data }) => {
           backing = res.backing
         }
         if (data.threads) {
+          // SC-Former has released its session. Reuse the warm parallel
+          // backend for FCPE's fixed-size, bit-equivalent windows. RMVPE
+          // stays on one thread because reduction order changes its scores.
+          if (mode === 'fcpe') {
+            try {
+              pitch = await detectFcpe(guide, (n) =>
+                send({ stage: '분리한 보컬 피치 검출 · FCPE', progress: share + n * 0.3 }),
+              )
+            } catch (error) {
+              // Return both separated tracks intact for a serial FCPE retry.
+              console.warn(error)
+            }
+          }
           const buffers = [guide.buffer, backing.buffer]
           if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
-          send({ done: true, guide, backing, pitch }, buffers)
+          if (backingVocals) buffers.push(backingVocals.buffer)
+          send({ done: true, guide, backing, backingVocals, pitch }, buffers)
           return
         }
       }
-      if (mode === 'rmvpe' || mode === 'fcpe') {
+      if (mode === 'rmvpe' || (mode === 'fcpe' && !pitch)) {
         const stage = mode === 'fcpe' ? '분리한 보컬 피치 검출 · FCPE' : '분리한 보컬 피치 검출 · RMVPE'
         send({ stage, progress: share })
         pitch = await (mode === 'fcpe' ? detectFcpe : detectRmvpe)(guide, (n) =>
@@ -131,6 +147,8 @@ self.onmessage = async ({ data }) => {
     const frames: Frame[] = []
     const count = Math.floor(guide.length / (step * SR))
     const stride = 512
+    const styleInput = ai && new Float32Array(4000)
+    const pitchInput = neural && new Float32Array(Math.min(count, stride + 21) * 256)
     const stage = pitch ? '가이드 음량과 음색 분석' : '피치와 음색 분석'
     for (let first = 0; first < count; first += stride) {
       const end = Math.min(first + stride, count),
@@ -145,10 +163,9 @@ self.onmessage = async ({ data }) => {
           // late. A batch entirely below the gate never uses SwiftF0.
           if (neural && !prediction)
             prediction = await neural(
-              sample16(guide, SR, (lo + hi) * 0.5 * step * SR, new Float32Array((hi - lo) * 256)),
+              sample16(guide, SR, (lo + hi) * 0.5 * step * SR, pitchInput!.subarray(0, (hi - lo) * 256)),
             )
-          if (ai && (i % 12 === 0 || !last))
-            last = await ai(sample16(guide, SR, t * SR, new Float32Array(4000)))
+          if (ai && (i % 12 === 0 || !last)) last = await ai(sample16(guide, SR, t * SR, styleInput!))
           x.ai = last
           if (prediction) refine(x, prediction.pitch[i - lo], prediction.confidence[i - lo])
         } else last = undefined
@@ -171,7 +188,19 @@ self.onmessage = async ({ data }) => {
     if (backing) buffers.push(backing.buffer)
     if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
     send({ stage, progress: 1 })
-    send({ done: true, guide, backing, frames, pitch }, buffers)
+    if (backingVocals) buffers.push(backingVocals.buffer)
+    send(
+      {
+        done: true,
+        guide,
+        backing,
+        backingVocals,
+        frames,
+        pitch,
+        engine: pitch?.method ?? (neural ? 'SwiftF0' : 'DSP'),
+      },
+      buffers,
+    )
   } catch (error) {
     // Some WebViews expose shared memory but block nested workers. Return
     // the untouched PCM to a fresh single-thread worker without cloning it.

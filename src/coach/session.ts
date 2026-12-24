@@ -1,3 +1,8 @@
+import { PrivateCues } from '../audio/stageSound.ts'
+import { barGrid, barPlan, stageLines, stagePlan, checkStage, type Launched } from './next/stage.ts'
+import { checkpoint } from './next/progress.ts'
+import { item, type Details } from './tools/log.ts'
+import { nextSupport } from './tools/progress.ts'
 import { notice, ui } from '../i18n/index.ts'
 import { Accompanist } from './follow.ts'
 import { SR, type Segment, type Song, type Track } from '../audio/core.ts'
@@ -21,6 +26,22 @@ import { rehearsal, type Round } from './repetition.ts'
 
 type Phase = '다음 회 준비' | '시범 듣기' | '내 차례' | '내 소리 듣기' | '저장 중' | '휴식'
 export type RunOptions = {
+  // A retry can use the original rubric without changing this song's saved defaults.
+  reviewCriteria?: import('./criteria.ts').Criteria
+  groupPart?: string
+  log?: { tool: string; details: Details; returnTo?: string; resume?: Segment }
+  // Clear this local note only once it belongs to a saved take.
+  noteDraft?: string
+  prompter?: string
+  manualLine?: number
+  punch?: Track
+  layerLoop?: Float32Array
+  adaptive?: 'guide' | 'speed'
+  silentGuide?: boolean
+  guideLevel?: number
+  backingLevel?: number
+  hideLyrics?: boolean
+  wordCue?: { samples: Float32Array; before: number }
   aid?: string
   instruction?: string
   speech?: import('./acoustics.ts').Speech
@@ -51,7 +72,9 @@ type Run = RunOptions & {
   restEnd?: number
   phase: Phase
   round: number
+  originalBed: number
   volume: number
+  hadLyrics: boolean
   from: number
 }
 export const single: RunOptions = {
@@ -67,7 +90,44 @@ export const pages = ['오늘', '훈련', '곡 연습', '복습', '레슨'] as c
 export class Session {
   s: Studio
   direction?: import('./book.ts').Section
-  recital?: { index: number; mix: Studio['mix']; cue: string }
+  recital?: Launched
+  privateCues = new PrivateCues()
+  audienceOnly = false
+  private stageLoad = 0
+  private enteringStage?: number
+  releaseOutputs() {
+    // Loading a set closes the coach sheet while it restores the selected take.
+    if (this.recital || this.enteringStage === this.stageLoad) return
+    if (this.privateCues.device) this.cancelTransition()
+    this.privateCues.close()
+  }
+  private transitionTimer?: number
+  cancelTransition(abortLoad = true) {
+    // Stop and output changes also cancel the gap while IndexedDB is opening the next song.
+    if (abortLoad) this.stageLoad++
+    clearTimeout(this.transitionTimer)
+    if (this.recital) this.recital.transition = undefined
+  }
+  afterSong(index: number) {
+    const current = this.recital,
+      next = this.book.sets[index + 1]
+    if (!current || current.index !== index || !next || next.manual !== false) return
+    const delay = Math.max(0, Math.min(3600, this.book.sets[index]?.pause ?? 0)) * 1000
+    current.transition = performance.now() + delay
+    this.s.emit()
+    this.transitionTimer = window.setTimeout(async () => {
+      if (
+        this.recital !== current ||
+        this.s.mode ||
+        this.s.screenLocked ||
+        next !== this.book.sets[index + 1]
+      )
+        return
+      if (!(await this.concert(index + 1, current.cached, true))) return
+      if (this.recital?.index === index + 1 && !this.s.mode && !this.s.waiting && !this.s.screenLocked)
+        this.s.play()
+    }, delay)
+  }
   structure?: { song: Song; offset: number; result: import('../audio/structure.ts').Sections; jump: boolean }
   calibration?: DelayReport & { device: string }
   focusCalibration = false
@@ -76,10 +136,130 @@ export class Session {
     this.focusAssignment = task.id
     this.show('레슨')
   }
+  recognizing?: AbortController
+  lyricUndo?: {
+    source?: string
+    take?: string
+    applied?: import('../audio/core.ts').Cue[]
+    previous: {
+      cues: import('../audio/core.ts').Cue[]
+      voice?: Track['diction']
+      language?: import('../audio/core.ts').LyricLanguage
+    }
+  }
+  originalSetting?: Setting
+  predict?: string
+  predictionTool = 'B07'
+  // The detour belongs only to the current profile. No audio or typed
+  // question is persisted while the file chooser is open.
+  pendingTool?: {
+    id: string
+    source?: string
+    name: string
+    profile: string
+    range: Segment
+    tempo: number
+    task?: string
+    question?: string
+  }
+  reconnect?: { id: string; name: string; question?: string }
+  drafts = new Map<string, string>()
+  questionKey(range: Segment) {
+    return JSON.stringify([
+      'K04',
+      this.s.song.uid,
+      this.taskId,
+      ...range.map((t) => Math.round(t * this.tempo * 1000)),
+    ])
+  }
+  requestMaterial(
+    id: string,
+    range: Segment,
+    modal: 'records' | 'import' | 'library' | 'lyrics' | 'training',
+    question?: string,
+  ) {
+    if (this.s.liveOn || this.run || this.s.waiting || this.s.stage) return
+    this.pendingTool = {
+      id,
+      source: this.s.song.uid,
+      name: this.s.song.name,
+      profile: this.profile,
+      range: [...range],
+      tempo: this.tempo,
+      task: this.taskId,
+      question: id === 'K04' ? question : undefined,
+    }
+    this.s.open(modal)
+  }
+  finishMaterial() {
+    const h = this.pendingTool
+    if (!h || this.s.modal || this.s.stage || this.run || this.s.mode || this.s.waiting) return
+    this.pendingTool = undefined
+    if (this.profile !== h.profile) return
+    if (h.source !== this.s.song.uid) {
+      this.reconnect = { id: h.id, name: h.name, question: h.question }
+      this.browse('N124')
+      return
+    }
+    this.taskId = h.task ?? this.taskId
+    const ratio = h.tempo / this.tempo
+    this.resumeMaterial(h, [h.range[0] * ratio, h.range[1] * ratio])
+  }
+  resumeMaterial(link: { id: string; question?: string }, range: Segment) {
+    this.reconnect = undefined
+    this.browse(link.id, range)
+    if (link.id === 'K04' && link.question) {
+      const key = this.questionKey(this.toolSelection?.range ?? this.range)
+      this.drafts.set(key, link.question)
+    }
+  }
+  tool?: string
+  toolSelection?: { song: Song; range: Segment }
+  private phraseOrigin?: { source: string; range: Segment; key: number; tempo: number }
+  get phraseReturn() {
+    const prev = this.phraseOrigin
+    return prev &&
+      prev.source === this.s.song.uid &&
+      prev.key === this.key &&
+      prev.tempo === this.tempo &&
+      this.s.song.lyrics?.cues.length
+      ? prev.range
+      : undefined
+  }
+  lastTool?: string
+  search = ''
+  category = -1
+  browse(id = 'find', range?: Segment) {
+    if (this.s.liveOn || this.run || this.s.waiting) return
+    if (!['find', 'N109', 'N110', 'N111', 'N112', 'I06'].includes(id)) this.releaseOutputs()
+    if (id === 'JP' || id === 'find') this.phraseOrigin = undefined
+    else if (
+      this.s.modal === 'coach' &&
+      this.tool === 'JP' &&
+      this.s.song.uid &&
+      this.s.song.lyrics?.cues.length
+    ) {
+      const parent = this.toolSelection?.song === this.s.song ? this.toolSelection.range : this.range
+      this.phraseOrigin = { source: this.s.song.uid, key: this.key, tempo: this.tempo, range: [...parent] }
+    } else if (this.s.modal !== 'coach' && this.tool !== id) this.phraseOrigin = undefined
+    if (this.s.modal !== 'coach') this.toolSelection = undefined
+    if (range && range[1] > range[0] && range[0] < this.s.duration)
+      this.toolSelection = {
+        song: this.s.song,
+        range: [Math.max(0, range[0]), Math.min(this.s.duration, range[1])],
+      }
+    if (id !== 'N132') this.pitchDraft = undefined
+    if (id !== 'N124') this.reconnect = undefined
+    this.tool = id
+    if (id !== 'find') this.lastTool = id
+    this.s.open('coach')
+  }
   profile: string
   book: Book
   focusDraft = false
+  focusFiles = false
   draft?: import('./score.ts').Sheet
+  scoreReturn?: { id: string; range: Segment; song: Song }
   page: (typeof pages)[number] = '오늘'
   run?: Run
   chain?: import('./chain.ts').Chain
@@ -90,7 +270,20 @@ export class Session {
   layerName = ''
   referenceId?: string
   comparisonName = ''
-  before?: () => void
+  sketch?: import('./next/sketch.ts').Visit
+  turns?: import('./next/classroom.ts').TurnPlan
+  pitchDraft?: import('../audio/core.ts').Frame[]
+  holdMeter?: {
+    goal: import('./next/monitor.ts').Zone
+    finish: (values?: import('./next/monitor.ts').Held) => void
+  }
+  holdResult?: { goal: import('./next/monitor.ts').Zone; values: import('./next/monitor.ts').Held }
+  humming?: {
+    round: import('./next/musical.ts').HummingRound
+    finish: (observed: boolean) => void
+    reduced: boolean
+  }
+  before?: () => Segment | undefined
   stopTone?: () => void
   private generation = 0
   constructor(studio: Studio) {
@@ -100,13 +293,36 @@ export class Session {
     this.page = this.book.teacher ? '레슨' : '오늘'
   }
   switchProfile(profile: string) {
+    this.stageLoad++
+    this.privateCues.close()
+    this.audienceOnly = false
     this.direction = undefined
     this.structure = undefined
     this.chain = undefined
     this.focusDraft = false
+    this.focusFiles = false
     this.draft = undefined
+    this.scoreReturn = undefined
     this.calibration = undefined
     this.before = undefined
+    this.lyricUndo = undefined
+    this.recognizing?.abort()
+    this.originalSetting = undefined
+    this.predict = undefined
+    this.lastTool = undefined
+    this.drafts.clear()
+    this.turns = undefined
+    this.sketch = undefined
+    this.pitchDraft = undefined
+    this.holdResult = undefined
+    this.holdMeter = undefined
+    this.pendingTool = undefined
+    this.reconnect = undefined
+    this.toolSelection = undefined
+    this.tool = undefined
+    this.phraseOrigin = undefined
+    this.search = ''
+    this.category = -1
     this.profile = profile
     this.book = readBook(profile)
     this.page = this.book.teacher ? '레슨' : '오늘'
@@ -125,6 +341,12 @@ export class Session {
     return true
   }
   show(page: typeof this.page = this.book.teacher ? '레슨' : '오늘') {
+    this.releaseOutputs()
+    this.pitchDraft = undefined
+    this.tool = undefined
+    this.toolSelection = undefined
+    this.pendingTool = undefined
+    this.reconnect = undefined
     this.page = page
     this.s.open('coach')
   }
@@ -203,7 +425,7 @@ export class Session {
     s.set({ bpm: item.bpm, count: item.count })
     s.setLoop([Math.max(0, item.range[0] - lead), Math.min(s.duration, item.range[1] + tail)], true)
   }
-  practice(song: Song, bpm: number, keepDemo = false) {
+  practice(song: Song, bpm: number, keepDemo = false, returnPhrase?: Segment) {
     const s = this.s
     s.stop()
     if (keepDemo || (!this.before && !s.demo)) {
@@ -230,6 +452,9 @@ export class Session {
         comparison,
       } = s
       const { taskId, layer, layerName, referenceId, comparisonName } = this
+      // The selected phrase can extend past a partial take. Its exact
+      // range is also the key for the singer's selected mora.
+      const previousStart = returnPhrase && this.drafts.get('phrase-start')
       const oldBpm = s.prefs.bpm,
         prior = this.before
       this.before = () => {
@@ -258,6 +483,11 @@ export class Session {
         Object.assign(this, { taskId, layer, layerName, referenceId, comparisonName })
         this.before = prior
         s.set({ bpm: oldBpm })
+        if (returnPhrase) {
+          if (previousStart) this.drafts.set('phrase-start', previousStart)
+          else this.drafts.delete('phrase-start')
+        }
+        return returnPhrase
       }
     }
     s.reset(song)
@@ -284,7 +514,7 @@ export class Session {
       this.records.some((r) => r.taskId === this.taskId && !isModel(r))
     )
   }
-  async duplicate(item: Assignment) {
+  async duplicate(item: Assignment, range = item.range) {
     const p = this.profile,
       load = await readAsset<Material>(p, item.id)
     if (!load || p !== this.profile) throw Error('과제 자료를 확인하세요.')
@@ -292,7 +522,10 @@ export class Session {
       ...item,
       id: crypto.randomUUID(),
       due: '',
+      range,
       goal: item.goal + ' ' + ui('· 다시 확인'),
+      parent: item.id,
+      revision: (item.revision ?? 1) + 1,
       prior: undefined,
       submittedAt: undefined,
       answeredAt: undefined,
@@ -352,7 +585,11 @@ export class Session {
     this.before = undefined
     s.reset(material.song)
     s.raw = material.raw
-    if (s.raw) {
+    if (item.initialKey != null) {
+      s.baseKey = item.initialKey
+      s.baseBackingKey = item.initialBed ?? s.baseKey
+      s.baseTempo = item.tempo
+    } else if (s.raw) {
       s.key = item.key
       s.backingKey = item.backingKey ?? item.key
       s.tempo = item.tempo
@@ -382,31 +619,116 @@ export class Session {
     s.emit()
     return song.student
   }
-  async concert(index: number) {
+  async concert(index: number, cached = this.recital?.cached ?? false, secure = this.recital?.safe ?? false) {
+    this.cancelTransition()
+    const serial = ++this.stageLoad
     const x = this.book.sets[index],
-      r = this.records.find((v) => v.id === x?.take)
-    if (!x || !r) return this.s.notify('세트의 원래 녹음을 확인하세요.')
-    const s = this.s
-    await s.recall(r)
-    if (s.current?.id !== r.id) return
-    const end = Math.min(s.duration, x.range[1])
-    if (end - x.range[0] < 0.08) return s.notify('세트 구간이 너무 짧습니다.')
-    this.recital = { index, mix: { ...s.mix }, cue: x.cue }
-    s.mix = {
-      guide: s.song.backing ? 0 : 0.7,
-      backing: 0.8,
-      student: !s.song.backing && !s.song.guide ? 1 : 0,
+      r = this.records.find((v) => v.id === x?.take),
+      s = this.s,
+      profile = this.profile
+    if (!x || !r || s.waiting || s.liveOn || s.stage) return s.notify('세트의 원래 녹음을 확인하세요.')
+    if (s.mode) s.stop()
+    const plan = stagePlan(x, r)
+    const safe = !!(cached || secure || x.stage || this.privateCues.active || this.audienceOnly)
+    try {
+      const snapshot = this.book.entries?.find(
+        (e) => e.tool === 'N109' && e.link === x.id && e.take === x.take && e.media,
+      )
+      const copy =
+        cached && snapshot?.media
+          ? await readAsset<{ song: Song; setting: Setting }>(profile, snapshot.media)
+          : undefined
+      const song = cached ? copy?.song : await read(r.id)
+      const key = r.conditions?.backingKey ?? r.conditions?.key ?? 0
+      if (
+        !song ||
+        (cached && (!copy || copy.setting.backingKey !== key || copy.setting.offset !== (r.offset ?? 0))) ||
+        (safe && !checkStage(song, r, x.range).ok) ||
+        (!song.guide && !song.backing && !song.student)
+      )
+        throw Error('세트의 반주 파일과 구간을 확인하세요.')
+      const end = Math.min(song.duration, x.range[1])
+      if (end - x.range[0] < 0.08) throw Error('세트 구간이 너무 짧습니다.')
+      const goal = this.records.find(
+        (t) =>
+          t.id === plan.teacher &&
+          isModel(t) &&
+          t.source === r.source &&
+          t.conditions?.tempo === r.conditions?.tempo &&
+          t.conditions?.key === r.conditions?.key,
+      )
+      let teacher: Track | undefined
+      if (this.privateCues.active && goal) teacher = (await read(goal.id))?.student
+      if (
+        serial !== this.stageLoad ||
+        profile !== this.profile ||
+        x !== this.book.sets[index] ||
+        s.mode ||
+        s.waiting ||
+        s.stage
+      )
+        return
+      const bars = barGrid(song, x.range, plan, r.conditions?.tempo)
+      const lines = stageLines(plan, song, x.range, key)
+      this.enteringStage = serial
+      if (cached) {
+        s.reset(song)
+        s.offset = r.offset ?? 0
+        s.baseTempo = r.conditions?.tempo ?? 1
+        s.baseKey = r.conditions?.key ?? 0
+        s.baseBackingKey = key
+      } else {
+        await s.recall(r, false, false, song)
+        if (s.current?.id !== r.id || profile !== this.profile || serial !== this.stageLoad) return
+      }
+      this.recital = {
+        index,
+        mix: { ...s.mix },
+        cue: x.cue,
+        plan: barPlan(plan, bars),
+        role: plan.role,
+        safe,
+        cached,
+        teacher,
+        bars,
+        lines,
+      }
+      s.mix = {
+        guide: safe || song.backing ? 0 : 0.7,
+        backing: 0.8,
+        student: !safe && !song.backing && !song.guide ? 1 : 0,
+      }
+      s.setLoop([x.range[0], end], true)
+      return true
+    } catch (err) {
+      if (profile === this.profile && serial === this.stageLoad) s.error(err)
+    } finally {
+      if (this.enteringStage === serial) {
+        this.enteringStage = undefined
+        if (!this.recital && s.modal !== 'coach') this.releaseOutputs()
+      }
     }
-    s.setLoop([x.range[0], end], true)
+    return false
   }
   leaveSet() {
-    const s = this.s
+    this.stageLoad++
+    this.cancelTransition()
+    const s = this.s,
+      prior = this.recital
     s.stop()
-    if (this.recital) s.mix = this.recital.mix
+    if (prior) s.mix = prior.mix
     this.recital = undefined
-    this.show('레슨')
+    this.privateCues.close()
+    if (prior?.safe) this.browse('N109')
+    else this.show('레슨')
   }
   reset() {
+    this.phraseOrigin = undefined
+    this.lyricUndo = undefined
+    this.turns = undefined
+    this.sketch = undefined
+    this.scoreReturn = undefined
+    this.cancelTransition(false)
     this.direction = undefined
     this.recital = undefined
     this.structure = undefined
@@ -422,6 +744,9 @@ export class Session {
     this.stopTone?.()
     this.stopTone = undefined
     window.clearTimeout(this.timer)
+    if (this.run?.hideLyrics) this.s.showLyrics = this.run.hadLyrics
+    if (this.run?.backingLevel != null) this.s.mix.backing = this.run.originalBed
+    if (this.run?.silentGuide || this.run?.guideLevel != null) this.s.mix.guide = this.run.volume
     this.run = undefined
   }
   follow(plan: import('./followMap.ts').FollowPlan = { points: [], limit: 4, silent: false }) {
@@ -528,10 +853,13 @@ export class Session {
       plan: plan.rows,
       phase: opts.echo ? '시범 듣기' : '내 차례',
       round: 1,
+      originalBed: s.mix.backing,
       volume: s.mix.guide,
+      hadLyrics: s.showLyrics,
       from: from * s.tempo,
     }
     this.run = run
+    if (opts.hideLyrics) s.showLyrics = false
     s.open(null)
     this.perform(run)
   }
@@ -547,7 +875,8 @@ export class Session {
       void s.begin('play')
     } else {
       run.phase = '내 차례'
-      s.mix.guide = run.plan[run.round - 1].guide
+      if (run.backingLevel != null) s.mix.backing = run.backingLevel
+      s.mix.guide = run.silentGuide ? 0 : (run.guideLevel ?? run.plan[run.round - 1].guide)
       void s.begin('record')
     }
   }
@@ -587,6 +916,10 @@ export class Session {
         return
       }
     }
+    if (run.adaptive && s.current) {
+      const changed = nextSupport(s.current, s.tempo, s.mix.guide, run.adaptive === 'guide')
+      Object.assign(run.plan[run.round], changed)
+    }
     const { tempo, key } = run.plan[run.round]
     if (tempo !== s.tempo || key !== s.key) {
       await s.change(tempo, key, { advance: true })
@@ -600,6 +933,48 @@ export class Session {
     run.round++
     run.phase = run.echo ? '시범 듣기' : '내 차례'
     this.perform(run)
+  }
+  recorded(run: Run | undefined, take: Summary) {
+    const info = run?.log
+    if (take.profile !== this.profile || this.s.records.every((t) => t.id !== take.id)) return
+    const entries = this.book.entries ?? []
+    const next = entries.filter((e) => e.tool !== 'N021' || e.author !== 'session')
+    const progress = checkpoint(take, run?.round ?? 1, run?.rounds ?? 1, info?.returnTo)
+    next.unshift(
+      item(this.s, 'N021', progress.range, {
+        ...progress,
+        data: JSON.stringify({
+          ...this.setting,
+          source: take.source,
+          range: progress.range,
+          mix: {
+            ...(take.mix ?? this.s.mix),
+            guide: run?.volume ?? take.mix?.guide ?? this.s.mix.guide,
+            backing: run?.originalBed ?? take.mix?.backing ?? this.s.mix.backing,
+          },
+        }),
+      }),
+    )
+    if (info) {
+      if (run?.noteDraft && this.drafts.get(run.noteDraft) === info.details.text)
+        this.drafts.delete(run.noteDraft)
+      next.unshift(
+        item(this.s, info.tool, progress.range, {
+          ...info.details,
+          take: take.id,
+          source: take.source,
+          tempo: progress.tempo,
+          key: progress.key,
+        }),
+      )
+      if (info.tool === 'B07' || info.tool === 'N020') {
+        this.predict = take.id
+        this.predictionTool = info.tool
+      }
+    }
+    this.update({ entries: next })
+    if (!this.run && this.s.current?.id === take.id && !this.s.mode && !this.s.modal && info?.returnTo)
+      this.browse(info.returnTo, info.resume)
   }
   async advance(saved?: Promise<boolean>) {
     const s = this.s,
@@ -629,7 +1004,8 @@ export class Session {
     }
     if (run.round >= run.rounds) {
       this.cancel()
-      if (!isModel(s.current)) this.show('복습')
+      if (run.log?.returnTo) this.browse(run.log.returnTo, run.log.resume)
+      else if (!isModel(s.current)) this.show('복습')
       else s.emit()
       return
     }

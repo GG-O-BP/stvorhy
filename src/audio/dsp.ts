@@ -1,4 +1,4 @@
-import { rms, type Frame } from './core.ts'
+import { rms, type AI, type Frame } from './core.ts'
 import { swipe } from './swipe.ts'
 import { resonanceEnergy, resonanceProfile, resonances, type ResonanceHistory } from './resonance.ts'
 import { transform } from './fft.ts'
@@ -88,8 +88,14 @@ function harmonicPitch(total: number, previous: number) {
 
 // Area resampling to 16 kHz. Use the original PCM (before resampling) for dBFS.
 export function sample16(wave: Float32Array, rate: number, mid: number, out: Float32Array) {
+  sample16From(wave, rate, mid - ((rate / 16000) * out.length) / 2, out)
+  return out
+}
+
+// Pass the returned fractional position to the next chunk. Recomputing it
+// from a frame index would round differently on long 44.1 kHz inputs.
+export function sample16From(wave: Float32Array, rate: number, start: number, out: Float32Array) {
   const r = rate / 16000
-  let start = mid - (r * out.length) / 2
   for (let i = 0; i < out.length; i++) {
     const end = start + r
     let total = 0
@@ -107,7 +113,7 @@ export function sample16(wave: Float32Array, rate: number, mid: number, out: Flo
     out[i] = total / r
     start = end
   }
-  return out
+  return start
 }
 
 // Recheck an ambiguous long-window lag at the analysis instant. An equal
@@ -283,7 +289,11 @@ export function frame(
     center: (center * 16000) / (1024 * total),
   }
 }
-export function refine(f: Frame, pitch: number, confidence: number) {
+export type Refinement = Pick<Frame, 't' | 'hz' | 'clarity' | 'harmonic' | 'confidence'> & {
+  ai?: Pick<AI, 'rough'>
+}
+
+export function refine(f: Refinement, pitch: number, confidence: number) {
   f.confidence = confidence
   const difference = Math.abs(1200 * Math.log2(f.hz / pitch))
   if (!inRange(pitch) || !(confidence >= 0.5)) {

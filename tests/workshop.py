@@ -3,6 +3,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
@@ -51,6 +52,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         p.screenshot(path=shots / (n + ".png"))
 
     btn("오늘").click()
+    expand(p, "오늘의 목표")
     num("연습 시간 (분)", 4)
     assert p.locator(".lesson-path .course-line button").count() == 2
     summary("과정 편집")
@@ -104,20 +106,24 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     btn("오늘").click()
     assert "✓" in p.locator(".lesson-path .course-line button").nth(1).inner_text()
     btn("레슨").click()
+    expand(p, "수업 시간 기록")
     p.locator(".course-line button").first.click()
     p.wait_for_timeout(850)
     btn("시간 일시 정지").click()
     btn("수업 시간 저장").click()
     assert book()["classes"][0]["values"][0] > 0.7
     btn("훈련").click()
+    expand(p, "나의 음정 기억법")
     summary("곡으로 간격 기억하기")
     btn("작은별 · 첫 도약　7반음").click()
     field("곡과 떠올릴 대목").fill("다섯도 기억")
     btn("기억 목록에 저장").click()
     assert book()["cues"][0]["notes"][:2] == [60, 67]
+    expand(p, "건반으로 음형 만들기")
     field("지정한 조에서 방향 전환").check()
     btn("교재에 저장").click()
     assert book()["patterns"][0]["turn"] == 3
+    expand(p, "합성 음색 실험")
     btn("A 다음 B 듣기").click()
     snap(".harmonics", "synthesis")
     assert p.locator(".harmonics rect").count() > 55
@@ -165,6 +171,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     p.wait_for_timeout(250)
     assert not rows()[0]["edits"]
     p.locator(".coach-tabs").get_by_text("오늘", exact=True).click()
+    expand(p, "말소리 목표")
     num("위쪽 목표 Hz", 340)
     btn("목표 띠를 보며 말하기 녹음").click()
     expect(p.locator(".speech-level")).to_contain_text("340")

@@ -4,6 +4,7 @@ import os
 import shutil
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -43,6 +44,7 @@ with sync_playwright() as pw:
     field("끝", 1.58)
     click("이 구간 연습")
     click("구간·반복")
+    expand(p, "리프와 도약 나눠 부르기")
     click("첫 묶음부터 따라 부르기")
     expect(p.locator(".run-status")).to_contain_text("시범 듣기")
     review()
@@ -76,6 +78,7 @@ with sync_playwright() as pw:
     assert result[-2]["conditions"]["guide"] > 0
     assert result[2]["conditions"]["range"][0] == 0.22
     click("곡 연습")
+    expand(p, "가사·발음과 프레이징")
     field("발음", "아")
     field("숨과 연결 A", "연결")
     field("숨과 연결 B", "숨")

@@ -1,13 +1,65 @@
 import { term } from '../i18n/index.ts'
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import type { Studio } from '../studio.ts'
 export type Props = { s: Studio }
-export function Box({ title, children, detail }: { title: string; children: ReactNode; detail?: string }) {
+// Keep work in progress mounted, including unsaved scores and browser file inputs.
+// Each page remembers its expanded sections only for the current profile session.
+export const SectionList = createContext<Studio['coach'] | null>(null)
+export function revealSection(target: HTMLElement | null) {
+  const section = target?.closest<HTMLDetailsElement>('details.coach-fold')
+  if (section) section.open = true
+}
+export function Box({
+  title,
+  children,
+  detail,
+  collapsible,
+  locked,
+}: {
+  title: string
+  children: ReactNode
+  detail?: string
+  collapsible?: boolean
+  locked?: boolean
+}) {
+  const coach = useContext(SectionList)
+  const content = (
+    <>
+      {detail && <p>{detail}</p>}
+      {children}
+    </>
+  )
+  // Take review opens straight onto the selected recording. Only the
+  // secondary reports opt into folding on that page.
+  if (coach && (collapsible ?? coach.page !== '복습')) {
+    const key = 'section-' + coach.page + '-' + title
+    return (
+      <details
+        className="coach-box coach-fold"
+        open={coach.drafts.has(key)}
+        onToggle={(event) => {
+          if (event.currentTarget.open) coach.drafts.set(key, '1')
+          else {
+            coach.drafts.delete(key)
+            event.currentTarget
+              .querySelectorAll<HTMLMediaElement>('audio, video')
+              .forEach((media) => media.pause())
+          }
+        }}
+      >
+        <summary aria-disabled={locked || undefined} onClick={locked ? (e) => e.preventDefault() : undefined}>
+          <h3>{title}</h3>
+        </summary>
+        <div className="coach-content">
+          <SectionList.Provider value={null}>{content}</SectionList.Provider>
+        </div>
+      </details>
+    )
+  }
   return (
     <section className="coach-box">
       <h3>{title}</h3>
-      {detail && <p>{detail}</p>}
-      {children}
+      {content}
     </section>
   )
 }
@@ -57,7 +109,7 @@ export function Num({
         min={min}
         max={max}
         step={step}
-        defaultValue={+value.toFixed(3)}
+        defaultValue={+value.toFixed(step < 0.001 ? 6 : 3)}
         onBlur={(e) => {
           const n = e.target.valueAsNumber
           if (Number.isFinite(n) && n >= min && n <= max && (step < 1 || Number.isInteger(n))) set(n)
@@ -91,10 +143,20 @@ export function Pick({
     </label>
   )
 }
-export function Check({ title, value, set }: { title: string; value: boolean; set: (v: boolean) => void }) {
+export function Check({
+  title,
+  value,
+  set,
+  disabled,
+}: {
+  disabled?: boolean
+  title: string
+  value: boolean
+  set: (v: boolean) => void
+}) {
   return (
     <label className="coach-check">
-      <input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} />
+      <input type="checkbox" disabled={disabled} checked={value} onChange={(e) => set(e.target.checked)} />
       {title}
     </label>
   )

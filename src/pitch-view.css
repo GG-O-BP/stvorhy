@@ -34,7 +34,6 @@
   padding: 8px 12px 12px;
   width: min(340px, 100vw - 16px);
   color: var(--ink);
-  box-shadow: 0 8px 32px #0006;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -105,6 +104,39 @@
 }
 .band-handle:is(:hover, :focus-visible, :active)::before {
   border-color: var(--green);
+}
+/* Before the first input, keep the same actions in all three views. */
+.studio[data-empty='true']:not(.focused) {
+  & .desk .pitch[data-side='true'] {
+    display: flex;
+  }
+  & .lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & .lab-grid .readout:not(:has([role='alert'])),
+  & .desk:not(.lens-on) :is(.monitor, .lens),
+  & .legend button:disabled,
+  & .summary > :not(button),
+  & .summary-toggle,
+  & .transport .timeline,
+  & .dock :is(button:disabled, .vline) {
+    display: none;
+  }
+  & .transport .dock {
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    margin-top: 0;
+  }
+  & .dock .playback {
+    grid-area: auto;
+  }
+  & .record-btn {
+    background: #42272b;
+    color: #ffb7af;
+  }
+  & .record-btn:hover {
+    background: #593034;
+  }
 }
 .pitch-bottom,
 .summary-wrap {
@@ -316,9 +348,37 @@
     grid-template-columns: 0 repeat(2, minmax(0, 1fr)) minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) 0;
   }
 }
+.studio .heading .review-short,
+.studio .heading .import-short {
+  display: none;
+}
+/* On short screens, keep search and the current take reachable without
+   moving the graph or covering the transport with a second row. */
 @media (max-width: 767px) and (max-height: 740px) {
   .studio[data-view='pitch'] .heading[data-tools='false'] .coach-quick {
+    display: contents;
+  }
+  .studio[data-view='pitch']
+    .heading[data-tools='false']
+    .coach-quick
+    button:not(.quick-review, .quick-search),
+  .studio[data-view='pitch'] .heading[data-tools='false'][data-take='false'] .quick-review,
+  .studio[data-view='pitch'] .heading[data-tools='false'] .quick-review:before,
+  .studio[data-view='pitch'] .heading[data-tools='false'] .review-full,
+  .studio[data-view='pitch'] .heading[data-tools='false'] .quick-search span {
     display: none;
+  }
+  .studio[data-view='pitch'] .heading[data-tools='false'] .review-short {
+    display: inline;
+  }
+  .studio[data-view='pitch'] .heading[data-tools='false'] .coach-quick button {
+    font-size: 13px;
+    font-weight: 700;
+    flex: none;
+    padding-inline: 3px;
+    min-width: 32px;
+    min-height: 36px;
+    color: var(--accent, #c2ef70);
   }
   .studio[data-view='pitch'] .heading .tools-toggle {
     display: inline-flex;
@@ -343,6 +403,19 @@
   .studio[data-view='pitch'] .transport .dock {
     margin-top: 0;
     gap: 3px;
+  }
+}
+@media (max-width: 455px) and (max-height: 740px) {
+  .studio[data-view='pitch'] .heading[data-tools='false'][data-take='true'] .actions .primary {
+    min-width: 34px;
+    gap: 1px;
+    padding-inline: 3px;
+  }
+  .studio[data-view='pitch'] .heading[data-tools='false'][data-take='true'] .import-full {
+    display: none;
+  }
+  .studio[data-view='pitch'] .heading[data-tools='false'][data-take='true'] .import-short {
+    display: inline;
   }
 }
 @media (max-height: 500px) and (min-width: 560px) {
@@ -486,7 +559,11 @@
   .studio .desk .pitch-bottom .summary-toggle {
     gap: 1px;
   }
+  .studio .desk .pitch-bottom {
+    column-gap: 2px;
+  }
   .studio .pitch-bottom .legend button {
+    gap: 4px;
     padding-inline: 3px;
   }
   .studio .pitch-bottom .legend i {
@@ -519,5 +596,118 @@
   .studio .analysis-tools .zoom svg {
     width: 16px;
     height: 16px;
+  }
+}
+
+/* Reserve one row for the summary above playback on a small phone. */
+@media (max-width: 399px) and (max-height: 740px) {
+  .studio[data-view='pitch'] .heading .now strong {
+    font-size: 16px;
+  }
+  .studio[data-view='pitch'] .heading .now small {
+    line-height: 1.25;
+  }
+  .studio[data-view='pitch'] .desk .plot {
+    min-height: clamp(104px, 100dvh - 520px, 164px);
+  }
+  .studio .desk .read-modes .pitch-range:lang(en) {
+    min-width: 34px;
+    justify-content: center;
+  }
+  .studio .desk .read-modes .pitch-range:lang(en) span {
+    display: none;
+  }
+}
+@media (max-width: 355px) and (max-height: 740px) {
+  .studio[data-view='pitch'] .heading[data-tools='false'][data-take='true'] .import-short:lang(en) {
+    display: none;
+  }
+}
+@media (max-width: 399px) and (max-height: 740px), (min-width: 560px) and (max-height: 378px) {
+  .studio[data-view='pitch'] .pitch-bottom .legend button:disabled {
+    display: none;
+  }
+  .studio[data-view='pitch'] .pitch-bottom .summary-toggle {
+    max-width: 82px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .studio[data-view='pitch'] .pitch-bottom .summary-toggle svg:first-child {
+    display: none;
+  }
+  .studio[data-view='pitch'] .pitch-bottom .summary-toggle svg:last-child {
+    flex-shrink: 0;
+  }
+}
+/* Place the legend below the chart instead of both columns on very
+   short landscape screens. The monitor can still use their full height. */
+@media (max-height: 378px) and (min-width: 560px) {
+  .studio:not(.large) .desk .pitch[data-side='true'] {
+    grid-template-rows: auto minmax(80px, 1fr) auto;
+  }
+  .studio:not(.large) .desk .pitch[data-side='true'] .plot {
+    min-height: 80px;
+  }
+  .studio .pitch[data-side='true'] .monitor {
+    grid-area: 1/1/4/2;
+    row-gap: 1px;
+  }
+  .studio .pitch[data-side='true'] .pitch-bottom {
+    grid-column: 2;
+    gap: 2px;
+  }
+  .studio[data-view='pitch'] .pitch-bottom .summary button {
+    font-size: 0;
+    gap: 0;
+  }
+  .studio .pitch[data-side='true'] .summary-wrap {
+    gap: 2px;
+  }
+  .studio .pitch[data-side='true'] .monitor .tech {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+  }
+  .studio .pitch[data-side='true'] .monitor .reading {
+    gap: 4px;
+  }
+  .studio .pitch[data-side='true'] .monitor .voice-meta {
+    gap: 2px;
+  }
+  .studio .pitch[data-side='true'] .pitch-bottom .chart-head {
+    min-height: 34px;
+  }
+}
+
+/* Keep two short lines of room for live tone changes. The help button stays
+   beside the reading when the smaller columns cannot fit its whole label. */
+@media (max-width: 767px), (max-height: 500px) {
+  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech {
+    min-height: 34px;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech button {
+    min-width: 30px;
+    min-height: 34px;
+    font-size: 0;
+    gap: 0;
+  }
+  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech button svg:first-child {
+    display: block;
+    width: 18px;
+  }
+  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech p,
+  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech button svg:last-child {
+    display: none;
+  }
+  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech b {
+    min-width: 0;
+    margin-left: 0;
+    text-align: end;
+    font-size: 12px;
+  }
+  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech b small {
+    white-space: normal;
   }
 }

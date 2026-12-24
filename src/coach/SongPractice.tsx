@@ -1,6 +1,9 @@
+import { Mic, BookOpen, Music2 } from 'lucide-react'
+import { Command } from '../Command.tsx'
 import { songTitle } from '../i18n/display.ts'
 import { ui, format, term, locale } from '../i18n/index.ts'
 import { FollowSetup } from './FollowPanel.tsx'
+import { tr, title } from './tools/catalog.ts'
 import { ArtSongs } from './ArtSongs.tsx'
 import { Diction } from './Diction.tsx'
 import { Structure } from './Structure.tsx'
@@ -58,6 +61,7 @@ export function Repetition({ s }: Props) {
   }
   return (
     <Box
+      collapsible={false}
       title={ui('듣고 따라 부르기')}
       detail={
         songTitle(s.song) +
@@ -68,17 +72,25 @@ export function Repetition({ s }: Props) {
     >
       <div className="tools">
         {(['강사 시범', '낭독'] as const).map((role) => (
-          <button key={role} onClick={() => c.start({ ...single, role })}>
-            {ui(role === '강사 시범' ? '강사 시범 녹음' : '낭독 녹음')}
+          <button
+            key={role}
+            aria-label={ui(role === '강사 시범' ? '강사 시범 녹음' : '낭독 녹음')}
+            onClick={() => c.start({ ...single, role })}
+          >
+            {role === '강사 시범' ? <Mic /> : <BookOpen />}
+            {term(role)}
           </button>
         ))}
       </div>
       {s.free ? (
-        <p>
-          {ui(
-            '자유 녹음을 마치고 레슨 기록을 열어 구간을 정하세요. 교대 훈련에는 가이드 또는 반주가 필요합니다.',
+        <small className="song-needed">
+          <Music2 />
+          {tr(
+            '교대 훈련에는 가이드나 반주가 필요해요.',
+            'Add a guide or backing track to alternate.',
+            '交代練習にはガイドか伴奏が必要です。',
           )}
-        </p>
+        </small>
       ) : (
         <>
           <label>
@@ -294,6 +306,7 @@ function Sections({ s }: Props) {
   const invalid = !entry.label || range[1] - range[0] < 0.2
   return (
     <Box
+      collapsible={!s.hasAudio}
       title={ui('구간 지도')}
       detail={ui('시간은 초 단위입니다. 키, 속도, 믹스와 준비 박도 함께 저장합니다.')}
     >
@@ -333,12 +346,12 @@ function Sections({ s }: Props) {
         <Num title={ui('끝 여유')} min={0} max={60} value={tail} set={after} step={0.1} />
       </div>
       <div className="tools">
-        <button
+        <Command
+          symbol="save"
+          label={ui('구간 저장')}
           disabled={invalid}
           onClick={() => c.update({ sections: [...b.sections, { ...entry, id: crypto.randomUUID() }] })}
-        >
-          {ui('구간 저장')}
-        </button>
+        />
         <button disabled={invalid} onClick={() => c.loadSetting(entry, lead, tail)}>
           {ui('이 구간 연습')}
         </button>
@@ -414,9 +427,11 @@ function Sections({ s }: Props) {
                 {ui('지휘 재현')}
               </button>
             )}
-            <button onClick={() => c.update({ sections: b.sections.filter((y) => y !== x) })}>
-              {ui('삭제')}
-            </button>
+            <Command
+              onClick={() => c.update({ sections: b.sections.filter((y) => y !== x) })}
+              symbol="delete"
+              label={ui('삭제')}
+            />
           </div>
         ))}
     </Box>
@@ -431,6 +446,9 @@ function Words({ s }: Props) {
     update({
       ...cue,
       ...values,
+      ...('text' in values && values.text !== cue.text
+        ? { mora: undefined, kana: undefined, allowed: undefined }
+        : {}),
       alignment: 't' in values || 'text' in values ? undefined : cue.alignment,
     })
   const end = cues[index + 1]?.t ?? s.duration
@@ -448,7 +466,7 @@ function Words({ s }: Props) {
       next.some((x, i) => i !== index && x.t === cue.t)
     )
       return s.notify('발음과 겹치지 않는 시작 시간을 확인하세요.')
-    void s.updateLyrics({ language: s.song.lyrics?.language ?? 'ko', cues: next.sort((a, b) => a.t - b.t) })
+    void s.updateLyrics({ language: s.song.lyrics?.language ?? 'ja', cues: next.sort((a, b) => a.t - b.t) })
   }
   const estimate = cue.alignment
   const attack = cue.consonant ?? estimate?.consonant
@@ -457,11 +475,11 @@ function Words({ s }: Props) {
     <Box
       title={ui('가사·발음과 프레이징')}
       detail={ui(
-        '한 음절의 원문과 들리는 발음을 따로 남기세요. 음절을 기준으로 첫 자음과 모음, 받침을 추정합니다. 직접 지정한 시각이 우선합니다.',
+        '원문과 들리는 발음을 따로 남기세요. 첫 자음·모음·끝 자음은 추정값이며 직접 지정한 시각이 우선합니다.',
       )}
     >
       <button
-        disabled={!s.song.guide || !cues.some((x) => /^[가-힣]$/.test(x.text))}
+        disabled={!s.song.guide || !cues.some((x) => x.mora || x.kana || /^[가-힣ぁ-んァ-ヶ]$/.test(x.text))}
         onClick={() => void s.diction(false)}
       >
         {ui('가이드 발음 자동 정렬')}
@@ -471,10 +489,10 @@ function Words({ s }: Props) {
           {ui('ZIPA 추정 /')}
           {estimate.phones}/　
           {estimate.consonant == null
-            ? ui('초성 미확인')
-            : ui('초성') + ' ' + seconds(estimate.consonant, true)}{' '}
+            ? ui('첫 자음 미확인')
+            : ui('첫 자음') + ' ' + seconds(estimate.consonant, true)}{' '}
           {ui('· 모음')} {seconds(estimate.vowel!, true)}{' '}
-          {estimate.coda != null && ' ' + ui('· 받침') + ' ' + seconds(estimate.coda, true)}{' '}
+          {estimate.coda != null && ' ' + ui('· 끝 자음') + ' ' + seconds(estimate.coda, true)}{' '}
           {ui('· 20 ms 단위에서 소리 변화로 보정')}
         </p>
       )}
@@ -511,7 +529,7 @@ function Words({ s }: Props) {
             ['ipa', '국제음성기호 (IPA)'],
             ['text', '발음'],
             ['meaning', '뜻'],
-            ['diction', '받침·연음·강세'],
+            ['diction', '장음·연결·강세'],
             ['breath', '숨과 연결 A'],
             ['alternate', '숨과 연결 B'],
           ] as const
@@ -535,7 +553,7 @@ function Words({ s }: Props) {
           set={(vowel) => edit({ vowel })}
         />
         <Num
-          title={ui('받침 진입')}
+          title={ui('끝 자음 진입')}
           min={0}
           max={s.duration}
           value={cue.coda ?? estimate?.coda ?? end}
@@ -598,6 +616,7 @@ export function SongPractice({ s }: Props) {
   const c = s.coach,
     b = c.book
   const tracks = c.related
+  const [other, showOther] = useState(false)
   const assist = (g: number, a: number) => {
     s.gain('guide', g)
     s.gain('backing', a)
@@ -619,6 +638,23 @@ export function SongPractice({ s }: Props) {
   }
   return (
     <>
+      {!s.hasAudio && (
+        <div className="tools">
+          <Command
+            symbol="import"
+            label={ui('곡 불러오기')}
+            className="primary"
+            disabled={s.liveOn || s.waiting}
+            onClick={() => s.open('import')}
+          />
+          <Command
+            symbol="library"
+            label={ui('곡 보관함')}
+            disabled={s.liveOn || s.waiting}
+            onClick={() => s.open('library')}
+          />
+        </div>
+      )}
       <Sections s={s} />
       <Structure s={s} />
       <Repetition s={s} />
@@ -700,9 +736,34 @@ export function SongPractice({ s }: Props) {
         )}
       </Box>
       <Ensemble s={s} />
+      <Box
+        title={title('JP')}
+        detail={tr(
+          '스토푸리 소절 또는 내 곡으로 읽기와 노래를 연결합니다.',
+          'Connect speech to singing with a Strawberry Prince phrase or your own song.',
+          'すとぷりの一節や自分の曲で朗読から歌唱へ。',
+        )}
+      >
+        <div className="tools">
+          {['JP', 'N033', 'N042', 'N142'].map((id, i) => (
+            <button className={i === 0 ? 'primary' : ''} key={id} onClick={() => c.browse(id, c.range)}>
+              {title(id)}
+            </button>
+          ))}
+        </div>
+      </Box>
       <Words s={s} />
       <Diction s={s} />
-      <ArtSongs s={s} />
+      <details className="classic-study" onToggle={(e) => showOther(e.currentTarget.open)}>
+        <summary>
+          {tr(
+            '별도 수업 · 독일어·프랑스어 가곡',
+            'Separate lessons · German & French art songs',
+            '別教材・ドイツ語とフランス語の歌曲',
+          )}
+        </summary>
+        {other && <ArtSongs s={s} />}
+      </details>
       {!!s.song.lyrics?.cues.length && !s.free && (
         <Box
           title={ui('같은 가사로 말과 노래')}

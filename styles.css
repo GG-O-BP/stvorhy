@@ -84,13 +84,15 @@ select {
   touch-action: manipulation;
 }
 button {
+  /* Android WebView can select the label instead of completing a slow tap. */
+  -webkit-user-select: none;
+  user-select: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   background: none;
   border: none;
-  border-radius: 11px;
   font-weight: 700;
   line-height: 1.3;
   min-height: 40px;
@@ -145,7 +147,6 @@ button:active:not(:disabled) {
   min-height: 44px;
   padding: 10px 18px;
   font-size: 15px;
-  border-radius: 13px;
 }
 .plain,
 .mini {
@@ -163,7 +164,6 @@ button:active:not(:disabled) {
   min-height: 37px;
   font-size: 14px;
   padding: 7px 12px;
-  border-radius: 10px;
 }
 .mini svg {
   width: 17px;
@@ -198,7 +198,6 @@ input[type='range']::-webkit-slider-thumb {
   border-radius: 50%;
   background: var(--ink);
   border: 2px solid white;
-  box-shadow: 0 0 0 1px #18203247;
 }
 input[type='range']::-moz-range-thumb {
   width: 14px;
@@ -273,7 +272,6 @@ nav button:after {
   right: 8px;
   bottom: -1px;
   height: 3px;
-  border-radius: 4px;
   background: var(--ink);
   transform: scaleX(0);
   transition: transform 0.2s var(--curve);
@@ -285,15 +283,6 @@ nav button[aria-current]:after {
   max-width: 145px;
   padding: 0 3px;
   gap: 9px;
-}
-.profile b {
-  display: grid;
-  place-items: center;
-  width: 35px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #e5dafa;
-  color: #50348b;
 }
 .profile span,
 .now small,
@@ -328,15 +317,12 @@ main > .wrap {
   width: 60px;
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 15px;
-  background:
-    radial-gradient(ellipse at 80% 120%, #d6ff8b 0%, #c2e4d4 36%, transparent 67%),
-    radial-gradient(ellipse at 8% 20%, #f2d4ff, transparent 55%), #9477f6;
+  background: transparent;
 }
 .cover svg {
   width: 100%;
   height: 100%;
-  stroke: #291859;
+  stroke: currentColor;
   stroke-width: 1.1;
   fill: none;
 }
@@ -359,7 +345,6 @@ main > .wrap {
   font-size: 0.9em;
   font-weight: 750;
   padding: 0 7px;
-  border-radius: 6px;
   color: #563d92;
   background: #ebe5fb;
   margin-right: 7px;
@@ -408,12 +393,10 @@ main > .wrap {
 /* Current note, time-aligned target and the next entrance share one line. */
 .pitch,
 .lab {
-  --surface: radial-gradient(ellipse at 32% -20%, #27364c 0%, #1b273a 45%, #121b29 98%);
+  --surface: #141c20;
   color: white;
   background: var(--surface);
-  border-radius: 23px;
   padding: 0 clamp(12px, 1.65vw, 26px);
-  box-shadow: 0 4px 10px #121c2d0d;
 }
 .pitch {
   display: flex;
@@ -436,6 +419,7 @@ main > .wrap {
   font-weight: 600;
 }
 .reading {
+  container: reading / inline-size;
   gap: clamp(14px, 1.8vw, 32px);
   --tone: var(--green);
 }
@@ -467,7 +451,6 @@ main > .wrap {
   font-size: 15px;
   font-weight: 750;
   justify-self: start;
-  border-radius: 6px;
 }
 .reference-tone svg {
   height: 14px;
@@ -523,7 +506,6 @@ main > .wrap {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-radius: 10px;
   opacity: 1;
   letter-spacing: -0.04em;
 }
@@ -566,7 +548,6 @@ main > .wrap {
   color: #d0dbea;
   font-size: 13px;
   gap: 5px;
-  border-radius: 7px;
 }
 .lyric-bar button[aria-pressed='true'] {
   color: var(--iris);
@@ -607,7 +588,6 @@ main > .wrap {
 }
 .tuning i {
   background: var(--green);
-  border-radius: 4px;
   width: 6px;
   margin-left: -2px;
 }
@@ -627,10 +607,17 @@ main > .wrap {
   color: #d6deec;
   font-weight: 650;
 }
+.meter {
+  container: meter / inline-size;
+}
+.meter .row {
+  white-space: nowrap;
+  min-height: 18px;
+}
 .meter strong {
   font-size: 15px;
 }
-.meter .red {
+.meter .row .red {
   color: #ffb5be;
 }
 .segments {
@@ -642,7 +629,6 @@ main > .wrap {
   flex: 1;
   background: #43516a;
   height: 10px;
-  border-radius: 2px;
 }
 .tech {
   display: flex;
@@ -654,7 +640,6 @@ main > .wrap {
 .tech button {
   padding: 0;
   min-height: 26px;
-  border-radius: 6px;
 }
 .tech button svg:last-child {
   width: 14px;
@@ -718,7 +703,6 @@ canvas {
 .guide-key {
   background: var(--iris);
   box-shadow: 0 0 0 3px #ac8aff60;
-  border-radius: 1px;
 }
 .voice-key {
   background: var(--green);
@@ -842,7 +826,6 @@ canvas {
 .mix-controls button,
 .outputs button {
   font-size: 14px;
-  border-radius: 12px;
   padding: 8px 11px;
   min-height: 42px;
 }
@@ -874,7 +857,6 @@ canvas {
 .record-btn {
   height: 56px;
   font-size: 17px;
-  border-radius: 30px;
   color: white;
 }
 .play {
@@ -900,7 +882,6 @@ canvas {
 }
 .recording {
   background: #ad152f;
-  box-shadow: 0 0 0 4px #c728421e;
 }
 .recording svg,
 .live-stop svg {
@@ -930,7 +911,6 @@ canvas {
   text-align: center;
   background: var(--ink);
   font-size: 24px;
-  border-radius: 50px;
   color: var(--green);
   animation: beat 0.28s var(--curve);
 }
@@ -965,7 +945,6 @@ canvas {
   overflow: auto;
 }
 .toast {
-  border-radius: 10px;
   margin-bottom: 4px;
   animation: reveal 0.18s var(--curve);
 }
@@ -1130,10 +1109,6 @@ canvas {
   .profile {
     min-width: 34px;
   }
-  .profile b {
-    width: 31px;
-    font-size: 14px;
-  }
   nav.row {
     width: 100%;
     height: 44px;
@@ -1164,7 +1139,6 @@ canvas {
   }
   .cover {
     width: 49px;
-    border-radius: 12px;
   }
   .heading .help {
     margin-left: -7px;
@@ -1185,7 +1159,6 @@ canvas {
   }
   .pitch,
   .lab {
-    border-radius: 18px;
     padding-inline: 14px;
   }
   .monitor {
@@ -1364,7 +1337,6 @@ canvas {
   }
   .cover {
     width: 43px;
-    border-radius: 11px;
   }
   .now h1 {
     font-size: 18px;
@@ -1387,7 +1359,6 @@ canvas {
   .actions .primary {
     font-size: 13px;
     padding-inline: 9px;
-    border-radius: 10px;
     min-height: 38px;
   }
   .actions .plain {
@@ -1706,10 +1677,6 @@ canvas {
     padding: 4px 11px;
     font-size: 13px;
   }
-  .pitch,
-  .lab {
-    border-radius: 14px;
-  }
   .monitor {
     grid-template-columns: minmax(195px, 1fr) minmax(218px, 1.4fr) minmax(145px, 0.78fr);
     padding: 4px 0;
@@ -1959,12 +1926,55 @@ header,
     padding-inline: 2px;
   }
 }
+/* The arrow already shows direction. Keep the description available to
+   screen readers without displacing the next mora on narrow displays. */
+@container reading (max-width: 226px) {
+  .cent:has(svg) .cent-direction {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Keep the same space for the live reading when a peak triggers the warning. */
+@container meter (max-width: 158px) {
+  .meter .row {
+    gap: 3px;
+  }
+  .meter .row svg {
+    display: none;
+  }
+}
+@container meter (max-width: 130px) {
+  .meter .row span,
+  .meter .row strong,
+  .meter .row small {
+    font-size: 12px;
+  }
+}
+@container meter (max-width: 114px) {
+  .meter .row span {
+    font-size: 0;
+    gap: 0;
+  }
+  .meter .row svg {
+    display: block;
+  }
+}
+@container meter (max-width: 82px) {
+  .meter .row svg {
+    width: 13px;
+    height: 13px;
+  }
+  .meter .row {
+    gap: 1px;
+  }
+}
 @container (max-width: 262px) {
   .voice-meta {
     width: 74px;
-  }
-  .meter .row span {
-    display: none;
   }
   .cent {
     font-size: 14px;

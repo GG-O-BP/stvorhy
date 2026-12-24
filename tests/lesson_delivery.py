@@ -7,6 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -60,6 +61,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         return path
 
     def read(path):
+        expand(page, "선택 백업과 복원")
         page.locator('input[accept=".stv"]').set_input_files(path)
 
     def field(n):
@@ -218,6 +220,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         )
         shot("delivery-" + str(width))
     page.set_viewport_size({"width": 390, "height": 844})
+    expand(page, "선택 백업과 복원")
     page.locator("summary").filter(has_text="녹음 선택").click()
     page.get_by_role("checkbox", name="비공개별명0", exact=False).check()
     annotated = contents(save("선택 백업 저장"))

@@ -165,8 +165,11 @@ function SignalPair({
       cfg.boost,
     ],
   )
-  const read = useMemo(() => track && waveReader(track.samples), [track?.samples, track?.frames])
-  const available = live ? s.head : (track?.samples.length ?? 0)
+  const read = useMemo(
+    () => track && waveReader(track.samples),
+    [track?.samples, track?.frames, track?.start],
+  )
+  const available = live ? s.bufferedHead : (track?.samples.length ?? 0)
   // Live pitch corrections can modify earlier frames in place. Keep those
   // refreshes, but don't repaint a paused chart for unrelated studio updates.
   const labels = useMemo(
@@ -252,7 +255,7 @@ export function SignalTracks({ s, cfg, detailed = false }: Props) {
   const reference = s.comparison ?? s.song.guide
   const voice = detailed || !reference || !!s.song.student
   const [probe, setProbe] = useState<Probe>()
-  const head = s.liveOn && s.song.student ? s.song.student.start + s.head / SR : s.time
+  const head = s.liveOn && s.song.student ? s.song.student.start + s.bufferedHead / SR : s.time
   const inspect = detailed && !s.mode ? probe : undefined
   const scope = detailed ? scopeAt(inspect?.t ?? head, reference, s.song.student) : undefined
   return (

@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, term } from '../i18n/index.ts'
 import { ClipPlayer } from '../ClipPlayer.tsx'
 import { Reading } from './Sight.tsx'
@@ -137,9 +138,12 @@ export function Clip({ s, note, compact = false }: { note: Comment; compact?: bo
         <button onClick={() => update({ sync: note.range[0] - time })}>
           {ui('현재 프레임을 구간 시작에 맞추기')}
         </button>
-        <button disabled={z - a < 0.1} onClick={() => update({ loop: [a, z] })}>
-          {ui('영상 반복점 저장')}
-        </button>
+        <Command
+          symbol="save"
+          label={ui('영상 반복점 저장')}
+          disabled={z - a < 0.1}
+          onClick={() => update({ loop: [a, z] })}
+        />
         <button
           disabled={pos < 0 || pos >= s.duration}
           onClick={() => {
@@ -318,9 +322,12 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
       ) : (
         <>
           <div className="tools">
-            <button disabled={!text.trim()} onClick={() => void save().catch(s.error)}>
-              {ui('메모 저장')}
-            </button>
+            <Command
+              symbol="save"
+              label={ui('메모 저장')}
+              disabled={!text.trim()}
+              onClick={() => void save().catch(s.error)}
+            />
             {[false, true].map((video) => (
               <button
                 key={String(video)}
@@ -367,14 +374,14 @@ export function MediaNotes({ s, range }: Props & { range: Segment }) {
             )}
             <p>{m.text}</p>
             {m.media && <Clip s={s} note={m} />}
-            <button
+            <Command
+              symbol="delete"
+              label={ui('메모 삭제')}
               onClick={() => {
                 if (c.update({ comments: c.book.comments.filter((x) => x.id !== m.id) }) && m.media)
                   void putAsset(p, m.id, null).catch(s.error)
               }}
-            >
-              {ui('메모 삭제')}
-            </button>
+            />
           </article>
         ))}
     </>

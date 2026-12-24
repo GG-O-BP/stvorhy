@@ -173,3 +173,15 @@ test('incremental movie blocks restore every sample and frame, including late co
   assert.equal(pitch.student.samples.length + pitch.guide!.samples.length, 0)
   assert.ok(pitch.student.frames.length && pitch.guide!.frames.length)
 })
+
+test('sparse waveform reads across distant pages preserve edge impulses and the live head', () => {
+  const stride = 512 * 128
+  const samples = new Float32Array(29 * stride)
+  const read = waveReader(samples)
+  for (const pos of [28, 1, 12].map((i) => i * stride)) {
+    samples[pos - 1] = -0.5
+    samples[pos] = 0.25
+    assert.deepEqual(read(pos - 400, pos + 400, pos), { low: -0.5, high: 0, power: 0.25 })
+    assert.deepEqual(read(pos - 400, pos + 400), { low: -0.5, high: 0.25, power: 0.3125 })
+  }
+})

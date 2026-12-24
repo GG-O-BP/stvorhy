@@ -62,14 +62,20 @@ def read_output(page, path):
         URL.revokeObjectURL(v.src)
         function colors(top, h) {
             const pixels = ctx.getImageData(70, top, 120, h).data
-            let green=0, lavender=0, light=0
+            let green=0, guide=0, light=0
+            const guideColumns = new Set()
             for (let j=0; j<pixels.length; j+=4) {
                 const [r,g,b] = pixels.subarray(j,j+3)
                 if (g>160 && g-b>35 && g>r) green++
-                if (b>160 && b-r>25 && b>g) lavender++
+                // guideColor is off-white. Lavender identifies a prior take.
+                // Check width too so a single playhead cannot count as a trace.
+                if (Math.min(r,g,b)>155 && Math.max(r,g,b)-Math.min(r,g,b)<25) {
+                    guide++
+                    guideColumns.add(j/4%120)
+                }
                 if (r+g+b>390) light++
             }
-            return {green,lavender,light}
+            return {green,guide,light,guideWidth:guideColumns.size}
         }
         const both=c.height===1080
         return {...result, height:c.height, width:c.width, videoTime:v.duration,
@@ -88,16 +94,26 @@ def level(page, name, value):
 
 def run(browser, folder):
     page = browser.new_page(locale="ko-KR", viewport={"width": 1280, "height": 800}, service_workers="block")
+    if os.getenv("STVORHY_MOBILE") == "1":
+        page.add_init_script("Object.defineProperty(navigator, 'deviceMemory', {value: 2})")
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: print(m.type, m.text[:200], flush=True) if "재시도" in m.text or m.type == "warning" else None)
     page.add_init_script("""window.encoded = {pitch:0,spectrum:0,combined:0}
+        window.combinedRuns = []
         window.Worker = class extends Worker {
             constructor(...args) {
                 super(...args)
+                // A cancelled encoder can have completed one or more blocks.
+                // Count each worker separately, including the retry from zero.
+                const stamps = []
                 this.addEventListener('message', ({data}) => {
                     if (data.error) console.warn(data.error)
                     if (data.layout && data.frames) window.encoded[data.layout] += data.frames.length
+                    if (data.layout === 'combined' && data.frames?.length) {
+                        if (!stamps.length) window.combinedRuns.push(stamps)
+                        stamps.push(...data.frames.map(frame=>frame.timestamp))
+                    }
                 })
             }
         }
@@ -130,7 +146,12 @@ def run(browser, folder):
     page.wait_for_timeout(1900)
     expect(page.locator(".plot canvas")).to_be_visible()
     expect(page.locator(".sonogram,video")).to_have_count(0)
-    page.wait_for_function("encoded.pitch > 0 && encoded.spectrum > 0", timeout=5000)
+    deferred = page.evaluate("""() => /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent) ||
+                                navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4""")
+    if deferred:
+        assert page.evaluate("!encoded.pitch && !encoded.spectrum")
+    else:
+        page.wait_for_function("encoded.pitch > 0 && encoded.spectrum > 0", timeout=5000)
     expect(title("녹음 중지")).to_be_visible()
     print("Recording", page.evaluate("encoded"), flush=True)
     assert page.evaluate("!encoded.combined")
@@ -151,7 +172,8 @@ def run(browser, folder):
     expect(action).to_be_disabled()
     for box in choices.all():
         box.check()
-    expect(action).to_have_text("4개 다운로드 · ZIP")
+    expect(action).to_have_accessible_name("4개 다운로드 · ZIP")
+    expect(action).to_have_text("4 · ZIP")
     expect(page.locator(".take-export summary")).to_contain_text("내 보컬 50% · 가이드 40% · 반주 30%")
     archive = download()
     print("Batch", archive.name, page.evaluate("encoded"), flush=True)
@@ -172,14 +194,17 @@ def run(browser, folder):
         assert abs(video["videoTime"] - wav["duration"]) < 0.06
         assert all(abs(x - y) < 0.015 for x, y in zip(video["levels"], wav["levels"]))
         if mode != "스펙트로그램-파형":
-            assert min(video["pitch"]["green"], video["pitch"]["lavender"]) > 100
+            assert min(video["pitch"]["green"], video["pitch"]["guide"]) > 100
+            assert video["pitch"]["guideWidth"] >= 90
         if mode != "피치-볼륨":
             assert min(video["guideSpectrum"]["light"], video["voiceSpectrum"]["light"]) > 100
-            assert min(video["guideWave"]["lavender"], video["voiceWave"]["green"]) > 100
+            assert min(video["guideWave"]["guide"], video["voiceWave"]["green"]) > 100
+            assert video["guideWave"]["guideWidth"] >= 90
     frames = math.ceil(wav["duration"] * 24 - 1e-8)
     assert page.evaluate("Object.values(encoded)") == [frames] * 3
 
-    # Reuse the same silent video with a different mix. No muted graph can disappear.
+    # Change the mix. Muting must preserve the graph, including a fresh
+    # render on devices that do not prepare silent video during recording.
     title("내보내기").click()
     page.locator(".take-export summary").click()
     level(page, "가이드 보컬", 0)
@@ -190,9 +215,9 @@ def run(browser, folder):
     assert path.suffix == ".webm"
     muted = read_output(decoder, path)
     print("Muted", muted, flush=True)
-    assert muted["pitch"]["lavender"] > 100
+    assert muted["pitch"]["guide"] > 100
     assert muted["levels"][0] > 0.04 and max(muted["levels"][1:]) < 0.006
-    assert page.evaluate("encoded.pitch") == frames
+    assert page.evaluate("encoded.pitch") == (2 if deferred else 1) * frames
 
     # Reopening a saved lesson must work with no worker cache. Cancel a
     # combined render, then export a different selection without a stale download.
@@ -209,13 +234,21 @@ def run(browser, folder):
     expect(choices.last).to_be_checked()
     expect(choices.first).to_be_checked()
     assert not downloads
+    cancelled = page.evaluate("combinedRuns")
+    assert len(cancelled) <= 1 and all(len(row) <= frames for row in cancelled)
     choices.first.uncheck()
     path = download("recalled.webm")
     assert len(downloads) == 1 and path.suffix == ".webm"
     result = read_output(decoder, path)
     assert result["height"] == 1080
     assert abs(result["levels"][1] - 0.175) < 0.006
-    assert page.evaluate("encoded.combined") == frames
+    assert abs(result["duration"] - wav["duration"]) < 0.06
+    assert abs(result["videoTime"] - wav["duration"]) < 0.06
+    runs = page.evaluate("combinedRuns")
+    assert runs[:-1] == cancelled
+    assert runs[-1] == [round(i * 1_000_000 / 24) for i in range(frames)]
+    assert page.evaluate("encoded.combined") == frames + sum(map(len, cancelled))
+    assert len(downloads) == 1
     print("Cancelled, recalled and re-rendered", path.name, result["levels"], flush=True)
     assert not errors, errors
 

@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -58,25 +59,30 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         return path
 
     def read(path):
+        expand(page, "선택 백업과 복원")
         page.locator('input[accept=".stv"]').set_input_files(path)
 
     click("트레이닝")
     shot("training")
     click("합성 예시 열기")
     click("오늘")
+    expand(page, "오늘의 목표")
     fill("한 가지 바꿔 볼 소리", "후렴 첫 모음")
     fill("연습 시간 (분)", "15")
     assert book()["minutes"] == 15
     shot("today")
     if os.getenv("STVORHY_TRAINING_ONLY") != "1":
+        expand(page, "입력 점검")
         click("4초 지연 측정")
         expect(page.locator(".coach-tabs")).to_be_visible(timeout=10000)
         expect(page.locator(".inline-message")).to_contain_text("신호")
     click("훈련")
     shot("train")
+    expand(page, "청음과 따라 부르기")
     click("새 문제 듣기")
     click("높다")
     assert book()["ear"]["done"] == 1
+    expand(page, "건반으로 음형 만들기")
     click("교재에 저장")
     assert book()["patterns"][0]["score"].startswith("0 7")
     click("곡 연습")
@@ -103,6 +109,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     expect(button("직전 듣기")).to_be_visible()
     expect(button("시범 듣기")).to_be_visible()
     shot("review")
+    expand(page, "분석 기준 수정")
     click("선택 범위에 적용")
     expect(button("수정 취소")).to_be_visible()
     click("수정 취소")
@@ -127,6 +134,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     click("구간 평가 저장")
     assert book()["marks"][0]["genre"] == "팝"
     click("레슨")
+    expand(page, "포트폴리오와 세트리스트")
     click("세트에 추가")
     click("무대 보기")
     click("무대 재생")
@@ -140,6 +148,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     shot("journal")
     click("레슨")
     page.get_by_text("강사 보기 · 레슨부터 열기", exact=True).click()
+    expand(page, "개인 레슨 계획")
     fill("강사 개인 메모 · 과제 파일에서 제외", "excluded-secret")
     fill("목표", "후렴 첫 모음")
     fill("횟수", "1")
@@ -153,6 +162,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     expect(page.locator(".run-status")).to_contain_text("시범 듣기")
     expect(button("레슨과 과제 제출")).to_be_visible(timeout=12000)
     click("레슨과 과제 제출")
+    expand(page, "강사 시범과 교재")
     page.get_by_text("과제 양식 만들기", exact=True).click()
     fill("교재 양식 이름", "첫 수업")
     fill("공통 연습 지시", "세 번째 음까지 연결")
@@ -216,6 +226,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     shot("mobile-review")
     click("곡 연습")
     shot("mobile-song")
+    expand(page, "표현과 실전")
     click("화면 숨김 완주")
     expect(page.locator(".stage-mode")).to_be_visible()
     page.keyboard.press("Escape")

@@ -1,0 +1,4 @@
+# Local browser checks and compression measurements.
+playwright==1.66.1
+greenlet==3.5.6
+brotli==1.2.1

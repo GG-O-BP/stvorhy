@@ -1,0 +1,1983 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  />
+  <meta name="referrer" content="no-referrer" />
+  <title>스토보리 · 일본어 가창 연습 안내서</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #132921;
+      --mid: #455b52;
+      --pine: #10563f;
+      --edge: #cbd6cb;
+      --lime: #d9f892;
+      --light: #eaf2ea;
+      --sheet: #fff;
+      --bg: #f6f7f2;
+      --hot: #963f22;
+      font:
+        16px/1.62 'Pretendard Variable',
+        Pretendard,
+        'Noto Sans CJK KR',
+        'Apple SD Gothic Neo',
+        'Malgun Gothic',
+        system-ui,
+        sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+    a,
+    button,
+    input,
+    select,
+    summary {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    a {
+      color: var(--pine);
+      text-underline-offset: 0.24em;
+      text-decoration-thickness: 0.072em;
+    }
+    a:hover {
+      text-decoration-thickness: 0.13em;
+    }
+    button,
+    summary,
+    select {
+      cursor: pointer;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      min-height: 44px;
+    }
+    button {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    summary {
+      padding: 0.63rem 0;
+    }
+    button,
+    select {
+      padding: 0.46rem 0.85rem;
+      border: 1px solid var(--edge);
+      border-radius: 9px;
+      background: transparent;
+      font-weight: 650;
+    }
+    button:hover,
+    select:hover,
+    button[aria-pressed='true'] {
+      background: var(--light);
+      border-color: #688478;
+    }
+    button:focus-visible,
+    summary:focus-visible,
+    a:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #b65014;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+    ::selection {
+      background: #daf991;
+      color: #14291c;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .wrap {
+      width: min(1100px, 94%);
+      margin: auto;
+    }
+    header {
+      background: #102e26;
+      color: #fcfff6;
+    }
+    header .wrap,
+    .between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    header .wrap {
+      padding: 1.1rem 0;
+    }
+    header p {
+      margin: 0;
+    }
+    .brand {
+      display: flex;
+      gap: 0.8rem;
+      align-items: center;
+      font-weight: 760;
+      font-size: 1.08rem;
+      letter-spacing: -0.035em;
+    }
+    .brand span {
+      font-weight: 500;
+      color: #dbede1;
+    }
+    .brand svg {
+      width: 31px;
+      min-width: 31px;
+      color: var(--lime);
+    }
+    header button {
+      color: white;
+      border-color: #72928a;
+    }
+    header button:hover {
+      background: #305545;
+    }
+    header .small {
+      color: #bcd4c8;
+    }
+    .small,
+    small {
+      font-size: 0.87rem;
+      color: var(--mid);
+    }
+    .light {
+      font-weight: 500;
+      color: var(--mid);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.65rem;
+      min-width: 0;
+    }
+    .bar {
+      background: var(--sheet);
+      border-bottom: 1px solid var(--edge);
+      position: sticky;
+      top: 0;
+      z-index: 4;
+    }
+    .search {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0;
+      padding-top: 1rem;
+    }
+    .search svg {
+      position: absolute;
+      left: 0.9rem;
+      color: var(--pine);
+      width: 22px;
+    }
+    .search input {
+      width: 100%;
+      min-width: 0;
+      padding: 0.7rem 3.9rem 0.7rem 3rem;
+      font-size: 1.04rem;
+      border: 1px solid #9dafa3;
+      border-radius: 12px;
+      background: #f7faf6;
+      appearance: none;
+    }
+    .search input::placeholder {
+      color: #526d62;
+      opacity: 1;
+    }
+    .search button {
+      position: absolute;
+      right: 0.3rem;
+      color: var(--pine);
+      border: none;
+      font-size: 0.9rem;
+    }
+    .search input::-webkit-search-cancel-button {
+      display: none;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      margin-top: 0.4rem;
+    }
+    nav button {
+      font-size: 1rem;
+      min-height: 52px;
+      border-radius: 0;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      color: var(--mid);
+      font-weight: 600;
+      padding: 0.5rem 0.1rem;
+    }
+    nav button:hover,
+    nav button[aria-pressed='true'] {
+      border-bottom-color: var(--pine);
+      color: var(--pine);
+      background: #fff;
+      font-weight: 780;
+    }
+    nav span {
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-left: 0.36rem;
+    }
+    main:focus {
+      outline: none;
+    }
+    main {
+      min-height: 60vh;
+      padding: 1.45rem 0 3rem;
+    }
+    h1,
+    h2,
+    h3,
+    h4,
+    p {
+      margin: 0 0 0.69em;
+    }
+    h1,
+    h2,
+    h3 {
+      line-height: 1.34;
+      letter-spacing: -0.035em;
+    }
+    h1 {
+      font-size: clamp(1.62rem, 3.7vw, 2.5rem);
+      max-width: 24em;
+    }
+    h2 {
+      font-size: 1.36rem;
+      margin-top: 1.7rem;
+    }
+    h3 {
+      font-size: 1.16rem;
+    }
+    h4 {
+      font-size: 1rem;
+    }
+    :lang(ja) {
+      letter-spacing: 0;
+    }
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .skip:focus {
+      clip-path: none;
+      width: auto;
+      height: auto;
+      z-index: 6;
+      background: white;
+      padding: 0.5em;
+    }
+    :focus:not(:focus-visible) {
+      outline: none;
+    }
+    #notice:empty {
+      display: none;
+    }
+    #notice {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 92%;
+      background: #112922;
+      color: white;
+      padding: 0.7rem 1rem;
+      border-radius: 12px;
+      z-index: 7;
+    }
+    .hero {
+      background: #e4efdf;
+      border-radius: 18px;
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      padding: clamp(1.1rem, 3vw, 2.4rem);
+      gap: 2rem;
+      align-items: center;
+    }
+    .hero h1 {
+      max-width: 16em;
+      text-wrap: balance;
+    }
+    .launch {
+      margin-top: 0.9rem;
+      color: var(--pine);
+      border-top: 1px solid #bbcdb9;
+      font-size: 0.94rem;
+      overflow-wrap: anywhere;
+    }
+    .launch summary {
+      min-height: 44px;
+      padding-block: 0.7rem 0.35rem;
+      font-weight: 700;
+    }
+    .launch p {
+      margin: 0.6rem 0;
+    }
+    .launch a {
+      display: inline-block;
+      padding-block: 0.5rem;
+    }
+    .launch code {
+      color: inherit;
+      font-size: 0.96em;
+    }
+    .eyebrow {
+      color: var(--pine);
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .walk {
+      margin: 1rem 0;
+      background: var(--sheet);
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      padding: 0.4rem clamp(0.65rem, 2vw, 1.2rem);
+    }
+    .walk > summary {
+      color: var(--pine);
+      font-weight: 750;
+    }
+    .walk-nav {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 0.5rem;
+      max-width: 35rem;
+      margin: 0.25rem 0 0.8rem;
+    }
+    .walk-nav > * {
+      padding: 0.35rem 0.6rem;
+      font-size: 0.95rem;
+    }
+    .walk-nav select {
+      width: 100%;
+    }
+    .walk p {
+      margin: 0.45rem 0;
+    }
+    .walk figure {
+      margin: 0;
+      padding: 0.5rem 0;
+      break-inside: avoid;
+    }
+    .walk figure:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 354px);
+      align-items: center;
+      gap: 1rem;
+    }
+    .missing-notes ol {
+      margin: 0.6rem 0 0;
+      padding-inline-start: 1.35rem;
+    }
+    .missing-notes li + li {
+      margin-top: 0.4rem;
+    }
+    .walk .example {
+      display: grid;
+      align-items: center;
+      justify-items: center;
+      padding: 0.7rem;
+      min-height: 178px;
+      background: #f5f6f2;
+      border-radius: 8px;
+    }
+    .walk img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    .walk .example {
+      cursor: zoom-in;
+      gap: 0.3rem;
+      width: 100%;
+    }
+    .walk .example .small {
+      color: var(--pine);
+    }
+    #picture {
+      width: min(746px, 98vw);
+      max-width: 98vw;
+      max-height: 98dvh;
+      padding: 0.5rem;
+      color: var(--ink);
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      background: var(--sheet);
+    }
+    #picture::backdrop {
+      background: #0b251fd9;
+    }
+    #picture .row {
+      gap: 0.45rem;
+      justify-content: end;
+      font-size: 0.9rem;
+      margin-bottom: 0.5rem;
+    }
+    #picture strong {
+      flex: 1;
+    }
+    #picture .row button {
+      padding-inline: 0.55rem;
+    }
+    #picture .pan {
+      max-height: calc(98dvh - 5rem);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    #picture img {
+      display: block;
+      margin: auto;
+      max-width: 100%;
+    }
+    #picture[data-full] img {
+      max-width: none;
+    }
+    body:has(#picture[open]) {
+      overflow: hidden;
+    }
+    .walk b {
+      font-size: 1.15rem;
+    }
+    @media (max-width: 760px) {
+      .walk figure:not([hidden]) {
+        grid-template-columns: 1fr;
+        gap: 0.35rem;
+      }
+      .walk .example {
+        padding: 0.4rem;
+        min-height: 0;
+      }
+    }
+    @media (max-width: 380px) {
+      .walk-nav {
+        gap: 0.25rem;
+      }
+      .walk-nav > * {
+        padding: 0.3rem 0.35rem;
+      }
+    }
+    .steps {
+      counter-reset: step;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    .steps li {
+      display: grid;
+      grid-template-columns: 2.25rem 1fr;
+      align-items: start;
+      margin: 0.65rem 0;
+      gap: 0.42rem;
+    }
+    .steps li::before {
+      counter-increment: step;
+      content: counter(step, decimal-leading-zero);
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      color: var(--pine);
+      border-bottom: 2px solid #9cbcab;
+      margin-right: 0.36rem;
+    }
+    .steps b {
+      display: block;
+    }
+    .strong,
+    .strong:is(:hover, :focus) {
+      background: var(--pine);
+      color: white;
+      border-color: var(--pine);
+    }
+    .strong:hover {
+      box-shadow: 0 2px 0 #759c85;
+    }
+    .cards,
+    .pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.86rem;
+      align-items: start;
+    }
+    .cards.songs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: stretch;
+    }
+    article,
+    .paper {
+      background: var(--sheet);
+      padding: 1.18rem;
+      border: 1px solid var(--edge);
+      border-radius: 13px;
+      min-width: 0;
+    }
+    article p:last-child,
+    .paper p:last-child {
+      margin-bottom: 0;
+    }
+    article h3 {
+      margin: 0.52em 0 0.65em;
+    }
+    article h3 a:after,
+    .external:after {
+      content: ' ↗';
+      font-weight: 550;
+    }
+    article .tags {
+      font-size: 0.86rem;
+      color: var(--mid);
+      font-weight: 600;
+    }
+    .song {
+      display: flex;
+      flex-direction: column;
+      gap: 0.42rem;
+    }
+    .web-search {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      background: var(--light);
+      border-radius: 9px;
+      padding: 0.45rem 0.8rem;
+      color: var(--pine);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .web-search:hover {
+      text-decoration: underline;
+    }
+    .song h3 {
+      margin: 0.15rem 0 0.3rem;
+    }
+    .song .row {
+      margin-top: auto;
+    }
+    .song .small {
+      margin-bottom: 0.1rem;
+    }
+    .sound {
+      color: var(--pine);
+      font-weight: 700;
+    }
+    .song .sound {
+      font-size: 0.93rem;
+    }
+    button.code {
+      background: var(--light);
+      color: var(--pine);
+      font-weight: 760;
+      border: 1px solid transparent;
+      padding: 0.4rem 0.75rem;
+    }
+    button.code:hover,
+    button.active {
+      background: var(--pine);
+      color: white;
+    }
+    .tray {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.46rem;
+      font-size: 0.92rem;
+      margin: 0.65rem 0;
+    }
+    .tray:last-child {
+      margin-bottom: 0;
+    }
+    .topics {
+      margin-bottom: 1rem;
+    }
+    a.more {
+      display: inline-block;
+      padding: 0.42rem 0;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.33rem 1.1rem;
+    }
+    .lead {
+      max-width: 61rem;
+      color: var(--mid);
+    }
+    .hint {
+      margin: 0.86em 0;
+      color: var(--mid);
+    }
+    .panel {
+      border-top: 1px solid var(--edge);
+      margin-top: 0.83rem;
+    }
+    .panel summary {
+      color: var(--pine);
+      font-weight: 650;
+    }
+    .note {
+      border-left: 3px solid #79a986;
+      padding-left: 0.86rem;
+      margin-top: 0.75em;
+    }
+    [data-copy] {
+      flex: none;
+      white-space: nowrap;
+    }
+    .textlink {
+      border: none;
+      padding: 0.35rem 0.5rem;
+      color: var(--pine);
+      text-decoration: underline;
+      text-underline-offset: 0.24rem;
+    }
+    .badge {
+      color: var(--pine);
+      font-weight: 750;
+    }
+    .dim {
+      color: var(--mid);
+      font-size: 0.9rem;
+    }
+    .details {
+      max-width: 810px;
+      margin: auto;
+    }
+    .details article {
+      padding: clamp(1rem, 3vw, 1.8rem);
+    }
+    .details h1 {
+      font-size: 1.64rem;
+    }
+    .details article + article {
+      margin-top: 1em;
+    }
+    .filter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75em;
+      margin: 0 0 1rem;
+      flex-wrap: wrap;
+    }
+    .filter select {
+      max-width: 100%;
+      font-size: 0.95rem;
+    }
+    .filter h1,
+    .filter h2 {
+      margin: 0;
+    }
+    .filter h2 {
+      font-size: 1.21rem;
+    }
+    .box {
+      border-top: 1px solid var(--edge);
+      margin-top: 1.45rem;
+      padding-top: 1.1rem;
+    }
+    .mono {
+      font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+    }
+    .empty {
+      padding: 2em 0.75em;
+      text-align: center;
+    }
+    .empty .tray {
+      justify-content: center;
+    }
+    .summary {
+      font-size: 0.9rem;
+      color: var(--mid);
+      padding: 0;
+      margin: 0 0 1rem;
+    }
+    .verify p {
+      white-space: pre-line;
+    }
+    .verify h2 {
+      margin-top: 0;
+    }
+    .verify h3 {
+      margin-top: 1.5rem;
+    }
+    .table-scroll {
+      overflow: auto;
+      max-width: 100%;
+      margin: 0.8rem 0 1.3rem;
+    }
+    table {
+      font-size: 0.94em;
+      width: 100%;
+      border-spacing: 0;
+      border-collapse: collapse;
+      text-align: right;
+    }
+    th,
+    td {
+      vertical-align: top;
+      padding: 0.6em 0.65em;
+      border-bottom: 1px solid var(--edge);
+      min-width: 5em;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    table[data-wide='true'] {
+      text-align: left;
+    }
+    table[data-wide='true'] td:first-child {
+      width: 24%;
+      min-width: 6rem;
+    }
+    th {
+      background: #eef4ed;
+      text-align: inherit;
+    }
+    .verify .paper + .paper {
+      margin-top: 1.25rem;
+    }
+    footer {
+      background: #eaf0e8;
+      color: var(--mid);
+      font-size: 0.9rem;
+      padding: 1.25rem 0;
+    }
+    footer p {
+      margin: 0.2rem 0;
+    }
+
+    @media (max-width: 840px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 0.6rem;
+      }
+      .cards,
+      .pair {
+        grid-template-columns: 1fr;
+      }
+      .cards.songs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      header .small {
+        display: none;
+      }
+    }
+    @media (max-width: 575px) {
+      .wrap {
+        width: calc(100% - 28px);
+      }
+      .brand {
+        font-size: 1rem;
+        gap: 0.43rem;
+        flex-wrap: wrap;
+      }
+      .brand span {
+        display: none;
+      }
+      header .wrap {
+        padding: 0.46rem 0;
+      }
+      header .row {
+        gap: 0.25rem;
+      }
+      header button {
+        font-size: 0.88rem;
+        padding: 0.3rem 0.66rem;
+      }
+      .cards.songs {
+        grid-template-columns: 1fr;
+      }
+      nav button {
+        font-size: 0.94rem;
+        min-height: 51px;
+        line-height: 1.32;
+      }
+      nav span {
+        display: block;
+        margin: 0;
+        font-size: 0.75rem;
+      }
+      .search {
+        padding-top: 0.6rem;
+      }
+      .search input {
+        padding: 0.55rem 3.3rem 0.55rem 2.45rem;
+        font-size: 1rem;
+      }
+      .search svg {
+        left: 0.69rem;
+        width: 18px;
+      }
+      .search button {
+        font-size: 0.83rem;
+        padding: 0.35rem 0.5rem;
+      }
+      main {
+        padding-top: 1rem;
+      }
+      .hero {
+        border-radius: 14px;
+      }
+      .hero h1 {
+        font-size: clamp(1.33rem, 6.5vw, 1.62rem);
+      }
+      .details h1 {
+        font-size: clamp(1.28rem, 6.3vw, 1.58rem);
+      }
+      .filter {
+        gap: 0.56rem;
+      }
+      article,
+      .paper {
+        padding: 1rem;
+      }
+      .filter h1 {
+        font-size: 1.45rem;
+      }
+      .filter .row {
+        width: 100%;
+      }
+      .filter select {
+        width: 100%;
+      }
+      .tray {
+        gap: 0.4rem;
+      }
+      .tray button {
+        padding: 0.45rem 0.61rem;
+      }
+      .table-scroll table:not([data-wide='true']):not([data-small='true']) thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+      }
+      .table-scroll table:not([data-wide='true']):not([data-small='true']) :is(tbody, tr, td) {
+        display: block;
+      }
+      .table-scroll table:not([data-wide='true']):not([data-small='true']) td {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+      }
+      .table-scroll table:not([data-wide='true']):not([data-small='true']) td:first-child {
+        background: var(--light);
+        font-weight: 700;
+      }
+      td[data-label]::before {
+        content: attr(data-label);
+        text-align: left;
+        flex: 0 1 54%;
+        color: var(--mid);
+      }
+      .table-scroll table[data-wide='true'] :is(td, th) {
+        padding: 0.55em 0.41em;
+      }
+      .table-scroll table[data-wide='true'] :is(td, th):first-child {
+        width: 32%;
+        min-width: 4rem;
+      }
+    }
+    @media (max-height: 480px) {
+      .bar {
+        position: static;
+      }
+    }
+    @media print {
+      .details article {
+        break-inside: auto;
+        line-height: 1.5;
+        padding: 0;
+        border: 0;
+      }
+      .details article > h2 {
+        margin: 0.6em 0 0.25em;
+      }
+      .details article > ol {
+        padding-inline-start: 1.55rem;
+        margin: 0.65rem 0;
+      }
+      .details article > ol > li {
+        break-inside: avoid;
+      }
+      .walk[open] > summary::after {
+        content: ' · 합성음 예시';
+        font-weight: 500;
+      }
+      .walk[open] figure {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 51%);
+        align-items: center;
+        gap: 1rem;
+        padding: 0.7rem 0;
+      }
+      .walk[open] figure + figure {
+        border-top: 1px solid #ddd;
+      }
+      .walk[open] .example {
+        min-height: 0;
+        padding: 0;
+      }
+      [data-home],
+      details:not([open]),
+      .details .filter {
+        display: none;
+      }
+      :root {
+        font-size: 10.5pt;
+      }
+      header,
+      .bar,
+      footer,
+      .no-print,
+      .skip,
+      #notice {
+        display: none !important;
+      }
+      body,
+      .paper,
+      .hero,
+      article {
+        background: white;
+        color: black;
+      }
+      .wrap {
+        width: 100%;
+      }
+      .cards,
+      .cards.songs,
+      .pair {
+        display: block;
+      }
+      article,
+      .paper {
+        border: 0;
+        border-top: 1px solid #bbb;
+        border-radius: 0;
+        padding: 1.2em 0;
+      }
+      .hero {
+        padding: 0.2em;
+      }
+      article {
+        break-inside: avoid;
+      }
+      h1,
+      h2,
+      h3,
+      summary {
+        break-after: avoid;
+      }
+      button,
+      button.code {
+        color: #142921;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        min-height: auto;
+      }
+      .tray {
+        margin: 0.45em 0;
+      }
+      a {
+        color: inherit;
+      }
+      .verify {
+        line-height: 1.55;
+      }
+      .verify p {
+        orphans: 3;
+        widows: 3;
+      }
+      .verify .links {
+        break-before: avoid;
+      }
+      .verify tr,
+      .verify .links {
+        break-inside: avoid;
+      }
+      .table-scroll {
+        overflow: visible;
+      }
+      .table-scroll table {
+        font-size: 0.84em;
+      }
+      .filter {
+        display: block;
+      }
+    }
+  </style>
+  <a href="#content" id="skip" class="skip sr">본문으로 이동</a>
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="4 -1 120 124">
+          <g>
+            <path fill="#dbff78" d="M64 31C53 28 35 34 24 15Q41 11 55 20Q55 8 68 3Q75 12 71 21Q84 12 103 17C93 33 78 28 64 31Z"/>
+            <path fill="#dbff78" d="M57 118C36 108 8 76 12 55C15 36 34 30 50 37C77 49 71 87 57 118Z"/>
+            <path fill="#9fdd68" d="M60 118C77 82 79 51 57 37C75 30 94 39 95 56C97 78 77 105 60 118Z"/>
+            <path fill="#4dca96" d="M65 117C86 98 115 55 89 37C112 36 123 58 111 79C101 97 81 111 65 117Z"/>
+          </g>
+          <g fill="#0e1011">
+            <path transform="translate(28 55) rotate(-28)" d="M0-7C4-7 6-3 4 2Q0 13-4 2C-6-3-4-7 0-7Z"/>
+            <path d="M40 62Q40 57 45 59L53 64Q57 67 53 70L45 75Q40 77 40 72Z"/>
+            <path transform="translate(51 88) rotate(-12)" d="M0-7C4-7 6-3 4 2Q0 13-4 2C-6-3-4-7 0-7Z"/>
+          </g>
+        </svg>
+        스토보리 <span>일본어 가창 연습 안내서</span>
+      </div>
+      <div class="row">
+        <span class="small">기기에서 열람 · 2026. 12. 23.</span>
+        <button type="button" id="print">인쇄</button>
+      </div>
+    </div>
+  </header>
+  <div class="bar">
+    <div class="wrap">
+      <div role="search" class="search">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-width="2.1"
+        >
+          <circle cx="10.5" cy="10.5" r="7.25" />
+          <path d="m16 16 5 5" />
+        </svg>
+        <input
+          id="search"
+          type="search"
+          aria-label="곡명, 발음, 고민, 번호 찾기"
+          placeholder="곡명, 발음, 고민, 번호 찾기"
+          autocomplete="off"
+          spellcheck="false"
+          enterkeyhint="search"
+        />
+        <button id="clear" type="button" hidden>지우기</button>
+      </div>
+      <nav aria-label="안내서" id="nav"></nav>
+    </div>
+  </div>
+  <main id="content" class="wrap" tabindex="-1"></main>
+  <dialog id="picture" aria-labelledby="picture-name">
+    <div class="row">
+      <strong id="picture-name"></strong>
+      <button id="bigger" type="button">원본 크기</button>
+      <button id="dismiss" type="button" autofocus>닫기</button>
+    </div>
+    <div class="pan" tabindex="0" aria-label="예시 화면"></div>
+  </dialog>
+  <div id="status" class="sr" role="status"></div>
+  <div id="notice" role="status"></div>
+  <footer>
+    <div class="wrap between">
+      <div>
+        <p><b>Stvorhy</b> · 2026. 12. 23.</p>
+        <p>검색과 열람은 기기 안에서 처리합니다. 가사와 검증 자료 링크 ↗는 온라인에서 새 창으로 열립니다.</p>
+      </div>
+      <button id="top">위로</button>
+    </div>
+  </footer>
+  <script type="application/json" id="data">
+    "__GUIDE_JSON__"
+  </script>
+  <script>
+    'use strict'
+    const guide = JSON.parse(document.querySelector('#data').textContent)
+    const { tools, songs, scenarios, verify, tests } = guide
+    const $ = (s) => document.querySelector(s)
+    const main = $('#content'),
+      input = $('#search'),
+      nav = $('#nav')
+    const byId = new Map(tools.map((x) => [x.id, x]))
+    const clean = (s) =>
+      String(s ?? '')
+        .normalize('NFKC')
+        .toLocaleLowerCase()
+        .replace(/[ァ-ヶ]/g, (x) => String.fromCharCode(x.charCodeAt(0) - 96))
+        .replace(/[^\p{L}\p{N}]/gu, '')
+    const initials = (s) =>
+      Array.from(s)
+        .map((c) => {
+          const n = c.charCodeAt(0) - 44032
+          return n >= 0 && n < 11172 ? 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[Math.floor(n / 588)] : c
+        })
+        .join('')
+    const esc = (s) =>
+      String(s ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;')
+    const unique = (xs) => Array.from(new Set(xs))
+    const tabNames = { home: '시작', songs: '연습곡', routes: '고민별', tools: '도구', verify: '검증' }
+    const out = (name, url, cls = 'external') =>
+      '<a class="' +
+      cls +
+      '" href="' +
+      esc(url) +
+      '" target="_blank" rel="noreferrer noopener">' +
+      esc(name) +
+      '</a>'
+    const button = (key, val, name, cls = '', other = '') =>
+      '<button data-' +
+      key +
+      '="' +
+      esc(val) +
+      '" class="' +
+      esc(cls) +
+      '" ' +
+      other +
+      '>' +
+      esc(name) +
+      '</button>'
+    const chip = (id, title = false) =>
+      byId.has(id)
+        ? button(
+            'tool',
+            id,
+            id + (title ? ' ' + byId.get(id).name : ''),
+            'code',
+            'title="' + esc(byId.get(id).name) + '"',
+          )
+        : ''
+    const chips = (ids, full = false) =>
+      '<div class="tray">' + ids.map((id) => chip(id, full)).join('') + '</div>'
+    const copy = (key, what = '번호 복사') => button('copy', key, what, 'textlink no-print')
+    const localSearch = (code, name) =>
+      '<a class="web-search no-print" href="http://127.0.0.1:1421/#find=' +
+      esc(code) +
+      '" target="_blank" rel="noopener noreferrer" aria-label="' +
+      esc(name) +
+      ' 웹에서 찾기" title="이 컴퓨터에서 웹 실행본을 켜면 앱의 검색 결과가 새 탭에 열립니다">웹에서 찾기 ↗</a>'
+    const hint =
+      '<p class="hint">웹 실행본을 켰다면 <b>웹에서 찾기</b>를 누르세요. 열어 둔 앱에서는 <b>오늘 → 도구 찾기</b>에 번호를 입력하세요. 곡명이나 어려운 소리로도 찾을 수 있습니다. 키보드는 <b>Ctrl+K</b> 또는 <b>⌘K</b>로 열 수 있습니다.</p>'
+    const shortcuts = ['촉음', '가사 까먹음', '박자 밀림', '내 키', '내 녹음', '오프라인']
+    const queries = (names) =>
+      '<div class="tray no-print">' + names.map((s) => button('find', s, s)).join('') + '</div>'
+    const index = (obj, values) => {
+      obj.key = clean(values.filter(Boolean).join(' '))
+      obj.initials = clean(initials(values.slice(0, 3).join(' ')))
+    }
+    tools.forEach((t) =>
+      index(t, [t.name, t.id, t.group, t.ja, t.en, t.keywords, t.category, t.action, t.check]),
+    )
+    songs.forEach((s) =>
+      index(s, [
+        s.title,
+        s.ko,
+        '스토푸리',
+        s.tags.join(' '),
+        s.credit,
+        s.topic,
+        'すとぷり Strawberry Prince STPR JP',
+      ]),
+    )
+    scenarios.forEach((s) => index(s, [s.name, s.how, s.see]))
+    verify.forEach((s) => index(s, [s.name, JSON.stringify(s.parts)]))
+
+    const state = { tab: 'home', q: '', group: '', id: '' }
+    const getRoute = () => {
+      const p = new URLSearchParams(location.hash.slice(1))
+      const tab = p.get('view')
+      return {
+        tab: Object.hasOwn(tabNames, tab) ? tab : 'home',
+        q: (p.get('q') || '').slice(0, 120),
+        group: p.get('group') || '',
+        id: byId.has(p.get('tool')) ? p.get('tool') : '',
+      }
+    }
+    function navigate(patch, replace = false) {
+      Object.assign(state, patch)
+      const { tab, q, group, id } = state
+      const p = new URLSearchParams()
+      if (tab !== 'home') p.set('view', tab)
+      if (q) p.set('q', q)
+      if (group) p.set('group', group)
+      if (id) p.set('tool', id)
+      const hash = '#' + p.toString()
+      try {
+        history[replace ? 'replaceState' : 'pushState'](null, '', hash)
+      } catch {
+        if (replace) location.replace(hash)
+        else location.hash = hash
+      }
+      render()
+      if (!replace) position()
+    }
+    function position() {
+      window.scrollTo(0, 0)
+      main.focus({ preventScroll: true })
+    }
+    // Search the same public phrases and tasks as the app. Match an entire
+    // request first so that e.g. 내 녹음 and 녹음 stay separate.
+    const tasks = new Set(tools.flatMap((t) => Object.keys(t.matches)))
+    function taskKey(q) {
+      if (tasks.has(q)) return q
+      const plain = q
+        .replace(/^(?:저의|나의|내|제|please|iwantto)/, '')
+        .replace(
+          /(?:을|를)?(?:하세요|해주세요|해줘요?|하고싶(?:어(?:요)?|습니다)|하기|하는법|해보기|할래요|하는방법|하고싶은데요)$/,
+          '',
+        )
+      return tasks.has(plain)
+        ? plain
+        : plain.replace(/^(.+?)(?:을|를)(분석|확인|비교|녹음|듣기|찾기|연습)$/, '$1$2')
+    }
+    function rank(item, q = clean(state.q), key = taskKey(q)) {
+      if (!q) return 1
+      if (item.id && clean(item.id) === q) return 110
+      const titles = [item.title, item.name, item.ja, item.en].filter(Boolean).map(clean)
+      if (
+        titles.includes(q) ||
+        item.aliases?.map(clean).includes(q) ||
+        item.ko?.split(' ').map(clean).includes(q)
+      )
+        return 100
+      if (Number.isFinite(item.matches?.[key])) return item.matches[key]
+      if (
+        item.phrases &&
+        !tasks.has(key) &&
+        q.length >= 2 &&
+        (q.length >= 4 || !/^[a-z]+$/.test(q)) &&
+        item.phrases.some((word) => word.includes(q))
+      )
+        return 87
+      if (titles.some((n) => n.includes(q)) || (item.ko && clean(item.ko).includes(q))) return 80
+      if (item.tags?.some((t) => clean(t).includes(q)) || (item.keywords && clean(item.keywords).includes(q)))
+        return 65
+      if (item.ids?.includes(q.toUpperCase())) return 55
+      if (item.key.includes(q)) return 40
+      if (item.initials.includes(q) && q.length > 1) return 30
+      const words = state.q.trim().split(/\s+/).map(clean).filter(Boolean)
+      return words.length > 1 && words.every((w) => item.key.includes(w)) ? 20 : 0
+    }
+    function matched(source) {
+      if (!state.q.trim()) return source
+      const q = clean(state.q)
+      const key = taskKey(q)
+      return source
+        .map((x) => [rank(x, q, key), x])
+        .filter(([score]) => score)
+        .sort(([a], [b]) => b - a)
+        .map(([, x]) => x)
+    }
+    function category(data, title, field = 'group') {
+      const a = unique(data.map((row) => row[field]))
+      if (a.length < 2) return ''
+      return (
+        '<label class="row no-print"><span class="sr">' +
+        title +
+        '</span><select aria-label="' +
+        title +
+        '" id="filter"><option value="">전체 ' +
+        title +
+        '</option>' +
+        a
+          .map(
+            (v) =>
+              '<option value="' +
+              esc(v) +
+              '"' +
+              (v === state.group ? ' selected' : '') +
+              '>' +
+              esc(v) +
+              ' · ' +
+              data.filter((x) => x[field] === v).length +
+              '</option>',
+          )
+          .join('') +
+        '</select></label>'
+      )
+    }
+    function cards(items, item, style = '') {
+      return '<div class="cards ' + style + '">' + items.map((x) => item(x)).join('') + '</div>'
+    }
+    const status = (t) => '<span class="tags">' + esc(t.category) + ' · ' + esc(t.group) + '</span>'
+    function tool(t) {
+      return (
+        '<article><div class="between">' +
+        status(t) +
+        copy(t.id) +
+        '</div><h3>' +
+        chip(t.id, true) +
+        '</h3><p>' +
+        esc(t.action) +
+        '</p><details class="panel"><summary>결과 확인과 다음 연습</summary><p>' +
+        esc(t.check) +
+        '</p>' +
+        chips(t.related, true) +
+        '</details></article>'
+      )
+    }
+    let walkIndex = 0
+    const steps = guide.walkthrough
+    const shortSteps = ['시작', '고르기', '건반', '녹음', '비교', '재시도', '질문']
+    const picture = $('#picture')
+    function sizePicture(full) {
+      picture.toggleAttribute('data-full', full)
+      $('#bigger').textContent = full ? '폭에 맞추기' : '원본 크기'
+      const pan = picture.querySelector('.pan')
+      pan.scrollTo(0, 0)
+      $('#bigger').hidden = pan.querySelector('img').naturalWidth <= pan.clientWidth
+    }
+    function enlarge(value) {
+      const s = steps[value]
+      if (!s) return
+      const img = new Image()
+      img.alt = s.alt
+      img.addEventListener('load', () => sizePicture(false), { once: true })
+      img.src = s.image
+      $('#picture-name').textContent = s.name
+      picture.querySelector('.pan').replaceChildren(img)
+      picture.showModal()
+    }
+    $('#dismiss').addEventListener('click', () => picture.close())
+    $('#bigger').addEventListener('click', () => sizePicture(!picture.hasAttribute('data-full')))
+    window.addEventListener('resize', () => {
+      if (picture.open) sizePicture(picture.hasAttribute('data-full'))
+    })
+    const unverifiedHelp =
+      '<details class="panel missing-notes"><summary>0/10이 뜨면 어떻게 하나요?</summary>' +
+      '<p>열 음의 판단을 모두 보류했다는 뜻입니다. 음이 너무 짧거나 건반과 목소리가 겹친 시간이 적으면 음높이가 맞아도 이렇게 보일 수 있습니다.</p>' +
+      '<ol><li>‘가이드와 겹친 시간이 짧아요’를 누르면 두 소리의 음높이가 동시에 잡힌 시점과 필요한 수가 보입니다. ‘미확인’ 옆의 글자를 누르고 ‘내 소리’로 들어 보세요.</li>' +
+      '<li>빠른 소절에 ‘느리게 준비’가 보이면 건반을 듣고 ‘이 소절로 시작’을 누르세요. 건반에 맞춰 모음을 조금 더 길게 내 보세요.</li>' +
+      '<li>‘이전 곡으로 돌아가기’로 원래 속도와 녹음을 다시 여세요. 두 녹음은 레슨 기록에 남습니다.</li></ol></details>'
+    function walkthrough(expanded) {
+      return (
+        '<details class="walk"' +
+        (expanded ? ' open' : '') +
+        '><summary>한 소절 따라 하기 · 화면 7개</summary>' +
+        '<div class="walk-nav no-print">' +
+        button('walk', '-1', '이전', '', walkIndex === 0 ? 'disabled' : '') +
+        '<select aria-label="따라 할 단계">' +
+        steps
+          .map(
+            (s, i) =>
+              '<option value="' +
+              i +
+              '"' +
+              (i === walkIndex ? ' selected' : '') +
+              '>' +
+              (i + 1) +
+              '/7 · ' +
+              esc(shortSteps[i]) +
+              '</option>',
+          )
+          .join('') +
+        '</select>' +
+        button('walk', '1', '다음', 'code', walkIndex === steps.length - 1 ? 'disabled' : '') +
+        '</div><div aria-live="polite" aria-atomic="true">' +
+        steps
+          .map(
+            (s, i) =>
+              '<figure' +
+              (i === walkIndex ? '' : ' hidden') +
+              '><figcaption><b>' +
+              (i + 1) +
+              '. ' +
+              esc(s.name) +
+              '</b><p>' +
+              esc(s.body) +
+              '</p>' +
+              (i === 4 ? unverifiedHelp : '') +
+              '</figcaption><button class="example" data-picture="' +
+              i +
+              '" aria-haspopup="dialog"><img src="' +
+              esc(s.image) +
+              '" width="' +
+              Math.ceil(s.width) +
+              '" height="' +
+              Math.ceil(s.height) +
+              '" alt="' +
+              esc(s.alt) +
+              '"><span class="small no-print">크게 보기 ＋</span></button></figure>',
+          )
+          .join('') +
+        '</div><p class="small">합성음으로 녹음한 예시입니다. 실제 연습은 앱에서 진행하세요.</p></details>'
+      )
+    }
+    function showStep(value) {
+      const walk = main.querySelector('.walk')
+      if (!walk || !steps[value]) return
+      walkIndex = value
+      const picker = walk.querySelector('select')
+      picker.value = String(walkIndex)
+      for (const [i, figure] of Array.from(walk.querySelectorAll('figure')).entries())
+        figure.hidden = i !== walkIndex
+      for (const b of walk.querySelectorAll('[data-walk]')) {
+        const end = !steps[walkIndex + Number(b.dataset.walk)]
+        if (end && document.activeElement === b) picker.focus({ preventScroll: true })
+        b.disabled = end
+      }
+      const bar = $('.bar')
+      const offset = getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0
+      const bounds = walk.getBoundingClientRect()
+      if (bounds.top < offset || bounds.bottom > innerHeight) window.scrollBy(0, bounds.top - offset - 8)
+    }
+    function detail(id) {
+      const t = byId.get(id)
+      const steps =
+        t.id === 'JP'
+          ? '<h2>시작하기</h2><ol>' +
+            guide.start.map((x) => '<li><p>' + esc(x) + '</p></li>').join('') +
+            '</ol><p>' +
+            button('home', 'songs', '스토푸리 12곡에서 고르기', 'strong') +
+            '</p>'
+          : ''
+      return (
+        '<div class="details"><div class="filter">' +
+        button('return', 'back', '← 목록으로', 'no-print') +
+        localSearch(t.id, t.id + ' ' + t.name) +
+        copy(t.id) +
+        '</div>' +
+        '<article>' +
+        status(t) +
+        '<h1>' +
+        esc(t.id) +
+        '　' +
+        esc(t.name) +
+        '</h1><p class="small" lang="ja">' +
+        esc(t.ja) +
+        ' · <span lang="en">' +
+        esc(t.en) +
+        '</span></p>' +
+        (id === 'JP' ? walkthrough(true) : hint) +
+        '<h2>사용 순서</h2><p>' +
+        esc(t.action) +
+        '</p><h2>확인할 점</h2><p>' +
+        esc(t.check) +
+        '</p>' +
+        steps +
+        (t.related.length ? '<h2>연결된 도구</h2>' + chips(t.related, true) : '') +
+        '<details class="panel"><summary>검사 방법과 관련 파일</summary><p>' +
+        esc(
+          t.tested
+            ? '브라우저 검사 통과 · ' + tests + '개 스크립트 중 관련 경로'
+            : '저장소에서 확인할 검사 파일',
+        ) +
+        '</p><p class="mono small">' +
+        t.proof.map((f) => 'tests/' + esc(f)).join('<br>') +
+        '</p>' +
+        '</details></article>' +
+        '<div class="tray">' +
+        button('return', 'back', '← 목록으로', 'no-print') +
+        '</div></div>'
+      )
+    }
+    function song(s) {
+      return (
+        '<article class="song"><div class="tags">작사 ' +
+        esc(s.credit) +
+        '</div><div><h3 lang="ja">' +
+        esc(s.title) +
+        '</h3><p class="small">' +
+        esc(s.ko.split(' ')[0]) +
+        ' · 연습 ' +
+        s.bpm +
+        ' BPM</p></div>' +
+        '<div class="sound">' +
+        esc(s.tags.join(' · ')) +
+        '</div><div class="row">' +
+        chip('JP') +
+        copy(s.title, '곡명 복사') +
+        out('원문 출처', s.url) +
+        '</div>' +
+        localSearch(s.target, s.title) +
+        '</article>'
+      )
+    }
+    function songsPanel(rows) {
+      const single = rows.length === 1
+      const filters =
+        '<div class="tray topics no-print">' +
+        button('home', 'songs', '모든 곡') +
+        guide.topics.map((s) => button('sound', s, s, clean(state.q) === clean(s) ? 'active' : '')).join('') +
+        '</div>'
+      const intro =
+        '<p class="lead">웹 실행본을 켰다면 <b>웹에서 찾기</b>를 누르세요. 열어 둔 앱에서는 곡명을 복사해 <b>도구 찾기</b>에 붙여 넣으세요. 건반 음형과 빠르기는 연습용입니다.</p>'
+      return (
+        '<section id="songs" tabindex="-1"><h2>스토푸리 오리지널 ' +
+        rows.length +
+        '곡</h2>' +
+        (single ? '' : intro + filters) +
+        cards(rows, song, 'songs') +
+        (single ? intro + filters : '') +
+        '<p class="small hint">그룹 수록 확인 · ' +
+        out('공식 베스트 앨범', 'https://strawberryprinceforever.stpr.com/') +
+        ' · ' +
+        out('NHK 출판 악보집', 'https://www.nhk-book.co.jp/detail/000000554492025.html') +
+        '</p></section>'
+      )
+    }
+    function scenario(row) {
+      return (
+        '<article><h3>' +
+        esc(row.name) +
+        '</h3><p>' +
+        esc(row.how) +
+        '</p><p class="note">' +
+        esc(row.see) +
+        '</p>' +
+        chips(row.ids, true) +
+        '</article>'
+      )
+    }
+    const hero =
+      '<section class="hero"><div><p class="eyebrow">스토보리 · 일본어 가창</p><h1>한 소절을 고르고<br>어려운 소리만 다시 부르기</h1><p>앱에서 <b>트레이닝 → 일본어 가창 트레이너</b>를 여세요. 돋보기에 <b>JP</b>를 입력해도 됩니다.</p><div class="tray">' +
+      button('home', 'songs', '연습곡 고르기', 'strong') +
+      button('tool', 'JP', '한 소절 따라 하기', 'code') +
+      '</div>' +
+      '<details class="launch"><summary>앱 실행과 마이크 설정</summary>' +
+      '<p><b>웹 실행본</b> · Node.js 24가 설치된 컴퓨터에서 ZIP을 푸세요. Stvorhy 폴더에서 Windows는 <code>launch.cmd</code>를 열고, Linux는 터미널에서 <code>sh launch.sh</code>를 실행하세요.</p>' +
+      '<p>터미널을 열어 둔 채 <a href="http://127.0.0.1:1421/" rel="noopener noreferrer" target="_blank">이 컴퓨터의 연습실 열기 ↗</a>를 누르세요. 곡 카드나 도구 설명의 <b>웹에서 찾기</b>는 새 탭에서 해당 항목을 찾습니다. 녹음 중에는 같은 탭에서 마친 뒤 도구 찾기를 이용하세요.</p>' +
+      '<p><b>Linux 설치본</b> · 설치를 마친 후 앱 목록에서 Stvorhy를 엽니다. 웹과 설치본의 기록은 각각 저장됩니다.</p>' +
+      '<p><b>Android</b> · 함께 받은 ARM64 시험용 APK를 설치한 경우 앱 목록에서 <b>스토보리 JP</b>를 여세요. 기존 스토보리와 기록을 따로 저장합니다. 시험본을 지우거나 교체하기 전에 <b>N129</b>에서 백업을 확인하세요.</p>' +
+      '<p>빈 화면에서 <b>일본어 가창 트레이너</b>를 누르세요. 녹음을 시작할 때 마이크를 허용합니다. 허용하지 않아도 건반은 들을 수 있습니다.</p>' +
+      '<p>웹에서 인터넷 없이 쓰려면 <b>환경 설정 → 오프라인 사용 준비</b>를 마치고 <b>N128</b>에서 확인하세요. 이 안내서는 자체적으로 열립니다.</p>' +
+      '</details></div>' +
+      '<ol class="steps"><li><div><b>건반 듣기</b>곡명이나 っ·ん·장음·요음으로 찾으세요.</div></li><li><div><b>한 소절 녹음</b>가이드와 내 녹음을 번갈아 듣고 모라를 누르세요.</div></li><li><div><b>앞뒤 모라와 녹음</b>짧게 다시 부른 다음 전체 소절로 돌아갑니다.</div></li><li><div><b>이 모라에 질문</b>짧은 구간을 확인해 레슨에 남기세요.</div></li></ol></section>'
+    const entry = () =>
+      hero +
+      walkthrough(false) +
+      '<h2>오늘 해결할 일</h2>' +
+      queries(shortcuts) +
+      hint +
+      cards(scenarios, scenario) +
+      songsPanel(songs)
+    const listMore = (label, key, items, template) => {
+      if (!items.length) return ''
+      const n = items.length
+      return (
+        '<div class="filter box"><h2>' +
+        esc(label) +
+        ' ' +
+        n +
+        '건</h2>' +
+        (n > 4 ? button('tab', key, '모두 보기', 'textlink no-print') : '') +
+        '</div>' +
+        cards(items.slice(0, 4), template)
+      )
+    }
+
+    const matrixButton =
+      '<div class="row no-print">' +
+      button('matrix', 'all', '144개 기능 확인표 저장 · CSV', 'code') +
+      '</div><p class="small no-print">각 기능의 사용법과 확인 기준을 한 행씩 저장합니다. 개인 기록과 검색어는 들어가지 않습니다.</p>'
+    function saveMatrix() {
+      const rows = [
+        [
+          '번호',
+          '구분',
+          '분야',
+          '기능',
+          '연습 순서',
+          '확인 기준',
+          '연결된 도구',
+          '브라우저 검사',
+          '브라우저 검사 파일',
+          '단위 검사 파일',
+        ],
+      ]
+      for (const t of tools.filter((t) => /^N\d{3}$/.test(t.id)).sort((a, b) => a.id.localeCompare(b.id))) {
+        rows.push([
+          t.id,
+          t.category,
+          t.group,
+          t.name,
+          t.action,
+          t.check,
+          t.related.join(' · '),
+          t.tested ? '통과' : '결과 미첨부',
+          t.proof.filter((f) => f.endsWith('.py')).join(' · '),
+          t.proof.filter((f) => f.endsWith('.test.ts')).join(' · '),
+        ])
+      }
+      // Quote all fields, and treat leading spreadsheet operators as plain text.
+      const field = (text) => {
+        const plain = /^[\s\p{Cf}]*[=+@-]/u.test(text) ? "'" + text : text
+        return '"' + plain.replaceAll('"', '""') + '"'
+      }
+      const csv = '\uFEFF' + rows.map((r) => r.map(field).join(',')).join('\r\n') + '\r\n'
+      const link = document.createElement('a')
+      link.download = 'Stvorhy-N001-N144.csv'
+      link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    }
+    function table(rows) {
+      const [heads, ...data] = rows
+      const wide = heads.length <= 2
+      return (
+        '<div class="table-scroll"><table data-wide="' +
+        wide +
+        '"><thead><tr>' +
+        heads.map((t) => '<th scope="col">' + esc(t) + '</th>').join('') +
+        '</tr></thead><tbody>' +
+        data
+          .map(
+            (row) =>
+              '<tr>' +
+              row
+                .map(
+                  (s, i) =>
+                    '<td' + (wide ? '' : ' data-label="' + esc(heads[i]) + '"') + '>' + esc(s) + '</td>',
+                )
+                .join('') +
+              '</tr>',
+          )
+          .join('') +
+        '</tbody></table></div>'
+      )
+    }
+    function verification(s) {
+      return (
+        '<section class="paper"><h2>' +
+        esc(s.name) +
+        '</h2>' +
+        s.parts
+          .map((x) =>
+            x.body
+              ? '<p>' + esc(x.body) + '</p>'
+              : x.heading
+                ? '<h3>' + esc(x.heading) + '</h3>'
+                : table(x.table),
+          )
+          .join('') +
+        (s.links.length
+          ? '<div class="links small">' + s.links.map((l) => out(l.name, l.url)).join('') + '</div>'
+          : '') +
+        '</section>'
+      )
+    }
+    function empty() {
+      return (
+        '<section class="paper empty"><h2>조건에 맞는 항목이 없습니다</h2><p>단어를 줄이거나 다른 분류를 열어 보세요.</p>' +
+        button('reset', 'clear', '검색 조건 지우기', 'strong') +
+        queries(shortcuts) +
+        '</section>'
+      )
+    }
+    function render() {
+      const { q, tab, group, id } = state
+      if (input.value !== q) input.value = q
+      $('#clear').hidden = !q
+      const items = {
+        tools: matched(tools),
+        verify: matched(verify),
+      }
+      const tune = guide.topics.includes(q) ? songs.filter((s) => s.tags.includes(q)) : matched(songs)
+      if (q.trim() && tune.length && !items.tools.some((t) => t.id === 'JP'))
+        items.tools.unshift(byId.get('JP'))
+      const routes = matched(scenarios)
+      const counts = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.length]))
+      const total = Object.values(counts).reduce((a, b) => a + b, 0) + tune.length + routes.length
+      counts.home = total
+      counts.songs = tune.length
+      counts.routes = routes.length
+      const names = { ...tabNames }
+      if (q.trim()) names.home = '전체'
+      nav.innerHTML = Object.keys(names)
+        .map(
+          (k) =>
+            '<button data-tab="' +
+            k +
+            '" aria-pressed="' +
+            (id ? k === 'tools' : k === tab) +
+            '">' +
+            names[k] +
+            '<span>' +
+            (k === 'home' && !q.trim() ? '연습' : counts[k]) +
+            '</span></button>',
+        )
+        .join('')
+      $('#status').textContent = id
+        ? byId.get(id).name
+        : q.trim()
+          ? names[tab] + ' 검색 결과 ' + counts[tab] + '건'
+          : ''
+      document.title = (id ? byId.get(id).name + ' · ' : '') + '스토보리 일본어 가창 안내서'
+      if (id) {
+        main.innerHTML = detail(id)
+        return
+      }
+      if (tab === 'songs') {
+        main.innerHTML = '<h1>연습곡 고르기</h1>' + (tune.length ? songsPanel(tune) : empty())
+        return
+      }
+      if (tab === 'routes') {
+        main.innerHTML = '<h1>고민별 연습 순서</h1>' + (routes.length ? cards(routes, scenario) : empty())
+        return
+      }
+      if (tab === 'home') {
+        if (!q.trim()) {
+          main.innerHTML = entry()
+          return
+        }
+        let content =
+          '<div class="filter"><h1>검색 결과 ' +
+          total +
+          '건</h1>' +
+          button('reset', 'clear', '전체 보기', 'textlink no-print') +
+          '</div>'
+        if (!total) {
+          main.innerHTML = content + empty()
+          return
+        }
+        const quick = tune.length ? songsPanel(tune) : ''
+        const prefer =
+          tune.length &&
+          (!items.tools.length || rank(tune[0]) >= rank(items.tools[0]) || guide.topics.includes(q))
+        if (prefer) content += quick
+        if (items.tools.length) content += hint + listMore('도구', 'tools', items.tools, tool)
+        if (!prefer) content += quick
+        if (routes.length) content += '<h2>연습 순서</h2>' + cards(routes, scenario)
+        if (items.verify.length)
+          content +=
+            '<div class="filter box"><h2>검증 기록</h2>' +
+            button('tab', 'verify', items.verify.length + '개 항목 보기', 'textlink') +
+            '</div>'
+        main.innerHTML = content
+        return
+      }
+      const source = items[tab]
+      const label = {
+        tools: '연습 도구',
+        verify: '검증 결과와 한계',
+      }[tab]
+      const shown =
+        group && source.some((x) => x.group === group) ? source.filter((x) => x.group === group) : source
+      const info = {
+        tools:
+          hint +
+          '<p class="summary">검색 번호는 ' + tools.length + '개입니다. 기존 도구를 확장한 N001~N012는 원래 기록을 함께 사용합니다. 번호를 누르면 연습 순서와 검사 근거가 열립니다.</p>',
+        verify:
+          '<p class="lead">검사에 사용한 자료와 조건을 먼저 확인하세요. 연습을 위한 분석값으로 건강 상태를 판단할 수 없습니다.</p>',
+      }
+      const title =
+        '<h1>' +
+        label +
+        '</h1>' +
+        info[tab] +
+        (!q.trim() ? matrixButton : '') +
+        '<div class="filter"><h2>' +
+        shown.length +
+        '건</h2>' +
+        (tab === 'verify' ? '' : category(source, '분류')) +
+        '</div>'
+      main.innerHTML =
+        title +
+        (!shown.length
+          ? empty()
+          : tab === 'verify'
+            ? '<div class="verify">' + shown.map(verification).join('') + '</div>'
+            : cards(shown, tool))
+    }
+    let notice
+    function notify(s) {
+      clearTimeout(notice)
+      $('#notice').textContent = s
+      notice = setTimeout(() => {
+        $('#notice').textContent = ''
+      }, 2600)
+    }
+    async function copyText(value, button) {
+      document.querySelector('[data-manual]')?.remove()
+      try {
+        await navigator.clipboard.writeText(value)
+        notify(value + ' 복사 완료')
+      } catch {
+        const node = document.createElement('input')
+        node.className = 'sr'
+        node.value = value
+        document.body.append(node)
+        node.select()
+        let ok = false
+        try {
+          ok = document.execCommand('copy')
+        } catch {
+          /* Show a selectable value on older or restricted browsers. */
+        }
+        node.remove()
+        if (ok) {
+          notify(value + ' 복사 완료')
+          button.focus({ preventScroll: true })
+          return
+        }
+        const manual = document.createElement('label')
+        manual.className = 'small no-print'
+        manual.dataset.manual = ''
+        manual.textContent = '선택한 글자를 직접 복사하세요.'
+        manual.append(node)
+        node.className = ''
+        node.readOnly = true
+        node.setAttribute('aria-label', '복사할 값')
+        node.style.width = '100%'
+        node.style.minWidth = '0'
+        ;(button.closest('.between,.row,.filter') ?? button).after(manual)
+        $('#notice').textContent = ''
+        node.focus({ preventScroll: true })
+        node.select()
+        manual.scrollIntoView({ block: 'center' })
+      }
+    }
+    function openSongs() {
+      const target = $('#songs')
+      if (!target) return
+      const bar = $('.bar')
+      const offset = getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0
+      window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top - offset - 16)
+      target.focus({ preventScroll: true })
+    }
+
+    let previous
+    function returnHere() {
+      if (previous) {
+        const last = previous
+        previous = null
+        navigate(last.place)
+        if (last.open)
+          Array.from(main.querySelectorAll('details')).forEach((d, i) => (d.open = last.open.includes(i)))
+        const control = main.querySelectorAll('button[data-tool]')[last.index]
+        if (control) control.focus({ preventScroll: true })
+        window.scrollTo(0, last.y)
+      } else navigate({ id: '' })
+    }
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('button')
+      if (!b) return
+      const d = b.dataset
+      if (d.matrix) {
+        saveMatrix()
+      } else if (d.picture != null) {
+        enlarge(Number(d.picture))
+      } else if (d.walk) {
+        showStep(walkIndex + Number(d.walk))
+      } else if (d.tool) {
+        if (!state.id)
+          previous = {
+            index: Array.from(main.querySelectorAll('button[data-tool]')).indexOf(b),
+            place: { ...state },
+            y: window.scrollY,
+            open: Array.from(main.querySelectorAll('details')).flatMap((x, i) => (x.open ? [i] : [])),
+          }
+        navigate({ id: d.tool })
+      } else if (d.copy) {
+        copyText(d.copy, b)
+      } else if (d.return) returnHere()
+      else if (d.reset) {
+        navigate({ q: '', group: '', id: '', tab: 'home' })
+      } else if (d.tab) {
+        navigate({ tab: d.tab, group: '', id: '' })
+      } else if (d.find || d.sound || d.home) {
+        navigate({
+          q: d.find || d.sound || '',
+          group: '',
+          id: '',
+          tab: d.sound && state.tab === 'songs' ? 'songs' : 'home',
+        })
+        if (d.home) openSongs()
+      } else if (b.id === 'clear') {
+        navigate({ id: '', q: '', group: '' })
+        input.focus()
+      } else if (b.id === 'print') {
+        window.print()
+      } else if (b.id === 'top') {
+        window.scrollTo(0, 0)
+        input.focus({ preventScroll: true })
+      }
+    })
+    main.addEventListener('change', (e) => {
+      if (e.target.matches('.walk-nav select')) showStep(Number(e.target.value))
+      if (e.target.id === 'filter') {
+        navigate({ group: e.target.value })
+        $('#filter')?.focus({ preventScroll: true })
+      }
+    })
+    function search() {
+      const q = input.value.slice(0, 120)
+      navigate({ tab: state.id ? 'home' : state.tab, id: '', q, group: '' }, true)
+      window.scrollTo(0, 0)
+    }
+    input.addEventListener('input', (e) => {
+      if (!e.isComposing) search()
+    })
+    input.addEventListener('compositionend', search)
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing) return
+      if (e.key === 'Enter') {
+        previous = null
+        const code = clean(input.value).toUpperCase()
+        if (byId.has(code)) navigate({ id: code })
+        else main.focus({ preventScroll: true })
+      }
+    })
+    document.addEventListener('keydown', (e) => {
+      if (picture.open || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.key === '/' && !e.target.matches('input,textarea,select')) {
+        e.preventDefault()
+        input.focus()
+        input.select()
+      }
+      if (e.key === 'Escape') {
+        if (state.id) {
+          e.preventDefault()
+          returnHere()
+        } else if (state.q) {
+          e.preventDefault()
+          input.value = ''
+          search()
+          input.focus()
+        }
+      }
+    })
+    $('#skip').addEventListener('click', (e) => {
+      e.preventDefault()
+      position()
+    })
+    addEventListener('popstate', () => {
+      Object.assign(state, getRoute())
+      render()
+    })
+    Object.assign(state, getRoute())
+    render()
+  </script>
+</html>

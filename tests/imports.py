@@ -9,6 +9,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 song = Path(sys.argv[1])
@@ -60,6 +61,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             p.reload()
             print("Offline reload OK")
             button("음형·청음").click()
+            expand(p, "전문 가수 시범실")
             button("B　메사 디 보체").click()
             p.wait_for_function("document.querySelector('dialog audio')?.currentTime>0.04")
             button("일시정지").click()

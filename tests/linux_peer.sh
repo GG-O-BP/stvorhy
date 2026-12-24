@@ -1,4 +1,11 @@
 set -eu
+# PulseAudio claims a session-wide bus name before it creates the private
+# socket. Keep the fixture independent of a desktop daemon and other tests.
+if [ "${STVORHY_PRIVATE_TEST_BUS:-}" != 1 ]; then
+  export STVORHY_PRIVATE_TEST_BUS=1
+  exec dbus-run-session -- bash "$0" "$@"
+fi
+unset STVORHY_PRIVATE_TEST_BUS
 # One isolated profile and a silent private PulseAudio server for both apps.
 # The WebView's test camera is a generated canvas, no physical camera is opened.
 base=$(mktemp -d)
@@ -23,8 +30,13 @@ shots=${STVORHY_SHOTS:-"$base/shots"}
 mkdir -p "$shots" "$base/runtime"
 chmod 700 "$base/runtime"
 export STVORHY_SHOTS="$(realpath "$shots")"
+# Self-contained trainer checks need neither the host network nor a MIDI port.
+resources=(--dev-bind /dev/snd/seq /dev/snd/seq)
+if [[ "${2:-}" == trainer ]]; then
+  resources=(--unshare-net)
+fi
 bwrap --die-with-parent --unshare-pid --ro-bind / / --proc /proc \
-  --dev /dev --dev-bind /dev/snd/seq /dev/snd/seq \
+  --dev /dev "${resources[@]}" \
   --tmpfs /tmp --tmpfs /run --bind "$base" "$base" \
   --bind "$STVORHY_SHOTS" "$STVORHY_SHOTS" \
   --setenv XDG_RUNTIME_DIR "$base/runtime" --unsetenv WAYLAND_DISPLAY \

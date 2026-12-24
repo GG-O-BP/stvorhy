@@ -1,38 +1,25 @@
-use std::{env, fs, io, path::PathBuf};
+mod asset_cache;
 
-// Tauri writes compressed assets straight to their final cache paths. If a
-// build was interrupted, the next build can silently embed a partial stream.
-fn check_asset_cache() -> io::Result<()> {
-    let cache = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("tauri-codegen-assets");
-    println!("cargo:rerun-if-changed={}", cache.display());
-    if !cache.try_exists()? {
-        return Ok(());
-    }
-    for entry in fs::read_dir(cache)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_file() {
-            continue;
-        }
-        let path = entry.path();
-        let bytes = fs::read(&path)?;
-        if brotli_decompressor::BrotliDecompress(&mut bytes.as_slice(), &mut io::sink()).is_err() {
-            println!(
-                "cargo:warning=Regenerating corrupt asset {}",
-                path.display()
-            );
-            fs::remove_file(path)?;
-        }
-    }
-    Ok(())
-}
+use asset_cache::{check_asset_cache, previous_build, seed_assets};
+use std::{env, io, path::PathBuf};
 
 fn main() -> io::Result<()> {
     if env::var("PROFILE").as_deref() == Ok("release") {
-        check_asset_cache()?;
+        let cache = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("tauri-codegen-assets");
+        check_asset_cache(&cache)?;
+        println!("cargo:rerun-if-env-changed=STVORHY_MODEL_CACHE");
+        let seed = env::var_os("STVORHY_MODEL_CACHE")
+            .map(PathBuf::from)
+            .or_else(|| previous_build(&cache));
+        if let Some(seed) = seed
+            && let Err(error) = seed_assets(&cache, &seed)
+        {
+            println!("cargo:warning=Skipping optional model cache: {error}");
+        }
     }
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
     if target_os == "android" {
-        // NDK r27 defaults to 4 KiB. APK zip alignment cannot realign ELF segments.
+        // Keep the 16 KiB ELF layout explicit across NDK versions. APK zip alignment cannot realign ELF segments.
         println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
         println!("cargo:rustc-link-arg-cdylib=-Wl,-z,common-page-size=16384");
     }

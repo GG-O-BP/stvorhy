@@ -6,7 +6,7 @@ import { Box, Field, Num, Pick, type Props } from './fields.tsx'
 export function Breakdown({ s }: Props) {
   const [size, split] = useState('세 음'),
     [speed, set] = useState(70),
-    [vowel, text] = useState('아'),
+    [vowel, text] = useState('あ'),
     [mode, choose] = useState('모음')
   const c = s.coach,
     [from, to] = c.range,

@@ -1,5 +1,4 @@
 import java.io.File
-import org.apache.tools.ant.taskdefs.condition.Os
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.logging.LogLevel
@@ -23,44 +22,19 @@ abstract class BuildTask : DefaultTask() {
 
     @TaskAction
     fun assemble() {
-        val executable = """cargo""";
-        try {
-            runTauriCli(executable)
-        } catch (e: Exception) {
-            if (Os.isFamily(Os.FAMILY_WINDOWS)) {
-                // Try different Windows-specific extensions
-                val fallbacks = listOf(
-                    "$executable.exe",
-                    "$executable.cmd",
-                    "$executable.bat",
-                )
-
-                var lastException: Exception = e
-                for (fallback in fallbacks) {
-                    try {
-                        runTauriCli(fallback)
-                        return
-                    } catch (fallbackException: Exception) {
-                        lastException = fallbackException
-                    }
-                }
-                throw lastException
-            } else {
-                throw e;
-            }
-        }
-    }
-
-    fun runTauriCli(executable: String) {
         val rootDirRel = rootDirRel ?: throw GradleException("rootDirRel cannot be null")
         val target = target ?: throw GradleException("target cannot be null")
         val release = release ?: throw GradleException("release cannot be null")
-        val args = listOf("tauri", "android", "android-studio-script");
+        // Use the CLI pinned by npm ci for both the outer build and Gradle.
+        // A global cargo-tauri might not match the host running the IPC server.
+        val root = File(projectDir, rootDirRel).canonicalFile
+        val cli = root.resolve("../node_modules/@tauri-apps/cli/tauri.js")
+        if (!cli.isFile) throw GradleException("Run npm ci at the project root before building Android")
 
         execOperations.exec {
-            workingDir(File(projectDir, rootDirRel))
-            executable(executable)
-            args(args)
+            workingDir(root)
+            executable("node")
+            args(cli.absolutePath, "android", "android-studio-script")
             if (logger.isEnabled(LogLevel.DEBUG)) {
                 args("-vv")
             } else if (logger.isEnabled(LogLevel.INFO)) {

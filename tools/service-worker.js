@@ -69,3 +69,25 @@ self.addEventListener('fetch', (event) => {
     })(),
   )
 })
+
+// Only inspect our own version. The client needs to distinguish a missing
+// resource from one that the normal online fetch handler could refill.
+self.addEventListener('message', (event) => {
+  if (event.data !== 'stvorhy-lesson-check' || !event.ports[0]) return
+  const port = event.ports[0]
+  event.waitUntil(
+    (async () => {
+      const shell = await caches.open(version)
+      const shared = await caches.open(contentCache)
+      const keys = new Set((await shared.keys()).map((r) => r.url))
+      const files = assets.filter((path) => content.has(path) && !keys.has(content.get(path)))
+      for (const path of assets.filter((path) => !content.has(path))) {
+        if (!(await shell.match(path))) files.push(path)
+      }
+      const models = assets.filter(
+        (path) => path.startsWith('/models/') && path.endsWith('.onnx') && !files.includes(path),
+      )
+      port.postMessage({ version, files, models, entryFiles })
+    })().catch(() => port.postMessage(null)),
+  )
+})

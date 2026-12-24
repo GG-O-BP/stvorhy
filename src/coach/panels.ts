@@ -5,6 +5,7 @@ import { Review } from './Review.tsx'
 import { Lessons } from './Lessons.tsx'
 import type { pages } from './session.ts'
 
+export { Toolbox } from './tools/Toolbox.tsx'
 export { Classroom, ClassEntry }
 export const panels = {
   오늘: Today,

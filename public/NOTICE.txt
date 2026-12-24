@@ -31,12 +31,10 @@ without warranty. See the license texts for details.
 
 README demonstrations
 ---------------------
-The practice views in docs/showcase illustrate a short passage of
-“スキスキ星人” by すとぷり (music and lyrics by ナユタン星人).
-The reference graphs show measurements. The practice take is synthetic.
-No license to the song, lyrics or original recording is granted here.
+The screenshots and silent videos in docs/showcase use synthetic examples,
+including the built-in Melody warm-up. They contain no student recordings.
+See THIRD-PARTY.txt for the songs excerpted in the Japanese singing trainer.
 Stvorhy is an independent fan project with no endorsement implied.
-https://www.youtube.com/watch?v=81f_GjSAT2w
 
 2026-12-21 audio and notation changes
 ------------------------------------

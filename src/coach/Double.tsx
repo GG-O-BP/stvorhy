@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { SR, clamp, seconds, type Track } from '../audio/core.ts'
@@ -131,7 +132,7 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
             {term(['기준만', '더블만', '좌우로 듣기'][i])}
           </button>
         ))}
-        <button onClick={stop}>{ui('듣기 중지')}</button>
+        <Command symbol="stop" label={ui('듣기 중지')} onClick={stop} />
       </div>
       <small>
         {seconds(left, true)} ~ {seconds(right, true)}
@@ -166,7 +167,7 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
       {cue >= 0 && (
         <p>
           {ui(
-            '두 녹음의 복습에서 각각 발음을 정렬하면 초성·모음·받침 추정 위치가 표시됩니다. 마지막 소리는 원음으로 확인하세요.',
+            '두 녹음의 복습에서 각각 발음을 정렬하면 첫 자음·모음·끝 자음 추정 위치가 표시됩니다. 마지막 소리는 원음으로 확인하세요.',
           )}
         </p>
       )}
@@ -177,7 +178,7 @@ export function Double({ s, stems, target }: Props & { stems: Stem[]; target: St
           first != null &&
           second != null && (
             <p key={k}>
-              {term(['초성', '모음', '받침'][j])}　{seconds(first, true)} → {seconds(second, true)}
+              {term(['첫 자음', '모음', '끝 자음'][j])}　{seconds(first, true)} → {seconds(second, true)}
               {'　'}
               {ui('·　녹음 위치 차')} {Math.round((second - first) * 1000)}ms
             </p>

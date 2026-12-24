@@ -3,6 +3,7 @@
 import os
 import shutil
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
@@ -52,6 +53,7 @@ with sync_playwright() as pw:
         return p.locator("dialog").get_by_label(n, exact=True)
 
     btn("음형·청음").click()
+    expand(p, "건반으로 음형 만들기")
     btn("MIDI 건반 연결").click()
     expect(btn("MIDI 입력 1개 · 해제")).to_be_visible()
     field("88건반").select_option(label="자유 연주")
@@ -86,6 +88,7 @@ with sync_playwright() as pw:
     btn("MIDI 입력 1개 · 해제").click()
     expect(key).to_have_count(0)
     assert p.evaluate("port.onmidimessage===null&&port.closed===2")
+    expand(p, "두 사람의 실시간 화음")
     field("동시 입력").select_option(label="두 장치")
     field("입력 1").select_option(value="first")
     field("입력 2").select_option(value="first")

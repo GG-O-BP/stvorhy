@@ -1,4 +1,6 @@
+import { deviceLanes } from './capacity.ts'
 import { desktopJob, desktopModels, subroformer } from './desktop.ts'
+import { dictionSequence } from './articulation.ts'
 import { koreanCues } from './hangul.ts'
 import type { Signature, Match } from './match.ts'
 import { serviceJob, taskPorts, taskWorker, type TaskWorker } from './taskWorker.ts'
@@ -94,7 +96,7 @@ export type Status = {
   serviceReported?: boolean
   downloads?: (Download & { name: string })[]
 }
-type Stems = { guide: Float32Array; backing: Float32Array; pitch?: GuidePitch }
+type Stems = { backingVocals?: Float32Array; guide: Float32Array; backing: Float32Array; pitch?: GuidePitch }
 type Retry = { retry: true; left: Float32Array; right?: Float32Array }
 
 export async function analyze(
@@ -116,9 +118,10 @@ export async function analyze(
   progress: (s: Status) => void,
   warn: (msg: string) => void,
   quick = false,
+  serial = false,
 ) {
   // ONNX Runtime selects its thread pool once per worker. Restrict parallelism
-  // to the original-song models and SC-Former. RMVPE and the small classifiers
+  // to the original-song models, separation and FCPE. RMVPE and the small classifiers
   // need their original reduction order, including at decision thresholds.
   let stems: Stems | undefined
   if ((mode === 'fcpe' || mode === 'rmvpe') && (await desktopModels(signal)).has('sub')) {
@@ -133,17 +136,23 @@ export async function analyze(
       warn('SubRoformer → SC-Former / Duality')
     }
   }
+  const threads = serial ? 1 : deviceLanes(left.byteLength + (right?.byteLength ?? 0))
   if (
     !stems &&
     (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') &&
-    globalThis.crossOriginIsolated &&
-    typeof SharedArrayBuffer !== 'undefined' &&
-    navigator.hardwareConcurrency >= 4 &&
+    threads > 1 &&
     !taskPorts.has(signal)
   ) {
-    const threads = Math.min(4, Math.floor(navigator.hardwareConcurrency / 2))
-    const result = await runWorker<Stems | Retry>(taskWorker('analyze', signal), signal, progress, (worker) =>
-      worker.postMessage({ left, right, mode, threads }, right ? [left.buffer, right.buffer] : [left.buffer]),
+    const result = await runWorker<Stems | Retry>(
+      taskWorker('analyze', signal),
+      signal,
+      progress,
+      (worker) =>
+        worker.postMessage(
+          { left, right, mode, threads },
+          right ? [left.buffer, right.buffer] : [left.buffer],
+        ),
+      warn,
     )
     signal.throwIfAborted()
     if ('retry' in result) {
@@ -162,6 +171,8 @@ export async function analyze(
   const result = await runWorker<{
     guide: Float32Array
     backing?: Float32Array
+    backingVocals?: Float32Array
+    engine?: string
     frames: Frame[]
     pitch?: GuidePitch
   }>(
@@ -171,7 +182,10 @@ export async function analyze(
     (worker) => worker.postMessage({ left, right, gate, quick, ...options }, transfer),
     warn,
   )
-  if (stems) result.backing = stems.backing
+  if (stems) {
+    result.backing = stems.backing
+    result.backingVocals = stems.backingVocals
+  }
   return result
 }
 // Capture the separated track before it is replaced. A missing optional
@@ -231,6 +245,31 @@ export function adjustBacking(
   return runWorker<{ backing: Float32Array }>(taskWorker('analyze', signal), signal, progress, (worker) =>
     worker.postMessage({ backingOnly: samples, tempo, key }),
   )
+}
+// Exercise each stage of Japanese lyric recognition in its normal worker.
+// A test tone need not produce words. Only the stage's completed response
+// is checked, and no cue or PCM is retained.
+export async function probeJapaneseStage(stage: 'zipa' | 'romaji', signal: AbortSignal) {
+  const samples = new Float32Array(Math.round(2.5 * SR))
+  for (let i = SR; i < SR * 1.5; i++) samples[i] = 0.18 * Math.sin((440 * Math.PI * i) / SR)
+  const result = await runWorker<{ blocks?: Cue[][]; cues?: Cue[] }>(
+    taskWorker('lyrics', signal),
+    signal,
+    () => {},
+    (worker) =>
+      worker.postMessage(
+        {
+          samples,
+          start: 0,
+          end: 0.5,
+          duration: 0.5,
+          language: 'ja',
+          anchors: stage === 'romaji' ? [] : undefined,
+        },
+        [samples.buffer],
+      ),
+  )
+  return stage === 'romaji' ? Array.isArray(result.cues) : Array.isArray(result.blocks?.[0])
 }
 export async function recognizeLyrics(
   guide: Float32Array,
@@ -314,7 +353,7 @@ export async function alignDiction(
   const duration = track.samples.length / SR
   if ((await desktopModels(signal)).has('kara')) {
     const lines = cues.filter((c) => c.t >= track.start && c.t < track.start + duration)
-    if (lines.length && lines.every((c) => /^[가-힣]$/.test(c.text))) {
+    if (lines.length && lines.every((c) => !c.mora && !c.kana && /^[가-힣]$/.test(c.text))) {
       progress({ stage: 'Echora Kara', progress: 0 })
       const starts = await desktopJob<(number | null)[]>(
         'kara',
@@ -335,6 +374,10 @@ export async function alignDiction(
       }
     }
   }
+  const plan = dictionSequence(
+    cues,
+    Math.max(track.start + duration, (cues.at(-1)?.marks?.at(-1) ?? 0) + 0.1),
+  )
   const { aligned } = await runWorker<{ aligned: (import('./articulation.ts').Diction | null)[] }>(
     taskWorker('lyrics', signal),
     signal,
@@ -345,13 +388,13 @@ export async function alignDiction(
         right = Math.round((end + 1) * SR)
       const samples = new Float32Array(right - left)
       samples.set(track.samples.subarray(Math.max(0, left), right), Math.max(0, -left))
-      progress({ stage: 'ZIPA · 초성·모음·받침 정렬', progress: start / duration })
-      worker.postMessage({ samples, start, end, duration, align: { cues, offset: track.start } }, [
+      progress({ stage: 'ZIPA · 첫 자음·모음·끝 자음 정렬', progress: start / duration })
+      worker.postMessage({ samples, start, end, duration, align: { cues: plan.rows, offset: track.start } }, [
         samples.buffer,
       ])
     },
   )
-  return aligned
+  return plan.collect(aligned)
 }
 export async function analyzeStructure(
   song: import('./core.ts').Song,
@@ -447,13 +490,14 @@ export function exportFilename(name: string) {
   const clean = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/[ .]+$/, '') || '녹음'
   return /^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(clean) ? '_' + clean : clean
 }
-export async function saveFile(name: string, data: Uint8Array, mime: string) {
+export async function saveFile(name: string, data: Uint8Array | Blob, mime: string) {
   name = exportFilename(name)
   if (isTauri()) {
     if (/Android/i.test(navigator.userAgent)) {
       return withExport(crypto.randomUUID(), async (send) => {
         const writer = new ExportWriter(send, new AbortController().signal)
-        await writer.write(data)
+        if (data instanceof Blob) await writer.writeBlob(data)
+        else await writer.write(data)
         await writer.seal(name)
         await send({ operation: 'prepare' })
         await send({ operation: 'save', name, mime })
@@ -465,11 +509,14 @@ export async function saveFile(name: string, data: Uint8Array, mime: string) {
       defaultPath: name,
       filters: [{ name: mime, extensions: [name.split('.').at(-1)!] }],
     })
-    if (path) await writeFile(path, data)
+    // Stream-based plugin writes require open/write permissions. Keep the
+    // existing write-file capability and read only after the user picks a path.
+    if (path) await writeFile(path, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data)
     return
   }
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: mime }))
+  const file = data instanceof Blob ? data : new Blob([data as Uint8Array<ArrayBuffer>], { type: mime })
+  link.href = URL.createObjectURL(file)
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)

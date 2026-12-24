@@ -1,0 +1,494 @@
+[
+  {
+    "file": "synth-0",
+    "start": 0.2,
+    "selection": "control",
+    "methodA": {
+      "pulses": 176,
+      "pairs": 174,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.000019929025441978384,
+      "shimmer": 0.041590855901925315,
+      "held": false
+    },
+    "methodB": {
+      "pulses": 175,
+      "pairs": 173,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.00001951273100623303,
+      "shimmer": 0.001276132758629146,
+      "held": false
+    },
+    "jitter": 4.1629443574535424e-7,
+    "shimmer": 0.04031472314329617,
+    "pass": true,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 66150
+  },
+  {
+    "file": "synth-90",
+    "start": 0.2,
+    "selection": "control",
+    "methodA": {
+      "pulses": 176,
+      "pairs": 174,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.9511616402229894,
+      "shimmer": 0.45425909327387837,
+      "held": true
+    },
+    "methodB": {
+      "pulses": 175,
+      "pairs": 173,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.9554075470747476,
+      "shimmer": 0.47501631949715734,
+      "held": false
+    },
+    "reason": "modulation",
+    "jitter": -0.0042459068517581855,
+    "shimmer": -0.02075722622327897,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 66150
+  },
+  {
+    "file": "f1_long_straight_a.wav",
+    "start": 5.161315192743764,
+    "selection": "center",
+    "methodA": {
+      "pulses": 386,
+      "pairs": 384,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.24916510061871608,
+      "shimmer": 2.1031945424506415,
+      "held": true
+    },
+    "methodB": {
+      "pulses": 382,
+      "pairs": 380,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.24658161471789522,
+      "shimmer": 2.1627643082915324,
+      "held": false
+    },
+    "reason": "pitch",
+    "jitter": 0.002583485900820859,
+    "shimmer": -0.05956976584089091,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 66150
+  },
+  {
+    "file": "f1_long_straight_a.wav",
+    "start": 1.1,
+    "selection": "first",
+    "methodA": {
+      "pulses": 254,
+      "pairs": 252,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.2537757085722355,
+      "shimmer": 1.9842681994421894,
+      "held": false
+    },
+    "methodB": {
+      "pulses": 251,
+      "pairs": 249,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.2528779116631599,
+      "shimmer": 2.0022436857768464,
+      "held": false
+    },
+    "jitter": 0.0008977969090755988,
+    "shimmer": -0.017975486334657065,
+    "pass": true,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 44100
+  },
+  {
+    "file": "f2_long_straight_e.wav",
+    "start": 4.524421768707483,
+    "selection": "center",
+    "methodA": {
+      "pulses": 391,
+      "pairs": 389,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.1219484569778549,
+      "shimmer": 1.8105774627797258,
+      "held": true
+    },
+    "methodB": {
+      "pulses": 389,
+      "pairs": 387,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.12237572542931423,
+      "shimmer": 1.5709703239793982,
+      "held": false
+    },
+    "reason": "pitch",
+    "jitter": -0.0004272684514593228,
+    "shimmer": 0.23960713880032758,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 66150
+  },
+  {
+    "file": "f2_long_straight_e.wav",
+    "start": 0.7,
+    "selection": "first",
+    "methodA": {
+      "pulses": 258,
+      "pairs": 256,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.25719497934399954,
+      "shimmer": 2.1026625101030425,
+      "held": false
+    },
+    "methodB": {
+      "pulses": 254,
+      "pairs": 252,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.254412664352045,
+      "shimmer": 1.6571289128214568,
+      "held": false
+    },
+    "jitter": 0.0027823149919545265,
+    "shimmer": 0.4455335972815857,
+    "pass": false,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 44100
+  },
+  {
+    "file": "f4_long_straight_o.wav",
+    "start": 4.826054421768707,
+    "selection": "center",
+    "methodA": {
+      "pulses": 384,
+      "pairs": 382,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.05506557242499199,
+      "shimmer": 0.47166631461744624,
+      "held": true
+    },
+    "methodB": {
+      "pulses": 380,
+      "pairs": 378,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.05528226945330434,
+      "shimmer": 0.49893204169093,
+      "held": false
+    },
+    "reason": "pitch",
+    "jitter": -0.00021669702831234733,
+    "shimmer": -0.027265727073483736,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 66150
+  },
+  {
+    "file": "f4_long_straight_o.wav",
+    "start": 0.6,
+    "selection": "first",
+    "methodA": {
+      "pulses": 253,
+      "pairs": 251,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.15111294370759631,
+      "shimmer": 0.9882770294649864,
+      "held": false
+    },
+    "methodB": {
+      "pulses": 249,
+      "pairs": 247,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.1504424416637652,
+      "shimmer": 1.2113851098785482,
+      "held": false
+    },
+    "jitter": 0.0006705020438311227,
+    "shimmer": -0.22310808041356178,
+    "pass": false,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 44100
+  },
+  {
+    "file": "m2_long_straight_i.wav",
+    "start": 3.8145578231292516,
+    "selection": "center",
+    "methodA": {
+      "pulses": 365,
+      "pairs": 363,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.370655816593177,
+      "shimmer": 3.7198991893139555,
+      "held": true
+    },
+    "methodB": {
+      "pulses": 365,
+      "pairs": 363,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.42281531025332736,
+      "shimmer": 4.504643338874808,
+      "held": false
+    },
+    "reason": "gap",
+    "jitter": -0.05215949366015038,
+    "shimmer": -0.7847441495608525,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 66150
+  },
+  {
+    "file": "m2_long_straight_i.wav",
+    "start": 3.3,
+    "selection": "first",
+    "methodA": {
+      "pulses": 245,
+      "pairs": 243,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.20756831768746978,
+      "shimmer": 4.481300344062658,
+      "held": false
+    },
+    "methodB": {
+      "pulses": 241,
+      "pairs": 239,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.20537839973253932,
+      "shimmer": 5.087845412900059,
+      "held": false
+    },
+    "jitter": 0.0021899179549304537,
+    "shimmer": -0.6065450688374003,
+    "pass": false,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 44100
+  },
+  {
+    "file": "m5_long_straight_u.wav",
+    "start": 4.6597732426303855,
+    "selection": "center",
+    "methodA": {
+      "pulses": 392,
+      "pairs": 390,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.15781027502745998,
+      "shimmer": 0.9577311068407769,
+      "held": true
+    },
+    "methodB": {
+      "pulses": 389,
+      "pairs": 387,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.15736257148829086,
+      "shimmer": 1.8259576255638874,
+      "held": false
+    },
+    "reason": "modulation",
+    "jitter": 0.00044770353916911976,
+    "shimmer": -0.8682265187231105,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 66150
+  },
+  {
+    "file": "m5_long_straight_u.wav",
+    "start": 5,
+    "selection": "first",
+    "methodA": {
+      "pulses": 258,
+      "pairs": 256,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.14602508493412247,
+      "shimmer": 0.8847015320247285,
+      "held": false
+    },
+    "methodB": {
+      "pulses": 256,
+      "pairs": 254,
+      "excluded": 0,
+      "refused": 0,
+      "jitter": 0.14542691827687085,
+      "shimmer": 1.8697242025795868,
+      "held": false
+    },
+    "jitter": 0.0005981666572516253,
+    "shimmer": -0.9850226705548584,
+    "pass": false,
+    "protocol": {
+      "pitchFloor": 60,
+      "pitchCeiling": 450,
+      "maxPeriodFactor": 1.3,
+      "maxAmplitudeFactor": 1.6
+    },
+    "versions": {
+      "methodA": "0.3.0",
+      "methodB": "6.4.6200"
+    },
+    "margins": {
+      "jitter": 0.01,
+      "shimmer": 0.1
+    },
+    "samples": 44100
+  }
+]

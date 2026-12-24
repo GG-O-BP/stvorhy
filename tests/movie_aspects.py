@@ -1,11 +1,13 @@
-"""Decode all aspect / graph combinations from a synthetic Korean recording."""
+"""Decode all aspect / graph combinations using synthetic tones and legacy Hangul captions."""
 
 import os
 import shutil
 import tempfile
 import zipfile
 from pathlib import Path
+from time import perf_counter
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect, sync_playwright
 from views import FIXTURE, URL, VIEWS
 
@@ -54,7 +56,7 @@ def check_video(decoder, path, size, shot):
     decoder.evaluate("URL.revokeObjectURL(document.querySelector('video').src)")
 
 
-def run(browser, out):
+def run(browser, out, *, recovery=False):
     page = browser.new_page(
         viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
         service_workers="block", locale="ko-KR",
@@ -87,11 +89,19 @@ def run(browser, out):
         )
         if len(views) > 1:
             page.screenshot(path=out / f"{aspect}-menu.png")
-        with page.expect_download(timeout=90000) as result:
-            page.locator(".take-export button.primary").click()
+        start = perf_counter()
+        try:
+            with page.expect_download(timeout=90000) as result:
+                page.locator(".take-export button.primary").click()
+        except PlaywrightTimeoutError:
+            print("Export timed out", aspect, views, errors, flush=True)
+            if not page.is_closed():
+                page.screenshot(path=out / f"{aspect}-timeout.png")
+            raise
+        print("Export", aspect, views, round(perf_counter() - start, 3), "s", flush=True)
         return result.value
 
-    for aspect, size in SIZES.items():
+    for aspect, size in (() if recovery else SIZES.items()):
         with zipfile.ZipFile(export(aspect, VIEWS).path()) as files:
             assert len(files.namelist()) == 3
             for i, view in enumerate(VIEWS):
@@ -101,10 +111,35 @@ def run(browser, out):
                 check_video(decoder, path, size, path.with_suffix(".png"))
         print(aspect, size, "video dimensions, captions and audio duration OK", flush=True)
 
-    page.evaluate("() => { window.VideoEncoder = undefined }")
+    if recovery:
+        # Stop the canvas stream after 850 ms. The recorder's audio and
+        # metadata keep running for the nominal length of the entire take.
+        page.evaluate("""() => {
+        window.VideoEncoder = undefined
+        window.AudioEncoder = undefined
+        window.recoveryFrames = 0
+        const cap=HTMLCanvasElement.prototype.captureStream
+        const save=HTMLCanvasElement.prototype.toBlob
+        HTMLCanvasElement.prototype.captureStream=function(){
+            const stream=cap.call(this,0)
+            const track=stream.getVideoTracks()[0]
+            const id=setInterval(()=>track.requestFrame(),88)
+            setTimeout(()=>clearInterval(id),850)
+            return stream
+        }
+        HTMLCanvasElement.prototype.toBlob=function(cb,type,...rest){
+            if(type==='image/webp') window.recoveryFrames++
+            return save.call(this,cb,type,...rest)
+        }
+    }""")
+    else:
+        page.evaluate("() => { window.VideoEncoder = undefined }")
     path = out / "recorder.webm"
     export("tall", ["통합"]).save_as(path)
     check_video(decoder, path, SIZES["tall"], path.with_suffix(".png"))
+    if recovery:
+        assert page.evaluate("window.recoveryFrames") == 27
+        print("Recovered all 27 frames, including the final caption, without WebCodecs")
     print("MediaRecorder fallback, portrait combined video through final syllable OK")
     assert not errors, errors
 

@@ -153,3 +153,23 @@ dialog .sheet .coach.active-room :is(.tools, .film-library) button.stop-cast:is(
     position: static;
   }
 }
+
+.class-poll .distribution,
+.class-poll .distribution > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.class-poll .distribution > div {
+  grid-template-columns: minmax(6em, auto) 1fr max-content;
+  min-height: 32px;
+}
+.class-poll meter {
+  width: 100%;
+  min-width: 0;
+}
+.class-poll .tools button {
+  font-size: 1rem;
+  min-height: 44px;
+}

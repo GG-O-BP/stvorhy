@@ -9,9 +9,6 @@
     'Manrope Variable', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP',
     sans-serif;
 }
-.nav-short {
-  display: none;
-}
 .language-setting > span {
   display: flex;
   align-items: center;
@@ -21,14 +18,6 @@
   color: var(--ink);
   width: 18px;
   height: 18px;
-}
-@media (max-width: 1080px) {
-  .nav-long {
-    display: none;
-  }
-  .nav-short {
-    display: inline;
-  }
 }
 @media (max-width: 440px) {
   header nav button svg {
@@ -61,6 +50,18 @@
   .coach .coach-tabs button {
     flex-direction: column;
     gap: 3px;
+  }
+}
+
+@media (max-width: 400px) {
+  dialog .sheet .coach .coach-tabs > button {
+    padding-inline: 1px;
+  }
+  dialog:lang(en) .sheet .coach .coach-tabs {
+    grid-template-columns: 1fr 0.95fr 1fr 1.12fr 1.28fr 31px;
+  }
+  dialog:lang(ja) .sheet .coach .coach-tabs {
+    grid-template-columns: 0.75fr 1.15fr 1.15fr 0.75fr 1.15fr 31px;
   }
 }
 

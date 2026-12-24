@@ -46,6 +46,15 @@ with sync_playwright() as w:
     def field(name):
         return p.locator("dialog").get_by_label(name, exact=True)
 
+    def show_edits():
+        # The secondary review reports use native, session-local disclosures.
+        section = p.locator("details.coach-fold").filter(
+            has=p.get_by_role("heading", name="분석 기준 수정", exact=True)
+        )
+        if not section.evaluate("item => item.open"):
+            section.locator(":scope > summary").click()
+        expect(btn("수정 취소")).to_be_visible()
+
     def open_latest():
         p.reload()
         btn("레슨 기록").click()
@@ -68,7 +77,7 @@ with sync_playwright() as w:
     const tx=db.transaction(['audio','index'],'readwrite')
     const notes=Array.from({length:24},(_,i)=>[60,62,64,67,69,67,64,62][i%8])
     const count=notes.length*40+15,duration=count*.016
-    const cues=notes.map((n,i)=>({t:(i*40+10)*.016,text:'바람결에너를담아'[i%8]}))
+    const cues=notes.map((n,i)=>({t:(i*40+10)*.016,text:'아이우에오카키쿠'[i%8]}))
     const track=(sung)=>{
       const samples=new Float32Array(Math.round(duration*44100)),frames=[]
       let phase=0
@@ -87,7 +96,7 @@ with sync_playwright() as w:
       }
       return {samples,frames,start:0}
     }
-    const id=kind, name='바람결에 · 합성 검사'
+    const id=kind, name='모음 · 합성 검사'
     const song={name,uid:'review-'+kind,kind:'건반 음형',duration,guide:track(false),student:track(true),lyrics:{language:'ko',cues}}
     const summary={id,profile:'내 연습',role:'수강생',low:58,high:69,title:name,source:song.uid,goal:'',created:Date.now(),seconds:duration,match:null,notes:[],conditions:{key:0,tempo:1,gate:-60,latency:0,device:'',a4:440,bpm:96,checked:true,range:[0,duration],guide:.5,backing:0,freeTime:kind==='free',intent:'따라 부르기'}}
     if(kind==='takes'){
@@ -151,7 +160,7 @@ with sync_playwright() as w:
     expect(caption).to_contain_text("에")
     btn("목표 음 듣기").click()
     expect(btn("목표 음 듣기")).to_have_attribute("aria-pressed", "true")
-    cursor = trace.locator('svg > path[stroke="#fff"]')
+    cursor = trace.locator('svg > path.note-playhead')
     start_path = cursor.get_attribute("d")
     expect(cursor).not_to_have_attribute("d", start_path)
     shot("new-absent-playing")
@@ -163,7 +172,7 @@ with sync_playwright() as w:
     expect(field("검토 시작 (초)")).to_have_value("0")
     field("강사 판정").select_option("보류")
     expect(field("강사 판정")).to_have_value("보류")
-    expect(btn("수정 취소")).to_be_visible()
+    show_edits()
     field("복습할 음").select_option("보류")
     expect(trace).to_have_attribute("aria-valuenow", "4")
     field("앞뒤 여유").select_option("0")
@@ -183,6 +192,7 @@ with sync_playwright() as w:
     btn("테이크 복습").click()
     field("복습할 음").select_option("보류")
     expect(field("강사 판정")).to_have_value("보류")
+    show_edits()
     btn("수정 취소").click()
     expect(btn("수정 취소")).to_have_count(0)
     btn("닫기").click()
@@ -262,6 +272,7 @@ with sync_playwright() as w:
     expect(field("강사 판정")).to_have_count(0)
     btn("수정 반영").click()
     expect(field("선택한 음표").locator("option")).to_have_count(25)
+    show_edits()
     btn("수정 취소").click()
     expect(field("선택한 음표").locator("option")).to_have_count(24)
     btn("닫기").click()

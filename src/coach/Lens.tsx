@@ -1,5 +1,5 @@
 import { ui, term } from '../i18n/index.ts'
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo } from 'react'
 import { ChevronLeft, ChevronRight, LocateFixed, Mic, Repeat2, Undo2 } from 'lucide-react'
 import {
   at,
@@ -9,29 +9,24 @@ import {
   keyLabel,
   midi,
   seconds,
+  SR,
   step,
   type Segment,
   type Frame,
 } from '../audio/core.ts'
+import { scoreInk } from '../charts/pitch.ts'
 import { currentCue, guideNotes } from '../phrase.ts'
 import { voiced, percentile } from './analysis.ts'
 import { canvas2d, useCanvas } from '../graphs.tsx'
 import { type Props } from './fields.tsx'
 import { single } from './session.ts'
 
-// Follow the compact desk rule in studio.css, including live resizes.
-const compact = matchMedia('(max-width: 1030px), (max-height: 670px)')
-function subscribeLayout(refresh: () => void) {
-  compact.addEventListener('change', refresh)
-  return () => compact.removeEventListener('change', refresh)
+type LensProps = Props & { paper: boolean }
+export function Lens({ s, paper }: LensProps) {
+  return s.lensOpen ? <VisibleLens s={s} paper={paper} /> : null
 }
 
-export function Lens({ s }: Props) {
-  const collapsed = useSyncExternalStore(subscribeLayout, () => compact.matches)
-  return collapsed && !s.lensOpen ? null : <VisibleLens s={s} />
-}
-
-function VisibleLens({ s }: Props) {
+function VisibleLens({ s, paper }: LensProps) {
   const g = s.song.guide?.frames,
     v = s.conditions?.mixed ? undefined : s.song.student?.frames,
     prev = s.comparison?.frames
@@ -91,20 +86,21 @@ function VisibleLens({ s }: Props) {
     const { ctx, w, h } = canvas2d(el)
     const x = (v: number) => w * v,
       y = (d: number) => h * 0.5 - clamp(d / extent, -1, 1) * h * 0.43
-    ctx.fillStyle = '#ffffff06'
+    ctx.fillStyle = paper ? '#263fea0c' : '#ffffff06'
     ctx.fillRect(0, y(15), w, y(-15) - y(15))
-    ctx.fillStyle = '#53615d'
+    ctx.fillStyle = paper ? '#9095a6' : '#53615d'
     for (let i = 0; i <= 20; i++) {
       const l = i % 5 === 0 ? 7 : 3
       ctx.fillRect(Math.floor((i * w) / 20), 0, 1, l)
       ctx.fillRect(Math.floor((i * w) / 20), h - l, 1, l)
     }
-    ctx.fillStyle = '#b1c1ff'
+    ctx.fillStyle = paper ? scoreInk.guide : '#ecefea'
     ctx.fillRect(0, h * 0.5, w, 1)
     for (const [frames, color] of [
-      [past, '#ffb672'],
-      [now, '#c3ff72'],
+      [past, paper ? scoreInk.prior : '#cbb0ff'],
+      [now, paper ? scoreInk.voice : '#c3ff72'],
     ] as const) {
+      ctx.setLineDash(frames === past ? [4, 3] : [])
       ctx.beginPath()
       ctx.strokeStyle = color
       ctx.lineWidth = 2
@@ -116,7 +112,7 @@ function VisibleLens({ s }: Props) {
       ctx.stroke()
     }
     if (s.time >= a && s.time <= b) {
-      ctx.fillStyle = '#f8faf4'
+      ctx.fillStyle = paper ? '#151a32' : '#f8faf4'
       ctx.fillRect(x((s.time - a) / span), 0, 1, h)
     }
   })
@@ -193,7 +189,10 @@ function VisibleLens({ s }: Props) {
               onClick={() => jump(pos)}
             >
               <span>{seconds(item.t, true)}</span>
-              <b>{noteAt(pos)}</b>
+              <b>
+                {cues?.length ? item.text + ' · ' : ''}
+                {noteAt(pos)}
+              </b>
               <i style={{ width: clamp(((items[pos + 1]?.t ?? s.duration) - item.t) * 48, 4, 70) + 'px' }} />
             </button>
           )
@@ -201,6 +200,8 @@ function VisibleLens({ s }: Props) {
       </div>
       <div className="lens-tools">
         <button
+          title={ui('구간 듣기')}
+          aria-label={ui('구간 듣기')}
           disabled={busy || !s.song.guide}
           onClick={() => {
             s.stop()
@@ -209,11 +210,14 @@ function VisibleLens({ s }: Props) {
           }}
         >
           <Repeat2 />
-          {ui('구간 듣기')}
         </button>
-        <button disabled={busy || s.free || range[1] - range[0] < 0.21} onClick={retry}>
+        <button
+          title={ui('다시 부르기')}
+          aria-label={ui('다시 부르기')}
+          disabled={busy || s.free || range[1] - range[0] < 0.21}
+          onClick={retry}
+        >
           <Mic />
-          {ui('다시 부르기')}
         </button>
       </div>
       <button className="review-link" disabled={busy} onClick={() => s.coach.show('복습')}>
@@ -228,10 +232,10 @@ function VisibleLens({ s }: Props) {
 export function Overview({ s }: Props) {
   const src = s.song.guide ?? s.song.student,
     pcm = src?.samples ?? s.song.backing
-  const liveWave = s.liveOn && src === s.song.student
+  const liveWave = s.liveOn && !!src && src === s.song.student
   const envelope = useMemo(() => {
     if (!pcm) return []
-    const last = liveWave ? s.head : pcm.length
+    const last = liveWave ? s.bufferedHead : pcm.length
     const stride = Math.max(1, Math.ceil(last / 1050))
     const peaks = []
     for (let j = 0; j < last; j += stride) {
@@ -241,19 +245,19 @@ export function Overview({ s }: Props) {
       peaks.push(Math.sqrt(p))
     }
     return peaks
-  }, [pcm, liveWave ? Math.floor(s.time) : null])
+  }, [pcm, src?.start, liveWave ? Math.floor(s.time) : null])
   const ref = useCanvas((el) => {
     const { ctx, w, h } = canvas2d(el),
       head = (w * s.time) / s.duration
     const [lo, hi] = s.bounds
-    ctx.fillStyle = '#ffffff0b'
+    ctx.fillStyle = '#ffffff07'
     ctx.fillRect((lo * w) / s.duration, 0, ((hi - lo) * w) / s.duration, h)
     if (s.activeLoop && s.loop) {
-      ctx.fillStyle = '#aebeff42'
+      ctx.fillStyle = '#d1ff7128'
       ctx.fillRect((s.loop[0] * w) / s.duration, 0, ((s.loop[1] - s.loop[0]) * w) / s.duration, h)
     }
     const offset = ((src?.start ?? 0) * w) / s.duration
-    const width = (w * ((liveWave ? s.head : (pcm?.length ?? 0)) / 44100)) / s.duration
+    const width = (w * ((liveWave ? s.bufferedHead : (pcm?.length ?? 0)) / SR)) / s.duration
     const count = Math.min(envelope.length, Math.floor(width / 2))
     let played: boolean | undefined
     for (let i = 0; i < count; i++) {
@@ -262,15 +266,15 @@ export function Overview({ s }: Props) {
       const beforeHead = x < head
       if (played !== beforeHead) {
         played = beforeHead
-        ctx.fillStyle = played ? '#beea8c' : '#708080'
+        ctx.fillStyle = played ? '#dbff78' : '#717b79'
       }
       ctx.fillRect(x, h * 0.5 - y, Math.max(1, width / count - 1), Math.max(1, 2 * y))
     }
     for (const sec of s.coach.book.sections.filter((x) => x.source === s.song.uid)) {
-      ctx.fillStyle = '#ffbd7b'
+      ctx.fillStyle = '#ffae7a'
       ctx.fillRect((((sec.range[0] * sec.tempo) / s.coach.tempo) * w) / s.duration, 0, 2, h)
     }
-    ctx.fillStyle = '#e8f2ec'
+    ctx.fillStyle = '#f4f6f3'
     ctx.fillRect(head - 1, 0, 2, h)
   })
   return <canvas ref={ref} className="overview" aria-hidden="true" />

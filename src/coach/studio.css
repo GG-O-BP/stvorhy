@@ -1,3 +1,51 @@
+.pitch-rewind {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  background: #173c34;
+  color: white;
+  max-width: 90vw;
+}
+/* Leave the view tabs reachable throughout monitoring, including landscape. */
+.studio .heading .pitch-rewind:not(:has(div)) {
+  position: static;
+  transform: none;
+  flex: none;
+}
+.studio .heading .pitch-rewind > button:only-child {
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.pitch-rewind button {
+  color: white;
+  min-height: 44px;
+  padding: 8px 15px;
+}
+.pitch-rewind div {
+  width: min(82vw, 420px);
+  padding: 12px;
+}
+.pitch-rewind input {
+  width: 100%;
+}
+.pitch-rewind svg {
+  width: calc(100% - 18px);
+  overflow: visible;
+  height: 86px;
+  display: block;
+  margin: 6px 9px;
+  background: #102522;
+}
+@media (max-height: 460px) {
+  .pitch-rewind svg {
+    height: 44px;
+  }
+  .pitch-rewind div {
+    padding: 4px;
+  }
+}
 /* The score, local pitch lens and overview share a single playhead. */
 .studio {
   --bg: #111517;
@@ -40,9 +88,6 @@
 .studio .brand img {
   width: 31px;
   height: 31px;
-}
-.studio .profile b {
-  width: 30px;
 }
 .studio nav button {
   color: #d7dcde;
@@ -161,6 +206,16 @@
 }
 .studio .meter .segments {
   gap: 2px;
+}
+@container meter (max-width: 121px) {
+  .studio .meter .segments {
+    gap: 1px;
+  }
+}
+@container meter (max-width: 75px) {
+  .studio .meter .segments i:nth-child(even) {
+    display: none;
+  }
 }
 .studio .segments i {
   border-radius: 0;
@@ -538,7 +593,8 @@
     margin: 0;
   }
   .studio .voice-meta {
-    max-width: 116px;
+    width: 116px;
+    max-width: 100%;
   }
   .studio .note {
     font-size: 36px;
@@ -619,7 +675,7 @@
     gap: 6px;
   }
   .studio .voice-meta {
-    max-width: 88px;
+    width: 88px;
   }
   .studio .summary {
     gap: 5px;
@@ -797,7 +853,7 @@ dialog[data-menu='coach'] .dialog-body {
   font-size: 18px;
 }
 .coach-box article {
-  background: #eef1ee;
+  background: transparent;
   border-left: 3px solid #708882;
   border-bottom: none;
   padding: 16px;
@@ -972,7 +1028,6 @@ dialog[data-menu='coach'] .dialog-body {
   max-width: 100%;
   padding: 4px 8px 4px 15px;
   border: 1px solid #516659;
-  box-shadow: 0 5px 18px #0005;
 }
 .run-status button,
 .stage-mode button {
@@ -1142,20 +1197,6 @@ dialog[data-menu='coach'] .dialog-body {
 .studio .lens .lens-head {
   font-weight: 650;
 }
-.studio .lab .config {
-  background: #20282b;
-  color: #e6ebee;
-  padding: 14px 0;
-  border-block: 1px solid #42494e;
-}
-.studio .config :is(input:not([type='range'], [type='checkbox']), select) {
-  color: #e8edee;
-  background: #14191c;
-  border: 0;
-  border-bottom: 1px solid #687679;
-  min-height: 32px;
-  padding: 5px 7px;
-}
 .studio .lab .sonogram {
   border: 0;
   background: #10161b;
@@ -1175,12 +1216,6 @@ dialog[data-menu='coach'] .dialog-body {
 }
 .studio .lab .auditions button + button {
   border-left: 1px solid var(--seam);
-}
-.studio .lab .more {
-  background: #eaece7;
-}
-.studio .lab .readout button:not(.mini) {
-  color: #192126;
 }
 .studio .play,
 .studio .record-btn {
@@ -1219,11 +1254,6 @@ dialog[data-menu='coach'] .dialog-body {
 .studio .actions .primary:hover {
   color: #eefedc;
 }
-.studio .profile b {
-  background: none;
-  color: var(--green);
-  border-left: 1px solid #3f4a4b;
-}
 .studio .profile {
   gap: 2px;
 }
@@ -1236,52 +1266,6 @@ dialog[data-menu='coach'] .dialog-body {
 }
 .studio .brand img {
   border-radius: 0;
-}
-.studio
-  :is(
-    button,
-    .profile b,
-    .now small b,
-    .toast,
-    .loopbar,
-    .mini,
-    .readout,
-    .config,
-    .more,
-    .sonogram,
-    .lab select,
-    .lab input,
-    .lab .metric,
-    .partials > *,
-    .calibrate,
-    .evidence
-  ),
-dialog .sheet,
-.sheet
-  :is(
-    button,
-    .mini,
-    input,
-    textarea,
-    select,
-    .file,
-    .instruction,
-    .list-row,
-    .tabs,
-    .menu-icon,
-    .record,
-    .coach-hero,
-    .lanes,
-    .piano,
-    article
-  ),
-.run-status,
-.stage-mode button,
-.loading {
-  border-radius: 0 !important;
-}
-.studio .profile b {
-  font-weight: 750;
 }
 .studio .summary button {
   padding-right: 2px;
@@ -1422,7 +1406,6 @@ dialog::backdrop {
 }
 dialog .sheet {
   background: #f5f6f2;
-  box-shadow: -1px 0 #495353;
 }
 dialog .dialog-head {
   background: #1b2023;
@@ -1528,7 +1511,7 @@ dialog
   :is(input:not([type='checkbox'], [type='range'], [type='file']), textarea, select) {
   border: 0;
   border-bottom: 1px solid #90a19c;
-  background: #e9ede8;
+  background: transparent;
   color: #182321;
   padding: 8px 9px;
   min-height: 38px;
@@ -1600,6 +1583,54 @@ dialog .coach-box h3 {
 dialog .coach-box p {
   font-size: 14px;
 }
+dialog .coach .coach-fold {
+  display: block;
+  padding: 0;
+}
+dialog .coach .coach-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-block: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+dialog .coach .coach-fold > summary::-webkit-details-marker {
+  display: none;
+}
+dialog .coach .coach-fold > summary::after {
+  content: '';
+  flex: none;
+  margin-inline: auto 8px;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  translate: 0 -2px;
+}
+dialog .coach .coach-fold[open] > summary::after {
+  transform: rotate(225deg);
+  translate: 0 2px;
+}
+dialog .coach .coach-fold > summary h3 {
+  font-size: 16px;
+  font-weight: 720;
+}
+dialog .coach .coach-fold[open] > summary,
+dialog .coach .coach-fold > summary:focus-visible {
+  color: #135e44;
+  background: #e8efe8;
+  padding-inline-start: 10px;
+}
+.coach-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 14px 0 22px;
+}
 dialog .sheet .file {
   background: #ebefea;
   border: 0;
@@ -1636,7 +1667,7 @@ dialog .sheet .coach-tabs {
   margin-bottom: 12px;
 }
 dialog .dialog-body:has(.coach) {
-  scroll-padding-top: 72px;
+  scroll-padding-top: calc(var(--coach-tabs-height, 59px) + 11px);
 }
 dialog .sheet .dialog-body label > b {
   color: #1f5240;
@@ -1656,11 +1687,11 @@ dialog .coach summary {
   margin-left: 4px;
 }
 @media (max-width: 540px) {
-  .studio .coach-quick:has(button:nth-child(5)) {
+  .studio .coach-quick:has(button:nth-child(6)) {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
   }
-  .studio .coach-quick button:nth-child(n + 5) {
+  .studio .coach-quick button:nth-child(n + 6) {
     grid-column: 1/-1;
     color: var(--green);
   }
@@ -1672,14 +1703,6 @@ dialog .sheet .empty > svg {
   width: 40px;
   height: 40px;
   padding: 0;
-}
-.studio .lab .config input[type='range']::-webkit-slider-thumb {
-  border-radius: 0;
-  width: 6px;
-  height: 18px;
-  border: 0;
-  background: var(--green);
-  box-shadow: none;
 }
 .studio .desk .lens .lens-nav strong {
   line-height: 1.3;
@@ -1766,8 +1789,8 @@ dialog .sheet .coach .score-paper svg {
 }
 .studio .lab .more.region-panel {
   color: #e6eeeb;
-  background: #1e2729;
-  border-block: 1px solid #46504f;
+  background: transparent;
+  border-top: 1px solid var(--line);
 }
 .studio .lab .region-panel summary {
   color: #edf3ee;
@@ -1844,7 +1867,7 @@ dialog .sheet .coach .score-paper svg {
   display: block;
   width: 100%;
   min-width: 0;
-  background: #171f20;
+  background: transparent;
   color: inherit;
   padding: 10px 4px;
   border: 0;
@@ -1935,7 +1958,6 @@ dialog .sheet .coach .beats button:nth-child(even) {
   max-height: min(450px, 53dvh);
   overflow: auto;
   background: #f5f6f2;
-  box-shadow: 0 14px 24px #101a1722;
 }
 dialog .sheet .coach .coach-index button {
   width: 100%;
@@ -2084,7 +2106,7 @@ dialog .sheet .coach .coach-index button {
   touch-action: pan-x;
 }
 .coach .concert .grand button {
-  background: linear-gradient(#e2e5e2, #fff 28%);
+  background: #fff;
   color: #34453c;
   position: absolute;
   top: 0;
@@ -2100,7 +2122,7 @@ dialog .sheet .coach .coach-index button {
 }
 .coach .concert .grand button.black {
   z-index: 1;
-  background: linear-gradient(#192220, #29302f);
+  background: #1a2426;
   width: 24px;
   color: white;
   font-size: 10px;
@@ -2970,4 +2992,188 @@ dialog .sheet .coach .stem-listen button {
 .score-paper :is(.score-current, [data-position]:hover) :is(path, use, ellipse) {
   fill: #ad210c;
   color: #ad210c;
+}
+.studio:not(.large) .heading .coach-quick {
+  display: flex;
+  flex-wrap: nowrap;
+}
+@media (max-width: 540px) {
+  .studio:not(.large) .heading .coach-quick button {
+    padding-inline: 2px;
+  }
+}
+.studio .coach-quick {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+  flex-shrink: 1;
+}
+.studio .coach-quick button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.studio .coach-quick .quick-search {
+  color: var(--accent, #c2ef70);
+  flex: 0 0 auto;
+  gap: 5px;
+}
+.studio .quick-search svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 1180px), (max-height: 670px) {
+  .studio .quick-search span {
+    display: none;
+  }
+  .studio .coach-quick button.quick-search {
+    min-width: 32px;
+  }
+}
+.studio .recover-now,
+.studio .pending-guess {
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  color: #c3f66a;
+  background: #19352f;
+}
+
+.singing-courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+dialog .singing-courses button {
+  font-weight: 750;
+  color: #16543c;
+  background: transparent;
+  border-bottom: 1px solid #96afa4;
+  padding: 9px 10px;
+  gap: 8px;
+  word-break: keep-all;
+}
+.studio .cue-strip[data-mora='true'] .note-sequence {
+  max-width: 430px;
+  letter-spacing: normal;
+}
+.studio .cue-strip[data-mora='true'] .note-sequence button {
+  font-family: system-ui;
+  font-size: clamp(13px, 4.4cqi, 21px);
+  padding-inline: 0;
+}
+.studio .cue-strip[data-mora='true'] .note-sequence button[data-offset='0'] {
+  font-size: clamp(18px, 5.6cqi, 28px);
+  opacity: 1;
+}
+.studio .cue-strip[data-mora='true'] .lyric-bar {
+  flex-wrap: wrap;
+}
+.studio .cue-strip[data-mora='true'] .lyric-bar button {
+  padding-inline: 5px;
+}
+.studio[data-live='true'] .cue-strip[data-mora='true'] .note-sequence button:disabled {
+  opacity: 1;
+}
+
+.stage-mode.in-set {
+  gap: clamp(5px, 1.3vh, 16px);
+  padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+}
+.stage-mode.in-set .stage-columns {
+  display: grid;
+  width: min(100%, 960px);
+  gap: 1em;
+}
+.stage-mode.in-set .stage-columns strong {
+  font-size: clamp(28px, 6vw, 74px);
+  line-height: 1.25;
+}
+.in-set .stage-order {
+  display: flex;
+  gap: 0.6em;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: clamp(19px, 3vw, 36px);
+  font-weight: 700;
+}
+.in-set .stage-order span + span {
+  color: #b5d2ff;
+}
+.stage-mode.in-set .stage-alert {
+  min-height: 1.5em;
+  color: #ffd99c;
+}
+.stage-mode.in-set .stage-alert strong {
+  font-size: clamp(18px, 2.7vw, 32px);
+}
+.stage-mode.in-set .stage-roles button,
+.stage-mode.in-set .stage-queue button {
+  background: #233037;
+  color: white;
+  min-height: 44px;
+  padding: 9px 14px;
+  font-size: clamp(14px, 2vw, 18px);
+}
+.stage-mode.in-set .stage-roles button[aria-pressed='true'] {
+  background: #c7dcff;
+  color: #121923;
+}
+.stage-mode.in-set .tools .stage-undo {
+  background: #ffdc99;
+  color: #231a0c;
+}
+.stage-mode.in-set .stage-main button:first-of-type {
+  background: #bef585;
+  color: #14200a;
+}
+.stage-mode.in-set .stage-main {
+  position: sticky;
+  bottom: 0;
+  background: #0e161aec;
+  padding: 5px;
+  z-index: 2;
+}
+@media (max-height: 540px) {
+  .stage-mode.in-set {
+    justify-content: flex-start;
+  }
+  .stage-mode.in-set .stage-columns {
+    gap: 0;
+  }
+  .stage-mode.in-set .stage-columns p {
+    margin: 2px;
+  }
+}
+.pitch-rewind {
+  max-height: calc(100dvh - 142px);
+  overflow: auto;
+}
+.pitch-rewind button.pitch-phrase,
+.zone-live button {
+  background: #ccf1cf;
+  color: #112b24;
+  font-weight: 730;
+}
+.zone-live {
+  padding: 12px 20px;
+  display: grid;
+  min-width: min(270px, 90vw);
+  gap: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.zone-live b {
+  font-size: 2rem;
+}
+.zone-live strong {
+  color: #bcf3e0;
+}
+@media (max-height: 460px) {
+  .zone-live {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    min-width: min(480px, 88vw);
+  }
 }

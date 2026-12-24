@@ -66,9 +66,46 @@ torch.set_grad_enabled(False)
 device = "cuda" if torch.cuda.is_available() else "cpu"
 if action in ("kara", "stars"):
     lyrics = json.loads(sys.stdin.buffer.readline(1 << 20))
-pcm = np.frombuffer(sys.stdin.buffer.read(), dtype="<f4")
-if not len(pcm) or not np.isfinite(pcm).all():
-    raise ValueError("PCM")
+
+
+def asr_windows(stream):
+    # Preserve the filter history across input blocks. Flush only at the
+    # true end so the aligner's 20 s grid never shifts by a sample.
+    resampler = soxr.ResampleStream(44100, 16000, 1, dtype="float32")
+    block_bytes = 65536 * 4
+    size = 20 * 16000
+    window = np.empty(size, dtype=np.float32)
+    used = 0
+    seen = False
+    while True:
+        raw = stream.read(block_bytes)
+        last = len(raw) < block_bytes
+        block = np.frombuffer(raw, dtype="<f4")
+        if not np.isfinite(block).all():
+            raise ValueError("PCM")
+        seen |= bool(len(block))
+        samples = resampler.resample_chunk(block, last=last)
+        while len(samples):
+            count = min(size - used, len(samples))
+            window[used : used + count] = samples[:count]
+            used += count
+            samples = samples[count:]
+            if used == size:
+                yield window
+                window = np.empty(size, dtype=np.float32)
+                used = 0
+        if last:
+            if not seen:
+                raise ValueError("PCM")
+            if used:
+                yield window[:used]
+            return
+
+
+if not action.startswith("qwen"):
+    pcm = np.frombuffer(sys.stdin.buffer.read(), dtype="<f4")
+    if not len(pcm) or not np.isfinite(pcm).all():
+        raise ValueError("PCM")
 
 if action == "sub":
     from subroformer.inference.engine import (
@@ -110,10 +147,8 @@ elif action.startswith("qwen"):
         forced_aligner=str(weights / "Qwen3-ForcedAligner-0.6B"),
         forced_aligner_kwargs=opts,
     )
-    audio = soxr.resample(pcm, 44100, 16000)
     words = []
-    for i in range(0, len(audio), 20 * 16000):
-        chunk = audio[i : i + 20 * 16000]
+    for index, chunk in enumerate(asr_windows(sys.stdin.buffer)):
         if len(chunk) < 1600 or np.max(np.abs(chunk)) < 0.001:
             continue
         result = model.transcribe(
@@ -122,7 +157,7 @@ elif action.startswith("qwen"):
         if result.time_stamps:
             for item in result.time_stamps.items:
                 if 0 <= item.start_time < item.end_time <= len(chunk) / 16000 + 0.1:
-                    words.append(dict(t=i / 16000 + item.start_time, text=item.text))
+                    words.append(dict(t=index * 20 + item.start_time, text=item.text))
     emit(words)
 elif action == "md":
     from md_beat_this.inference import Audio2Beats
@@ -150,6 +185,9 @@ elif action == "kara":
         folder = Path(work)
         (folder / "i.txt").write_text("\n".join(lyrics), encoding="utf8")
         sf.write(folder / "input.wav", pcm, 44100, subtype="FLOAT")
+        lid = home / "resources/lid.176.ftz"
+        if lid.is_file():
+            os.environ["ECHORA_KARA_LID_MODEL"] = str(lid)
         os.environ.update(
             ECHORA_KARA_TEXT_BONUS="0.4", ECHORA_KARA_IN_LINE_GAP_COST="0.2"
         )
@@ -211,6 +249,11 @@ elif action == "stars":
             home
             / "weights/STARS/stars_chinese_english_bilingual/model_ckpt_steps_300000.ckpt"
         )
+        # Current PyTorch refuses non-ZIP checkpoints under weights_only.
+        # Old local installations still have the original CPU runtime.
+        converted = home / "resources/stars-300000.zip.ckpt"
+        if converted.is_file():
+            ckpt = converted
         vocab = base / "chinese_and_english_phone_set.json"
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)

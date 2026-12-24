@@ -33,3 +33,10 @@
     public <init>();
 }
 -keep class ai.onnxruntime.** { *; }
+
+# Commons Compress 1.28 references optional XZ/Zstandard streams. yt-dlp
+# unpacks a deflate ZIP. Keep missing-class errors enabled for all other APIs.
+-dontwarn com.github.luben.zstd.ZstdInputStream
+-dontwarn org.tukaani.xz.MemoryLimitException
+-dontwarn org.tukaani.xz.SingleXZInputStream
+-dontwarn org.tukaani.xz.XZInputStream

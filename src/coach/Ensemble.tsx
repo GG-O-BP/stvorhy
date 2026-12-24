@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { songTitle } from '../i18n/display.ts'
 import { ui, term, locale } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
@@ -128,7 +129,9 @@ export function Ensemble({ s }: Props) {
               ))}
             </select>
           </label>
-          <button
+          <Command
+            symbol="add"
+            label={ui('분리 성부 추가')}
             disabled={parts.length >= 12 || parts.some((v) => v.take === selected.id)}
             onClick={() =>
               c.update({
@@ -146,9 +149,7 @@ export function Ensemble({ s }: Props) {
                 ],
               })
             }
-          >
-            {ui('분리 성부 추가')}
-          </button>
+          />
         </>
       )}
       {target && (

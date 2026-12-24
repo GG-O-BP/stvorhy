@@ -1,4 +1,18 @@
 {
+  "nano-light": {
+    "url": "https://huggingface.co/utkucoban/NanoMaestro-Realtime/resolve/9a64dd24b3a550a6101f868af71bdc9960376e26/NanoMaestro-Light/",
+    "files": {
+      "model_int8_v2.onnx": "09ff6e036449c9c4fe14a52c7b90942f035d3e6f0e417a6e626fc30ad5faf6e2",
+      "vocabv2.json": "8c6c81341e423252b3ec0208bd728a97e1a6d2265b6bb20a89965b7c4de41ecc"
+    }
+  },
+  "nano-pro": {
+    "url": "https://huggingface.co/utkucoban/NanoMaestro-Realtime/resolve/9a64dd24b3a550a6101f868af71bdc9960376e26/NanoMaestro-Pro/",
+    "files": {
+      "model_int8.onnx": "a9c336aeb7080e2aa7e870f93549fedd83f0ce25020d53d9fd32597c3b092cfe",
+      "vocab.json": "8c6c81341e423252b3ec0208bd728a97e1a6d2265b6bb20a89965b7c4de41ecc"
+    }
+  },
   "zipa-large": {
     "url": "https://huggingface.co/anyspeech/zipa-large-crctc-500k/resolve/62c7a6e31f5035045de2538448a46b037948a206/",
     "files": {

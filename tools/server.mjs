@@ -1,4 +1,5 @@
 import { localEngine } from './local-engine.mjs'
+import { stageWatch } from './stage-watch.mjs'
 // Runs with Node alone and a prebuilt dist/ directory. Never expose the workspace.
 import { createServer } from 'node:http'
 import { createReadStream, statSync } from 'node:fs'
@@ -36,6 +37,7 @@ const server = createServer((req, res) => {
   res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader('Cache-Control', 'no-cache')
+  if (req.url === '/api/stage-outputs') return stageWatch(req, res)
   if (req.url === '/api/engines') return localEngine(req, res)
   if (req.url === '/api/youtube') return youtube(req, res)
   if (req.method !== 'GET' && req.method !== 'HEAD') return finish(405)

@@ -137,12 +137,15 @@ async fn android_microphone(
     action: String,
     device: Option<String>,
     packets: Option<JavaScriptChannelId>,
-    features: Option<Vec<f32>>,
+    features: Option<String>,
     token: Option<u32>,
 ) -> Result<serde_json::Value, String> {
     let args = match action.as_str() {
         "timbre" => {
-            let data = features.filter(|x| x.len() == 9 * 512).ok_or("timbre")?;
+            // 9 x 512 little-endian f32 values, encoded once for the JSON plugin channel.
+            let data = features
+                .filter(|x| x.len() == 9 * 512 * 4 / 3 * 4)
+                .ok_or("timbre")?;
             serde_json::json!({"features": data})
         }
         "devices" => serde_json::json!({}),
@@ -187,8 +190,13 @@ async fn android_keyboard(
         .map_err(|e| e.to_string())
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
 pub fn run() {
+    run_with_context(tauri::generate_context!())
+}
+
+pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init());
@@ -271,6 +279,21 @@ pub fn run() {
     );
     builder
         .setup(|_app| {
+            // AndroidX additionally requires Document-Isolation-Policy on the
+            // local document and its workers. This hook only serves Tauri assets.
+            #[cfg(target_os = "android")]
+            tauri::WebviewWindowBuilder::from_config(_app, &_app.config().app.windows[0])?
+                .on_web_resource_request(|request, response| {
+                    if request.uri().scheme_str() == Some("tauri")
+                        && request.uri().authority().is_some_and(|a| a == "localhost")
+                    {
+                        response.headers_mut().insert(
+                            "document-isolation-policy",
+                            tauri::http::HeaderValue::from_static("isolate-and-require-corp"),
+                        );
+                    }
+                })
+                .build()?;
             #[cfg(target_os = "linux")]
             if let Some(view) = _app.get_webview_window("main") {
                 use webkit2gtk::{SettingsExt, WebViewExt};
@@ -306,7 +329,7 @@ pub fn run() {
             #[cfg(target_os = "android")]
             android_keyboard
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Stvorhy startup");
 }
 

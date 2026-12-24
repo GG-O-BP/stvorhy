@@ -1,0 +1,1152 @@
+.tool-space:has([data-run-return]) ~ .return-song {
+  display: none;
+}
+.warm-shifts {
+  margin: 12px 0;
+}
+dialog .sheet .coach .tool-detail .warm-shifts svg {
+  display: block;
+  height: auto;
+  width: 100%;
+  max-width: 560px;
+  fill: currentColor;
+}
+.next-shelf {
+  border-bottom: 1px solid #bbcfc8;
+}
+.next-shelf summary {
+  padding: 14px 6px;
+  cursor: pointer;
+  font-weight: 730;
+}
+.next-shelf .tool-links {
+  padding: 0 0 10px;
+}
+.tool-links small {
+  display: block;
+  font-size: 0.86em;
+  font-weight: 500;
+  color: #47615e;
+}
+.next-shelf small {
+  color: #426560;
+  font-weight: 500;
+  margin-inline-start: 6px;
+}
+.next-related {
+  margin-top: 20px;
+  border-top: 1px solid #9aafa6;
+  padding-top: 10px;
+}
+.next-related h4 {
+  margin: 0 0 8px;
+}
+.hint-chips {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.hint-chips button {
+  min-height: 36px;
+}
+.next-match {
+  border-left: 3px solid #1c654e;
+  padding: 8px 12px;
+  margin: 10px 0;
+  display: grid;
+  gap: 6px;
+  background: #e4efe7;
+}
+.next-match .tools {
+  margin: 0;
+}
+.coach .tool-space .tool-categories button {
+  min-height: 32px;
+  font-size: 13px;
+}
+.tool-space .tool-nav {
+  position: sticky;
+  top: var(--coach-tabs-height, 59px);
+  z-index: 1;
+  background: var(--paper, #f8f8f5);
+}
+dialog .dialog-body:has(.tool-nav) {
+  scroll-padding-top: calc(var(--coach-tabs-height, 59px) + 60px);
+}
+.tool-detail h3,
+.next-match {
+  scroll-margin-top: 80px;
+}
+@media (max-width: 520px) {
+  .tool-space .tool-categories {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 4px;
+  }
+  .tool-space .tool-categories button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+.jp-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.jp-studio h4 {
+  margin: 12px 0 4px;
+}
+.jp-step,
+.jp-presets,
+.jp-units {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.jp-step {
+  justify-content: space-between;
+}
+.jp-example,
+.jp-material {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.jp-sheet {
+  border-block: 1px solid #9eafa5;
+  padding: 14px 1px;
+}
+.jp-sheet strong,
+.jp-layers ruby {
+  font: 740 clamp(21px, 5vw, 29px)/1.55 system-ui;
+}
+.jp-sheet rt,
+.jp-layers rt {
+  font-size: 13px;
+  color: #305b4f;
+  letter-spacing: 0.08em;
+}
+.jp-sheet ruby {
+  margin-right: 0.15em;
+}
+.jp-sheet p,
+.jp-layers p {
+  margin: 5px 0;
+}
+.jp-sheet p[lang],
+.jp-layers p[lang] {
+  line-height: 1.6;
+}
+.jp-sheet small,
+.jp-layers small {
+  color: #49625b;
+}
+.jp-units {
+  gap: 5px;
+  margin-top: 10px;
+  align-items: stretch;
+}
+.jp-units > span,
+.jp-units button {
+  font-family: system-ui;
+  font-size: 17px;
+  padding: 6px;
+  min-width: 34px;
+  text-align: center;
+  color: #153a30;
+  background: transparent;
+}
+.jp-units [data-kind='nasal'],
+.jp-units [data-kind='stop'],
+.jp-units [data-kind='long'] {
+  box-shadow: inset 0 -3px #c27a34;
+}
+.jp-focus {
+  border-left: 3px solid #1e795e;
+  background: transparent;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.jp-focus b {
+  font-size: 22px;
+  font-family: system-ui;
+}
+.jp-focus .tools,
+.jp-material .tools,
+.jp-primary {
+  margin: 6px 0;
+}
+.jp-studio .jp-primary .primary {
+  flex: 1;
+  min-height: 46px;
+}
+.jp-routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 6px;
+}
+.jp-routes button,
+.jp-issue {
+  justify-content: space-between;
+  text-align: left;
+}
+.jp-studio details {
+  padding: 5px 0;
+  border-bottom: 1px solid #cad5ce;
+}
+.jp-studio .jp-presets button {
+  font-size: 14px;
+  padding: 6px 9px;
+  min-height: 38px;
+}
+.jp-studio select,
+.jp-studio .fields,
+.jp-studio input {
+  max-width: 100%;
+}
+.jp-studio .tool-line {
+  border: 0;
+}
+
+dialog .coach .tool-space .tool-detail.coach-box {
+  gap: 9px;
+  padding-top: 5px;
+}
+dialog .coach .tool-space .tool-head,
+dialog .coach .tool-space .tool-range {
+  margin: 0;
+}
+dialog .coach .tool-space .tool-detail .tool-title h3 {
+  font-size: 21px;
+  color: #13352b;
+  line-height: 1.35;
+  margin: 6px 0;
+}
+dialog .coach .tool-space .tool-range {
+  padding-block: 8px;
+}
+dialog .coach .tool-space .tool-range details summary {
+  padding: 3px 0;
+  min-height: 26px;
+}
+dialog .coach .tool-space .tool-range small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+dialog .coach .jp-studio .jp-primary {
+  margin: 3px 0;
+}
+dialog .coach .jp-studio .jp-sheet {
+  padding-block: 11px;
+}
+dialog .coach .jp-studio .jp-sheet p {
+  margin: 5px 0;
+}
+dialog .coach .jp-studio .jp-sheet .jp-units button {
+  min-width: 34px;
+  min-height: 37px;
+  font-size: 17px;
+}
+dialog .coach .jp-studio .jp-sheet .jp-units button[aria-pressed='true'] {
+  background: #164c3a;
+  color: white;
+}
+dialog
+  .coach
+  .jp-studio
+  .jp-sheet
+  .jp-units
+  button:is([data-kind='stop'], [data-kind='nasal'], [data-kind='long']) {
+  border-bottom: 3px solid #ad550b;
+}
+@media (max-width: 500px) {
+  dialog .coach .jp-studio .jp-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+  }
+  dialog .coach .jp-studio .jp-presets button {
+    white-space: nowrap;
+    min-height: 34px;
+    padding-inline: 2px;
+  }
+  dialog .coach .tool-space .tool-detail .tool-title h3 {
+    font-size: 19px;
+    margin: 0;
+  }
+  .jp-studio .jp-example,
+  .jp-studio {
+    gap: 7px;
+  }
+}
+
+.jp-songs {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.jp-songs label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+}
+.jp-songs select {
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.jp-songs .jp-step button {
+  font-size: 22px;
+  width: 44px;
+  line-height: 1;
+}
+.jp-example a,
+.tool-line a,
+.jp-origin a {
+  color: #165748;
+  text-underline-offset: 3px;
+}
+
+.tool-detail .next-scroll {
+  max-height: 46vh;
+  overflow: auto;
+  align-content: flex-start;
+}
+.tool-detail details.tool-line {
+  display: block;
+}
+.tool-detail details.tool-line small {
+  display: block;
+}
+.tool-detail table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+}
+.tool-detail td,
+.tool-detail th {
+  text-align: right;
+  padding: 0.4em 0.1em;
+  border-bottom: 1px solid #cbd8d5;
+}
+.tool-detail th:first-child {
+  text-align: left;
+}
+
+.tool-detail .pulse-report table {
+  table-layout: fixed;
+  color: inherit;
+}
+.pulse-report th small {
+  display: block;
+  font-weight: 500;
+  font-size: 0.92em;
+}
+.pulse-report td,
+.pulse-report th {
+  overflow-wrap: anywhere;
+}
+.pulse-delta {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  align-items: baseline;
+}
+.pulse-delta span:nth-child(2),
+.pulse-delta b {
+  text-align: right;
+}
+.pulse-delta[data-over='true'] b {
+  color: #924009;
+}
+/* A short comparison sheet must not expose the current take behind it. */
+dialog[open][data-hidden-source]::backdrop {
+  animation: none;
+  background: #102527;
+}
+@media (max-width: 640px) {
+  dialog[data-hidden-source],
+  dialog[data-hidden-source] .sheet {
+    height: calc(100dvh - env(safe-area-inset-top) - 10px);
+  }
+}
+.hum-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  overflow: auto;
+  background: #092228;
+  color: #f4fcfa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: clamp(12px, 5vw, 48px);
+  gap: clamp(12px, 4vh, 32px);
+}
+.hum-screen small {
+  color: #c9e8e1;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.hum-screen h2 {
+  font-size: clamp(3rem, 14vw, 6rem);
+  margin: 0;
+  color: #99f4cb;
+}
+.hum-screen strong {
+  font-size: 1.35rem;
+  min-height: 2em;
+}
+.hum-screen button {
+  background: #dbf7f0;
+  color: #0a342f;
+  padding: 12px 24px;
+  min-height: 48px;
+}
+.hum-keys {
+  width: min(100%, 520px);
+  display: flex;
+  gap: 3px;
+  position: relative;
+}
+.hum-screen svg.hum-keys {
+  display: block;
+  flex: none;
+  width: min(100%, 520px);
+  height: auto;
+  aspect-ratio: 350 / 92;
+}
+.hum-keys span {
+  flex: 1;
+  display: grid;
+  place-items: end center;
+  padding: 60px 0 8px;
+  background: #e3eeeb;
+  color: #223a36;
+  font-size: clamp(0.73rem, 2vw, 1rem);
+}
+.hum-keys [data-active='true'] {
+  background: #6be4bb;
+  font-weight: 800;
+}
+.hum-keys i {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 18px;
+  top: 22px;
+  border: 3px solid #643614;
+  background: #f5be5d;
+  border-radius: 50%;
+}
+.scope-table {
+  table-layout: fixed;
+  width: 100%;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  margin: 0.7rem 0;
+  font-size: 0.94em;
+  line-height: 1.35;
+}
+.scope-table caption {
+  text-align: left;
+  padding-bottom: 7px;
+  overflow-wrap: anywhere;
+}
+.scope-table th,
+.scope-table td {
+  padding: 5px 4px;
+  text-align: center;
+  border-bottom: 1px solid #cedbd5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.scope-table th:first-child {
+  text-align: left;
+  width: 39%;
+  font-weight: 600;
+}
+.scope-table[data-mode='plain'] :is(th, td):nth-child(2),
+.scope-table[data-mode='protected'] :is(th, td):nth-child(3) {
+  background: #e0f2e9;
+  color: #12503e;
+  font-weight: 700;
+}
+.coach fieldset.backup-controls {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.backup-controls details {
+  margin: 0;
+}
+.backup-controls details div {
+  overflow-wrap: anywhere;
+}
+
+/* Keep the active phrase and the next recording within thumb reach. */
+dialog .coach .tool-space [data-tool='JP'] .tool-range {
+  padding: 1px 9px;
+}
+dialog .sheet .coach .jp-change {
+  gap: 4px;
+}
+dialog .sheet .coach .jp-change button:not(.primary) {
+  padding-inline: 5px;
+  min-height: 36px;
+}
+dialog .sheet .coach .jp-studio .jp-primary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 6px;
+}
+dialog .sheet .coach .tool-detail .jp-primary button:not(.primary) {
+  background: transparent;
+  color: #144635;
+  min-height: 46px;
+  border: 0;
+  border-bottom: 1px solid #91b6a6;
+}
+.jp-mic-notice {
+  padding: 8px 10px;
+  color: #623b16;
+  background: #f6eddf;
+  border-inline-start: 4px solid #b16020;
+  line-height: 1.55;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.jp-review {
+  padding: 7px 10px;
+  border-inline-start: 3px solid #cf6c2c;
+  background: #f4eee4;
+}
+.jp-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.12em 1em;
+  font-variant-numeric: tabular-nums;
+}
+.coach .tool-detail .phrase-check {
+  padding: 0;
+  margin-block: 2px;
+  border: 0;
+  border-block: 1px solid #b9c5bd;
+  color: inherit;
+  font-size: 14px;
+}
+.coach .tool-detail .phrase-check summary {
+  min-height: 44px;
+  padding-block: 10px;
+  color: #164c41;
+  font-weight: 650;
+  line-height: 1.55;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.coach .tool-detail .phrase-check p,
+.coach .tool-detail .phrase-clipped {
+  margin: 0 0 0.6em;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.jp-review strong {
+  color: #66340a;
+}
+.jp-review .tools,
+.jp-review .jp-step {
+  margin: 0;
+}
+.jp-line,
+.jp-line label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.jp-line label {
+  flex: 1 1 185px;
+}
+.jp-line select {
+  flex: 1 1 105px;
+  min-width: 0;
+}
+.jp-relisten {
+  display: block;
+  color: #873806;
+  font-weight: 650;
+}
+dialog .sheet .coach .jp-studio .jp-units button[data-revisit] {
+  position: relative;
+  outline: 2px dotted #974300;
+  outline-offset: 0;
+}
+dialog .sheet .coach .jp-studio .jp-units button:focus-visible {
+  outline: 3px solid #1a56a1;
+  outline-offset: 1px;
+}
+dialog .sheet .coach .jp-studio .jp-issue {
+  width: 100%;
+  text-align: start;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
+.jp-phase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding-block: 8px;
+  border-bottom: 1px solid #cad5ce;
+}
+
+.tool-space .sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.next-related[hidden],
+.next-related button[hidden] {
+  display: none !important;
+}
+.search-match .tool-links.direct-open {
+  display: contents;
+}
+.search-match button.primary::after {
+  content: none;
+}
+.search-match button.primary {
+  justify-content: center;
+}
+.search-match .tools button {
+  min-height: 42px;
+}
+.search-match button[aria-pressed='true'] {
+  background: #c1ddcb;
+}
+
+/* Leave the focused mora within reach while its playback actions appear. */
+.jp-practice-line {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.jp-focus,
+.jp-primary {
+  scroll-margin-block-end: 5px;
+}
+.jp-focus p {
+  margin-block: 5px;
+}
+.jp-focus .tools {
+  gap: 4px;
+}
+.jp-focus .tools button {
+  flex: 1 1 auto;
+}
+@media (max-height: 700px) {
+  dialog .sheet .coach .tool-detail[data-tool='JP'] {
+    gap: 6px;
+  }
+  dialog .coach .tool-space .tool-detail[data-tool='JP'] .tool-title h3,
+  .coach .tool-detail[data-tool='JP'] .tool-head {
+    margin-block: 0;
+  }
+  .jp-studio .jp-example,
+  .jp-studio {
+    gap: 6px;
+  }
+  dialog .coach .jp-studio .jp-sheet {
+    padding-block: 6px;
+  }
+  .jp-songs {
+    gap: 3px;
+  }
+}
+@media (min-width: 580px) and (max-height: 610px) {
+  .jp-studio:has(> .jp-primary + .jp-line) {
+    grid-template-columns: minmax(246px, 45%) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .jp-studio:has(> .jp-primary + .jp-line) > :not(.jp-primary, .jp-line) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  dialog .sheet .coach .jp-studio:has(> .jp-primary + .jp-line) > .jp-primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jp-studio .jp-example:has(.jp-songs) {
+    grid-template-columns: minmax(238px, 43%) minmax(0, 1fr);
+    gap: 5px 14px;
+    align-items: center;
+  }
+  .jp-example:has(.jp-songs) > .jp-sheet {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    border: 0;
+    border-inline-start: 1px solid #9eafa5;
+    padding-inline-start: 14px;
+  }
+  dialog .sheet .coach .jp-example:has(.jp-songs) > .jp-primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jp-example > :is(details, small) {
+    grid-column: 1 / -1;
+  }
+  .jp-example .jp-sheet strong,
+  .jp-practice-line .jp-sheet strong {
+    font-size: 22px;
+  }
+  .jp-example .jp-units {
+    margin-top: 4px;
+    gap: 3px;
+  }
+  .jp-example .jp-units > span {
+    font-size: 15px;
+    min-width: 24px;
+    padding: 2px;
+  }
+  .jp-practice-line:has(.jp-focus) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .jp-practice-line > .jp-focus {
+    padding: 6px 9px;
+  }
+  dialog .coach .jp-studio .jp-practice-line .jp-sheet .jp-units button {
+    min-width: 32px;
+    padding: 4px;
+  }
+  .jp-practice-line .jp-units {
+    gap: 3px;
+    margin-top: 4px;
+  }
+  .jp-focus p {
+    line-height: 1.4;
+  }
+  dialog .sheet .coach .jp-focus .tools {
+    margin-block: 4px;
+  }
+  dialog .sheet .coach .jp-focus .tools button {
+    padding: 4px;
+    line-height: 1.35;
+  }
+  dialog .sheet .coach .jp-studio .jp-primary button {
+    padding-inline: 6px;
+  }
+}
+@media (min-width: 580px) and (max-height: 400px) {
+  .coach .coach-tabs:has(~ * [data-tool='JP']) > button:not(.coach-list) svg {
+    display: none;
+  }
+  dialog .sheet .coach .coach-tabs:has(~ * [data-tool='JP']) button {
+    min-height: 36px;
+    padding-block: 4px;
+  }
+}
+
+.coach .tool-title.tool-head {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+.tool-space .tool-title h3 {
+  grid-area: 1 / 2;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+dialog .sheet .coach .tool-title button:not(.tool-stop, .jp-skip) {
+  display: inline-flex;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  border: 0;
+}
+dialog .sheet .coach .tool-title button.tool-help {
+  display: inline-flex;
+  /* Keep the label legible throughout the light/dark change. */
+  transition-property: transform;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: #265947;
+  font-size: 14px;
+}
+.tool-help svg {
+  width: 17px;
+  height: 17px;
+}
+dialog .sheet .coach .tool-title button.tool-help[aria-expanded='true'] {
+  background: #174b40;
+  color: white;
+}
+.tool-heading .tool-instructions {
+  grid-column: 1/-1;
+  color: #183f35;
+  background: transparent;
+  padding: 11px 14px;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.coach .tool-instructions p {
+  margin: 4px 0 2px;
+  line-height: 1.65;
+  font-size: 15px;
+}
+.coach .tool-instructions summary {
+  min-height: 40px;
+  padding-block: 9px;
+  font-weight: 600;
+}
+.coach .tool-instructions details {
+  border-top: 1px solid #cbdbd1;
+  margin-top: 7px;
+}
+.tool-help-meta {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.tool-help-meta b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 380px) {
+  dialog .sheet .coach .tool-title button:not(.tool-stop, .jp-skip) {
+    width: 34px;
+  }
+}
+
+/* The same contents button reaches a section, a search shelf or the finder. */
+dialog .sheet .coach .coach-index button {
+  flex-direction: row;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  line-height: 1.4;
+}
+.coach .coach-index svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.coach .coach-index small {
+  min-width: 18px;
+}
+@media (max-width: 360px) {
+  dialog .coach .tool-space .tool-detail[data-tool='JP']:lang(ja) .tool-title h3 {
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+}
+
+.jp-catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+}
+.jp-catalog label {
+  text-wrap: balance;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.jp-songs .jp-step svg,
+.jp-songs .jp-filter svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+dialog .sheet .coach .jp-songs .jp-filter {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px;
+  gap: 3px;
+  min-height: 36px;
+}
+.jp-songs .jp-filter[data-filtered] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jp-songs .jp-filter[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.jp-topics,
+.jp-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.jp-topics small {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95em;
+}
+dialog .sheet .coach .jp-songs .jp-topics button {
+  border: 1px solid #bfcfc5;
+  font-size: 14px;
+  gap: 5px;
+  min-height: 39px;
+}
+dialog .sheet .coach .jp-songs .jp-topics button[aria-pressed='true'] {
+  background: #deebe3;
+  border-color: #3d6b58;
+}
+dialog .sheet .coach .jp-options .coach-check {
+  display: flex;
+  flex: 1 0 120px;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+dialog .sheet .coach .jp-options input {
+  width: 19px;
+  height: 19px;
+  accent-color: #1b5d49;
+}
+.jp-display .jp-options {
+  margin-block: 3px 8px;
+}
+.jp-sheet strong > span {
+  margin-inline-end: 0.15em;
+}
+/* Keep each timed word together. A long, undivided reading can still wrap. */
+dialog .sheet .coach .jp-sheet .jp-units {
+  display: block;
+  text-wrap: balance;
+  margin-inline: -2px;
+}
+.jp-units .jp-word {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  text-wrap: balance;
+}
+dialog .sheet .coach .jp-sheet .jp-units button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  vertical-align: top;
+  margin: 2px;
+  transition-property: transform;
+}
+dialog .sheet .coach .jp-sheet .jp-preview button {
+  padding: 5px;
+  min-height: 38px;
+  min-width: 36px;
+  background: transparent;
+  font-size: 17px;
+}
+dialog .sheet .coach .jp-sheet .jp-units button[aria-pressed='true'] {
+  background: #164c3a;
+  color: white;
+}
+dialog .sheet .coach .jp-sheet .jp-preview button:not([aria-pressed='true']):hover {
+  background: #d2e2d6;
+}
+@media (min-width: 580px) and (max-height: 610px) {
+  dialog .sheet .coach .jp-sheet .jp-preview button {
+    min-width: 29px;
+    min-height: 30px;
+    font-size: 16px;
+    padding: 2px;
+  }
+}
+@media (max-width: 380px) {
+  dialog .sheet .coach .jp-sheet .jp-preview button {
+    min-width: 34px;
+  }
+}
+
+dialog .sheet .coach .jp-sheet .jp-units button[aria-current='step'] {
+  background: #f8dda5;
+  color: #582d01;
+  box-shadow: inset 0 -4px #a8520e;
+}
+dialog .sheet .coach .jp-sheet .jp-units button[aria-current='step'][aria-pressed='true'] {
+  background: #164c3a;
+  color: white;
+  box-shadow: inset 0 -4px #f8c666;
+}
+@media (max-height: 700px) {
+  dialog .coach .jp-studio .jp-sheet p {
+    margin-block: 3px;
+    font-size: 14px;
+  }
+  .jp-songs .jp-catalog label {
+    margin: 0;
+  }
+}
+
+@media (min-width: 580px) and (max-height: 350px) {
+  dialog .sheet .coach .jp-songs .jp-filter,
+  dialog .sheet .coach .jp-songs .jp-step button,
+  dialog .sheet .coach .tool-detail[data-tool='JP'] .tool-title .tool-help {
+    min-height: 32px;
+    padding-block: 2px;
+  }
+  dialog .sheet .coach .jp-songs select {
+    min-height: 36px;
+    padding-block: 4px;
+  }
+  dialog .sheet .coach .jp-example .jp-sheet {
+    padding-block: 3px;
+  }
+}
+
+@media (max-width: 579px) and (max-height: 620px) {
+  dialog .sheet:has(.tool-detail[data-tool='JP']) .dialog-head {
+    min-height: 60px;
+    padding-block: calc(5px + env(safe-area-inset-top)) 5px;
+  }
+  dialog .sheet .coach .jp-example .jp-sheet .jp-units {
+    margin-top: 4px;
+  }
+  dialog .sheet .coach .jp-example .jp-sheet {
+    padding-block: 4px;
+  }
+}
+
+/* An unverified note is not a pitch fault. Keep its underline visible
+   through selection, keyboard focus and playback. */
+dialog .sheet .coach .jp-studio .jp-units button[data-unverified] {
+  text-decoration: underline dashed;
+  text-underline-offset: 0.35em;
+}
+dialog .sheet .coach .jp-studio .jp-held {
+  color: #334766;
+  font-weight: 650;
+  min-height: 40px;
+  text-decoration: underline dashed;
+  text-underline-offset: 0.25em;
+}
+.jp-unverified {
+  margin-block: 6px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid #486882;
+  background: #e2ebf1;
+  color: #203d53;
+}
+.jp-unverified .tools {
+  margin-bottom: 0;
+}
+.jp-preview-rate {
+  display: block;
+  color: #154e42;
+  font-weight: 650;
+}
+
+/* Use the same single context line and tab positions on every lesson page. */
+dialog[data-menu='coach'] .sheet:has(.coach-tabs) .dialog-head {
+  min-height: 48px;
+  padding-block: calc(4px + env(safe-area-inset-top)) 4px;
+  gap: 10px;
+}
+dialog[data-menu='coach'] .sheet:has(.coach-tabs) .dialog-head small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+dialog[data-menu='coach']:not([data-hidden-source]) .sheet:has(.coach-tabs) .dialog-caption h2 {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 100%;
+  height: 1px;
+  overflow: hidden;
+}
+dialog .sheet:has(.coach-tabs) .dialog-head > div:has(.take-saved) small {
+  visibility: hidden;
+}
+dialog .sheet:has(.coach-tabs) .dialog-caption .take-saved {
+  inset: auto 0 0;
+  line-height: 1.4;
+}
+dialog .sheet .coach .coach-tabs {
+  margin-bottom: 4px;
+}
+dialog .sheet .coach .coach-tabs > button {
+  min-height: 39px;
+  padding-block: 4px;
+}
+.coach .coach-tabs > button:not(.coach-list) svg {
+  display: none;
+}
+.coach .next-related summary,
+.coach .jp-studio summary {
+  cursor: pointer;
+  padding-block: 7px;
+}
+.coach .next-related {
+  margin-top: 4px;
+  padding-block: 4px;
+}
+.coach .jp-studio .jp-more,
+.coach .jp-studio .jp-material {
+  padding-block: 0;
+}
+/* Keep the same reading order with a short path from the tool heading. */
+.tool-detail .tool-title {
+  position: relative;
+}
+dialog .sheet .coach .tool-title .jp-skip {
+  position: absolute;
+  grid-area: 1 / 2 / 2 / 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  background: #164c3a;
+  color: white;
+  min-height: 0;
+  padding: 2px 4px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+dialog .sheet .coach .tool-title .jp-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.tool-detail:not(:has(.jp-primary button:enabled)) .jp-skip,
+.jp-studio .jp-sheet .jp-key-hint {
+  display: none;
+}
+.jp-studio .jp-sheet .jp-units:has(button:focus-visible) + .jp-key-hint {
+  display: block;
+  color: #214c43;
+  font-size: 14px;
+  line-height: 1.4;
+  margin-top: 4px;
+}

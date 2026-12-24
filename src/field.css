@@ -1,0 +1,1249 @@
+/* The sound field and the detailed plots use the same track colours. */
+.studio {
+  --bg: #101619;
+  --rail: #101619;
+  --surface: #11191d;
+  --line: #334044;
+  --seam: #334044;
+  --ink: #f1f5f4;
+  --sub: #b2c1c4;
+  --dark-sub: #b2c1c4;
+  --muted: #b2c1c4;
+  --iris: #b1bfff;
+  --green: #c3ff72;
+  --accent: #96e6d6;
+  --side: clamp(20px, 4.6vw, 90px);
+  font-weight: 550;
+}
+.studio.large {
+  --bg: #090e10;
+  --sub: #e8f1f1;
+  --dark-sub: #e8f1f1;
+}
+.studio .wrap {
+  max-width: 1580px;
+}
+.studio button:focus-visible,
+.studio input:focus-visible,
+.studio main:focus-visible {
+  outline: 2px solid #96e6d6;
+  outline-offset: -2px;
+}
+.studio header {
+  background: #101619;
+  border-color: #ffffff12;
+}
+.studio header > .row {
+  gap: clamp(4px, 1vw, 16px);
+}
+.studio .brand {
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  gap: 8px;
+  font-weight: 820;
+}
+.studio .brand .berry {
+  width: 36px;
+  height: 36px;
+}
+.studio nav button {
+  color: #b2c1c4;
+  font-weight: 620;
+  gap: 9px;
+}
+.studio nav button:first-child {
+  color: #96e6d6;
+}
+.studio header nav button:hover::after {
+  background: var(--accent);
+  transform: scaleX(0.7);
+}
+.studio header nav button svg {
+  width: 18px;
+  height: 18px;
+}
+.studio header .profile {
+  gap: 9px;
+}
+.studio .settings,
+.studio header .help {
+  padding: 0;
+  min-width: 34px;
+  min-height: 36px;
+  margin: 0;
+  color: #b2c1c4;
+}
+.studio .help svg {
+  width: 20px;
+  height: 20px;
+}
+.studio header .quick-search {
+  margin-left: auto;
+  gap: 9px;
+  font-size: 14px;
+  color: #b2c1c4;
+  min-height: 36px;
+  font-weight: 580;
+}
+.studio kbd {
+  font:
+    600 11px 'Manrope Variable',
+    sans-serif;
+  color: #b2c1c4;
+  letter-spacing: 0;
+  padding: 2px 5px;
+}
+.studio .heading {
+  gap: clamp(6px, 1vw, 16px);
+  justify-content: space-between;
+  min-width: 0;
+}
+.studio .heading .now {
+  border: 0;
+  padding: 0;
+  flex: 1;
+}
+.studio .heading .now h1 {
+  font-size: clamp(20px, 1.8vw, 29px);
+  line-height: 1.28;
+  letter-spacing: -0.04em;
+}
+.studio .now small {
+  color: var(--sub);
+  margin-top: 1px;
+  font-size: 13px;
+}
+.studio .heading .actions {
+  margin-left: auto;
+  gap: 10px;
+}
+.studio .heading .actions .primary,
+.studio .play-melody {
+  color: #96e6d6;
+  border: 0;
+  padding-inline: 16px;
+}
+.studio .heading .actions .primary:hover,
+.studio .melody .play-melody:hover {
+  color: #ecfffb;
+}
+.studio .heading .actions .example,
+.studio .heading .actions .plain {
+  color: #f1f5f4;
+}
+.studio .actions .example svg {
+  color: var(--accent);
+}
+.studio .coach-quick button {
+  color: #b2c1c4;
+}
+@media (min-width: 768px) and (min-height: 501px) {
+  .studio[data-instrument='true'] .heading .actions {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .studio header > .row {
+    height: clamp(56px, 8dvh, 78px);
+  }
+  .studio .heading {
+    padding-block: clamp(10px, 2dvh, 24px);
+  }
+  .studio[data-instrument='true'] .heading {
+    padding-block: clamp(15px, 3.1dvh, 38px);
+  }
+  .studio .heading .actions button {
+    min-height: 41px;
+  }
+  .studio header .quick-search {
+    background: transparent;
+    padding: 6px 9px 6px 13px;
+  }
+  .studio header .quick-search:hover {
+    color: var(--accent);
+  }
+  .studio header .quick-search kbd {
+    margin-left: 0;
+  }
+  .studio[data-instrument='true'] .now {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  }
+  .studio[data-instrument='true'] .now small {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .studio[data-instrument='true'] .now small:before {
+    content: '';
+    height: 6px;
+    width: 6px;
+    border-radius: 50%;
+    background: #9296af;
+  }
+  .studio[data-instrument='true'] .now h1 {
+    font-size: clamp(25px, 2.15vw, 34px);
+  }
+}
+@media (max-width: 1280px) and (min-width: 768px) {
+  .studio {
+    --side: 2.5vw;
+  }
+  .studio .heading .actions .primary {
+    padding-inline: 12px;
+  }
+  .studio .coach-quick {
+    margin-right: 0;
+  }
+}
+@media (max-width: 1020px) {
+  .studio header .quick-search kbd,
+  .studio header .profile span,
+  .studio header .profile svg {
+    display: none;
+  }
+  .studio header > .row {
+    gap: 6px;
+  }
+  .studio .heading .actions {
+    gap: 4px;
+  }
+}
+@media (max-width: 900px), (max-height: 500px) {
+  .studio header .quick-search span,
+  .studio header .quick-search kbd {
+    display: none;
+  }
+  .studio header .quick-search {
+    padding: 0;
+    min-width: 34px;
+    background: transparent;
+    border: none;
+  }
+}
+@media (max-width: 767px), (max-height: 500px) {
+  .studio {
+    --side: clamp(9px, 3.4vw, 18px);
+  }
+  .studio header .brand {
+    gap: 5px;
+    font-size: 18px;
+  }
+  .studio header .brand img {
+    width: 29px;
+    height: 29px;
+  }
+  .studio header nav.row {
+    margin: 0;
+  }
+  .studio header > .row {
+    gap: 3px;
+  }
+  .studio .heading .now h1 {
+    font-size: 18px;
+  }
+  .studio .heading .now small {
+    font-size: 11px;
+  }
+  .studio .heading .actions button {
+    min-height: 34px;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .studio .heading .actions .primary {
+    padding-inline: 9px;
+  }
+  .studio .heading .actions .example {
+    gap: 4px;
+  }
+  .studio .heading .coach-quick {
+    margin-bottom: 2px;
+  }
+  .studio .heading {
+    padding-block: 6px;
+  }
+  .studio .heading .actions .plain {
+    font-size: 0;
+    gap: 0;
+  }
+  .studio[data-instrument='true'] .heading {
+    padding-block: clamp(9px, 2dvh, 18px);
+  }
+  .studio[data-instrument='true'] .now h1 {
+    font-size: 21px;
+  }
+  .studio .heading .actions .plain,
+  .studio .settings,
+  .studio header .help,
+  .studio header .quick-search,
+  .studio header .profile {
+    min-width: 32px;
+    padding: 2px;
+  }
+}
+@media (max-width: 399px), (max-height: 500px) and (max-width: 780px) {
+  .studio header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .studio header > .row {
+    gap: 1px;
+  }
+}
+@media (max-width: 360px) {
+  .studio header nav button {
+    padding-inline: 3px;
+  }
+  .studio .heading .actions button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) and (min-width: 560px) {
+  .studio header > .row {
+    height: 42px;
+  }
+  .studio header nav button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .studio header nav button svg,
+  .studio header .profile span,
+  .studio header .profile svg {
+    display: none;
+  }
+  .studio .heading,
+  .studio[data-instrument='true'] .heading {
+    padding-block: 1px;
+  }
+  .studio[data-instrument='true'] .now h1 {
+    font-size: 17px;
+  }
+  .studio .heading .actions button {
+    min-height: 30px;
+  }
+}
+.melody {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  margin: 0 auto clamp(12px, 3dvh, 32px);
+  gap: 6px;
+  position: relative;
+  width: 94%;
+  font-size: 14px;
+}
+.melody p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #b2c1c4;
+  font-size: 15px;
+  font-weight: 560;
+}
+.melody p svg {
+  width: 17px;
+  color: var(--accent);
+}
+.melody-beads {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  max-width: 64%;
+  padding-block: 3px;
+  min-width: 0;
+}
+.melody-beads span {
+  white-space: nowrap;
+  flex: none;
+  position: relative;
+  color: var(--accent);
+  padding: 18px 7px 0;
+  text-align: center;
+  min-width: 2.6em;
+}
+.melody-beads span:before {
+  content: '';
+  position: absolute;
+  inset: var(--step) 4% auto;
+  height: 2px;
+  background: currentColor;
+}
+.studio .melody button {
+  min-height: 36px;
+  min-width: 34px;
+  padding: 6px;
+  flex: none;
+}
+.studio .melody .play-melody {
+  padding-inline: 13px;
+}
+.melody button svg {
+  width: 17px;
+  height: 17px;
+}
+.melody .play-melody svg {
+  fill: currentColor;
+  width: 14px;
+}
+.studio .transport {
+  background: var(--rail);
+  border-color: var(--line);
+}
+.studio[data-instrument='true'] .transport {
+  padding-block: clamp(10px, 1.9dvh, 23px) calc(clamp(10px, 1.9dvh, 23px) + env(safe-area-inset-bottom));
+}
+.studio .dock :is(.mix-controls, .outputs) button {
+  color: #f1f5f4;
+}
+.studio .dock .record-btn,
+.studio:not(.focused)[data-empty='true'] .dock .record-btn {
+  border: 0;
+  background: transparent;
+  color: #ff857c;
+  font-weight: 780;
+}
+.studio .dock .record-btn:hover,
+.studio:not(.focused)[data-empty='true'] .dock .record-btn:hover {
+  background: transparent;
+  color: #ffb2a9;
+}
+.studio .dock .record-btn i {
+  background: #ff756d;
+  border: 0;
+  width: 16px;
+  height: 16px;
+}
+.studio .dock .record-btn.recording,
+.studio .dock .record-btn.recording:hover {
+  background: #be352e;
+  color: #fff;
+}
+.studio .dock .play {
+  background: #ecf3f0;
+  color: #142021;
+  border-radius: 50%;
+}
+.studio .play:hover {
+  background: #fff;
+}
+.studio .dock .play svg {
+  fill: currentColor;
+}
+.studio .loopbar,
+.studio .toast {
+  background: #1f3034;
+  color: #f1f5f4;
+}
+.studio .mix-controls .speed small {
+  color: #b2c1c4;
+}
+.studio .toast {
+  font-size: 14px;
+}
+.studio .moments {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  padding: 1px 0 3px;
+  min-height: 37px;
+  color: #96e6d6;
+  font-size: 13px;
+}
+.moments span,
+.moments > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.moments > div {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.moments button {
+  min-height: 33px;
+  padding: 4px 11px;
+  flex: none;
+  color: #96e6d6;
+}
+.moments button[aria-pressed='true'] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.moments svg {
+  width: 15px;
+  height: 15px;
+}
+@media (min-width: 981px) and (min-height: 671px) {
+  .studio[data-instrument='true'] .dock .record-btn {
+    min-width: 154px;
+    height: 50px;
+    font-size: 17px;
+  }
+  .studio .dock .playback {
+    gap: 16px;
+  }
+}
+@media (max-width: 767px), (max-height: 500px) {
+  .studio .moments {
+    font-size: 12px;
+  }
+  .studio .moments kbd {
+    display: none;
+  }
+  .studio[data-instrument='true'] .dock :is(.mix-controls, .outputs) {
+    gap: 0;
+  }
+  .studio[data-instrument='true'] .dock :is(.mix-controls, .outputs) button {
+    padding-inline: 4px;
+  }
+  .studio[data-instrument='true'] .transport {
+    padding-block: 8px calc(8px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 620px) and (min-height: 501px) {
+  .studio[data-instrument='true'] .mix-controls button:first-child span {
+    display: inline;
+    font-size: 12px;
+  }
+  .studio[data-instrument='true'] .mix-controls svg {
+    width: 17px;
+  }
+  .studio[data-instrument='true'] .dock .record-btn {
+    min-width: 106px;
+  }
+}
+@media (max-width: 620px) and (max-height: 740px) and (min-height: 501px) {
+  .studio[data-instrument='true'] .transport {
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 500px) and (min-width: 560px) {
+  .studio[data-instrument='true'] .transport {
+    padding-block: 2px calc(2px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Keep the voice, target and upcoming sounds in register with the cursor. */
+.studio :is(.monitor, .legend, .lens, .summary, .analysis-stack, .timeline, .lab) {
+  --green: #c3ff72;
+  --iris: #b1bfff;
+}
+.studio .monitor .note-sequence button {
+  color: #b2c1c4;
+}
+.studio .monitor .note-sequence button[data-offset='1'] {
+  color: #f1f5f4;
+}
+.studio .monitor .note-sequence button[aria-current] {
+  color: #d5deff;
+}
+.studio .monitor .note-sequence button:not(:disabled):hover {
+  color: white;
+}
+.studio .desk .plot,
+.studio[data-view='pitch'] .desk .plot {
+  background: #11191d;
+}
+.studio .desk .pitch-tools button,
+.studio .desk .read-modes > button {
+  color: #b2c1c4;
+}
+.studio .desk .read-modes > button[aria-pressed='true'] {
+  color: #96e6d6;
+  border: 0;
+}
+.studio .desk .legend button[aria-pressed='true'] {
+  color: #f1f5f4;
+}
+.studio .desk .expand,
+.studio .desk .read-modes .expand {
+  color: #96e6d6;
+}
+.studio .timeline input {
+  accent-color: var(--green);
+}
+.studio .moments:has(> button) {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.studio .moments > button {
+  grid-column: 2;
+  justify-self: center;
+}
+.studio .moments > span[role='status'] {
+  color: #c4fce9;
+}
+.studio .moments > button:hover,
+.studio .moments > div button[aria-pressed='false']:hover {
+  background: #1f3034;
+}
+@media (min-width: 768px) and (min-height: 671px) {
+  .studio:not(.focused)[data-instrument='false'] .desk .pitch {
+    padding: 0 12px;
+  }
+  .studio:not(.focused) .desk .plot {
+    min-height: 154px;
+  }
+}
+@media (min-width: 768px) and (min-height: 501px) and (max-height: 780px) {
+  .studio:not(.focused)[data-instrument='false'] .heading {
+    padding-block: 8px;
+  }
+  .studio:not(.focused) .desk .lens {
+    padding-block: 10px;
+    gap: 6px;
+  }
+  .studio:not(.focused) .desk .lens-list {
+    min-height: 50px;
+  }
+  .studio:not(.focused) .desk .monitor[data-stage='true'] .current-pitch small {
+    align-self: center;
+  }
+}
+@media (min-width: 768px) and (max-height: 540px) and (min-height: 501px) {
+  .studio[data-view='combined']:not(.focused) .heading {
+    display: flex;
+  }
+}
+@media (max-width: 767px) and (min-height: 501px) {
+  .studio .heading .actions button.primary:has(.import-short) {
+    gap: 3px;
+  }
+  .studio[data-view='pitch']
+    .heading[data-tools='false'][data-take='true']
+    .actions
+    .primary:has(.import-short)
+    svg {
+    width: 15px;
+  }
+}
+@media (min-width: 400px) and (max-width: 444px) {
+  .studio header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
+.studio .heading .actions .live {
+  padding: 6px 11px;
+  color: #c8deff;
+}
+.studio .heading .actions .live-record {
+  color: #ff938b;
+}
+.studio .analysis-stack {
+  overflow: hidden;
+}
+.studio.focused :is(.desk, .analysis-stack, .lab) {
+  border: 0;
+  border-radius: 0;
+}
+.studio .analysis-stack .synchronized,
+.studio .analysis-stack .plot,
+.studio .lab .spectra {
+  background: #11191d;
+}
+.studio .lab .more summary::marker {
+  color: #96e6d6;
+}
+
+/* Train and review on a quieter, light surface. */
+dialog
+  .sheet
+  .dialog-body
+  :is(input:not([type='checkbox'], [type='range'], [type='file']), textarea, select) {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #7a8095;
+  color: var(--print);
+}
+dialog .sheet .drills {
+  border: 0;
+}
+dialog .sheet .drills button {
+  color: var(--print);
+  border: 0;
+  padding-inline: 12px;
+  gap: 7px;
+}
+dialog .sheet .drills button > small {
+  color: var(--pencil);
+}
+dialog .sheet .drills button svg:first-of-type {
+  color: var(--pencil);
+}
+dialog .sheet .drills button[aria-pressed='true'] :is(small, svg) {
+  color: var(--blue);
+}
+dialog .sheet .drills button[aria-pressed='true'] svg:first-of-type {
+  color: var(--blue);
+}
+dialog .sheet .drill-settings summary {
+  color: var(--blue);
+}
+dialog .sheet .coach .tool-nav label.tool-search {
+  background: transparent;
+  color: var(--blue);
+  border: 0;
+  border-bottom: 1px solid #7a8095;
+  gap: 5px;
+}
+dialog .sheet .coach .tool-nav label.tool-search:focus-within {
+  border-color: var(--blue);
+}
+dialog .sheet .coach .tool-nav .tool-search input[type='search'] {
+  border: none;
+  background: none;
+  outline: none;
+  padding-inline: 4px;
+}
+dialog
+  .sheet
+  .coach
+  .tool-space:has(.tool-nav)
+  :is(.tool-entry, .tool-nav, .tool-links, .hint-chips)
+  button:not(.primary) {
+  color: var(--blue);
+}
+.tool-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding-block: 4px 14px;
+}
+.tool-groups .next-shelf {
+  color: var(--print);
+  min-width: 0;
+}
+.tool-groups .next-shelf summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 10px;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  min-height: 60px;
+  height: 100%;
+}
+.tool-groups .next-shelf summary::-webkit-details-marker {
+  display: none;
+}
+.tool-groups .next-shelf summary svg:first-child {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  color: var(--blue);
+}
+.tool-groups .next-shelf summary svg:last-child {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--pencil);
+}
+.tool-groups .next-shelf summary small {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pencil);
+}
+.tool-groups .next-shelf[open] {
+  grid-column: 1/-1;
+}
+.tool-groups .next-shelf[open] summary {
+  height: auto;
+}
+.tool-groups .next-shelf[open] summary svg:last-child {
+  rotate: 180deg;
+}
+.tool-groups .next-shelf .tool-links {
+  padding: 8px;
+  gap: 5px;
+}
+@media (max-width: 650px) {
+  .tool-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tool-groups .next-shelf summary {
+    font-size: 13px;
+    gap: 5px;
+    min-height: 52px;
+    padding: 8px;
+  }
+  .tool-groups .next-shelf summary svg:last-child {
+    display: none;
+  }
+  .tool-groups .next-shelf summary svg:first-child {
+    width: 26px;
+    height: 26px;
+    padding: 4px;
+  }
+  dialog .sheet .drills button {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
+@media (max-width: 359px) {
+  .tool-groups .next-shelf summary {
+    font-size: 12px;
+    padding: 6px;
+    gap: 4px;
+  }
+  .tool-groups .next-shelf summary small {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .melody-beads span {
+    animation: place-tone 0.24s var(--curve);
+  }
+  .studio .moments span[role='status'],
+  .studio .moments > div button {
+    animation: place-tone 0.25s var(--curve);
+  }
+  .studio .monitor .note-sequence button[aria-current] {
+    animation: play-cue 0.22s ease-out;
+  }
+  .studio .monitor .note-sequence button {
+    transition:
+      background-color 0.18s,
+      color 0.16s;
+  }
+  .studio .record-btn.recording svg {
+    animation: record-stop 0.32s var(--curve);
+  }
+  dialog .drills button[aria-pressed='true'] svg:first-of-type {
+    animation: trace-drill 0.46s ease-out;
+  }
+  dialog .tool-groups .next-shelf[open] .tool-links {
+    animation: reveal 0.22s var(--curve);
+  }
+  dialog .tool-groups .next-shelf summary svg:last-child {
+    transition: rotate 0.23s var(--curve);
+  }
+  dialog .tool-groups .next-shelf summary svg:first-child {
+    animation: place-tone 0.32s var(--curve) backwards;
+  }
+}
+@keyframes place-tone {
+  from {
+    transform: translateY(6px) scale(0.73);
+    opacity: 0.25;
+  }
+}
+@keyframes record-stop {
+  from {
+    transform: rotate(-45deg) scale(0.6);
+  }
+}
+@keyframes trace-drill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (min-width: 560px) and (max-height: 500px) {
+  .studio[data-view='pitch'] .heading,
+  .studio[data-view='pitch'] .heading .coach-quick {
+    margin-block: 0;
+    min-height: 0;
+    padding-block: 0;
+  }
+  .studio[data-view='pitch'] .heading .coach-quick button,
+  .studio[data-view='pitch'] .heading .tools-toggle {
+    min-height: 32px;
+    padding-block: 2px;
+  }
+  .studio[data-view='pitch'] .heading .actions button {
+    min-height: 31px;
+    padding-block: 3px;
+  }
+  .studio[data-view='pitch'] .desk .read-modes button {
+    min-height: 31px;
+    padding-block: 3px;
+  }
+  .studio[data-view='pitch'] .pitch-bottom .chart-head {
+    min-height: 34px;
+  }
+}
+.studio .moments button b {
+  max-width: 5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio .dock .start-notes {
+  display: contents;
+}
+.studio .dock .start-notes button {
+  margin: 0;
+}
+.studio .lab .chart-head {
+  border-top: 0;
+}
+.studio .view-tabs button:focus-visible {
+  outline-offset: 1px;
+}
+.studio .frequency:not([open]) summary {
+  --preview: clamp(78px, 22vw, 310px);
+  position: relative;
+  padding-inline-end: calc(var(--preview) + 10px);
+}
+.studio .frequency:not([open]) summary > .row {
+  display: none;
+}
+.studio .frequency:not([open]) .spectrum {
+  position: absolute;
+  inset: 50% 0 auto auto;
+  margin: 0;
+  width: var(--preview);
+  height: 32px;
+  translate: 0 -50%;
+}
+.studio .frequency[open] summary > .row {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.studio .frequency[open] summary {
+  padding-bottom: 0;
+}
+
+/* The stage is continuous. Only the transport and the axes divide it. */
+.studio header nav button:first-child::after {
+  transform: scaleX(0);
+}
+.studio header nav button:first-child:hover::after {
+  transform: scaleX(0.7);
+}
+.studio .view-tabs,
+.studio .desk,
+.studio .desk .pitch,
+.studio .desk .lens,
+.studio .analysis-stack,
+.studio .lab,
+.studio .lab .readout,
+.studio .lab .sonogram {
+  background: none;
+  border: 0;
+}
+.studio .lab .readout {
+  padding-inline: 0;
+}
+.studio .heading .actions :is(.primary, .plain, .example, .live),
+.studio .heading .now small b,
+.studio .summary button,
+.studio .compare .mini,
+.studio .dock .mix-controls :is(button, button:first-child[aria-pressed='true']),
+.studio .dock .outputs button,
+.studio .desk .read-modes > button,
+.studio .monitor .note-sequence button,
+.studio .desk .pitch-tools button,
+.studio .desk .legend button {
+  background: transparent;
+  border: 0;
+}
+.studio .heading .now small b {
+  padding: 0;
+  color: var(--accent);
+}
+.studio .heading .now small .failed {
+  color: #ff938b;
+}
+.studio .heading .actions .primary {
+  border-bottom: 1px solid currentColor;
+}
+.studio .desk .read-modes > button[aria-pressed='true'],
+.studio[data-instrument='true'] .desk .read-modes > button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px currentColor;
+  background: none;
+  color: var(--accent);
+}
+.studio .desk .lens {
+  border-left: 1px solid var(--line);
+}
+.studio .desk .lens-list button[aria-current='true'] {
+  background: transparent;
+  box-shadow: inset 2px 0 var(--green);
+}
+.studio .desk .pitch-bottom,
+.studio .desk .read-modes {
+  background: transparent;
+}
+.studio .playback .play:not(:disabled):hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+.studio .dock .mix-controls button[aria-pressed='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px currentColor;
+}
+.studio .moments button {
+  background: transparent;
+  border: 0;
+}
+.studio .loopbar {
+  background: transparent;
+  border-block: 1px solid var(--line);
+}
+.studio .toast {
+  border-left: 3px solid var(--accent);
+}
+.studio .lab[data-previous='true'] {
+  --reference: #ffad78;
+}
+.studio .lab {
+  --reference: var(--iris);
+  --ink: #f1f5f4;
+  --sub: #b2c1c4;
+  --line: var(--seam);
+  padding-inline: 0;
+}
+.studio .lab .more {
+  margin: 0;
+  padding-inline: 0;
+}
+.studio .lab .partials > div {
+  background: none;
+}
+.studio .lab .mini {
+  background: none;
+  border: 0;
+  color: var(--accent);
+}
+.studio .lab .mini.active {
+  box-shadow: inset 0 -2px currentColor;
+}
+.studio .lab .auditions {
+  gap: 4px 14px;
+  padding-block: 6px 12px;
+}
+.studio .lab .auditions button {
+  padding-inline: 0;
+  color: var(--ink);
+}
+.studio .lab .auditions button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.studio .lab .auditions button + button {
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+}
+.studio .lab .sonogram > .row {
+  padding-inline: 0;
+}
+.studio .lab .values :is(td, th):nth-child(2) {
+  color: var(--reference);
+}
+.studio .lab .values {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Paper index for the exercise library, notes and tools. */
+dialog .sheet {
+  --paper: #faf9f5;
+  --ink: var(--print);
+  --sub: var(--pencil);
+  --line: var(--rule);
+  --violet: var(--blue);
+  background: var(--paper);
+  color: var(--ink);
+}
+dialog .sheet .dialog-head {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+dialog .sheet .dialog-head :is(button, .menu-icon) {
+  color: var(--blue);
+}
+dialog .sheet .drills {
+  gap: 0;
+}
+dialog .sheet .drills button {
+  background: none;
+  border-bottom: 1px solid var(--line);
+}
+dialog .sheet .drills button[aria-pressed='true'] {
+  background: none;
+  color: var(--blue);
+  box-shadow: inset 3px 0 var(--blue);
+}
+dialog .sheet .drills button:hover {
+  background: #e9edff;
+}
+dialog .sheet .tool-groups .next-shelf summary svg:first-child {
+  color: var(--blue);
+}
+dialog .sheet .tool-groups .next-shelf summary {
+  padding-inline: 0;
+}
+dialog .sheet .tool-groups {
+  gap: 0 clamp(16px, 3vw, 32px);
+}
+dialog .sheet .tool-groups .next-shelf[open] {
+  border-top: 1px solid var(--pencil);
+}
+dialog .sheet .tool-groups .next-shelf:is([open], :hover) summary {
+  color: var(--blue);
+}
+dialog .sheet .coach .tool-nav label.tool-search:focus-within {
+  outline: 2px solid var(--blue);
+}
+dialog .sheet .dialog-body .primary {
+  color: white;
+  background: var(--blue);
+  border: 0;
+}
+dialog .sheet .dialog-body .primary:enabled:hover {
+  background: #1728bb;
+}
+
+.studio header .profile svg:first-child {
+  display: block;
+  width: 19px;
+  height: 19px;
+  color: var(--sub);
+}
+.studio .lab .fft-controls + .auditions {
+  padding-block: 2px 6px;
+}
+.studio .lab .sonogram > .row {
+  background: transparent;
+}
+.studio .lab .mini.active,
+.studio .lab .chart-head .mini:not(:disabled):hover {
+  background: transparent;
+  color: var(--accent);
+}
+dialog .sheet .dialog-head :is(small, .take-saved) {
+  color: var(--pencil);
+}
+dialog .sheet .dialog-head .live-stop {
+  background: #a52326;
+  color: white;
+}
+dialog .sheet .dialog-head .live-stop:enabled:hover {
+  background: #821c1e;
+  color: white;
+}
+dialog .sheet .dialog-head button:not(.live-stop):enabled:hover {
+  background: #e9edff;
+  color: var(--print);
+}
+dialog .sheet .dialog-head button:focus-visible {
+  outline-color: var(--blue);
+}
+dialog .sheet .dialog-body :is(button.plain, button.mini) {
+  background: none;
+  border: 0;
+  color: var(--blue);
+}
+dialog .sheet .dialog-body :is(button.plain, button.mini):is(.active, [aria-pressed='true']) {
+  box-shadow: inset 0 -2px currentColor;
+}
+dialog .sheet .dialog-body :is(button.plain, button.mini):enabled:hover {
+  background: #e9edff;
+}
+dialog .sheet .dialog-body .singing-courses button {
+  background: transparent;
+  border-bottom: 1px solid var(--rule);
+}
+dialog .sheet .dialog-body .singing-courses button:enabled:hover {
+  background: #e9edff;
+}
+
+.studio .lab .more {
+  color-scheme: dark;
+}
+.studio .lab .more p {
+  max-width: 82ch;
+  line-height: 1.75;
+}
+.studio .lab .calibrate select {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid #607375;
+}
+.studio .lab .calibrate option {
+  background: var(--bg);
+}
+.studio .lab .more input[type='range'] {
+  background-size: 100% 2px;
+  accent-color: var(--accent);
+}
+.studio .lab .more input[type='range']::-webkit-slider-thumb {
+  border: 0;
+  border-radius: 0;
+  width: 5px;
+  height: 20px;
+  background: var(--accent);
+}
+.studio .lab .config input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+dialog .sheet .dialog-body input[type='file'] {
+  border: 0;
+  border-bottom: 1px solid #99aea6;
+  padding: 6px 0;
+  background: transparent;
+  color: #45625b;
+  max-width: 100%;
+}
+dialog .sheet .dialog-body input::file-selector-button {
+  background: none;
+  border: 0;
+  border-right: 1px solid #9eb4ac;
+  color: #175b46;
+  font: inherit;
+  font-weight: 700;
+  padding: 5px 10px 5px 0;
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+.studio .lab .auditions:not(:has(button)) {
+  display: none;
+}
+.studio .lab .spectrum-work:has(.fft-controls) .auditions {
+  border-top: 0;
+}
+.studio .lab .more .metric {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 980px) {
+  .studio .lab .config .stack label {
+    min-height: 30px;
+  }
+  .studio .lab .fft-controls + .auditions {
+    padding-block: 0;
+    gap: 0 10px;
+  }
+  .studio .lab .fft-controls + .auditions button {
+    min-height: 30px;
+    padding-block: 3px;
+  }
+  .studio .lab .fft-controls + .auditions button + button {
+    padding-left: 10px;
+  }
+  .studio .lab .spectrum-work:has(.fft-controls) .sonogram > .row {
+    min-height: 25px;
+    padding-block: 1px;
+  }
+  .studio .lab .spectrum-work:has(.fft-controls) .signal-probe {
+    top: 25px;
+  }
+  .studio .lab .spectrum-work:has(.fft-controls) .sonogram + .sonogram {
+    margin-top: 3px;
+  }
+}

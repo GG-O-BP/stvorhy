@@ -42,6 +42,75 @@ export type Drone = {
   path: number
   pulse: boolean
   amount: number
+  droneGain?: number
+  pulseGain?: number
+  swara?: { names: string[]; movements: string[]; display: 'both' | 'name' | 'degree' }
+}
+export const degrees = (mode: number) =>
+  mode === 2 ? ['1', '♭2', '3', '4', '5', '♭6', '7', '8'] : ['1', '2', '3', '5', '6', '8']
+export const motions = ['steady', 'slide', 'oscillate', 'free']
+export function swaraDegrees(o: Drone, a4: number) {
+  const m = modes[o.mode]
+  const sa = freq(o.root + o.fine / 100, a4)
+  return m.ratios.map((ratio, i) => {
+    const degree = degrees(o.mode)[i]
+    const name = o.swara?.names[i]?.trim() || m.notes[i]
+    const motion = o.swara?.movements[i] ?? 'free'
+    return {
+      degree,
+      name,
+      motion,
+      ratio,
+      hz: sa * ratio,
+      text:
+        !o.swara || o.swara.display === 'name'
+          ? name
+          : o.swara.display === 'degree'
+            ? degree
+            : name + ' · ' + degree,
+    }
+  })
+}
+export function validSwara(o: Drone) {
+  const m = modes[o?.mode],
+    v = o?.swara
+  return (
+    !!m &&
+    !!v &&
+    Number.isInteger(o.root) &&
+    o.root >= 36 &&
+    o.root <= 77 &&
+    Number.isFinite(o.fine) &&
+    Math.abs(o.fine) <= 50 &&
+    Number.isFinite(o.bpm) &&
+    o.bpm >= 48 &&
+    o.bpm <= 180 &&
+    Number.isInteger(o.cycles) &&
+    o.cycles >= 1 &&
+    o.cycles <= 10 &&
+    [o.pulseGain, o.droneGain].every((k) => k != null && Number.isFinite(k) && k >= 0 && k <= 1) &&
+    Number.isFinite(o.amount) &&
+    o.amount >= 0 &&
+    o.amount <= 1 &&
+    [1, 2, 3].includes(o.path) &&
+    typeof o.fifth === 'boolean' &&
+    o.pulse === true &&
+    ['both', 'name', 'degree'].includes(v.display) &&
+    Array.isArray(v.names) &&
+    Array.isArray(v.movements) &&
+    [v.names, v.movements].every((xs) => xs.length === m.notes.length) &&
+    v.names.every((name) => typeof name === 'string' && name.trim() && name.length <= 12) &&
+    v.movements.every((x) => motions.includes(x))
+  )
+}
+export function previousSwara(uid?: string): Drone | undefined {
+  if (!uid?.startsWith('drone-') || uid.length > 4000) return
+  try {
+    const val = JSON.parse(uid.slice(6, uid.lastIndexOf('/')))
+    if (validSwara(val)) return val
+  } catch {
+    /* earlier or imported guide */
+  }
 }
 // Fractional delay with a one-pole allpass and symmetric loop damping.
 // The contact sound is a bounded, one-sided nonlinearity on the output,
@@ -93,6 +162,8 @@ export function drone(o: Drone, a4: number): Song {
   if (
     !tradition ||
     !paths[o.path] ||
+    (o.swara && !validSwara(o)) ||
+    ![o.droneGain ?? 1, o.pulseGain ?? 1].every((v) => v >= 0 && v <= 1) ||
     !(
       sa > 50 &&
       sa < 800 &&
@@ -118,6 +189,8 @@ export function drone(o: Drone, a4: number): Song {
       : o.path === 3
         ? seq.slice(0, -2).flatMap((n) => [n, n + 1, n + 2])
         : scale
+  const labels = swaraDegrees(o, a4),
+    motions: string[] = []
   for (let beat = 0; beat < N; beat++) {
     const t = beat * unit,
       index = beat === N - 1 ? 0 : pattern[beat % pattern.length]
@@ -126,23 +199,30 @@ export function drone(o: Drone, a4: number): Song {
         start: t,
         end: t + unit,
         note: o.root + o.fine / 100 + 12 * Math.log2(tradition.ratios[index]),
-        text: tradition.notes[index],
+        text: labels[index].text,
       })
+    motions.push(labels[index].motion)
     if (o.pulse) {
       const strong = tradition.groups.includes(beat % tradition.beats)
       const rate = strong ? (beat % tradition.beats === 0 ? 920 : 700) : 470
       for (let j = 0; j < 0.08 * SR; j++)
         bed[Math.round(t * SR) + j] +=
-          (strong ? 0.16 : 0.08) * Math.exp(-j / 620) * Math.sin((2 * Math.PI * rate * j) / SR)
+          (o.pulseGain ?? 1) *
+          (strong ? 0.16 : 0.08) *
+          Math.exp(-j / 620) *
+          Math.sin((2 * Math.PI * rate * j) / SR)
     }
   }
-  const strings = [o.fifth ? 0.75 : 2 / 3, 1, 1.0018, 0.5].map((r, i) => pluck(sa * r, o.amount, 93 + i))
+  const strings =
+    o.droneGain === 0
+      ? []
+      : [o.fifth ? 0.75 : 2 / 3, 1, 1.0018, 0.5].map((r, i) => pluck(sa * r, o.amount, 93 + i))
   for (let cycle = -2; cycle * 3.8 < duration; cycle++) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < strings.length; i++) {
       const at = Math.round(SR * (cycle * 3.8 + [0, 0.84, 1.68, 2.49][i]))
       const string = strings[i]
       for (let j = Math.max(0, -at); j < Math.min(bed.length - at, string.length); j++)
-        bed[j + at] += string[j] * 0.255
+        bed[j + at] += string[j] * 0.255 * (o.droneGain ?? 1)
     }
   }
   for (let j = 0; j < bed.length; j++)
@@ -150,6 +230,14 @@ export function drone(o: Drone, a4: number): Song {
   const name = tradition.name + ' · ' + paths[o.path],
     uid = 'drone-' + JSON.stringify(o) + '/' + a4
   const song: Song = tones.length ? piano(tones, name, a4, uid) : { name, uid, kind: '탄푸라', duration }
+  if (song.lyrics) {
+    song.lyrics.language = 'multi'
+    song.lyrics.cues = song.lyrics.cues.map((q, i) => ({
+      ...q,
+      lang: 'other',
+      allowed: o.swara ? motions[i] : undefined,
+    }))
+  }
   song.kind = '탄푸라'
   song.backing = bed
   song.bedName = ui('탄푸라 · Sa') + ' ' + sa.toFixed(1) + ' Hz'

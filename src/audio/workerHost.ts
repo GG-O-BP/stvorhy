@@ -50,13 +50,13 @@ function reporter(send: (data: object) => void, channel: MessagePort) {
   }
 }
 
-async function run(job: Job, channel: MessagePort, control: MessagePort) {
+async function run(job: Job, channel: MessagePort, control: MessagePort, serial: boolean) {
   const { signal } = new AbortController()
   const send = (value: object) => control.postMessage(JSON.stringify(value))
   const progress = reporter(send, channel)
   try {
     if (job.kind === 'import') {
-      const value = await importSong(job.request, signal, progress, true)
+      const value = await importSong(job.request, signal, progress, true, serial)
       channel.postMessage({ value }, buffers(value.song))
       send({ result: value.library?.state === 'saved' ? 'done' : 'error' })
     } else if (job.kind === 'lyrics' || job.kind === 'diction') {
@@ -90,12 +90,13 @@ async function run(job: Job, channel: MessagePort, control: MessagePort) {
 
 window.onmessage = (event) => {
   const [host, control] = event.ports
-  if (event.source || !host || !control || event.data !== 'stvorhy-work') return
+  const serial = event.data === 'stvorhy-work-serial'
+  if (event.source || !host || !control || (!serial && event.data !== 'stvorhy-work')) return
   window.onmessage = null
   host.onmessage = ({ data: kind, ports }: MessageEvent<TaskKind | Job>) => {
     const channel = ports[0]
     if (!channel) return
-    if (typeof kind !== 'string') return void run(kind, channel, control)
+    if (typeof kind !== 'string') return void run(kind, channel, control, serial)
     if (!Object.hasOwn(workers, kind)) return
     const fail = () => channel.postMessage({ error: '분석 작업을 시작할 수 없습니다.' })
     try {

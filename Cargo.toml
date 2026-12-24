@@ -6,3 +6,10 @@ members = ["src-tauri"]
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Tauri's host-side code generator also processes hundreds of MiB when cross-compiling.
+[profile.release.package.brotli]
+opt-level = 3
+
+[profile.release.package.brotli-decompressor]
+opt-level = 3

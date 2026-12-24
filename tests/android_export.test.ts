@@ -43,3 +43,37 @@ test('cancellation and storage errors stop an Android export before the next chu
     assert.equal(calls, 1)
   }
 })
+
+test('Android clip writes read one Blob slice at a time and stop reading on failure', async () => {
+  const pcm = Uint8Array.from({ length: 3 * chunkSize + 117 }, (_, i) => (i * 13) % 251)
+  let reads = 0
+  const sent: Buffer[] = []
+  class Clip extends Blob {
+    override slice(start = 0, end = this.size) {
+      assert.equal(start, reads * chunkSize)
+      assert.ok(end - start <= chunkSize)
+      assert.equal(reads, sent.length)
+      reads++
+      return super.slice(start, end)
+    }
+    override arrayBuffer(): Promise<ArrayBuffer> {
+      throw Error('Unexpected full read')
+    }
+  }
+  const file = new Clip([pcm])
+  const writer = new ExportWriter(async (message) => {
+    assert.equal(reads, sent.length + 1)
+    assert.equal(message.position, sent.length * chunkSize)
+    await Promise.resolve()
+    sent.push(Buffer.from(String(message.data), 'base64'))
+  }, new AbortController().signal)
+  await writer.writeBlob(file)
+  assert.equal(reads, 4)
+  assert.deepEqual(Buffer.concat(sent), Buffer.from(pcm))
+  reads = sent.length = 0
+  const failing = new ExportWriter(async () => {
+    throw Error('full')
+  }, new AbortController().signal)
+  await assert.rejects(failing.writeBlob(file), /full/)
+  assert.equal(reads, 1)
+})

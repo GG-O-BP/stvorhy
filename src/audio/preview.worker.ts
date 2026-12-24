@@ -17,5 +17,5 @@ self.onmessage = ({ data }) => {
   history.push(point)
   if (history.length > 48) history.shift()
   point.vibrato = vibrato(history, gate)
-  self.postMessage({ frame: point, run, gate })
+  self.postMessage({ frame: point, run, gate, pcm }, { transfer: [pcm.buffer] })
 }

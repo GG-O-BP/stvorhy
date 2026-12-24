@@ -1,3 +1,6 @@
+import { DrillScore } from '../PracticeIndex.tsx'
+import { Music2, Play, FolderOpen } from 'lucide-react'
+import { Command } from '../Command.tsx'
 import { ui, format, term, locale } from '../i18n/index.ts'
 import { WorkshopFilm } from './WorkshopFilm.tsx'
 import { ClipPlayer } from '../ClipPlayer.tsx'
@@ -118,15 +121,32 @@ export function Course({ s }: Props) {
   }
   const complete = plan.days.filter((d) => d.steps.every((_, k) => d.done.includes(k))).length
   return (
-    <Box title={ui('30일 보컬 과정')}>
+    <Box collapsible={false} title={ui('30일 보컬 과정')}>
       <div className="lesson-path">
-        <div className="tools">
+        <div className="day-score" aria-hidden="true">
+          {Array.from({ length: 30 }, (_, k) => {
+            const info = plan.days.find((item) => item.day === k + 1)
+            return (
+              <i
+                key={k}
+                data-current={k + 1 === day}
+                data-complete={!!info && info.steps.every((_, i) => info.done.includes(i))}
+              />
+            )
+          })}
+        </div>
+        <div className="tools course-duration">
           {[
             ['공연 전', 3],
             ['일일 연습', 10],
             ['정규 레슨', 30],
           ].map(([label, n]) => (
-            <button key={n} disabled={done.length > 0 || !!row.at} onClick={() => c.update({ minutes: +n })}>
+            <button
+              key={n}
+              aria-pressed={Number(n) === b.minutes}
+              disabled={done.length > 0 || !!row.at}
+              onClick={() => c.update({ minutes: +n })}
+            >
               {term(String(label))} {n}
               {ui('분')}
             </button>
@@ -161,6 +181,7 @@ export function Course({ s }: Props) {
             <button key={k} aria-pressed={j === k} onClick={() => select(k)}>
               <b>{done.includes(k) ? '✓' : String(k + 1).padStart(2, '0')}</b>
               <span>{v.pattern || v.task ? v.title : term(v.title)}</span>
+              {v.drill != null ? <DrillScore index={v.drill} /> : <Music2 aria-hidden="true" />}
               <small>
                 {v.minutes}
                 {ui('분')}
@@ -209,7 +230,13 @@ export function Course({ s }: Props) {
         )}
         <div className="tools">
           {(step.task || step.pattern || drill != null) && (
-            <button onClick={() => run(true)}>{step.task ? ui('문제 열기') : ui('음형 미리 듣기')}</button>
+            <button
+              title={step.task ? ui('문제 열기') : ui('음형 미리 듣기')}
+              aria-label={step.task ? ui('문제 열기') : ui('음형 미리 듣기')}
+              onClick={() => run(true)}
+            >
+              {step.task ? <FolderOpen /> : <Play />}
+            </button>
           )}
           <button className="primary" disabled={!!step.task && !task} onClick={() => run(false)}>
             {finished
@@ -222,15 +249,17 @@ export function Course({ s }: Props) {
                   ? ui('두 번 녹음')
                   : ui('곡으로 연결')}
           </button>
-          <button
+          <Command
+            symbol={done.includes(j) ? 'undo' : 'accept'}
+            label={done.includes(j) ? ui('완료 취소') : ui('이 단계 완료')}
             onClick={() => {
               const next = done.includes(j) ? done.filter((k) => k !== j) : [...done, j]
               if (persist(steps, next)) select(undefined)
             }}
-          >
-            {done.includes(j) ? ui('완료 취소') : ui('이 단계 완료')}
-          </button>
-          {current === -1 && day < 30 && <button onClick={() => jump(day + 1)}>{ui('다음 연습일')}</button>}
+          />
+          {current === -1 && day < 30 && (
+            <Command symbol="forward" label={ui('다음 연습일')} onClick={() => jump(day + 1)} />
+          )}
         </div>
       </div>
       <details>
@@ -260,7 +289,9 @@ export function Course({ s }: Props) {
           >
             {ui('단계 앞으로')}
           </button>
-          <button
+          <Command
+            symbol="delete"
+            label={ui('선택한 단계 삭제')}
             disabled={steps.length < 2}
             onClick={() => {
               if (
@@ -271,9 +302,7 @@ export function Course({ s }: Props) {
               )
                 select(undefined)
             }}
-          >
-            {ui('선택한 단계 삭제')}
-          </button>
+          />
           <button
             onClick={() => {
               if (persist(schedule(b, day), [])) select(undefined)
@@ -350,15 +379,15 @@ export function ClassTime({ s }: Props) {
         <button disabled={clock.index < 0} onClick={() => resume(-1)}>
           {ui('시간 일시 정지')}
         </button>
-        <button
+        <Command
+          symbol="save"
+          label={ui('수업 시간 저장')}
           disabled={!values.some((n) => n > 0)}
           onClick={() => {
             const at = Date.now()
             c.update({ classes: [{ at, values: elapsed(clock, at) }, ...history], clock: undefined })
           }}
-        >
-          {ui('수업 시간 저장')}
-        </button>
+        />
       </div>
       {history.map((v) => (
         <p key={v.at}>

@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, notice, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { seconds, type Segment } from '../audio/core.ts'
@@ -81,6 +82,7 @@ export function Structure({ s }: Props) {
   const range: Segment = [bars[bar], bars[bar + 1] ?? s.duration]
   return (
     <Box
+      collapsible={false}
       title={ui('곡 구조와 가사 구절')}
       detail={ui('박과 반복을 찾아 연습 구간을 제안합니다. 경계와 이름을 확인한 뒤 저장하세요.')}
     >
@@ -196,9 +198,12 @@ export function Structure({ s }: Props) {
             <button disabled={!valid(selected)} onClick={() => s.setLoop(selected.range, true)}>
               {ui('선택 구간 연습')}
             </button>
-            <button disabled={!valid(selected)} onClick={() => save([selected])}>
-              {ui('선택 저장')}
-            </button>
+            <Command
+              symbol="save"
+              label={ui('선택 저장')}
+              disabled={!valid(selected)}
+              onClick={() => save([selected])}
+            />
             <button disabled={!regions.every(valid)} onClick={() => save(regions)}>
               {ui('구간 지도에 모두 추가')}
             </button>

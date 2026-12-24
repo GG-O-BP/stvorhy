@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, term } from '../i18n/index.ts'
 import { useMemo, useState } from 'react'
 import { noteName } from '../audio/core.ts'
@@ -31,7 +32,7 @@ export function Memory({ s }: Props) {
   const run = (i: number) => {
     const voice = (n: number) =>
       piano(
-        [{ start: 0.14, note: n, end: 2.55, text: '아' }],
+        [{ start: 0.14, note: n, end: 2.55, text: 'あ' }],
         '화음 속 ' + noteName(n),
         a,
         'interval-' + pair.slice(0, 2).join('-') + '-' + i,
@@ -67,7 +68,7 @@ export function Memory({ s }: Props) {
         {ui('반음')}
       </p>
       <div className="tools">
-        <button onClick={() => play(pair)}>{ui('선율 듣기')}</button>
+        <Command symbol="play" label={ui('선율 듣기')} onClick={() => play(pair)} />
         <button onClick={() => play(pair.slice(0, 2), true)}>{ui('두 음 함께')}</button>
         {[0, 1].map((i) => (
           <button key={i} onClick={() => run(i)}>
@@ -91,14 +92,14 @@ export function Memory({ s }: Props) {
           >
             {ui('현재 구간의 가이드 가져오기')}
           </button>
-          <button
+          <Command
+            symbol="save"
+            label={ui('기억 목록에 저장')}
             disabled={!title.trim()}
             onClick={() => {
               if (c.update({ cues: [{ name: title, notes: pair }, ...cues] })) set('')
             }}
-          >
-            {ui('기억 목록에 저장')}
-          </button>
+          />
         </div>
         {[...cues, ...examples].map((v, i) => (
           <div className="coach-item" key={i}>
@@ -112,9 +113,11 @@ export function Memory({ s }: Props) {
               {ui('반음')}
             </button>
             {i < cues.length && (
-              <button onClick={() => c.update({ cues: cues.filter((t) => t !== v) })}>
-                {ui('기억 삭제')}
-              </button>
+              <Command
+                symbol="delete"
+                label={ui('기억 삭제')}
+                onClick={() => c.update({ cues: cues.filter((t) => t !== v) })}
+              />
             )}
           </div>
         ))}

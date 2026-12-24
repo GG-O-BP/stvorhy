@@ -19,6 +19,8 @@ export type Moment = {
 }
 
 export function moments(result: Result, cues: Cue[], edits: Edit[], pitch: boolean, free: boolean) {
+  const spec = result.criteria
+  const withTime = !free && spec?.mode !== 'pitch'
   const marks = new Map<number, '확인' | '보류'>()
   for (const e of edits)
     if (e.action === '확인' || e.action === '보류') marks.set(Math.round(e.range[0] * 1000), e.action)
@@ -31,10 +33,11 @@ export function moments(result: Result, cues: Cue[], edits: Edit[], pitch: boole
     const weight =
       row && !row.over && result.stable
         ? Math.max(
-            pitch ? Math.abs(row.cents ?? 0) / 50 : 0,
-            Math.abs(row.onset ?? 0) / 110,
-            Math.abs(row.release ?? 0) / 140,
-            free ? 0 : Math.abs(row.duration) / 140,
+            pitch && spec?.mode !== 'rhythm'
+              ? Math.abs(row.center ?? row.cents ?? 0) / Math.max(1, spec?.cents ?? 50)
+              : 0,
+            withTime ? Math.abs(row.onset ?? 0) / Math.max(1, spec?.entry ?? 110) : 0,
+            withTime && row.onset != null ? Math.abs(row.duration) / Math.max(1, spec?.length ?? 140) : 0,
           )
         : 0
     return {

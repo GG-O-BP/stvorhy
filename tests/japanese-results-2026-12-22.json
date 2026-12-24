@@ -1,0 +1,353 @@
+{
+  "date": "2026-12-22",
+  "corpus": "ENUNU Kodoku Singing Database 20220807-2",
+  "archiveSHA256": "520d6ade3b0d11b3852e9a4d5a4ff1548c937febc6fd626d14d5d14a59a33832",
+  "durationLimitSec": 24,
+  "splits": {
+    "dev": {
+      "recordings": 22,
+      "blind": {
+        "timing": {
+          "n": 779,
+          "m": 663,
+          "errors": 182,
+          "cer": 23.36,
+          "matched": 602,
+          "median": 16,
+          "p90": 44,
+          "bias": -3,
+          "ok": 557,
+          "f1": 77.25
+        },
+        "mora": {
+          "n": 854,
+          "m": 735,
+          "errors": 182,
+          "cer": 21.31,
+          "matched": 676,
+          "median": 16,
+          "p90": 40,
+          "bias": -1,
+          "ok": 633,
+          "f1": 79.67
+        },
+        "timing-with-closure": {
+          "n": 779,
+          "m": 663,
+          "errors": 182,
+          "cer": 23.36,
+          "matched": 602,
+          "median": 16,
+          "p90": 44,
+          "bias": -3,
+          "ok": 557,
+          "f1": 77.25
+        },
+        "mora-cl": {
+          "reference": 8,
+          "hypothesis": 8,
+          "matched": 7,
+          "within50": 7
+        },
+        "mora-N": {
+          "reference": 72,
+          "hypothesis": 65,
+          "matched": 65,
+          "within50": 62
+        }
+      },
+      "known": {
+        "evidence": 0.15,
+        "conditions": [
+          {
+            "shiftMs": 0,
+            "total": 533,
+            "unsupported": 0,
+            "detected": 474,
+            "missing": 59,
+            "aligned": {
+              "medianAbsMs": 10,
+              "p90AbsMs": 40.8,
+              "within50": 447,
+              "within100": 473
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 61.6,
+              "p90AbsMs": 118.7,
+              "within50": 155,
+              "within100": 389
+            }
+          },
+          {
+            "shiftMs": -60,
+            "total": 533,
+            "unsupported": 0,
+            "detected": 476,
+            "missing": 57,
+            "aligned": {
+              "medianAbsMs": 10,
+              "p90AbsMs": 41.5,
+              "within50": 448,
+              "within100": 475
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 121.3,
+              "p90AbsMs": 178.7,
+              "within50": 0,
+              "within100": 97
+            }
+          },
+          {
+            "shiftMs": 60,
+            "total": 533,
+            "unsupported": 0,
+            "detected": 469,
+            "missing": 64,
+            "aligned": {
+              "medianAbsMs": 10,
+              "p90AbsMs": 40.5,
+              "within50": 444,
+              "within100": 467
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 19.9,
+              "p90AbsMs": 58.8,
+              "within50": 406,
+              "within100": 454
+            }
+          }
+        ]
+      }
+    },
+    "validation": {
+      "recordings": 22,
+      "blind": {
+        "timing": {
+          "n": 909,
+          "m": 865,
+          "errors": 92,
+          "cer": 10.12,
+          "matched": 827,
+          "median": 15,
+          "p90": 36,
+          "bias": -4,
+          "ok": 799,
+          "f1": 90.08
+        },
+        "mora": {
+          "n": 959,
+          "m": 915,
+          "errors": 96,
+          "cer": 10.01,
+          "matched": 877,
+          "median": 16,
+          "p90": 38,
+          "bias": -4,
+          "ok": 846,
+          "f1": 90.29
+        },
+        "timing-with-closure": {
+          "n": 910,
+          "m": 865,
+          "errors": 91,
+          "cer": 10,
+          "matched": 828,
+          "median": 15,
+          "p90": 36,
+          "bias": -4,
+          "ok": 800,
+          "f1": 90.14
+        },
+        "mora-cl": {
+          "reference": 15,
+          "hypothesis": 17,
+          "matched": 13,
+          "within50": 13
+        },
+        "mora-N": {
+          "reference": 37,
+          "hypothesis": 37,
+          "matched": 36,
+          "within50": 33
+        }
+      },
+      "known": {
+        "evidence": 0.15,
+        "conditions": [
+          {
+            "shiftMs": 0,
+            "total": 774,
+            "unsupported": 0,
+            "detected": 698,
+            "missing": 76,
+            "aligned": {
+              "medianAbsMs": 8.8,
+              "p90AbsMs": 30,
+              "within50": 679,
+              "within100": 695
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 56.9,
+              "p90AbsMs": 107.2,
+              "within50": 271,
+              "within100": 597
+            }
+          },
+          {
+            "shiftMs": -60,
+            "total": 774,
+            "unsupported": 0,
+            "detected": 698,
+            "missing": 76,
+            "aligned": {
+              "medianAbsMs": 8.8,
+              "p90AbsMs": 30,
+              "within50": 680,
+              "within100": 696
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 116.9,
+              "p90AbsMs": 167.2,
+              "within50": 0,
+              "within100": 186
+            }
+          },
+          {
+            "shiftMs": 60,
+            "total": 774,
+            "unsupported": 0,
+            "detected": 684,
+            "missing": 90,
+            "aligned": {
+              "medianAbsMs": 8.8,
+              "p90AbsMs": 30,
+              "within50": 663,
+              "within100": 680
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 20.3,
+              "p90AbsMs": 49.3,
+              "within50": 618,
+              "within100": 673
+            }
+          }
+        ]
+      }
+    },
+    "remaining": {
+      "recordings": 65,
+      "blind": {
+        "timing": {
+          "n": 2481,
+          "m": 2275,
+          "errors": 366,
+          "cer": 14.75,
+          "matched": 2130,
+          "median": 17,
+          "p90": 43,
+          "bias": -5,
+          "ok": 1974,
+          "f1": 83.01
+        },
+        "mora": {
+          "n": 2627,
+          "m": 2398,
+          "errors": 369,
+          "cer": 14.05,
+          "matched": 2279,
+          "median": 17,
+          "p90": 43,
+          "bias": -4,
+          "ok": 2109,
+          "f1": 83.94
+        },
+        "timing-with-closure": {
+          "n": 2481,
+          "m": 2275,
+          "errors": 366,
+          "cer": 14.75,
+          "matched": 2130,
+          "median": 17,
+          "p90": 43,
+          "bias": -5,
+          "ok": 1974,
+          "f1": 83.01
+        },
+        "mora-cl": {
+          "reference": 53,
+          "hypothesis": 36,
+          "matched": 31,
+          "within50": 28
+        },
+        "mora-N": {
+          "reference": 96,
+          "hypothesis": 93,
+          "matched": 90,
+          "within50": 79
+        }
+      },
+      "known": {
+        "evidence": 0.15,
+        "conditions": [
+          {
+            "shiftMs": 0,
+            "total": 1958,
+            "unsupported": 0,
+            "detected": 1725,
+            "missing": 233,
+            "aligned": {
+              "medianAbsMs": 10,
+              "p90AbsMs": 39.2,
+              "within50": 1623,
+              "within100": 1711
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 56.9,
+              "p90AbsMs": 112.2,
+              "within50": 685,
+              "within100": 1469
+            }
+          },
+          {
+            "shiftMs": -60,
+            "total": 1958,
+            "unsupported": 0,
+            "detected": 1724,
+            "missing": 234,
+            "aligned": {
+              "medianAbsMs": 10,
+              "p90AbsMs": 39.5,
+              "within50": 1620,
+              "within100": 1711
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 116.9,
+              "p90AbsMs": 172.2,
+              "within50": 0,
+              "within100": 486
+            }
+          },
+          {
+            "shiftMs": 60,
+            "total": 1958,
+            "unsupported": 0,
+            "detected": 1700,
+            "missing": 258,
+            "aligned": {
+              "medianAbsMs": 10,
+              "p90AbsMs": 40,
+              "within50": 1591,
+              "within100": 1676
+            },
+            "givenOnsetsForDetected": {
+              "medianAbsMs": 22.4,
+              "p90AbsMs": 53.6,
+              "within50": 1509,
+              "within100": 1657
+            }
+          }
+        ]
+      }
+    }
+  }
+}

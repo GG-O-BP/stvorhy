@@ -3,6 +3,17 @@ See NOTICE.txt for the Stvorhy license and combined GPLv3 builds.
 See MODELS.md, Cargo.lock, package-lock.json and the Android Gradle project in the accompanying source tree.
 License texts are in licenses/. The app runs the audio models locally. No contributor endorses this app.
 
+Optional live accompaniment, installed separately
+NanoMaestro Realtime Light v2 and Pro INT8 ONNX and matching vocabularies, unmodified.
+utkucoban, CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/
+https://huggingface.co/utkucoban/NanoMaestro-Realtime/tree/9a64dd24b3a550a6101f868af71bdc9960376e26
+Magenta RealTime 3 weights, Copyright 2026 Google LLC, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://huggingface.co/google/magenta-realtime-3
+GGUF conversion, Q4_K_M and Q8_0 quantizations and SpectroStream F32 by thepatch, used unchanged.
+https://huggingface.co/thepatch/Magenta-RealTime-3-GGUF/tree/c9924b9df4d30ead750c178499b590736fa69891
+Optional local engine built separately using mrt.cpp by betweentwomidnights (MIT), ggml and cpp-httplib (MIT).
+https://github.com/betweentwomidnights/mrt.cpp/blob/de64e40bc27fc58597f2f2f85342e2ccd338dd73/THIRD_PARTY_NOTICES.md
+
 SwiftF0 0.3.0 by Lars Nieradzik (MIT), unmodified model.onnx
 https://github.com/lars76/swift-f0
 Pitchy 4.1.0 (reference tests only) (MIT) https://github.com/ianprime0509/pitchy
@@ -42,10 +53,10 @@ EMVD by Modan Tailleur, Julien Pinquier, Laurent Millot, Corsin Vogel and Mathie
 Technique subset re-sampled and relabelled as two training classes for distortion.onnx.
 https://zenodo.org/records/17813678
 https://huggingface.co/datasets/davanstrien/EMVD
-Ngan (GPL-3.0-or-later) https://github.com/wrinh/ngan
+Ngan 0.4.0 (GPL-3.0-or-later) https://github.com/wrinh/ngan
 Praat (GPL-3.0-or-later) by Paul Boersma, David Weenink and contributors https://github.com/praat/praat
 praat-wasm (GPL-3.0-or-later) https://github.com/reynoldsnlp/praat.github.io
-ONNX Runtime Web (MIT) https://github.com/microsoft/onnxruntime
+ONNX Runtime Web 1.31.1 (MIT) https://github.com/microsoft/onnxruntime
 Signalsmith Stretch 1.3.2 and Linear 0.3.1 by Signalsmith Audio (MIT)
 https://github.com/Signalsmith-Audio/signalsmith-stretch
 https://github.com/Signalsmith-Audio/linear
@@ -53,9 +64,9 @@ signalsmith-stretch-js 0.2.0 by Oleh Khomyk (MIT)
 https://www.npmjs.com/package/signalsmith-stretch-js
 High-frequency noise processing inspired by Moliner et al., Noise Morphing for Audio Time Stretching (2024).
 https://arxiv.org/abs/2312.14586
-Mediabunny (MPL-2.0) https://github.com/Vanilagy/mediabunny
+Mediabunny 1.66.8 (MPL-2.0) https://github.com/Vanilagy/mediabunny
 React and React DOM (MIT) https://github.com/facebook/react
-Tauri and plugins (MIT OR Apache-2.0) https://github.com/tauri-apps
+Tauri 2.13.1, dialog 2.9.0 and fs 2.8.0 (MIT OR Apache-2.0) https://github.com/tauri-apps
 Lucide (ISC and MIT) https://lucide.dev/
 Pretendard and Manrope via Fontsource (OFL-1.1) https://fontsource.org
 yt-dlp (Unlicense, with bundled ISC and MIT code) https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
@@ -63,6 +74,11 @@ yt-dlp-ejs embeds astring (MIT) and meriyah (ISC). See licenses/yt-dlp-ejs.txt.
 Gradle wrapper (Apache-2.0) https://github.com/gradle/gradle
 
 Android builds
+AndroidX WebKit 1.18.0 and AndroidX components (Apache-2.0) https://developer.android.com/jetpack/androidx
+Kotlin 2.5.0 (Apache-2.0) https://github.com/JetBrains/kotlin
+Material Components 1.14.0 (Apache-2.0) https://github.com/material-components/material-components-android
+Apache Commons Compress 1.28.0 and Commons IO 2.22.0 (Apache-2.0) https://commons.apache.org/
+Jackson 2.23.1 (Apache-2.0) https://github.com/FasterXML/jackson
 youtubedl-android library and common 0.18.1 (GPL-3.0)
 https://github.com/yausername/youtubedl-android
 Python https://docs.python.org/3/license.html
@@ -181,3 +197,59 @@ XNNPACK (BSD-3-Clause), https://github.com/google/XNNPACK
 
 Additional checkpoints require separate installation. See MODELS.md and
 docs/engine-upgrade-20261221.md for authors, restrictions and sources.
+
+Japanese reading candidates (modified IPA dictionary data, lexical fields and
+connection costs only), mecab-ipadic 2.7.0-20070801+main-3, NAIST and ICOT.
+https://taku910.github.io/mecab/ • Full notice and NO WARRANTY: licenses/IPADIC.txt.
+Reproduction script: tools/japanese-dictionary.py. No dictionary server is used.
+
+Japanese singing practice
+-------------------------
+Stvorhy quotes a short phrase from each of the following group songs by
+すとぷり (Strawberry Prince) for pronunciation study. Each entry gives the
+song title, lyricist and source (歌ネット). The exercises use separate
+synthesized piano patterns. No original performance or backing track is
+included with the exercises. The lyrics remain the work of their respective
+rights holders. No endorsement by the artists or publishers is implied.
+
+スキスキ星人 — ナユタン星人
+https://www.uta-net.com/song/287983/
+おかえりらぶっ！ — HoneyWorks
+https://www.uta-net.com/song/270531/
+大好きになればいいんじゃない？ — HoneyWorks
+https://www.uta-net.com/song/270523/
+プロポーズ — HoneyWorks
+https://www.uta-net.com/song/303104/
+僕らだけのシャングリラ — Naohisa Taniguchi
+https://www.uta-net.com/song/270542/
+手をつないで歩こう — 2200
+https://www.uta-net.com/song/326640/
+ギンギラ銀河 — ナユタン星人
+https://www.uta-net.com/song/280230/
+青春チョコレート — HoneyWorks
+https://www.uta-net.com/song/313650/
+パレードはここさ — ななもり。・TOKU
+https://www.uta-net.com/song/287333/
+苺色夏花火 — TOKU・ななもり。
+https://www.uta-net.com/song/287337/
+ストロベリー☆プラネット！ — ナユタン星人
+https://www.uta-net.com/song/280231/
+はりーはりーらぶ — 金崎真士
+https://www.uta-net.com/song/270524/
+
+Build and optional local inference, 2026-12-23
+BLAKE3 1.8.9 (CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception)
+https://github.com/BLAKE3-team/BLAKE3 — build-time asset cache validation.
+The separate KARA installer retrieves the unchanged fastText lid.176.ftz
+language identification model by Facebook AI Research (CC BY-SA 3.0).
+https://fasttext.cc/docs/en/language-identification.html
+https://creativecommons.org/licenses/by-sa/3.0/
+No fastText or KARA weights are included in the default web or native app.
+See docs/engine-upgrade-20261223.md and docs/versions-20261223.csv.
+
+Rust error derives use thiserror and thiserror-impl 2.0.22 (MIT OR Apache-2.0).
+https://github.com/dtolnay/thiserror
+Tests use Rolldown 1.5.1 (MIT) and may use a separate system FFmpeg
+(evaluated with 9.0.3, LGPL build). Neither tool is bundled for playback.
+https://github.com/rolldown/rolldown
+https://ffmpeg.org/legal.html

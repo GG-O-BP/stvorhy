@@ -3,7 +3,7 @@ import { excerpt, moments, pitchTrace, listenRange } from '../src/coach/listenin
 import assert from 'node:assert/strict'
 import { freq, step, SR, type Frame } from '../src/audio/core.ts'
 import { corrected, comparison, modulation } from '../src/coach/analysis.ts'
-import { evaluate, matchNotes, passages } from '../src/coach/performance.ts'
+import { evaluate, evaluateForHistory, matchNotes, passages } from '../src/coach/performance.ts'
 import { notePositions, type Passage } from '../src/coach/notes.ts'
 import { guideNotes } from '../src/phrase.ts'
 
@@ -219,4 +219,15 @@ test('local overload cannot enter the feedback list even when global coverage is
   const item = moments(result, [], [], true, false)[0]
   assert.equal(item.status, '검토')
   assert.equal(item.row?.over, true)
+})
+
+test('saving long free and guided takes yields the same summary as detailed review', () => {
+  const voice = line(4000, (t) => 60 + (Math.floor(t * 2) % 5))
+  voice[32].harmonic = true
+  voice[230].confidence = 0.2
+  for (const guide of [[], line(4000, (t) => 60 + (Math.floor(t * 2) % 5))]) {
+    const { stats, summary, unpaired } = evaluate(voice, guide, [0.1, 61])
+    assert.deepEqual(evaluateForHistory(voice, guide, [0.1, 61]), { stats, summary })
+    if (!guide.length) assert.ok(unpaired.length > 50)
+  }
 })

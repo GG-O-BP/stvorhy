@@ -66,7 +66,11 @@ export function nextAssignment(tasks: Assignment[], records: Summary[], teacher:
 export function keepReply(task: Assignment): Replies {
   const receipt = receiptOf(task)
   const rows = task.replies ?? []
-  if (!receipt || !task.reply?.trim() || rows.some((r) => r.receipt === receipt && r.reply === task.reply))
+  if (
+    !receipt ||
+    !task.reply?.trim() ||
+    rows.some((r) => r.receipt === receipt && r.reply === task.reply && r.at === (task.answeredAt ?? 0))
+  )
     return rows
   return [...rows, { id: crypto.randomUUID(), receipt, at: task.answeredAt ?? 0, reply: task.reply }]
 }

@@ -1,0 +1,68 @@
+﻿조회 항목,이름,참조판 또는 커밋,게시·수정일 UTC,비고 또는 모델 카드 라이선스,참조 주소
+릴리스,ArchiMickey/SubRoformer,v0.1.0,2026-11-06,태그는 SubStemStudio용. 분석기는 12월 13일 소스 커밋 사용,https://github.com/ArchiMickey/SubRoformer/releases/tag/v0.1.0
+릴리스,CNChTu/FCPE,v0.0.4,2024-03-06,,https://github.com/CNChTu/FCPE/releases/tag/v0.0.4
+릴리스,CPJKU/beat_this,v1.1.0,2026-04-14,,https://github.com/CPJKU/beat_this/releases/tag/v1.1.0
+코드 커밋,CPJKU/beat_this_live,353065f154b50442b1bddfa5c020a40f0e64c564,2026-11-09,,https://github.com/CPJKU/beat_this_live/commit/353065f154b50442b1bddfa5c020a40f0e64c564
+코드 커밋,Daninet/rubberband-wasm,ecb2028a6af90804e79d91f72973f460c6d3c77b,2024-12-23,,https://github.com/Daninet/rubberband-wasm/commit/ecb2028a6af90804e79d91f72973f460c6d3c77b
+코드 커밋,Dream-High/RMVPE,a6db1cd7d26014aa739383367afd9bab57fc624c,2024-01-25,,https://github.com/Dream-High/RMVPE/commit/a6db1cd7d26014aa739383367afd9bab57fc624c
+코드 커밋,Fan2me/OhMyMelody,73f2b95ec0b539b1be7e97c55e160cfa6085b6ca,2026-10-14,Mamba B 및 MF-TFA B 원본,https://github.com/Fan2me/OhMyMelody/commit/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca
+릴리스,JetBrains/kotlin,v2.5.0,2026-12-02,,https://github.com/JetBrains/kotlin/releases/tag/v2.5.0
+코드 커밋,QwenLM/Qwen3-ASR,7c6daf77a2421100f5fb066495372c00129d39ff,2026-06-26,,https://github.com/QwenLM/Qwen3-ASR/commit/7c6daf77a2421100f5fb066495372c00129d39ff
+코드 커밋,Signalsmith-Audio/signalsmith-stretch,88061fd4eda56a2353c5d65c74aa3f4ccf76f9da,2026-10-22,네이티브 소스. JS 래퍼 별도,https://github.com/Signalsmith-Audio/signalsmith-stretch/commit/88061fd4eda56a2353c5d65c74aa3f4ccf76f9da
+릴리스,Vanilagy/mediabunny,v1.66.8,2026-12-15,,https://github.com/Vanilagy/mediabunny/releases/tag/v1.66.8
+코드 커밋,WebKit/WebKit,1fb70662be8dce3cfff0db4f8a6fccf6397debf0,2026-12-23,개발 브랜치. 시스템 WebKitGTK 패키지와 구분,https://github.com/WebKit/WebKit/commit/1fb70662be8dce3cfff0db4f8a6fccf6397debf0
+릴리스,Xiantaidu/RomajiASR,v1.0.0,2026-06-03,,https://github.com/Xiantaidu/RomajiASR/releases/tag/v1.0.0
+릴리스,ZFTurbo/Music-Source-Separation-Training,v1.0.24,2026-11-30,분리 모델 도구 조사,https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24
+코드 커밋,elicwhite/LinkSeg-web,694d27356082712dc82a3e06dbf9c7d543c9e399,2026-08-07,,https://github.com/elicwhite/LinkSeg-web/commit/694d27356082712dc82a3e06dbf9c7d543c9e399
+릴리스,facebook/react,v19.3.1,2026-10-14,,https://github.com/react/react/releases/tag/v19.3.1
+릴리스,fosfrancesco/md_beat_this,v1.0,2026-11-04,,https://github.com/fosfrancesco/md_beat_this/releases/tag/v1.0
+릴리스,google/oboe,1.11.2,2026-11-23,,https://github.com/google/oboe/releases/tag/1.11.2
+릴리스,gradle/gradle,v9.9.4,2026-12-10,,https://github.com/gradle/gradle/releases/tag/v9.9.4
+코드 커밋,groupmm/real_time_swipe,b5b0776674a2c8bb0068171cb9f0b15359972c0a,2025-10-24,실시간 알고리즘 참고. 기기 내 자체 구현,https://github.com/groupmm/real_time_swipe/commit/b5b0776674a2c8bb0068171cb9f0b15359972c0a
+릴리스,gtk-rs/gtk3-rs,0.19.0,2026-09-08,,https://github.com/gtk-rs/gtk3-rs/releases/tag/0.19.0
+코드 커밋,gwx314/STARS,f0e43e96cfe953f71a6cf9efd8b908b2c9d7e167,2026-08-18,"재배포 제외, 별도 설치",https://github.com/gwx314/STARS/commit/f0e43e96cfe953f71a6cf9efd8b908b2c9d7e167
+코드 커밋,hcx-labs/echora-kara,36924a823eae724acad1e23abf0957f6dc428316,2026-11-23,300M 선택 팩. 700M은 대안 검토,https://github.com/hcx-labs/echora-kara/commit/36924a823eae724acad1e23abf0957f6dc428316
+릴리스,huggingface/transformers,v5.27.1,2026-12-11,,https://github.com/huggingface/transformers/releases/tag/v5.27.1
+코드 커밋,jkl1337/pffft-ng.wasm,cfe54b04aa7c04e0fa781837ee529b05d3000304,2024-11-09,,https://github.com/jkl1337/pffft-ng.wasm/commit/cfe54b04aa7c04e0fa781837ee529b05d3000304
+릴리스,lars76/pitch-benchmark,v2.1.0,2026-09-25,외부 비교 자료. 실앱 측정은 로컬 입력 사용,https://github.com/lars76/pitch-benchmark/releases/tag/v2.1.0
+릴리스,lars76/swift-f0-training,v0.3.0,2026-09-25,,https://github.com/lars76/swift-f0-training/releases/tag/v0.3.0
+릴리스,lars76/swift-f0,v0.3.0,2026-09-25,,https://github.com/lars76/swift-f0/releases/tag/v0.3.0
+릴리스,microsoft/onnxruntime,plugin-ep-webgpu/v0.6.0,2026-11-16,별도 WebGPU 플러그인 태그. Android·Python과 Web은 각 채널로 비교,https://github.com/microsoft/onnxruntime/releases/tag/plugin-ep-webgpu/v0.6.0
+코드 커밋,morgan76/LinkSeg,38dc0dabed14daa5fbef7a61ea3cb046517e74a0,2025-04-02,,https://github.com/morgan76/LinkSeg/commit/38dc0dabed14daa5fbef7a61ea3cb046517e74a0
+릴리스,openai/whisper,v20250625,2025-06-26,대안 검토용,https://github.com/openai/whisper/releases/tag/v20250625
+릴리스,openvpi/GAME,v1.0.3,2026-03-09,,https://github.com/openvpi/GAME/releases/tag/v1.0.3
+릴리스,praat/praat,v7.0.03,2026-11-08,네이티브 배포판. WASM 버전과 구분,https://github.com/praat/praat.github.io/releases/tag/v7.0.03
+릴리스,pytorch/audio,v2.11.1,2026-10-28,,https://github.com/pytorch/audio/releases/tag/v2.11.1
+릴리스,pytorch/pytorch,v2.16.0,2026-12-17,,https://github.com/pytorch/pytorch/releases/tag/v2.16.0
+코드 커밋,reynoldsnlp/praat.github.io,58228673b9a142d99d9eae4dd01fe82a89eec51e,2026-04-25,,https://github.com/reynoldsnlp/praat.github.io/commit/58228673b9a142d99d9eae4dd01fe82a89eec51e
+릴리스,rolldown/rolldown,v1.5.1,2026-12-16,,https://github.com/rolldown/rolldown/releases/tag/v1.5.1
+릴리스,rust-lang/rust,1.100.1,2026-11-27,,https://github.com/rust-lang/rust/releases/tag/1.100.1
+릴리스,tauri-apps/tauri,tauri-v3.0.0-alpha.7,2026-12-13,알파판 제외. 코어와 CLI 2.13.1 사용,https://github.com/tauri-apps/tauri/releases/tag/tauri-v3.0.0-alpha.7
+릴리스,vitejs/vite,plugin-legacy@8.2.7,2026-12-22,legacy 플러그인 태그. Vite와 React 플러그인은 각 npm 채널 확인,https://github.com/vitejs/vite/releases/tag/plugin-legacy%408.2.7
+코드 커밋,wrinh/ngan,60bf8b7f02c1eefa33f2cf0b087c47926a1df45e,2026-12-15,,https://github.com/wrinh/ngan/commit/60bf8b7f02c1eefa33f2cf0b087c47926a1df45e
+코드 커밋,yausername/youtubedl-android,d725d5c9a18c3a99a13ee0308bf78275dc310760,2025-11-16,,https://github.com/yausername/youtubedl-android/commit/d725d5c9a18c3a99a13ee0308bf78275dc310760
+릴리스,yt-dlp/yt-dlp,2026.12.12,2026-12-13,,https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+릴리스,tauri-apps/tauri,tauri-v2.13.1,2026-12-12,적용판. 패키지 레지스트리 날짜,https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.1
+릴리스,microsoft/onnxruntime,v1.32.0,2026-11-13,적용판. 패키지 레지스트리 날짜,https://github.com/microsoft/onnxruntime/releases/tag/v1.32.0
+릴리스,vitejs/vite,v8.4.5,2026-12-21,적용판. 패키지 레지스트리 날짜,https://github.com/vitejs/vite/releases/tag/v8.4.5
+릴리스,microsoft/TypeScript,v7.1.2,2026-12-17,적용판. 패키지 레지스트리 날짜,https://github.com/microsoft/TypeScript/releases/tag/v7.1.2
+데이터셋,AaronZ345/GTSinger,d78cd68d00135b1995da03f25fccb3a221efd8c1,2026-10-06,cc-by-nc-sa-4.0,https://huggingface.co/datasets/AaronZ345/GTSinger/tree/d78cd68d00135b1995da03f25fccb3a221efd8c1
+모델 카드,Qwen/Qwen3-ASR-0.6B,5eb144179a02acc5e5ba31e748d22b0cf3e303b0,2026-01-30,apache-2.0,https://huggingface.co/Qwen/Qwen3-ASR-0.6B/tree/5eb144179a02acc5e5ba31e748d22b0cf3e303b0
+모델 카드,Qwen/Qwen3-ASR-1.7B,7278e1e70fe206f11671096ffdd38061171dd6e5,2026-01-30,apache-2.0,https://huggingface.co/Qwen/Qwen3-ASR-1.7B/tree/7278e1e70fe206f11671096ffdd38061171dd6e5
+모델 카드,Qwen/Qwen3-ForcedAligner-0.6B,c7cbfc2048c462b0d63a45797104fc9db3ad62b7,2026-01-30,apache-2.0,https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B/tree/c7cbfc2048c462b0d63a45797104fc9db3ad62b7
+모델 카드,Scicom-intl/rmvpe-onnx,df25b8a1296f183d0bd8ddabeb616f0dcbf26d54,2026-10-27,mit,https://huggingface.co/Scicom-intl/rmvpe-onnx/tree/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54
+모델 카드,Vibrato-ai/vibrato-v2,7ff6155159c75215f1bd6d2bccf09f940c9b5445,2026-08-29,apache-2.0,https://huggingface.co/Vibrato-ai/vibrato-v2/tree/7ff6155159c75215f1bd6d2bccf09f940c9b5445
+모델 카드,akineAItech/CUE-Uttaro-SongFormer-ONNX,72174150c5fc2adf6fe3bf0488adc89c841a89f7,2026-07-18,other,https://huggingface.co/akineAItech/CUE-Uttaro-SongFormer-ONNX/tree/72174150c5fc2adf6fe3bf0488adc89c841a89f7
+모델 카드,anyspeech/zipa-large-crctc-500k,62c7a6e31f5035045de2538448a46b037948a206,2026-10-06,cc-by-4.0,https://huggingface.co/anyspeech/zipa-large-crctc-500k/tree/62c7a6e31f5035045de2538448a46b037948a206
+모델 카드,anyspeech/zipa-small-crctc-500k,dfe87c97662606fa6db90ad06f627d4363314744,2026-10-06,cc-by-4.0,https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/dfe87c97662606fa6db90ad06f627d4363314744
+모델 카드,anyspeech/zipa-small-crctc-ns-700k,797523ffb49e31e821a972313813cc4a26d902ef,2026-10-06,cc-by-nc-sa-4.0,https://huggingface.co/anyspeech/zipa-small-crctc-ns-700k/tree/797523ffb49e31e821a972313813cc4a26d902ef
+모델 카드,archimickey/SubRoformer,52aec5eb034f06b897421de603b09622d83a9548,2026-12-13,mit,https://huggingface.co/archimickey/SubRoformer/tree/52aec5eb034f06b897421de603b09622d83a9548
+모델 카드,diarizeapp/scnet-roformer-vocal-onnx,1316cb80ce97ca715805a8566919b5b98da0db9f,2026-12-05,개별 확인,https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/tree/1316cb80ce97ca715805a8566919b5b98da0db9f
+모델 카드,hcxlabs/echora-kara-300m,cc20890f098cb4f289eabf4c9124635828dfd421,2026-11-19,cc-by-nc-4.0,https://huggingface.co/hcxlabs/echora-kara-300m/tree/cc20890f098cb4f289eabf4c9124635828dfd421
+모델 카드,hcxlabs/echora-kara-700m-muq,7c0cda150c8be886ed5ff2f903460f112cf4c7a2,2026-11-23,cc-by-nc-4.0,https://huggingface.co/hcxlabs/echora-kara-700m-muq/tree/7c0cda150c8be886ed5ff2f903460f112cf4c7a2
+모델 카드,k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24,4eecf29bd7799383116985ee57ec79239dbab8b4,2026-11-18,apache-2.0,https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4
+모델 카드,kangkyu/icefall-asr-ko-streaming-zipformer-174m,43f2ae25ceec9110d80b58d38419f02d618305b2,2026-12-12,apache-2.0,https://huggingface.co/kangkyu/icefall-asr-ko-streaming-zipformer-174m/tree/43f2ae25ceec9110d80b58d38419f02d618305b2
+모델 카드,musetric/mel-band-roformer-duality-kara2-student-onnx,48a53200678a45f88e21dc1af957f1e4b55ba5ae,2026-11-01,apache-2.0,https://huggingface.co/musetric/mel-band-roformer-duality-kara2-student-onnx/tree/48a53200678a45f88e21dc1af957f1e4b55ba5ae
+모델 카드,nilsbc/beat-this-onnx,0d66b58ee1b3b42ec5e82334949626295f3ed82b,2026-11-09,mit,https://huggingface.co/nilsbc/beat-this-onnx/tree/0d66b58ee1b3b42ec5e82334949626295f3ed82b
+모델 카드,verstar/STARS,744a7ad02e1d788452293cd903ea6a933f7862c4,2025-07-16,개별 확인,https://huggingface.co/verstar/STARS/tree/744a7ad02e1d788452293cd903ea6a933f7862c4
+모델 카드,square-zero-labs/scnet,af9bf78fdf676109a67211b32a3b54a1069acd40,2026-11-05,mit. 비교용,https://huggingface.co/square-zero-labs/scnet/tree/af9bf78fdf676109a67211b32a3b54a1069acd40

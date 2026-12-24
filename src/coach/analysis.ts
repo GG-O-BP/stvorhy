@@ -105,6 +105,11 @@ function measure(frames: Frame[], guide: Frame[], a: number, range?: Segment) {
 export function score(frames: Frame[], guide: Frame[] = [], a = 440, range?: Segment) {
   return measure(frames, guide, a, range).raw
 }
+// Count simultaneous, reliable pitch estimates. Matching the target pitch
+// is not required. Keep the exact threshold independent of rounded coverage.
+export function requiredPitchPairs(targets: number) {
+  return Math.max(5, Math.ceil((55 * targets) / 100))
+}
 // score() exposes raw counts to analysis and export tools. Only publish a
 // percentage when enough of the requested target was actually observed.
 export function comparison(frames: Frame[], guide: Frame[] = [], a = 440, range?: Segment) {
@@ -113,7 +118,7 @@ export function comparison(frames: Frame[], guide: Frame[] = [], a = 440, range?
     ? '목표 없음'
     : clip >= Math.max(2, count * 0.02)
       ? '입력 과다'
-      : raw.total < 5 || 100 * raw.total < 55 * raw.targets
+      : raw.total < requiredPitchPairs(raw.targets)
         ? '비교 부족'
         : undefined
   return { ...raw, clip, reason, match: reason ? null : raw.match, error: reason ? null : raw.error }

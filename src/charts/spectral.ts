@@ -63,14 +63,29 @@ export function spectralWidth(gw: number, start: number, end: number) {
   // 672.0000000000001. Resizing the canvas would discard every cached FFT.
   return Math.min(Math.ceil(gw), Math.max(4, Math.ceil((end - start) * 96 - 1e-7)))
 }
+// Invert powerDb one dB inside the clipped part of the palette. A negative
+// threshold simply disables this shortcut for very deep display ranges.
+export function paletteFloor(cfg: Pick<Config, 'n' | 'range' | 'boost'>) {
+  return cfg.range > 0 ? ((10 ** (-(cfg.range + cfg.boost + 1) / 10) - 1e-14) * cfg.n * cfg.n) / 16 : 0
+}
 function raster(cfg: Config, width: number, height: number) {
   const img = new ImageData(width, height)
   const ys = Uint32Array.from({ length: height }, (_, i) =>
     clamp(Math.round((frequency(1 - i / Math.max(1, height - 1), cfg) * cfg.n) / SR), 1, cfg.n / 2 - 1),
   )
+  // Two rows may use the same low bin, but the first can cover a wider
+  // band. Reuse only rows whose complete band contains that single bin.
+  const repeat = Uint8Array.from(ys, (bin, y) =>
+    Number(y > 0 && ys[y - 1] === bin && (y === 1 || ys[y - 2] <= bin + 1)),
+  )
   return {
     img,
+    repeat,
     offset: NaN,
+    start: NaN,
+    end: NaN,
+    origin: NaN,
+    available: NaN,
     pixels: new Uint32Array(img.data.buffer),
     ys,
     columns: new Array<Uint32Array | undefined>(width),
@@ -94,8 +109,24 @@ function spectrogram(
     buffer.height = height
     layer.raster = raster(cfg, width, height)
   }
-  const { img, pixels, ys, columns } = layer.raster
+  const r = layer.raster
+  const origin = Math.round(track.start * SR)
+  if (
+    r.start === start &&
+    r.end === end &&
+    r.origin === origin &&
+    r.available === available &&
+    available === track.samples.length &&
+    cache.size
+  )
+    return
+  r.start = start
+  r.end = end
+  r.available = available
+  r.origin = origin
+  const { img, pixels, ys, repeat, columns } = r
   const colors = scales[cfg.palette]
+  const floor = paletteFloor(cfg)
   const samples = track.samples.subarray(0, available)
   const hop = Math.max(1, Math.round(((end - start) * SR) / width))
   if (cache.size > width * 3) {
@@ -104,8 +135,6 @@ function spectrogram(
       high = end * SR + hop
     for (const center of cache.keys()) if (center < low || center > high) cache.delete(center)
   }
-  // A movie renderer slides the PCM window along this same timeline.
-  const origin = Math.round(track.start * SR)
   // Shift the overlapping raster in one contiguous copy. Rounded FFT hops
   // can move adjacent columns differently. Check each one against the cache
   // and overwrite the exposed edges, including any gaps between tracks.
@@ -133,12 +162,20 @@ function spectrogram(
       const bins = transform(cfg.n).forward(samples, mid - cfg.n / 2)
       column = new Uint32Array(height)
       for (let y = 0; y < height; y++) {
+        if (repeat[y]) {
+          column[y] = column[y - 1]
+          continue
+        }
         const i = ys[y],
           hi = y ? ys[y - 1] : i
         // dB is monotone. Reduce the visible band first, then round once
         // to the same Float32 dB value returned by spectrum() at the probe.
         let power = bins[2 * i] ** 2 + bins[2 * i + 1] ** 2
         for (let k = i + 1; k < hi; k++) power = Math.max(power, bins[2 * k] ** 2 + bins[2 * k + 1] ** 2)
+        if (power < floor) {
+          column[y] = colors[0]
+          continue
+        }
         const v = Math.fround(powerDb(power, cfg.n))
         column[y] = colors[clamp(Math.round(255 * (1 + (v + cfg.boost) / cfg.range)), 0, 255)]
       }

@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 assert (
@@ -41,6 +42,7 @@ with sync_playwright() as engine:
         return p.locator("dialog").get_by_label(n, exact=True)
 
     btn("음형·청음").click()
+    expand(p, "건반으로 음형 만들기")
     btn("MIDI 건반 연결").click()
     p.wait_for_timeout(700)
     print(p.get_by_role("button", name=re.compile("MIDI.*해제")).all_text_contents())
@@ -80,6 +82,7 @@ with sync_playwright() as engine:
     expect(active).to_have_count(0)
     print("ALSA -> Web MIDI note-on, chord, note-off and note-on velocity 0 OK")
     p.get_by_role("button", name=re.compile("MIDI 입력 .*해제")).click()
+    expand(p, "두 사람의 실시간 화음")
     choices = field("입력 1").locator("option").all_text_contents()
     print([x if "Check" in x else "-" for x in choices])
     assert all(x in choices for x in ["CheckLoop", "CheckPrimo", "CheckSecondo"])
@@ -92,6 +95,7 @@ with sync_playwright() as engine:
     print("Two voices:", p.locator(".duo-values").all_text_contents())
     btn("화음 측정 중지").click()
     btn("오늘").last.click()
+    expand(p, "입력 점검")
     with open(os.devnull, "wb") as out:
         rec = subprocess.Popen(
             [
@@ -122,11 +126,13 @@ with sync_playwright() as engine:
     subprocess.run(["pactl", "set-default-source", "CheckSinger"], check=True)
     p.reload()
     btn("음형·청음").click()
+    expand(p, "건반으로 음형 만들기")
     field("음형").fill("0 4 7 12 7 4 0")
     field("빠르기 (BPM)").fill("75")
     p.keyboard.press("Tab")
     btn("건반 연습 열기").click()
     btn("구간·반복").click()
+    expand(p, "가창 추종 반주")
     btn("이 구간 추종 녹음").click()
     p.wait_for_function(
         "document.querySelector('.run-status')?.innerText.includes('%')"

@@ -5,39 +5,40 @@ import type { Studio } from './studio.ts'
 
 export const spectrum = deferred(() => import('./expert.tsx'))
 
-// The marks are miniature versions of the plots, also used in the export picker.
+// Keep the same silhouette in the live selector, shortcuts, and movie formats.
+// A stepped contour, a waveform, and both on a shared vertical playhead.
 export function ViewIcon({ layout }: { layout: Layout }) {
+  const both = layout === 'combined'
   return (
     <svg
       className="view-icon"
-      viewBox="0 0 36 26"
-      fill="none"
+      viewBox="0 0 48 30"
       stroke="currentColor"
+      fill="none"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {layout === 'pitch' ? (
-        <>
-          <path d="M2 12h6c4 0 3-9 7-9h4c3 0 3 6 6 6h9" />
-          <circle fill="currentColor" cx="25" cy="9" r="1.7" />
-          <path className="view-detail" d="M3 23v-4m5 4v-6m5 6v-9m5 9v-7m5 7v-4m5 4v-6m5 6v-5" />
-        </>
-      ) : layout === 'spectrum' ? (
-        <>
-          <path className="view-detail" d="M3 4h5m6 0h6m5 0h8M3 8h8m5 0h8m4 0h5M3 12h4m4 0h10m5 0h7" />
-          <path d="M2 19h3m3-2v4m3-6v8m3-7v6m3-4v2m3-3v4m3-7v10m3-8v6m3-5v4m3-2h2" />
-        </>
-      ) : (
-        <>
-          <path d="M2 10h3c3 0 2-7 5-7h2c2 0 2 5 4 5" />
+      {layout !== 'spectrum' && (
+        <g transform={both ? 'translate(0,-.4) scale(1 .53)' : undefined}>
           <path
-            className="view-detail"
-            d="M21 10V7m4 3V3m4 7V5m4 5V6M2 16h4m4 0h6M2 20h7m4 0h3M2 24h3m4 0h6"
+            d="M2 23H10Q13 23 14 19L15 16Q16 13 19 13H23C25 13 26 5 29 5H34C37 5 38 16 41 16H46"
+            strokeWidth={both ? 4 : 2.8}
           />
-          <path d="M20 20h1m3-3v6m3-8v10m3-7v4m3-3v2" />
-        </>
+          <circle cx="31" cy="5" r="3.1" fill="currentColor" stroke="none" />
+        </g>
       )}
+      {layout !== 'pitch' && (
+        <g strokeWidth="2.45">
+          {[1, 3, 6, 4, 9, 13, 8, 4, 2, 5, 8, 6, 3, 1].map((size, i) => {
+            const h = both ? size * 0.5 : size,
+              x = 2.5 + i * 3.3,
+              y = both ? 22 : 15
+            return <path key={i} d={'M' + x + ' ' + (y - h) + 'v' + h * 2} />
+          })}
+        </g>
+      )}
+      {both && <path d="M31 2v26" strokeWidth="1.5" opacity=".65" />}
     </svg>
   )
 }
@@ -48,7 +49,13 @@ export function ViewTabs({ s }: { s: Studio }) {
     s.emit()
   }
   return (
-    <div className="view-tabs" role="tablist" aria-label={ui('그래프 보기')}>
+    <div
+      className="view-tabs"
+      data-active={s.layout}
+      role="tablist"
+      aria-orientation="horizontal"
+      aria-label={ui('그래프 보기')}
+    >
       {layouts.map((id, i) => (
         <button
           key={id}
@@ -65,6 +72,8 @@ export function ViewTabs({ s }: { s: Studio }) {
           onKeyDown={(e) => {
             const count = layouts.length
             const index = {
+              ArrowDown: (i + 1) % count,
+              ArrowUp: (i + count - 1) % count,
               ArrowRight: (i + 1) % count,
               ArrowLeft: (i + count - 1) % count,
               Home: 0,

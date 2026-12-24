@@ -27,7 +27,9 @@ export function nativeExport(token: string) {
   }
 }
 
-function base64(data: Uint8Array) {
+export function base64(data: Uint8Array) {
+  const bytes = data as Uint8Array & { toBase64?(): string }
+  if (bytes.toBase64) return bytes.toBase64()
   let raw = ''
   for (let i = 0; i < data.length; i += 8192) raw += String.fromCharCode(...data.subarray(i, i + 8192))
   return btoa(raw)
@@ -49,6 +51,15 @@ export class ExportWriter {
       await this.send({ operation: 'write', position: position + i, data: base64(part) })
     }
     this.size = Math.max(this.size, position + data.byteLength)
+  }
+
+  // A media File already owns its bytes. Only materialize the next IPC
+  // payload once Android has acknowledged the current one.
+  async writeBlob(blob: Blob) {
+    for (let pos = 0; pos < blob.size; pos += chunkSize) {
+      this.signal.throwIfAborted()
+      await this.write(new Uint8Array(await blob.slice(pos, pos + chunkSize).arrayBuffer()))
+    }
   }
 
   async reset() {

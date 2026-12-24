@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
@@ -69,6 +70,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
      }""")
     btn("음형·청음").click()
     if os.getenv("STVORHY_TRAINING_ONLY") != "1":
+        expand(p, "두 사람의 실시간 화음")
         btn("저장 없이 두 성부 듣기").click()
         p.wait_for_function(
             "document.querySelector('.duo-values')?.innerText.includes('329.')"
@@ -82,6 +84,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         p.screenshot(path=shots / "duo.png")
         btn("화음 측정 중지").click()
         assert p.evaluate("inputs.every(t=>t.readyState==='ended')")
+    expand(p, "변박과 세분박")
     field("박 묶음").fill("3+2 3+2+2")
     field("4분음표 BPM").fill("185")
     p.keyboard.press("Tab")

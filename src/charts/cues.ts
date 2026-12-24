@@ -43,6 +43,7 @@ export function drawLyrics(
   bottom: number,
   alternate = false,
   cache?: { lyrics?: CueLayout },
+  paper = false,
 ) {
   const cues = s.song.lyrics?.cues,
     frames = s.song.guide?.frames
@@ -52,7 +53,8 @@ export function drawLyrics(
   const left = x(start),
     right = x(end)
   if (right - left < 30) return
-  const highlight = active >= 0 && s.time - cues[active].t < 0.85 && cues[active].t < end ? active : -1
+  const limit = (cue: Cue) => Math.max(cue.t + 0.85, (cue.melisma?.at(-1) ?? cue.t) + 0.35, cue.coda ?? 0)
+  const highlight = active >= 0 && s.time < limit(cues[active]) && cues[active].t < end ? active : -1
   c.save()
   const small = bottom - top < 85
   // In a short plot a label centered on its note can block both adjacent
@@ -116,21 +118,50 @@ export function drawLyrics(
   for (const { x: xx, y: yy, half, cue, current } of layout.paint) {
     const { text } = cue
     const breath = alternate ? cue.alternate : cue.breath
+    if (cue.melisma?.length) {
+      // Keep one hit target per syllable. Ticks show its note attacks and
+      // the contrasting final mark identifies a manually placed coda.
+      const a = Math.max(left, x(cue.vowel ?? cue.t))
+      const b = Math.min(right, x(cue.coda ?? cue.melisma.at(-1)!))
+      const line = Math.min(bottom - 4, yy + 12)
+      c.fillStyle = paper ? '#485694' : '#c6ceff'
+      if (b > a) c.fillRect(a, line, b - a, 1)
+      for (const v of cue.melisma) {
+        const at = x(v)
+        if (at >= left && at <= right) c.fillRect(at - 1, line - 2, 2, 5)
+      }
+      if (cue.coda != null && x(cue.coda) <= right && x(cue.coda) >= left) {
+        c.fillStyle = paper ? '#a53c04' : '#f2bf81'
+        c.fillRect(b - 1, line - 3, 3, 6)
+      }
+    }
+    // Keep the pitch trace visible between letters. The active underline
+    // sits above the melisma and coda ticks, outside the glyphs.
+    c.strokeStyle = paper ? '#faf9f5' : '#101619'
+    c.lineWidth = 4
+    c.strokeText(text, xx, yy, half * 2 - 5)
     if (current) {
-      c.beginPath()
-      c.roundRect(xx - half, yy - 10, half * 2, 20, 5)
-      c.fillStyle = '#c6ceff'
-      c.fill()
-    } else {
-      c.strokeStyle = '#10182c'
+      c.fillStyle = paper ? '#263fea' : '#96e6d6'
+      c.fillRect(xx - half + 3, yy + (small ? 6 : 8), half * 2 - 6, 2)
+    }
+    if (current && cue.direction) {
+      c.save()
+      c.font = '600 13px "Pretendard Variable",sans-serif'
+      c.fillStyle = paper ? '#a53c04' : '#ffc978'
+      c.strokeStyle = paper ? '#faf9f5' : '#10182c'
       c.lineWidth = 4
-      c.strokeText(text, xx, yy, half * 2 - 5)
+      const width = Math.min(214, right - left - 10)
+      const cx = clamp(xx, left + width * 0.5 + 4, right - width * 0.5 - 4)
+      const cy = yy - 22 > top + 6 ? yy - 22 : yy + 22
+      c.strokeText(cue.direction, cx, cy, width)
+      c.fillText(cue.direction, cx, cy, width)
+      c.restore()
     }
     if (breath) {
-      c.fillStyle = '#f2bf81'
+      c.fillStyle = paper ? '#a53c04' : '#f2bf81'
       c.fillText('↟', xx - half + 2, yy - 6)
     }
-    c.fillStyle = current ? '#121c2d' : '#e0e5ff'
+    c.fillStyle = current ? (paper ? '#263fea' : '#f3fffc') : paper ? '#171b2c' : '#c5cfee'
     c.fillText(text, xx, yy, half * 2 - 5)
   }
   c.restore()
@@ -142,7 +173,12 @@ export function drawLyrics(
 export function drawCaption(c: Pen, cues: Cue[], time: number, w: number, h: number) {
   const i = currentCue(cues, time)
   const cue = cues[i]
-  const end = cue && Math.min(cues[i + 1]?.t ?? Infinity, cue.t + 0.85)
+  const end =
+    cue &&
+    Math.min(
+      cues[i + 1]?.t ?? Infinity,
+      Math.max(cue.t + 0.85, (cue.melisma?.at(-1) ?? cue.t) + 0.35, cue.coda ?? 0),
+    )
   const active = !!cue && time < end
   const center = w / 2,
     mid = h / 2 - 1
@@ -155,10 +191,6 @@ export function drawCaption(c: Pen, cues: Cue[], time: number, w: number, h: num
   c.font = 'bold 28px "Pretendard Variable",sans-serif'
   const half = active ? clamp(c.measureText(cue.text).width * 0.5 + 20, 36, 165) : 22
   if (active) {
-    c.fillStyle = '#24352c'
-    c.beginPath()
-    c.roundRect(center - half, 6, half * 2, h - 12, 12)
-    c.fill()
     c.fillStyle = '#d3ff98'
     c.fillText(cue.text, center, mid, half * 2 - 20)
     const length = half * 2 - 20,

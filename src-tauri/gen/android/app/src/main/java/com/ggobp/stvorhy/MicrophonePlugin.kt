@@ -4,7 +4,8 @@ import android.Manifest
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import java.nio.FloatBuffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.media.AudioDeviceCallback
@@ -45,7 +46,9 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     private val audio = activity.getSystemService(AudioManager::class.java)
     private val capture = Executors.newSingleThreadExecutor()
     private val active = AtomicReference<Channel?>()
-    @Volatile private var stopped = false
+    private var stopped = false
+    private var paused = false
+    private var afterPermission: Invoke? = null
 
     private external fun openOboe(device: Int, raw: Boolean): Long
     private external fun readOboe(handle: Long, bytes: ByteArray, device: Int): Int
@@ -55,6 +58,13 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
             runCatching { System.loadLibrary("stvorhy_capture") }.isSuccess
     }
     private val inference = Executors.newSingleThreadExecutor()
+    private val nativeTimbre by lazy {
+        val compatible = canLoadTimbre(
+            android.os.Build.SUPPORTED_64_BIT_ABIS, activity.applicationInfo.nativeLibraryDir
+        )
+        if (!compatible) Log.i("StvorhyTimbre", "Using the local WebAssembly model")
+        compatible
+    }
     private val model by lazy {
         val env = OrtEnvironment.getEnvironment()
         env.setTelemetry(false)
@@ -64,18 +74,23 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
             env.createSession(activity.assets.open("timbre.onnx").use { it.readBytes() }, options)
         }
     }
+    // A single executor owns this direct tensor buffer until network.run returns.
+    private val magnitudes by lazy { ByteBuffer.allocateDirect(9 * 512 * 4).order(ByteOrder.LITTLE_ENDIAN) }
     private var session: OrtSession? = null
     private var inferenceStarted = false
     @Command
     @Synchronized
     fun timbre(invoke: Invoke) {
-        if (inference.isShutdown) return invoke.reject("XNNPACK")
+        if (inference.isShutdown || !nativeTimbre) return invoke.reject("XNNPACK")
         inferenceStarted = true
         inference.execute {
             try {
-                val input = invoke.getArgs().getJSONArray("features")
-                require(input.length() == 9 * 512)
-                val bins = FloatBuffer.wrap(FloatArray(input.length()) { input.getDouble(it).toFloat() })
+                val bytes = Base64.decode(invoke.getArgs().getString("features"), Base64.NO_WRAP)
+                require(bytes.size == magnitudes.capacity())
+                magnitudes.clear()
+                magnitudes.put(bytes)
+                magnitudes.flip()
+                val bins = magnitudes.asFloatBuffer()
                 val network = model
                 session = network
                 OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), bins, longArrayOf(1, 9, 512)).use { x ->
@@ -146,7 +161,9 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    @Synchronized
     fun start(invoke: Invoke) {
+        if (paused || stopped || capture.isShutdown) return invoke.reject("마이크 입력을 중단했습니다.")
         if (getPermissionState("mic") != PermissionState.GRANTED) {
             requestPermissionForAlias("mic", invoke, "openInput")
         } else openInput(invoke)
@@ -159,6 +176,13 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
             return invoke.reject("마이크 권한을 허용해 주세요.")
         }
         if (stopped || capture.isShutdown) return invoke.reject("마이크 입력을 중단했습니다.")
+        // A permission response can arrive just before the activity resumes.
+        // Never start a new input behind another activity or a system prompt.
+        if (paused) {
+            afterPermission?.reject("마이크 입력을 중단했습니다.")
+            afterPermission = invoke
+            return
+        }
         val args = invoke.parseArgs(MicrophoneArgs::class.java)
         active.set(args.packets)
         capture.execute { record(invoke, args) }
@@ -245,26 +269,52 @@ class MicrophonePlugin(activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    @Synchronized
     fun stop(invoke: Invoke) {
+        val token = invoke.getArgs().getLong("token")
         val current = active.get()
-        if (current?.id == invoke.getArgs().getLong("token")) active.compareAndSet(current, null)
+        if (current?.id == token) active.compareAndSet(current, null)
+        if (afterPermission?.parseArgs(MicrophoneArgs::class.java)?.packets?.id == token) {
+            cancelPermission()
+        }
         invoke.resolve()
     }
 
-    override fun onResume(activity: AppCompatActivity) {
-        stopped = false
+    private fun cancelPermission() {
+        val pending = afterPermission
+        afterPermission = null
+        pending?.reject("마이크 입력을 중단했습니다.")
     }
 
+    @Synchronized
+    override fun onResume(activity: AppCompatActivity) {
+        paused = false
+        stopped = false
+        val pending = afterPermission
+        afterPermission = null
+        if (pending != null) openInput(pending)
+    }
+
+    @Synchronized
+    override fun onPause(activity: AppCompatActivity) {
+        // The transition to Home can delay onStop while WebView is busy.
+        // Drop capture on the first pause, before waiting for any JS callback.
+        paused = true
+        active.getAndSet(null)?.send(JSObject().put("ended", true))
+    }
+
+    @Synchronized
     override fun onStop(activity: AppCompatActivity) {
         stopped = true
-        val previous = active.getAndSet(null)
-        previous?.send(JSObject().put("ended", true))
+        active.getAndSet(null)?.send(JSObject().put("ended", true))
+        cancelPermission()
     }
 
     @Synchronized
     override fun onDestroy(activity: AppCompatActivity) {
         if (capture.isShutdown) return
         stopped = true
+        cancelPermission()
         if (watcher != null) audio.unregisterAudioDeviceCallback(routes)
         watcher = null
         active.set(null)

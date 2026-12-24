@@ -1,4 +1,6 @@
+import { Command } from '../Command.tsx'
 import { engrave, excerpt, measureStart } from './engrave.ts'
+import { tr } from './tools/catalog.ts'
 import { ui, format } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { single } from './session.ts'
@@ -39,8 +41,18 @@ export function Paper({
   current.current = { cursor, active, select }
   const highlight = () => {
     const { cursor, active } = current.current
-    for (const el of ref.current?.querySelectorAll('[data-position]') ?? [])
+    const host = ref.current
+    if (!host) return
+    for (const el of host.querySelectorAll('[data-position]'))
       el.classList.toggle('score-current', active && el.getAttribute('data-position') === String(cursor))
+    // Pan only the staff. Moving focus to a note must not scroll a lesson
+    // or move the next/previous controls out from under a fingertip.
+    const note = host.querySelector('.score-current')
+    if (!note || host.scrollWidth <= host.clientWidth) return
+    const a = host.getBoundingClientRect(),
+      b = note.getBoundingClientRect()
+    if (b.left < a.left + 12 || b.right > a.right - 12)
+      host.scrollLeft += (b.left + b.right - a.left - a.right) / 2
   }
   useEffect(highlight, [cursor, active])
   useEffect(() => {
@@ -81,6 +93,9 @@ export function Paper({
   return (
     <div
       className="score-paper"
+      role="region"
+      aria-label={ui('악보')}
+      tabIndex={0}
       ref={ref}
       onClick={(e) => {
         const node = (e.target as Element).closest('[data-position]')
@@ -141,18 +156,36 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
   }
   return (
     <>
-      <Field title={ui('악보 제목')} value={sheet.title} set={(title) => change({ title })} />
       <div className="tools">
         <button
+          onClick={() => {
+            c.draft = sheet
+            c.browse('N099')
+          }}
+        >
+          {tr('내보내기 전 비교', 'Verify export', '出力前に比較')}
+        </button>
+        <button
+          onClick={() => {
+            c.draft = sheet
+            c.browse('N096')
+          }}
+        >
+          {tr('마디 위치 연결', 'Align bars', '小節を同期')}
+        </button>
+      </div>
+      <Field title={ui('악보 제목')} value={sheet.title} set={(title) => change({ title })} />
+      <div className="tools">
+        <Command
+          symbol="undo"
+          label={ui('되돌리기')}
           disabled={!undo.length}
           onClick={() => {
             forward([...redo, sheet])
             use(undo.at(-1)!)
             save(undo.slice(0, -1))
           }}
-        >
-          {ui('되돌리기')}
-        </button>
+        />
         <button
           disabled={!redo.length}
           onClick={() => {
@@ -171,12 +204,12 @@ export function ScoreEditor({ s, initial, keep }: { initial: Sheet; keep: (sheet
         >
           {ui('성부 복제')}
         </button>
-        <button
+        <Command
+          symbol="delete"
+          label={ui('성부 삭제')}
           disabled={sheet.parts.length === 1}
           onClick={() => change({ parts: sheet.parts.filter((x) => x !== p), selected: 0 }, 0)}
-        >
-          {ui('성부 삭제')}
-        </button>
+        />
       </div>
       <div className="fields">
         <label>

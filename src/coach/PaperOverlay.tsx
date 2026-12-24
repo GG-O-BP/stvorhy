@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { format, ui, term } from '../i18n/index.ts'
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { noteName, seconds, clamp } from '../audio/core.ts'
@@ -167,7 +168,9 @@ export function PaperOverlay({
               {term(t)}
             </button>
           ))}
-          <button
+          <Command
+            symbol="undo"
+            label={ui('마지막 획 지우기')}
             disabled={!onPage.length}
             onClick={() =>
               update(
@@ -175,9 +178,7 @@ export function PaperOverlay({
                 pins,
               )
             }
-          >
-            {ui('마지막 획 지우기')}
-          </button>
+          />
         </div>
       )}
       {mode === '버튼 배치' && (
@@ -290,16 +291,16 @@ export function PaperOverlay({
                 {p.page}
                 {ui('쪽 ·')} {p.title} · {term(p.action)}
               </button>
-              <button
+              <Command
+                symbol="delete"
+                label={ui('버튼 삭제')}
                 onClick={() =>
                   update(
                     ink,
                     pins.filter((x) => x !== p),
                   )
                 }
-              >
-                {ui('버튼 삭제')}
-              </button>
+              />
             </div>
           ))}
         </details>

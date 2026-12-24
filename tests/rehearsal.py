@@ -5,6 +5,7 @@ import os
 import shutil
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -132,6 +133,7 @@ with sync_playwright() as pw:
         for x in data
     )
     click("레슨과 과제 제출")
+    expand(p, "포트폴리오와 세트리스트")
     click("16마디")
     expect(p.locator("dialog")).to_contain_text("16마디보다 곡이 짧아")
     field("마디 수 직접 지정", 2)

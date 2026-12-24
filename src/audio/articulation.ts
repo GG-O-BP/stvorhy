@@ -1,5 +1,8 @@
 import { SR, clamp, type Cue } from './core.ts'
 
+import { reading } from './kana.ts'
+import { expected } from './japanese.ts'
+
 // Pronunciation cues, not written lyrics, provide the sequence. Closely
 // related phones share one CTC state. Blank spans never count as a vowel.
 const initial = [
@@ -78,16 +81,48 @@ const final = [
 ]
 type Field = 'consonant' | 'vowel' | 'coda'
 type Label = { i: number; kind: Field; letters: string; start: number; end: number; t: number }
+// Keep the written guide and optional Hangul hint out of the target sounds.
+// A row is a nucleus with at most one following closure/nasal. Longer words
+// need the measured or authored times expanded by dictionSequence first.
+function phonesForCue(cue: Cue) {
+  const r = reading(cue)
+  if (r.ready && (!cue.lang || cue.lang === 'ja')) {
+    const [unit, tail] = r.m
+    if (
+      !unit.vowel ||
+      unit.kind === 'long' ||
+      r.m.length > 2 ||
+      (tail && tail.kind !== 'nasal' && tail.kind !== 'stop')
+    )
+      return
+    const nucleus = expected(unit.vowel)[0]
+    if (!nucleus) return
+    const stem = unit.roman.replace(/^([kg])w/, '$1')
+    const onset = stem === unit.vowel ? '' : expected(stem)[0]
+    const coda = tail?.kind === 'nasal' ? 'nŋmɴɲ' : tail?.kind === 'stop' ? 'kɡgdtpsʃɕb' : ''
+    return { onset, nucleus, coda, offset: tail?.offset }
+  }
+  // Older imports may have only a single phonetic Hangul character.
+  if (cue.kana || cue.spoken || (cue.lang === 'ja' && cue.original)) return
+  const syllable = cue.text.normalize('NFC').trim()
+  if (syllable.length !== 1) return
+  const code = syllable.charCodeAt(0) - 0xac00
+  if (!(code >= 0 && code < 11172)) return
+  return {
+    onset: initial[Math.floor(code / 588)],
+    nucleus: middle[Math.floor(code / 28) % 21],
+    coda: final[code % 28],
+    offset: undefined,
+  }
+}
+
 export function targets(cues: Cue[], from: number, to: number) {
   const out: Label[] = []
   cues.forEach((cue, i) => {
-    const syllable = cue.text.normalize('NFC').trim()
-    if (syllable.length !== 1) return
-    const code = syllable.charCodeAt(0) - 0xac00
-    if (!(code >= 0 && code < 11172) || cue.t < from || cue.t >= to) return
-    const onset = initial[Math.floor(code / 588)],
-      nucleus = middle[Math.floor(code / 28) % 21],
-      coda = final[code % 28]
+    if (cue.t < from || cue.t >= to) return
+    const sounds = phonesForCue(cue)
+    if (!sounds) return
+    const { onset, nucleus, coda, offset } = sounds
     const t = cue.t,
       end = Math.min(to, cues[i + 1]?.t ?? to),
       margin = clamp((end - t) * 0.36, 0.06, 0.24)
@@ -101,7 +136,15 @@ export function targets(cues: Cue[], from: number, to: number) {
       start: t - margin,
       end: Math.min(t + 0.52, end + 0.09),
     })
-    if (coda) out.push({ i, kind: 'coda', letters: coda, t: end - 0.08, start: t + 0.04, end: end + 0.12 })
+    if (coda)
+      out.push({
+        i,
+        kind: 'coda',
+        letters: coda,
+        t: offset != null ? t + offset : end - 0.08,
+        start: t + 0.04,
+        end: end + 0.12,
+      })
   })
   return out
 }
@@ -158,7 +201,11 @@ export function alignPhones(labels: Label[], phones: string[], scores: Float32Ar
   return matches
 }
 
-export type Diction = { consonant?: number; vowel?: number; coda?: number; phones: string; evidence: number }
+export type Diction = Boundary & { parts?: (Boundary | null)[] }
+export function detectedVowels(rows: (Diction | null)[]) {
+  return rows.reduce((count, d) => count + (d?.parts ?? [d]).filter((v) => v?.vowel != null).length, 0)
+}
+export type Boundary = { consonant?: number; vowel?: number; coda?: number; phones: string; evidence: number }
 export function refineBoundary(samples: Float32Array, t: number, kind: Field) {
   // Search for local change on a 5 ms grid, not a fabricated interval
   // obtained by dividing a syllable evenly. Compare energy and spectral tilt.
@@ -224,4 +271,63 @@ export function alignCues(
     result.set(v.i, d)
   }
   return [...result].filter(([, v]) => v.vowel != null)
+}
+
+// Group a closure or nasal with the preceding nucleus for the acoustic
+// matcher. Its own mora index and source timestamp remain in the lyric.
+export function dictionSequence(cues: Cue[], duration: number) {
+  const expanded: { cue: Cue; index: number; part: number; units: number }[] = []
+  cues.forEach((cue, index) => {
+    const r = reading(cue),
+      end = cues[index + 1]?.t ?? duration
+    const offsets =
+      cue.marks ?? (r.m.every((v) => v.offset != null) ? r.m.map((v) => cue.t + v.offset!) : undefined)
+    if (
+      !r.ready ||
+      (cue.lang && cue.lang !== 'ja') ||
+      !offsets ||
+      r.m.length !== offsets.length ||
+      !offsets.every((t, i) => t >= cue.t && t < end && (!i || t > offsets[i - 1]))
+    ) {
+      expanded.push({ cue, index, part: 0, units: 1 })
+      return
+    }
+    for (const [part, m] of r.m.entries()) {
+      if (m.kind === 'long') continue
+      if (m.kind === 'stop' || m.kind === 'nasal') {
+        const prev = expanded.at(-1)
+        if (prev && prev.index === index && prev.cue.mora?.length === 1) {
+          prev.cue.mora.push({ roman: m.roman, offset: offsets[part] - prev.cue.t })
+          prev.cue.text += m.kana
+        }
+        continue
+      }
+      expanded.push({
+        cue: { t: offsets[part], text: m.kana, mora: [{ roman: m.roman, offset: 0 }] },
+        index,
+        part,
+        units: r.m.length,
+      })
+    }
+  })
+  return {
+    rows: expanded.map((x) => x.cue),
+    collect(aligned: (Diction | null)[]) {
+      const out: (Diction | null)[] = cues.map(() => null)
+      expanded.forEach(({ index, part, units }, j) => {
+        const d = aligned[j]
+        if (!d) return
+        if (units === 1) {
+          out[index] = d
+          return
+        }
+        // Never move the next detected vowel into an undetected first slot.
+        const state = out[index] ?? { phones: '', evidence: 0, parts: Array(units).fill(null) }
+        if (part === 0) Object.assign(state, d)
+        state.parts![part] = { ...d }
+        out[index] = state
+      })
+      return out
+    },
+  }
 }

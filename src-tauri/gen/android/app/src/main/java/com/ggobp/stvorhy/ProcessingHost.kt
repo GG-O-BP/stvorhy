@@ -1,10 +1,13 @@
 package com.ggobp.stvorhy
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
 import android.webkit.WebResourceRequest
@@ -12,6 +15,16 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
+
+// ORT fixes the WASM thread pool at initialization. Sample the device once
+// per job and communicate only a restriction, never the raw device readings.
+private fun preferSerialAnalysis(context: Context): Boolean = runCatching {
+    val activity = context.getSystemService(ActivityManager::class.java)
+    val memory = ActivityManager.MemoryInfo().also(activity::getMemoryInfo)
+    val power = context.getSystemService(PowerManager::class.java)
+    activity.isLowRamDevice || memory.lowMemory || power.isPowerSaveMode ||
+        (Build.VERSION.SDK_INT >= 29 && power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE)
+}.getOrDefault(true)
 
 // Dedicated worker owner for the lifetime of one foreground job. Wry pauses
 // the Activity WebView on every app switch. This WebView has no Activity,
@@ -31,6 +44,7 @@ internal class ProcessingHost(
     @SuppressLint("SetJavaScriptEnabled")
     fun connect(studio: RustWebView) {
         require(studio.url?.startsWith("$origin/") == true)
+        allowStudioIsolation(engine)
         val id = studio.id
         val ports = engine.createWebMessageChannel()
         val commands = engine.createWebMessageChannel()
@@ -71,7 +85,8 @@ internal class ProcessingHost(
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (url == page) {
-                    view.postWebMessage(WebMessage("stvorhy-work", arrayOf(ports[1], commands[1])), origin)
+                    val kind = if (preferSerialAnalysis(view.context)) "stvorhy-work-serial" else "stvorhy-work"
+                    view.postWebMessage(WebMessage(kind, arrayOf(ports[1], commands[1])), origin)
                 }
             }
         }

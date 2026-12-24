@@ -43,6 +43,8 @@ export type AI = {
   breath: number
 }
 export type Frame = {
+  leak?: boolean
+  preview?: number
   boundary?: 'start' | 'join'
   stars?: number
   game?: { index: number; pitch: number }
@@ -95,6 +97,16 @@ export function pitchFromFrames(frames: Frame[], tempo = 1, key = 0): GuidePitch
   }
 }
 export type Track = {
+  // Optional second channel from an explicit dry/effect recording. Playback only.
+  effectReturn?: Float32Array
+  preRoll?: Float32Array
+  selected?: string
+  priorFrames?: Frame[]
+  priorEngine?: string
+  originalFrames?: Frame[]
+  originalEngine?: string
+  engine?: string
+  fallback?: string
   parts?: Track[]
   diction?: (import('./articulation.ts').Diction | null)[]
   samples: Float32Array
@@ -103,7 +115,30 @@ export type Track = {
   pitch?: GuidePitch
 }
 export type LyricLanguage = 'ja' | 'ko' | 'multi'
+export type MoraTiming = { roman: string; offset: number }
 export type Cue = {
+  /** Relative seconds on the audio clock. Only populated for actually aligned emissions. */
+  mora?: MoraTiming[]
+  kana?: string
+  spoken?: string
+  readingKo?: string
+  /** Absolute, user confirmed onsets, or the authored rhythm of a synthetic exercise. */
+  marks?: number[]
+  planned?: boolean
+  /** End of the last authored mora in this cue, before the recording tail. */
+  plannedEnd?: number
+  stress?: boolean
+  strongBeat?: boolean
+  repeat?: [number, number]
+  response?: boolean
+  lang?: 'ja' | 'en' | 'other'
+  accent?: string
+  allowed?: string
+  turns?: number[]
+  adlib?: boolean
+  direction?: string
+  locked?: boolean
+  melisma?: number[]
   t: number
   text: string
   ipa?: string
@@ -141,6 +176,7 @@ export type Song = {
   guide?: Track
   lyrics?: { language: LyricLanguage; cues: Cue[] }
   backing?: Float32Array
+  backingVocals?: Float32Array
   bedName?: string
   separated?: boolean
   reference?: import('./match.ts').Signature

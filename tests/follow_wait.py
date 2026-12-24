@@ -4,6 +4,7 @@ import os
 import shutil
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 url = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
@@ -66,9 +67,11 @@ with sync_playwright() as w:
         )
 
     btn("음형·청음").click()
+    expand(p, "건반으로 음형 만들기")
     field("음형").fill("0:1 -:1 4:1.5 -:1 7:1 4 0")
     btn("건반 연습 열기").click()
     btn("구간·반복").click()
+    expand(p, "가창 추종 반주")
     field("진입 대기").select_option("지정한 신호")
     expect(btn("이 구간 추종 녹음")).to_be_disabled()
     field("진입 대기").select_option("첫 음과 쉼 뒤")

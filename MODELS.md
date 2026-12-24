@@ -1,22 +1,73 @@
 # 분석 방식과 검증 기록
 
+[2026-12-23 후속 실험](docs/engine-followup-20261223.md), [모델별 CPU·GPU·Android 측정](docs/followup-inference-20261223.csv), [1차 검증 기록](docs/engine-upgrade-20261223.md), [1차 추론 측정](docs/inference-20261223.csv), [가중치·리비전과 해시](docs/weights-20261223.csv)를 함께 확인하세요. 내장 파일은 `sha256sum -c MODELS.sha256`으로 검증합니다. 추론 엔진 버전과 가중치 식별자는 별도로 관리합니다.
+
 [2026-12-21 교체 목록과 설치·검증 기록](docs/engine-upgrade-20261221.md)에서 기본 모델, 별도 설치 모델의 라이선스, 논문과 공개일, 대체 경로를 구분합니다. 기존 표의 수치는 각 실험 당시 버전의 결과입니다.
 
-2026년 12월 15일 추가한 [음악 구조 분석과 교재의 검증 기록](docs/source-methods-20261215.md)은 Beat This!와 LinkSeg의 변환·비교 실험, 양자화 전후의 차이, 적용 범위를 다룹니다. [구현 대장](docs/reference-audit.md)과 [모델 변환 도구](tools/convert-structure.py)에서 사용 위치와 재현 절차를 확인할 수 있습니다.
+음악 구조와 구간 분석 모델은 [모델 변환 도구](tools/convert-structure.py)에서 사용 위치와 재현 절차를 확인할 수 있습니다.
 
 2026년 12월 14일에 확인한 버전과 이 프로젝트에서 직접 측정한 결과입니다. 음색 추정은 12월 16일에 갱신했습니다. 파일별 해시는 [MODELS.sha256](MODELS.sha256)에 있습니다. 원본 데이터의 권리와 표시 사항은 [제3자 고지](public/THIRD-PARTY.txt)에 정리했습니다.
 
+## 자유 연습의 실시간 반주
+
+자유 연습의 **실시간 반주**에서 직접 시작하는 기능입니다. 기본값은 꺼짐입니다. 실행 중 음표 버튼으로 모델을 바꿀 수 있습니다. 모니터에서 녹음으로 전환하면 같은 모델로 새 반주를 시작합니다. 일반 연습 종료, 곡 교체와 마이크 종료 시 모델 상태와 예약한 소리를 해제합니다. 보컬 분석과 녹음에 반주 신호를 섞지 않으며 생성된 반주는 다시 듣기와 내보내기에 포함되지 않습니다. 마이크나 녹음은 반주 오류와 별도로 중지할 수 있습니다.
+
+모델을 고를 때는 파형이나 이름을 누르세요. 키보드에서는 좌우 방향키로 옮길 수 있습니다. 왼쪽에서 오른쪽으로 선이 촘촘해지며 대략적인 연산 부담을 나타냅니다. 실제 처리 속도는 기기와 실행 방식에 따라 달라집니다. 연두색 밑줄은 현재 선택을, 연습 화면 하단의 음표는 실제 재생 중인 모델을 가리킵니다.
+
+### NanoMaestro RT
+
+[utkucoban의 NanoMaestro Realtime](https://huggingface.co/utkucoban/NanoMaestro-Realtime/tree/9a64dd24b3a550a6101f868af71bdc9960376e26)은 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)입니다. 비상업적 용도로만 사용하세요. Light는 14 MB의 INT8 v2와 vocabv2.json, Pro는 54 MB의 INT8과 vocab.json을 사용합니다. **모델 설치**를 눌렀을 때만 Hugging Face에서 선택한 파일을 내려받습니다. [고정한 리비전과 SHA-256](tools/engine-packs.json)을 확인한 뒤 현재 앱의 Cache Storage에 저장합니다. 마이크 소리와 사용자 정보는 모델 요청에 포함하지 않습니다. **환경 설정 → 오프라인 사용 준비**로 웹 앱도 보관하면 네트워크 없이 다시 열 수 있습니다. 연습을 중지하고 모델을 선택한 뒤 **모델 삭제**로 캐시를 비울 수 있습니다.
+
+설치 버튼을 쓸 수 없는 WebView나 오프라인 전용 기기는 개인용 빌드 전에 아래처럼 미리 설치할 수 있습니다. 이 방법으로 설치한 모델은 빌드에 포함됩니다. 외부 배포 전에는 두 팩을 제외하고 다시 빌드하세요.
+
+```sh
+python3 tools/engine-packs.py --noncommercial nano-light nano-pro
+python3 tools/engine-packs.py --verify nano-light nano-pro
+npm run build
+```
+
+별도 워커가 보컬 분석과 독립적으로 ONNX 추론을 수행합니다. 한 박을 16칸으로 나눠 음높이·길이·세기를 생성하고 앱의 기준 주파수와 템포로 합성 건반을 연주합니다. 모델 입력은 음표 토큰입니다. 현재 목소리의 실시간 추정치가 뚜렷하면 앱이 협화음 후보의 선택 확률을 높입니다. 자유 연습의 목표 음이나 채점 기준으로 쓰지 않습니다. 연습 템포는 메트로놈 설정과 공유합니다.
+
+### MRT3
+
+[Google Magenta RealTime 3](https://magenta.tensorflow.org/magenta-realtime-3)의 [thepatch GGUF 양자화본](https://huggingface.co/thepatch/Magenta-RealTime-3-GGUF/tree/c9924b9df4d30ead750c178499b590736fa69891)을 사용합니다. 가중치 © 2026 Google LLC, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Q4_K_M은 1.77 GB, Q8_0은 2.67 GB이며 SpectroStream F32 코덱 247 MB를 공유합니다. [고정한 mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp/tree/de64e40bc27fc58597f2f2f85342e2ccd338dd73)와 GGML을 별도 실행 파일로 빌드합니다. 마이크와 악기 역할로 제어하며 텍스트 프롬프트용 추가 모델은 사용하지 않습니다.
+
+데스크톱에 Python 3.11 이상, Git, CMake 3.20 이상, C++17 컴파일러와 해당 GPU 개발 도구를 준비합니다. CUDA Toolkit을 갖춘 기기에서는 프로젝트 루트의 별도 터미널에서 아래 명령을 실행합니다. 한 가지 양자화만 필요하면 해당 이름만 남기세요.
+
+```sh
+python3 tools/mrt.py --backend cuda --install q4 q8
+```
+
+이 명령은 엔진과 가중치를 `.dev/mrt3`에 설치한 뒤 실행합니다. 설치한 파일은 SHA-256으로 확인합니다. 이후에는 **같은 백엔드**로 다음 명령만 실행하면 인터넷 연결이 필요 없습니다.
+
+```sh
+python3 tools/mrt.py --backend cuda
+```
+
+`cuda` 대신 `vulkan`(Vulkan SDK, glslc, SPIR-V Headers), `metal`(Apple Silicon) 또는 기능 점검용 `cpu`를 지정할 수 있습니다. **실시간 재생에는 40 ms마다 한 블록을 처리할 수 있는 장치가 필요합니다.** 처리 속도가 부족하거나 출력 지연이 너무 크면 밀린 반주를 중지합니다. 이때 하단 음표 버튼에서 NanoMaestro RT Light로 전환할 수 있습니다. Android 앱에서는 NanoMaestro RT를 사용하세요.
+
+터미널을 열어 두고 앱에서 **실시간 반주 → MRT3 → 악기 구성 → 반주와 연습**을 선택합니다. 모델 목록은 마이크를 열기 전에 확인합니다. 엔진은 같은 기기의 127.0.0.1 포트 1437에서만 대기하며 앱의 로컬 웹 주소(1420·1421)와 데스크톱 앱 출처만 허용합니다. 동시에 한 세션만 처리합니다. 마이크를 48 kHz 모노 1,920표본으로 변환해 엔진에 전달합니다. 엔진은 이를 두 채널로 확장하고 5블록 앞서 예측한 스테레오 출력을 돌려줍니다. 앱이 입력 시각 기준으로 재생 예약을 합니다. 종료는 터미널에서 Ctrl+C를 누르세요.
+
+## 입력 재사용과 재현성
+
+- FCPE는 한 곡의 16 kHz 사본을 유지하지 않습니다. 원본의 소수 표본 위치를 다음 청크에 전달하고, 512프레임 중 겹친 스펙트럼 열은 다시 계산하지 않습니다. 실제 시작과 끝에서만 반사 패딩을 사용합니다. 병렬 추론이 실패하면 분리한 보컬과 반주를 보존한 채 단일 스레드에서 FCPE를 다시 시도합니다.
+- 같은 트랙에서 FFT 크기나 표시용 F0만 바꾸면 중앙 200 ms의 음원 각 비트와 엔진이 모두 일치할 때 음향 지표를 재사용합니다. 모음 분석에서는 일곱 상한을 모두 유지하며, 워커 오류가 발생하면 전체 후보를 직렬로 다시 계산합니다.
+- Qwen3-ASR 0.6B·1.7B는 44.1 kHz 입력을 연속 필터로 리샘플링합니다. 녹음 전체의 시작점을 기준으로 한 20초 창과 ForcedAligner 시각, 무음 처리 규칙을 보존합니다. 실시간 피치나 가창 정답과 분리해서 해석하세요.
+- 내장 가중치와 사전의 원본 해시는 유지합니다. 변환기 갱신으로 생성 도구 정보만 달라진 파일은 [비교 절차](tests/README.md#2026-12-23-후속-검증)에 따라 별도 디렉터리에서 검사합니다.
+
 ## 실시간 분석
 
-1. 웹과 Linux에서는 Web Audio가 마이크의 자동 이득 조절, 잡음 억제, 반향 제거를 해제하도록 요청합니다. 기기에 따라 무시될 수 있습니다. AudioWorklet에서 1,024샘플씩 받고 미지원 환경에서 ScriptProcessor를 사용합니다. Android 앱은 아래의 네이티브 입력을 씁니다. 모든 환경에서 원본 구간을 44.1 kHz 모노로 기록합니다. 입력이 끝나면 마이크 트랙을 해제합니다.
+1. 웹과 Linux에서는 Web Audio가 마이크의 자동 이득 조절, 잡음 억제, 반향 제거를 해제하도록 요청합니다. 기기에 따라 무시될 수 있습니다. 출처 격리와 공유 메모리가 지원되면 AudioWorklet에서 512샘플씩 16칸 링 버퍼에 전달합니다. 공유 메모리를 사용할 수 없으면 전송용 버퍼를 쓰며 AudioWorklet 미지원 환경에서는 ScriptProcessor를 사용합니다. Android 앱은 아래의 네이티브 입력을 씁니다. 모든 환경에서 원본 구간을 44.1 kHz 모노로 기록합니다. 입력이 끝나면 마이크 트랙을 해제합니다.
 2. [RT-SWIPE](https://github.com/groupmm/real_time_swipe)에서 착안한 다중 해상도 분석으로 피치 후보를 찾고, 해당 지연 주변의 정규화 자기상관으로 주기와 주기성을 구합니다. Pitchy는 대조 시험에서만 사용합니다. RMS와 피크는 피치용 16 kHz 변환 전 50 ms 창에서 측정합니다. 64 ms 창에서 주기성이 0.8 미만이거나 피치가 범위를 벗어나면 아래의 배음 추정을 시도합니다.
 3. [SwiftF0 0.3.0](https://pypi.org/project/swift-f0/0.3.0/)의 ONNX 신경망이 16 kHz PCM을 16 ms 간격으로 처리합니다. 범위는 46.875–2,093.75 Hz입니다. 유성 점수가 0.5 이상이면 신경망 값을 사용하되, Pitchy 주기성이 0.91 이상이고 차이가 35 ct 이내면 정밀한 초기 값을 유지합니다. 초기 피치는 가는 초록 실선으로 표시합니다. 이후 176 ms의 음성과 처리 시간이 확보되면 같은 시점의 음높이를 보정하고 굵은 실선으로 표시합니다. 실시간 초기 피치, SwiftF0 보정, 음색 분석은 별도 워커에서 실행합니다. 보정을 기다리는 최대 256개 프레임 중 최근 구간부터 최대 320 ms씩 묶어 녹음 원본을 분석합니다. 모델별로 한 번에 하나의 요청만 보내고 여유가 생길 때 이전 구간도 처리합니다. 입력 감지 기준을 넘겼다면 초기 피치가 없어도 보정합니다.
-4. [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/deploy.html) 1.31.1을 별도 워커에서 사용합니다. 지원되는 대형 그래프는 WebGPU를 시도하고 초기화나 실행에 실패하면 WASM에서 다시 엽니다. 작은 분류기와 양자화 인코더는 WASM을 사용합니다. 원곡 피치 검출과 분리는 출처 간 격리 및 공유 메모리를 지원하고 논리 프로세서가 4개 이상일 때 최대 4개를 씁니다. 병렬 초기화가 실패하면 원본 채널을 단일 스레드 워커로 넘깁니다.
-5. 주파수 분석은 주기적 Hann 창과 [PFFFT SIMD](https://github.com/jkl1337/pffft-ng.wasm)를 사용합니다. 지원되지 않는 변환과 별도 복소 연산에는 [fft.js](https://github.com/indutny/fft.js)를 사용합니다. [Ngan 0.3.0](https://github.com/wrinh/ngan) 또는 지원되지 않는 WebView에서 [praat-wasm 6.4.6200](https://github.com/reynoldsnlp/praat.github.io)을 로드합니다. 양쪽 엔진 수치에는 차이가 있을 수 있으므로 재평가는 같은 엔진에서 권장합니다.
+4. [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/deploy.html) 1.31.1을 별도 워커에서 사용합니다. 지원되는 대형 그래프는 WebGPU를 시도하고 초기화나 실행에 실패하면 WASM에서 다시 엽니다. 작은 분류기와 양자화 인코더는 WASM을 사용합니다. 원곡 피치 검출과 분리는 출처 간 격리 및 공유 메모리를 지원하고 논리 프로세서가 4개 이상일 때 가용 메모리와 입력 크기에 따라 1~4개를 씁니다. 모바일에서는 최대 2개입니다. 병렬 초기화가 실패하면 원본 채널을 단일 스레드 워커로 넘깁니다.
+5. 주파수 분석은 주기적 Hann 창과 [PFFFT SIMD](https://github.com/jkl1337/pffft-ng.wasm)를 사용합니다. 지원되지 않는 변환과 별도 복소 연산에는 [fft.js](https://github.com/indutny/fft.js)를 사용합니다. [Ngan 0.4.0](https://github.com/wrinh/ngan) 또는 지원되지 않는 WebView에서 [praat-wasm 6.4.6200](https://github.com/reynoldsnlp/praat.github.io)을 로드합니다. 양쪽 엔진 수치에는 차이가 있을 수 있으므로 재평가는 같은 엔진에서 권장합니다.
 
 ### Android 마이크와 출력 경로
 
-WebView의 녹음이 끝난 뒤에도 통화용 출력 장치 지정이 남는 현상을 줄이기 위해 Android 앱의 녹음·모니터링에는 전용 네이티브 입력을 사용합니다. Android 9 이상은 선택한 장치에서 Oboe와 AAudio로 48 kHz 모노 스트림을 열고 조건을 충족하지 못하면 AudioRecord로 돌아갑니다. 음색 보조 모델은 녹음 스레드 밖에서 ONNX Runtime Android의 XNNPACK 실행 제공자를 호출합니다. 녹음기에서만 [입력 장치를 선택](https://developer.android.com/reference/android/media/AudioRecord#setPreferredDevice(android.media.AudioDeviceInfo))합니다. 블루투스 마이크는 선택 대상에서 제외하고 실제 녹음 경로가 Bluetooth SCO 또는 BLE 헤드셋으로 바뀌면 입력을 종료합니다. 앱은 시스템 통화 모드나 블루투스 SCO를 설정하지 않으며 MODIFY_AUDIO_SETTINGS 권한을 요청하지 않습니다.
+WebView의 녹음이 끝난 뒤에도 통화용 출력 장치 지정이 남는 현상을 줄이기 위해 Android 앱의 녹음·모니터링에는 전용 네이티브 입력을 사용합니다. Android 9 이상은 선택한 장치에서 Oboe와 AAudio로 48 kHz 모노 스트림을 열고 조건을 충족하지 못하면 AudioRecord로 돌아갑니다. 녹음기에서만 [입력 장치를 선택](https://developer.android.com/reference/android/media/AudioRecord#setPreferredDevice(android.media.AudioDeviceInfo))합니다. 블루투스 마이크는 선택 대상에서 제외하고 실제 녹음 경로가 Bluetooth SCO 또는 BLE 헤드셋으로 바뀌면 입력을 종료합니다. 앱은 시스템 통화 모드나 블루투스 SCO를 설정하지 않으며 MODIFY_AUDIO_SETTINGS 권한을 요청하지 않습니다.
+
+음색 보조 모델은 녹음과 별도로 실행합니다. [기기의 우선 ABI와 앱 라이브러리의 종류가 맞으면](src-tauri/gen/android/app/src/main/java/com/ggobp/stvorhy/TimbreRuntime.kt) ONNX Runtime Android의 XNNPACK을 사용합니다. ARM64 명령어를 변환하는 x86_64 기기처럼 종류가 다르거나 호환성을 확인할 수 없으면 기기 안의 분석 워커에서 같은 모델을 WebAssembly로 실행합니다. [첫 분석과 다음 분석이 이어지는지 확인하는 방법](tests/README.md#android-일본어-트레이너)도 있습니다.
 
 지원 기기에서는 UNPROCESSED, 나머지는 VOICE_RECOGNITION 소스로 48 kHz 모노 PCM16을 받습니다. 20 ms 단위로 전달하고 첫 패킷 이후에는 누적 샘플 수로 시간을 정합니다. 입력 루프는 정지와 앱 전환 시, 오류 발생 시에도 녹음기를 해제합니다. 기기별 처리나 블루투스 전송 지연은 다를 수 있습니다.
 
@@ -48,7 +99,7 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 - **비브라토**는 연속된 유성부에서 약 64 ms 간격의 음높이 변화량을 구하고 평균을 뺍니다. 3–9.25 Hz를 0.25 Hz 간격으로 비교하고, 3.75–8.5 Hz 범위에서 두 주기 이상 반복되며 진폭과 주기성이 충분한 성분만 표시합니다. 휴지, 급격한 점프, 계단식 변화를 걸러냅니다. 피치 원본은 바꾸지 않습니다.
   - 실시간 미리보기는 입력 패킷마다 최근 0.40–0.62초를 평가합니다. 다음 입력을 기다리지 않습니다.
   - 녹음 분석은 48 ms 간격과 휴지 직전에 검사합니다. 최대 620 ms 구간에서 먼저 찾고, 음이 짧거나 선율이 변하는 곳은 최대 450 ms 구간으로 보완합니다. 각 구간에서 최소 350 ms, 약 38센트를 넘는 진폭과 앞뒤 절반의 일관된 위상을 요구합니다. 같은 길이 설정에서 연속 두 번의 속도 차이가 0.75 Hz 이내이면 두 구간이 실제로 관측한 범위에 표시합니다. 프레임 사이에 1.6반음을 넘는 도약이 있으면 그 앞뒤를 따로 봅니다.
-- **트왱**은 [CVI의 뚜렷한 트왱 시범](https://cvtresearch.com/description-of-twang/)과 [Saldías 등의 청취 연구](https://researchportal.tuni.fi/en/publications/spectral-features-related-to-the-auditory-perception-of-twang-lik/)를 참고한 음향 추정입니다. 연구는 사람이 평가한 트왱 강도와 음향 지표의 상관관계를 다룹니다. 아래 판정식과 수치는 앱에서 설계했습니다. 가창 언어나 가사 정보는 쓰지 않습니다. [검사 결과와 한계](docs/twang-check-20261221.md)를 함께 참고하세요.
+- **트왱**은 소리의 공명과 음색에서 추정합니다. [트왱 시범 녹음](https://cvtresearch.com/description-of-twang/)은 규칙 조정과 검사에 사용했습니다. [Saldías 등의 청취 연구](https://researchportal.tuni.fi/en/publications/spectral-features-related-to-the-auditory-perception-of-twang-lik/)는 사람이 평가한 트왱 강도와 음향 지표의 상관관계를 다룹니다. 아래 판정식과 수치는 앱에서 설계했습니다. 가창 언어나 가사 정보는 쓰지 않습니다. [검사 결과와 한계](docs/twang-check-20261221.md)를 함께 확인하세요.
   - 실시간 입력과 파일 분석 모두 **매 시점**에 세 공명 주파수(F1·F2·F3)를 추정합니다. 음량·주기성·음높이와 대역별 비중은 이 계산의 실행 여부를 결정하지 않습니다. 64 ms 음성 창의 중앙 40 ms를 이용해 8차·10차 선형 예측을 비교합니다. 두 번째 계산은 예측 오차가 큰 순간의 가중치를 낮춥니다. 신뢰할 수 있는 세 공명이 없으면 `null`로 남깁니다. 입력 기준 미만의 프레임은 공명 위치를 측정해도 새 발성 판단에 사용하지 않습니다.
   - 첫 공명이 기본음의 1.5배 이상이고 인접 공명 간격이 기본 주파수보다 큰 60–500 Hz 유성 구간에서 공명 단서를 적용합니다. 피치 신뢰도가 제공되면 50% 이상이어야 합니다. 가중 평균은 공명 주변 에너지에만 적용하며 시간 상수는 30 ms입니다. 측정 누락, 휴지, 큰 피치 변화나 공명 이동이 생기면 이전 에너지를 이어 쓰지 않습니다.
   - F1–F3 간격을 F3로 나눈 값과 F2/F3, 각 공명 근처의 에너지, 고역의 집중도를 함께 봅니다. F2와 F3가 모두 높은 소리에서는 두 대역의 집중도를 따로 검사합니다. 두 경우 모두 밝기·기식성과 주기성을 확인합니다. [공명 측정](src/audio/resonance.ts)과 [최종 표시 조건](src/audio/core.ts)은 구분됩니다.
@@ -105,7 +156,7 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 모음 지도는 Burg 상한 4,750~6,250 Hz를 250 Hz 간격으로 바꾸고, 다른 상한에서도 관측된 F1·F2 쌍 중 연속성이 좋은 경로를 고릅니다. 관측이 끊긴 구간은 이어 붙이지 않습니다. 전문가 화면은 현재 시점의 5,500 Hz 상한 측정도 제공합니다.
 
-[한국어 음절 정렬과 추종 반주](docs/open-source.md)는 기존 ZIPA 출력과 실시간 피치 데이터를 이용합니다. [다중 F0와 성부별 분리](docs/ensemble-models.md)는 별도 설치한 비상업용 M0TET과 VESPA가 있을 때만 실행됩니다. 가중치나 개별 녹음이 외부로 전송되지 않습니다.
+이전 녹음의 음절 정렬과 추종 반주는 기존 ZIPA 출력과 실시간 피치 데이터를 이용합니다. [다중 F0와 성부별 분리](docs/ensemble-models.md)는 별도 설치한 비상업용 M0TET과 VESPA가 있을 때만 실행됩니다. 가중치나 개별 녹음이 외부로 전송되지 않습니다.
 
 ## 분리·재생
 
@@ -117,7 +168,7 @@ SC-Former는 같은 음원 안에서 좌우 채널의 샘플이 모두 비트 �
 
 가이드는 복원한 좌우 보컬의 평균이며 반주는 모노 원곡에서 가이드를 뺀 잔차입니다. 코러스나 악기가 남을 수 있습니다. 모델은 기기에서 순서대로 실행하며 추가 다운로드가 필요 없습니다. 곡 길이가 짧아도 추론용 메모리가 필요합니다. 데스크톱 Node.js 단일 스레드 WASM에서 4초 혼합 음원을 검출·분리한 프로세스의 최대 상주 메모리는 약 1.24 GiB였습니다. 휴대폰의 메모리 사용량과 처리 시간은 다를 수 있습니다.
 
-[Mediabunny 1.66.7](https://mediabunny.dev/guide/media-sinks)을 영상 오디오 트랙 읽기에 사용합니다.
+[Mediabunny 1.66.8](https://mediabunny.dev/guide/media-sinks)을 영상 오디오 트랙 읽기에 사용합니다.
 
 ### 배속과 키
 
@@ -138,7 +189,7 @@ SC-Former는 같은 음원 안에서 좌우 채널의 샘플이 모두 비트 �
 
 ## 측정 결과와 한계
 
-새 가이드 경로는 4초짜리 혼합 음원에서 Python CFP 및 ONNX Runtime과 TypeScript 및 WASM의 결과를 비교했습니다. 양쪽 모두 400개 시점 중 206개에서 보컬을 검출했습니다. 함께 검출한 시점의 피치 차이는 최대 0.011센트 미만이었습니다. 이 비교는 구현의 일치 여부를 확인한 것으로 정답 음정에 대한 정확도를 나타내지 않습니다.
+새 가이드 경로에 4초짜리 혼합 음원을 넣었습니다. 변환 단계에서 Python CFP와 ONNX Runtime을 쓰고, 앱에서는 TypeScript와 WASM으로 같은 입력을 처리했습니다. 양쪽 모두 400개 시점 중 206개에서 보컬을 검출했습니다. 함께 검출한 시점의 피치 차이는 최대 0.011센트 미만이었습니다. 이 비교는 구현의 일치 여부를 확인한 것으로 정답 음정에 대한 정확도를 나타내지 않습니다.
 
 ### 이전 버전의 가이드 평가
 

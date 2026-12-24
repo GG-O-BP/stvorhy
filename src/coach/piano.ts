@@ -9,7 +9,7 @@ export const patternDefault: Pattern = {
   bpm: 84,
   rounds: 1,
   shift: 1,
-  vowel: '아',
+  vowel: 'あ',
 }
 export const rootAt = (p: Pattern, i: number) =>
   p.root + p.shift * (p.turn && i >= p.turn ? 2 * (p.turn - 1) - i : i)
@@ -54,31 +54,21 @@ export function sequence(p: Pattern) {
   if (!tones.length) throw Error('음이 하나 이상 필요합니다.')
   return tones
 }
-// A dry struck-string guide with separate note envelopes. Silence is kept on the time axis.
-export function piano(tones: Tone[], name: string, a4: number, uid = crypto.randomUUID() as string): Song {
+// Index the synthetic guide without retaining samples for every library entry.
+export function pianoPlan(tones: Tone[], name: string, a4: number, uid = crypto.randomUUID() as string) {
   const last = tones.at(-1)
   if (!last || tones.length > 5000 || !(last.end > 0 && last.end < 900))
     throw Error('15분 미만의 단선율을 선택하세요.')
   const duration = last.end + 0.32,
-    samples = new Float32Array(Math.ceil(duration * SR)),
     frames: Frame[] = []
   const cues = tones.map(({ start: t, note, text }) => ({ t, text: text || noteName(note) }))
-  for (const { start, end, note, accent } of tones) {
+  for (const { start, end, note } of tones) {
     const hz = freq(note, a4)
     const length = (end - start) * 0.96
     if (!Number.isFinite(hz) || start < 0 || !(length > 0) || end > duration)
       throw Error('음표 길이와 음높이를 확인하세요.')
-    for (let j = 0; j < length * SR; j++) {
-      const t = j / SR,
-        phase = 2 * Math.PI * t * hz
-      const env =
-        Math.min(1, t * 170, (length - t) * 65) * (0.44 + 0.56 * Math.exp(-4 * t)) * (accent ? 0.48 : 0.31)
-      samples[Math.round(start * SR) + j] =
-        env *
-        (Math.sin(phase) + 0.35 * Math.sin(phase * 2.001) + 0.18 * Math.sin(phase * 3.004) * Math.exp(-3 * t))
-    }
   }
-  for (let i = 0, j = 0; i * step < duration; i++) {
+  for (let i = 0, j = 0, lastTone = -1; i * step < duration; i++) {
     const t = i * step
     while (j < tones.length && t >= tones[j].end) j++
     const n = tones[j],
@@ -95,15 +85,39 @@ export function piano(tones: Tone[], name: string, a4: number, uid = crypto.rand
       air: 0,
       center: hz,
     })
+    // The short release between strikes can fall entirely between frames.
+    // Keep the known attack, including repeated notes of the same pitch.
+    if (hz && j !== lastTone) {
+      frames[i].boundary = 'start'
+      lastTone = j
+    }
   }
-  return {
-    uid,
-    name,
-    kind: '건반 음형',
-    duration,
-    guide: { samples, frames, start: 0 },
-    lyrics: { language: 'ko', cues },
+
+  const lyrics: Song['lyrics'] = { language: 'ja', cues }
+  const render = (): Song => {
+    const samples = new Float32Array(Math.ceil(duration * SR))
+    for (const { start, end, note, accent } of tones) {
+      const hz = freq(note, a4)
+      const length = (end - start) * 0.96
+      for (let j = 0; j < length * SR; j++) {
+        const t = j / SR,
+          phase = 2 * Math.PI * t * hz
+        const env =
+          Math.min(1, t * 170, (length - t) * 65) * (0.44 + 0.56 * Math.exp(-4 * t)) * (accent ? 0.48 : 0.31)
+        samples[Math.round(start * SR) + j] =
+          env *
+          (Math.sin(phase) +
+            0.35 * Math.sin(phase * 2.001) +
+            0.18 * Math.sin(phase * 3.004) * Math.exp(-3 * t))
+      }
+    }
+    return { uid, name, kind: '건반 음형', duration, guide: { samples, frames, start: 0 }, lyrics }
   }
+  return { uid, name, duration, lyrics, frames, render }
+}
+// A dry struck-string guide with separate note envelopes. Silence is kept on the time axis.
+export function piano(tones: Tone[], name: string, a4: number, uid = crypto.randomUUID() as string): Song {
+  return pianoPlan(tones, name, a4, uid).render()
 }
 export function playNotes(ctx: AudioContext, notes: number[], a4: number, chord = false) {
   const stop: OscillatorNode[] = []

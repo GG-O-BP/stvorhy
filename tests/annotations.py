@@ -8,6 +8,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
@@ -97,6 +98,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     expect(p.locator(".now strong")).to_have_text("intervals", timeout=80000)
     btn("음형·청음").click()
     p.locator(".coach-tabs").get_by_text("오늘", exact=True).click()
+    expand(p, "내 음역과 곡의 키")
     btn("직접 범위 지정").click()
     btn("내 음역으로 선곡하기").click()
     btn("가이드 전체 미리 듣기").click()

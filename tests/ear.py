@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from coach_sections import expand
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
@@ -40,6 +41,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         p.locator(".coach-index").get_by_text("초견 시창").click()
 
     btn("음형·청음").click()
+    expand(p, "청음과 따라 부르기")
     field("문제").select_option(label="화성 간격")
     btn("새 문제 듣기").click()
     btn("12반음").evaluate("e=>e.scrollIntoView({block:'center'})")

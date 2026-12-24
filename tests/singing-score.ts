@@ -39,12 +39,12 @@ function truth(phones: Sound[]) {
       head = undefined
     } else head = p
   }
-  return renderMora(items)
+  return items
 }
 
 // Minimize unit-cost edits. Resolve ties with capped onset distance to
 // distinguish adjacent repeated syllables without changing the edit count.
-function measure(ref: Sound[], hyp: Sound[]) {
+function measure(ref: Sound[], hyp: Sound[], onMatch?: (token: string, dtMs: number) => void) {
   const n = ref.length,
     m = hyp.length
   const dp = Array.from({ length: n + 1 }, () => new Float64Array(m + 1))
@@ -76,17 +76,26 @@ function measure(ref: Sound[], hyp: Sound[]) {
     else {
       const x = ref[--i],
         y = hyp[--j]
-      if (x.text === y.text) offsets.push((y.t - x.t) * 1000)
+      if (x.text === y.text) {
+        const dt = (y.t - x.t) * 1000
+        offsets.push(dt)
+        onMatch?.(x.text, dt)
+      }
     }
   }
   return { n, m, errors: Math.round(dp[n][m]), offsets }
 }
 
+// The legacy Hangul view can combine two sounds into one block. Also
+// evaluate the sounds actually timed by JP, before that lossy display step.
+// Count っ and ん only when they match within the full ordered sequence.
+const special = new Map(['cl', 'N'].map((k) => [k, { reference: 0, hypothesis: 0, matched: 0, within50: 0 }]))
 const stats = new Map<string, ReturnType<typeof measure>>()
 for (const { key, labels } of index.filter((v) => v.split === split)) {
-  const ref = truth(labels)
-  function score(name: string, hyp: Sound[]) {
-    const result = measure(ref, hyp)
+  const sounds = truth(labels)
+  const ref = renderMora(sounds)
+  function score(name: string, hyp: Sound[], target = ref, onMatch?: (token: string, dtMs: number) => void) {
+    const result = measure(target, hyp, onMatch)
     const total = stats.get(name) ?? { n: 0, m: 0, errors: 0, offsets: [] }
     total.n += result.n
     total.m += result.m
@@ -120,7 +129,22 @@ for (const { key, labels } of index.filter((v) => v.split === split)) {
       const tokens = useBeam ? moraBeam(supportMora(raw, rv, phones), rv) : peaks(raw, rv)
       line.append(audio[start / 12], tokens, phones, start, start + 12)
     }
-    score(useBeam ? 'rescore' : 'timing', line.cues(24))
+    const cues = line.cues(24)
+    score(useBeam ? 'rescore' : 'timing', cues)
+    if (!useBeam) {
+      const mora = cues.flatMap((c) => c.mora!.map((m) => ({ text: m.roman, t: c.t + m.offset })))
+      for (const [k, total] of special) {
+        total.reference += sounds.filter((x) => x.text === k).length
+        total.hypothesis += mora.filter((x) => x.text === k).length
+      }
+      score('mora', mora, sounds, (text, dt) => {
+        const total = special.get(text)
+        if (!total) return
+        total.matched++
+        if (Math.abs(dt) <= 50.00001) total.within50++
+      })
+      score('timing-with-closure', cues, renderMora(sounds, true))
+    }
   }
   score('ZIPA', phoneticCues(z, true))
   score('RomajiASR', renderMora(r))
@@ -186,3 +210,4 @@ for (const [name, { n, m, errors, offsets }] of stats) {
     }),
   )
 }
+for (const [key, total] of special) console.log('mora-' + key, JSON.stringify(total))

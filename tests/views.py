@@ -29,9 +29,9 @@ FIXTURE = """async duration => {
       q.onerror=reject
     })
     const tx=db.transaction(['audio','index'],'readwrite')
-    const id='practice', name='어제보다 멀리 · 합성 검사'
+    const id='practice', name='가나 발음 · 합성 검사'
     const notes=[60,62,64,67,67,65,64,62,60,60]
-    const cues=Array.from('어제보다멀리노래해요',(text,i)=>({t:.35+i*.56,text}))
+    const cues=Array.from('아이우에오카키쿠케코',(text,i)=>({t:.35+i*.56,text}))
     function signal(voice) {
       const start=voice?.32:0, samples=new Float32Array(Math.round((duration-start)*44100)),frames=[]
       let phase=0
@@ -84,7 +84,7 @@ CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
 const fill=CanvasRenderingContext2D.prototype.fillText
 CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
   if(this.canvas.closest('.plot') && ['0 ct','−100'].includes(text)) cents[text]=y
-  if(this.canvas.closest('.plot,.sonogram') && [...'어제보다멀리노래해요'].includes(text))
+  if(this.canvas.closest('.plot,.sonogram') && [...'아이우에오카키쿠케코'].includes(text))
     words.push([this.canvas.getAttribute('aria-label'), text,x,y])
   return fill.call(this,text,x,y,...rest)
 }
@@ -148,7 +148,7 @@ def run(browser, out):
     def words(expected):
         labels = page.evaluate("words")
         assert (
-            any(text == "다" for graph, text, x, y in labels)
+            any(text == "에" for graph, text, x, y in labels)
             if expected
             else not labels
         ), labels
@@ -168,14 +168,14 @@ def run(browser, out):
         page.reload()
         button("레슨 기록").click()
         button("열기").click()
-        expect(page.locator(".now strong")).to_contain_text("어제보다")
+        expect(page.locator(".now strong")).to_have_text("가나 발음 · 합성 검사")
 
     expect(tab(0)).to_have_attribute("aria-selected", "true")
     open_lesson(6.4)
     page.locator(".timeline input").fill("2.28")
     shot("pitch")
     words(True)
-    # '다' is 38 cents low. The two markers share a cursor and only the
+    # '에' is 38 cents low. The two markers share a cursor and only the
     # pitch scale depends on the range of notes in the melody.
     pitch, delta = page.evaluate("pitchDots")
     zero, low = page.evaluate("[cents['0 ct'],cents['−100']]")
@@ -249,7 +249,11 @@ def run(browser, out):
     assert chart_pixels()[0] != original[0]
     page.locator(".timeline input").fill("2.28")
     assert chart_pixels() == original
-    page.locator(".plot").get_by_role("button", name="다", exact=True).click()
+    page.locator(".plot").get_by_role("button", name="에", exact=True).click()
+    # A syllable plays the guide once, then rewinds. Compare pixels and
+    # caption draws at a stationary playhead, including on slower devices.
+    expect(button("일시 정지")).to_be_visible()
+    expect(button("재생")).to_be_visible(timeout=12000)
     assert abs(float(page.locator(".timeline input").input_value()) - 2.03) < 0.01
     assert all(a != b for a, b in zip(original, chart_pixels(), strict=True))
     page.locator(".timeline input").fill("2.28")

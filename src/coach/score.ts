@@ -14,9 +14,29 @@ export type Sheet = {
   clef?: 'treble' | 'bass'
   title: string
   meter: [number, number]
+  // Positions in quarter notes. MusicXML can contain an anacrusis or an irregular final bar.
+  barlines?: number[]
+  changes?: { at: number; meter: [number, number] }[]
+  omitted?: number[]
+  sync?: { beat: number; time: number; locked?: boolean }[]
   tempo: { at: number; bpm: number }[]
   parts: Staff[]
   selected: number
+}
+export function newScore(bpm: number): Sheet {
+  return {
+    title: '새 악보',
+    meter: [4, 4],
+    selected: 0,
+    tempo: [{ at: 0, bpm }],
+    parts: [
+      {
+        name: '선율',
+        gain: 0.6,
+        notes: [60, 62, 64, 60].map((note, i) => ({ note, start: i, end: i + 1, text: 'あ' })),
+      },
+    ],
+  }
 }
 const bad = () => Error('음표와 박자, 템포가 올바른 MIDI 또는 MusicXML 파일을 확인하세요.')
 export function checkScore(s: Sheet) {
@@ -32,6 +52,44 @@ export function checkScore(s: Sheet) {
     s.meter[0] < 1 ||
     s.meter[0] > 32 ||
     ![1, 2, 4, 8, 16, 32].includes(s.meter[1]) ||
+    (s.barlines != null &&
+      (!Array.isArray(s.barlines) ||
+        s.barlines.length > 20001 ||
+        s.barlines[0] !== 0 ||
+        s.barlines.some((x, i) => !Number.isFinite(x) || x > 20032 || (i > 0 && x <= s.barlines![i - 1])))) ||
+    (s.changes != null &&
+      (!Array.isArray(s.changes) ||
+        s.changes.length > 20000 ||
+        s.changes.some(
+          (x, i) =>
+            !Number.isFinite(x.at) ||
+            x.at < 0 ||
+            x.at > 20000 ||
+            (i > 0 && x.at <= s.changes![i - 1].at) ||
+            !Number.isInteger(x.meter[0]) ||
+            x.meter[0] < 1 ||
+            x.meter[0] > 32 ||
+            ![1, 2, 4, 8, 16, 32].includes(x.meter[1]),
+        ))) ||
+    (s.omitted != null &&
+      (!Array.isArray(s.omitted) ||
+        s.omitted.length > 20000 ||
+        s.omitted.some(
+          (n, i) => !Number.isSafeInteger(n) || n < 0 || n >= 20000 || (!!i && n <= s.omitted![i - 1]),
+        ))) ||
+    (s.sync != null &&
+      (!Array.isArray(s.sync) ||
+        s.sync.length > 20000 ||
+        s.sync.some(
+          (x, i) =>
+            !Number.isFinite(x.beat) ||
+            x.beat < 0 ||
+            x.beat > 20032 ||
+            !Number.isFinite(x.time) ||
+            x.time < 0 ||
+            x.time > 86400 ||
+            (i > 0 && (x.beat <= s.sync![i - 1].beat || x.time <= s.sync![i - 1].time)),
+        ))) ||
     s.tempo.length > 10000 ||
     s.tempo[0]?.at !== 0 ||
     s.tempo.some(
@@ -86,18 +144,86 @@ export function clock(tempo: Sheet['tempo']) {
     return times[lo] + ((beat - tempo[lo].at) * 60) / tempo[lo].bpm
   }
 }
-export function timed(s: Sheet, i = s.selected) {
-  const sec = clock(s.tempo)
+export function audioClock(s: Sheet) {
+  const native = clock(s.tempo),
+    points = s.sync
+  if (!points?.length && !s.omitted?.length) return native
+  // Remove the duration of skipped measures *before* interpolating. Simply
+  // jumping to the following bar would squeeze the preceding one as well.
+  const skipped = new Set(s.omitted)
+  const edges = skipped.size ? barPositions(s) : []
+  const removed = new Float64Array(edges.length)
+  for (let i = 1; i < edges.length; i++)
+    removed[i] = removed[i - 1] + (skipped.has(i - 1) ? native(edges[i]) - native(edges[i - 1]) : 0)
+  const clockPosition = (beat: number) => {
+    if (!edges.length) return native(beat)
+    let lo = 0,
+      hi = edges.length
+    while (hi - lo > 1) {
+      const j = (lo + hi) >> 1
+      if (edges[j] <= beat) lo = j
+      else hi = j
+    }
+    return native(skipped.has(lo) ? edges[lo] : beat) - removed[lo]
+  }
+  if (!points?.length) return clockPosition
+  const xs = points.map((x) => clockPosition(x.beat))
+  return (beat: number) => {
+    let lo = 0,
+      hi = points.length
+    while (lo < hi) {
+      const j = (lo + hi) >> 1
+      if (points[j].beat <= beat) lo = j + 1
+      else hi = j
+    }
+    const index = Math.max(0, lo - 1),
+      a = points[index]
+    const span = xs[lo] - xs[index]
+    const factor = lo && lo < points.length && span > 1e-8 ? (points[lo].time - a.time) / span : 1
+    return Math.max(0, a.time + (clockPosition(beat) - xs[index]) * factor)
+  }
+}
+// Tempo changes may occur inside a held note. Keep all boundaries on the conductor's clock.
+export function barPositions(s: Sheet) {
+  const end = Math.max(...s.parts.map((p) => p.notes.at(-1)?.end ?? 0), s.barlines?.at(-1) ?? 0)
+  const edges = [...(s.barlines ?? [0])]
+  let at = edges.at(-1)!,
+    i = 0,
+    meter = s.meter
+  const changes = s.changes ?? []
+  while (at < end - 1e-7) {
+    while (changes[i]?.at <= at + 1e-7) meter = changes[i++].meter
+    at = Math.min(changes[i]?.at ?? Infinity, at + (4 * meter[0]) / meter[1])
+    if (edges.length > 20000 || at <= edges.at(-1)! || !Number.isFinite(at)) throw bad()
+    edges.push(at)
+  }
+  return edges
+}
+function notesOnClock(s: Sheet, i: number, sec: (beat: number) => number, tempo = 1, shift = 0) {
   return s.parts[i].notes.flatMap((n): Mark[] => {
-    const start = sec(n.start),
-      end = sec(n.end),
+    const start = sec(n.start) / tempo,
+      end = sec(n.end) / tempo,
       grace = n.grace ?? []
-    const unit = Math.min(0.075, ((end - start) * 0.35) / Math.max(1, grace.length))
+    if (end - start < 1 / SR) return []
+    const unit = Math.min(0.075 / tempo, ((end - start) * 0.35) / Math.max(1, grace.length))
     return [
-      ...grace.map((note, j) => ({ note, start: start + j * unit, end: start + (j + 1) * unit })),
-      { ...n, start: start + unit * grace.length, end },
+      ...grace.map((note, j) => ({
+        note: note + shift,
+        start: start + j * unit,
+        end: start + (j + 1) * unit,
+      })),
+      { ...n, note: n.note + shift, start: start + unit * grace.length, end },
     ]
   })
+}
+export function timed(s: Sheet, i = s.selected) {
+  return notesOnClock(s, i, clock(s.tempo))
+}
+// The stored score is in native beats. Linked audio can skip bars and may
+// be transposed or time-stretched independently of the score.
+export function linkedNotes(s: Sheet, tempo = 1, shift = 0) {
+  const sec = audioClock(s)
+  return (i = s.selected) => notesOnClock(s, i, sec, tempo, shift)
 }
 function split(parts: Staff[], name: string, notes: Mark[]) {
   const lanes: Mark[][] = []
@@ -132,6 +258,7 @@ export function midiSheet(bytes: Uint8Array, title: string): Sheet {
   const count = read(2),
     q = read(2)
   if (!count || count > 512 || q === 0 || q >= 32768) throw bad()
+  const meters = new Map<number, Sheet['meter']>()
   const tempos = new Map([[0, 120]]),
     parts: Staff[] = []
   let meter: Sheet['meter'] = [4, 4],
@@ -168,7 +295,9 @@ export function midiSheet(bytes: Uint8Array, title: string): Sheet {
           minor = !!read(1)
           if (Math.abs(fifths) > 6) fifths = 0
         } else if (type === 88 && length === 4) {
-          meter = [read(1), 2 ** read(1)]
+          const change: Sheet['meter'] = [read(1), 2 ** read(1)]
+          if (!beat) meter = change
+          else meters.set(beat, change)
           i += 2
         } else {
           if (type === 3 || type === 5) {
@@ -217,6 +346,9 @@ export function midiSheet(bytes: Uint8Array, title: string): Sheet {
   return checkScore({
     title,
     meter,
+    changes: meters.size
+      ? [...meters].map(([at, meter]) => ({ at, meter })).sort((a, b) => a.at - b.at)
+      : undefined,
     fifths,
     minor,
     tempo: [...tempos].map(([at, bpm]) => ({ at, bpm })).sort((x, y) => x.at - y.at),
@@ -238,6 +370,8 @@ export function xmlSheet(xml: string, title: string, bpm: number): Sheet {
     Number(doc.querySelector('time beats')?.textContent ?? 4),
     Number(doc.querySelector('time beat-type')?.textContent ?? 4),
   ]
+  const barlines = [0],
+    changes: NonNullable<Sheet['changes']> = []
   for (const [pi, part] of [...doc.querySelectorAll('part')].entries()) {
     let div = 1,
       t = 0,
@@ -251,6 +385,8 @@ export function xmlSheet(xml: string, title: string, bpm: number): Sheet {
       for (const e of bar.children) {
         const find = (s: string) => e.querySelector(s)?.textContent ?? ''
         if (e.tagName === 'attributes') {
+          if (!pi && t > 0 && find('time beats'))
+            changes.push({ at: t, meter: [Number(find('time beats')), Number(find('time beat-type'))] })
           if (find('divisions')) div = Number(find('divisions'))
           if (find('transpose chromatic'))
             transpose = Number(find('transpose chromatic')) + 12 * Number(find('transpose octave-change'))
@@ -263,7 +399,11 @@ export function xmlSheet(xml: string, title: string, bpm: number): Sheet {
         }
         if (e.tagName === 'harmony')
           chord = find('root-step') + ({ major: '', minor: 'm', dominant: '7' }[find('kind')] ?? find('kind'))
-        if (e.tagName === 'direction' && !find('per-minute') && /^[A-G][b#]?[a-z0-9]*$/.test(find('words')))
+        if (
+          e.tagName === 'direction' &&
+          !find('per-minute') &&
+          /^[A-G][b#]?[a-z0-9]*(?:\/[A-G][b#]?)?$/.test(find('words'))
+        )
           chord = find('words')
         if (!['backup', 'forward', 'note'].includes(e.tagName)) continue
         const span = Number(find('duration')) / div
@@ -312,6 +452,7 @@ export function xmlSheet(xml: string, title: string, bpm: number): Sheet {
         voices.set(key, notes)
       }
       t = max
+      if (!pi && t > barlines.at(-1)!) barlines.push(t)
     }
     for (const [v, notes] of voices)
       split(parts, (names[pi] || ui('성부') + ' ' + (pi + 1)) + (voices.size > 1 ? ' · ' + v : ''), notes)
@@ -319,6 +460,8 @@ export function xmlSheet(xml: string, title: string, bpm: number): Sheet {
   return checkScore({
     title,
     meter,
+    barlines,
+    changes: changes.length ? changes : undefined,
     fifths,
     minor,
     tempo: [...tempos].map(([at, bpm]) => ({ at, bpm })).sort((x, y) => x.at - y.at),
@@ -402,6 +545,10 @@ export function exportMidi(s: Sheet) {
   track([
     [0, [255, 89, 2, (s.fifths ?? 0) & 255, s.minor ? 1 : 0]],
     [0, [255, 88, 4, s.meter[0], Math.log2(s.meter[1]), 24, 8]],
+    ...(s.changes ?? []).map(({ at, meter }): E => [
+      ticks(at),
+      [255, 88, 4, meter[0], Math.log2(meter[1]), 24, 8],
+    ]),
     ...s.tempo.map(({ at, bpm }): E => [ticks(at), [255, 81, 3, ...be(Math.round(60e6 / bpm), 3)]]),
   ])
   for (const [i, part] of s.parts.entries()) {
@@ -421,13 +568,11 @@ export function exportMidi(s: Sheet) {
 const escape = (v: string) => v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const abc = ['C', '^C', 'D', '^D', 'E', 'F', '^F', 'G', '^G', 'A', '^A', 'B']
 function bars(s: Sheet, p: Staff) {
-  const length = ticks((s.meter[0] * 4) / s.meter[1]),
-    end = ticks(p.notes.at(-1)!.end)
+  const edges = barPositions(s).map(ticks)
   let index = 0
-  if (end / length > 2000) throw bad()
-  return Array.from({ length: Math.ceil(end / length) }, (_, j) => {
-    const begin = j * length,
-      finish = begin + length,
+  if (edges.length > 2001 || edges.some((v, i) => i && v <= edges[i - 1])) throw bad()
+  return edges.slice(1).map((finish, j) => {
+    const begin = edges[j],
       rows: { i: number; span: number; prev?: boolean; next?: boolean }[] = []
     let pos = begin
     while (index < p.notes.length) {
@@ -465,6 +610,14 @@ export function exportXml(s: Sheet) {
               s.meter[0] +
               '</beats><beat-type>' +
               s.meter[1] +
+              '</beat-type></time></attributes>'
+          const change = s.changes?.find((c) => ticks(c.at) === begin)
+          if (j && change)
+            body +=
+              '<attributes><time><beats>' +
+              change.meter[0] +
+              '</beats><beat-type>' +
+              change.meter[1] +
               '</beat-type></time></attributes>'
           if (!i)
             for (const t of s.tempo) {

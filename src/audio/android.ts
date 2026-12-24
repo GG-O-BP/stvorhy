@@ -1,3 +1,4 @@
+import { pcmDecoder } from './pcm16.ts'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 
 export const androidApp = isTauri() && /Android/i.test(navigator.userAgent)
@@ -31,13 +32,14 @@ export class AndroidInput {
     // Otherwise a delayed callback can leave gaps or overlap adjacent audio.
     let origin: number | undefined
     let frames = 0
+    const decode = pcmDecoder()
     this.packets.onmessage = (packet) => {
       if (!('pcm' in packet)) return ended('error' in packet ? packet.error : undefined)
-      const binary = atob(packet.pcm)
-      const pcm = new Float32Array(binary.length / 2)
-      for (let i = 0; i < pcm.length; i++) {
-        const word = binary.charCodeAt(i * 2) | (binary.charCodeAt(i * 2 + 1) << 8)
-        pcm[i] = ((word << 16) >> 16) / 32768
+      let pcm: Float32Array
+      try {
+        pcm = decode(packet.pcm)
+      } catch {
+        return ended('마이크 입력을 읽지 못했습니다.')
       }
       origin ??= ctx.currentTime - pcm.length / rate
       frames += pcm.length

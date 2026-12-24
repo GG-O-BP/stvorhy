@@ -1,4 +1,5 @@
 import { ui, format, term } from '../i18n/index.ts'
+import { title } from './tools/catalog.ts'
 import { useState } from 'react'
 import { modes, paths, drone, type Drone } from './drone.ts'
 import { noteName, freq, clamp } from '../audio/core.ts'
@@ -91,6 +92,7 @@ export function Tanpura({ s }: Props) {
           {ui('탄푸라와 녹음')}
         </button>
       </div>
+      <button onClick={() => c.browse('N140')}>{title('N140')} →</button>
       <small>{ui('시범은 합성음입니다. 자유 선율과 음계 연습 모두 반음 일치율은 매기지 않습니다.')}</small>
     </Box>
   )

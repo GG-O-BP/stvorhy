@@ -1,3 +1,4 @@
+import { Command } from '../Command.tsx'
 import { ui, term } from '../i18n/index.ts'
 import { useState } from 'react'
 import { Box, Check, Pick, type Props } from './fields.tsx'
@@ -120,9 +121,7 @@ export function Ear({ s }: Props) {
           {ui('새 문제 듣기')}
         </button>
         {!!notes.length && (
-          <button disabled={pending} onClick={() => play(notes)}>
-            {ui('다시 듣기')}
-          </button>
+          <Command symbol="play" label={ui('다시 듣기')} disabled={pending} onClick={() => play(notes)} />
         )}
         {!notes.length && missing && (
           <button disabled={pending} onClick={() => void ask(missing)}>

@@ -259,7 +259,10 @@ window.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
 def verify_service(page, path):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.add_init_script("if (window === top) {" + BRIDGE + HOST + "}")
+    host = HOST
+    if os.environ.get("STVORHY_SERIAL") == "1":
+        host = host.replace("'stvorhy-work'", "'stvorhy-work-serial'")
+    page.add_init_script("if (window === top) {" + BRIDGE + host + "}")
     page.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))
     button = lambda name: page.get_by_role("button", name=name, exact=True)
     button("곡 불러오기").click()

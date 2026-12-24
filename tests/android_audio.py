@@ -1,11 +1,16 @@
-"""Check current Android audio routing from API 36 dumpsys audio snapshots."""
+"""Check current Android audio routing from API 35/36 dumpsys audio snapshots."""
 
 import re
 import sys
 from pathlib import Path
 
 
-def check(path, recording):
+def owner_pattern(package):
+    # The regular and JP trial builds can be installed at the same time.
+    return re.compile(r"(?<![\w.])" + re.escape(package) + r"(?![\w.])")
+
+
+def check(path, recording, package="com.ggobp.stvorhy"):
     # Ignore the historical log. It can still contain route changes made by an
     # earlier APK and rec start / stop events for already released sessions.
     state = Path(path).read_text()
@@ -13,7 +18,8 @@ def check(path, recording):
         raise SystemExit(f"{path}: expected normal audio mode")
     if "Applied Preferred communication device: null" not in state:
         raise SystemExit(f"{path}: a communication output is still selected")
-    app = [line for line in state.splitlines() if "com.ggobp.stvorhy" in line]
+    owner = owner_pattern(package)
+    app = [line for line in state.splitlines() if owner.search(line)]
     if any("CommunicationRouteClient:" in line for line in app):
         raise SystemExit(f"{path}: Stvorhy holds a communication route")
     inputs = [line for line in app if re.match(r"\s*session:.*source client=", line)]

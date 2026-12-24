@@ -2,6 +2,7 @@
 // For GPLv3 builds see public/NOTICE.txt and MPL 2.0 section 3.3.
 import { SR } from './core.ts'
 import { spectrum } from './fft.ts'
+import { sameSamples } from './blocks.ts'
 import type { NganEngine } from '@wrinh/ngan'
 import type { PraatWasmInstance } from 'praat-wasm'
 import { wave } from './mix.ts'
@@ -36,7 +37,27 @@ function regression(x: number[], y: number[]) {
   const slope = (count * sxy - sx * sy) / (count * sxx - sx * sx || 1)
   return { slope, intercept: (sy - slope * sx) / (count || 1) }
 }
-export function acoustic(samples: Float32Array, mid: number, f0: number, n: number, ngan: Engine) {
+// A change to the display FFT or reference F0 does not change the voice
+// window. Keep just one exact, private 200 ms snapshot per displayed track.
+export class VoiceWindow {
+  private samples = new Float32Array(2 * voiceHalf)
+  private last?: { engine: Engine; result: ReturnType<typeof voiceMetrics> }
+  measure(part: Float32Array, engine: Engine) {
+    if (this.last?.engine === engine && sameSamples(this.samples, part)) return this.last.result
+    const result = voiceMetrics(part, engine)
+    this.samples.set(part)
+    this.last = { engine, result }
+    return result
+  }
+}
+export function acoustic(
+  samples: Float32Array,
+  mid: number,
+  f0: number,
+  n: number,
+  ngan: Engine,
+  cache?: VoiceWindow,
+) {
   const bins = spectrum(samples, mid, n)
   const peak = (hz: number) => {
     const center = Math.round((hz * n) / SR),
@@ -73,20 +94,22 @@ export function acoustic(samples: Float32Array, mid: number, f0: number, n: numb
     start >= 0 && end <= samples.length
       ? samples.subarray(start, end)
       : copyAnalysisWindow(samples, mid, voiceHalf * 2)
-  const { cpp, cpps, hnr, formants, engine } = voiceMetrics(part, ngan)
+  const { cpp, cpps, hnr, formants, engine } = cache ? cache.measure(part, ngan) : voiceMetrics(part, ngan)
   return { engine, bins, harmonics, subs, tilt: regression(x, y).slope, cpp, cpps, hnr, formants, f0 }
 }
 export type Acoustics = ReturnType<typeof acoustic>
 
 function voiceMetrics(part: Float32Array, ngan: Engine) {
   if ('analyzeFormants' in ngan) {
-    const { frames } = ngan.analyzeFormants(part, SR, {
+    // Keep the same active PCM for both smoothing windows, HNR and Burg.
+    ngan.writeSamples(part)
+    const { frames } = ngan.analyzeActiveFormants(SR, {
       timeStep: 0.02,
       maxNumFormants: 5,
       maxFormantFreq: 5500,
     })
     const formants = frames[Math.floor(frames.length / 2)]?.formants.map((v) => Math.round(v.frequency)) ?? []
-    const { values } = ngan.analyzeHarmonicity(part, SR, { method: 'cc', minPitch: 60, timeStep: 0.01 })
+    const { values } = ngan.analyzeActiveHarmonicity(SR, { method: 'cc', minPitch: 60, timeStep: 0.01 })
     const hnr = values[Math.floor(values.length / 2)]
     const options = {
       timeStep: 0.01,
@@ -97,8 +120,8 @@ function voiceMetrics(part: Float32Array, ngan: Engine) {
       quefrencyAveragingWindow: 0,
       subtractTiltBeforeSmoothing: false,
     }
-    const { cppsDb: cpp } = ngan.analyzeCpps(part, SR, options)
-    const { cppsDb: cpps } = ngan.analyzeCpps(part, SR, {
+    const { cppsDb: cpp } = ngan.analyzeActiveCpps(SR, options)
+    const { cppsDb: cpps } = ngan.analyzeActiveCpps(SR, {
       ...options,
       timeAveragingWindow: 0.02,
       quefrencyAveragingWindow: 0.0005,

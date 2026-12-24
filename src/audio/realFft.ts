@@ -12,7 +12,11 @@ interface Exports {
 }
 function load() {
   try {
-    const bytes = Uint8Array.from(atob(binary), (x) => x.charCodeAt(0))
+    const native = Uint8Array as typeof Uint8Array & { fromBase64?(text: string): Uint8Array<ArrayBuffer> }
+    // Select the decoder first. Referencing the literal from both branches
+    // would inline a second copy of the entire module into every worker.
+    const decode = native.fromBase64 ?? ((text: string) => Uint8Array.from(atob(text), (x) => x.charCodeAt(0)))
+    const bytes = decode(binary)
     const wasm = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports as unknown as Exports
     wasm._initialize()
     return wasm

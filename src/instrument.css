@@ -1,0 +1,870 @@
+/* Navigation follows the long edge of a phone and the short edge of a desk.
+   Preserve the same silhouettes and reading order on either axis. */
+.studio:not(.focused) header {
+  & .wrap .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  & nav.row {
+    min-width: 0;
+    order: 0;
+    flex: none;
+    margin: 0;
+    gap: 2px;
+  }
+  & nav.row button,
+  & .wrap > button {
+    padding: 0;
+    min-width: 36px;
+    min-height: 39px;
+    justify-content: center;
+    border: 0;
+    gap: 0;
+  }
+  & nav.row button svg,
+  & .wrap > button svg:first-child {
+    display: block;
+    width: 21px;
+    height: 21px;
+    stroke-width: 1.8;
+  }
+  & nav.row button:after {
+    display: none;
+  }
+  & .view-tabs button {
+    justify-content: center;
+  }
+  & .wrap button:enabled:is(:focus-visible, :hover) {
+    color: var(--blue);
+  }
+}
+.studio:not(.focused) .heading .actions {
+  gap: 5px;
+  & button:is(.example, .primary, .plain) {
+    width: 43px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+    background: transparent;
+    color: var(--ink);
+    border: 0;
+    box-shadow: none;
+  }
+  & button:is(.example, .primary, .plain) svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.75;
+    color: inherit;
+  }
+  & button.primary {
+    color: var(--accent);
+  }
+}
+.studio .heading .live-listen svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.studio[data-instrument='true'] {
+  & .index-heading button,
+  & .index-switch button:last-child {
+    min-width: 38px;
+    justify-content: flex-end;
+  }
+  & .index-heading button svg,
+  & .index-switch button:last-child svg {
+    width: 20px;
+    height: 20px;
+  }
+  & .desk .pitch .read-modes button.band-start {
+    gap: 0;
+    min-width: 40px;
+    padding-inline: 8px;
+  }
+  & .desk .pitch .read-modes button.band-start svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  & .melody .play-melody {
+    min-height: 38px;
+    min-width: 38px;
+    justify-content: center;
+    background: var(--blue);
+    color: white;
+    border: 0;
+    border-radius: 50%;
+  }
+  & .melody p svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+.studio .transport .dock,
+.studio:not(.focused)[data-empty='true'] .transport .dock {
+  & .playback .record-btn {
+    --diam: 44px;
+    width: var(--diam);
+    min-width: var(--diam);
+    height: var(--diam);
+    min-height: var(--diam);
+    padding: 0;
+    border: 1.5px solid var(--signal);
+    border-radius: 50%;
+    justify-content: center;
+    gap: 0;
+    flex: none;
+  }
+  & .playback .record-btn i {
+    width: calc(var(--diam) - 13px);
+    height: calc(var(--diam) - 13px);
+    border-radius: 50%;
+  }
+  & .playback .record-btn.recording {
+    background: var(--signal);
+  }
+  & .playback .record-btn.recording svg {
+    width: 19px;
+    height: 19px;
+    fill: white;
+    color: white;
+    stroke-width: 1;
+  }
+  & .mix-controls button.monitor-key {
+    gap: 2px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+  & .mix-controls button.monitor-key svg {
+    width: 22px;
+    height: 22px;
+  }
+  & .mix-controls button.monitor-key[aria-pressed='true'] {
+    color: var(--blue);
+  }
+}
+.studio[data-instrument='true'] .transport .dock .mix-controls .monitor-key {
+  width: 46px;
+  height: 46px;
+  background: var(--blue);
+  color: white;
+  border-radius: 50%;
+}
+.studio[data-instrument='true'] .transport .dock .mix-controls .monitor-key svg {
+  width: 23px;
+  height: 23px;
+}
+.studio .transport .loopbar button svg {
+  display: block;
+}
+.studio .transport .loopbar button {
+  min-width: 30px;
+  justify-content: center;
+}
+
+@media (min-width: 1000px) and (min-height: 625px) {
+  .studio:not(.focused)[data-instrument='true'] {
+    & main > .wrap {
+      padding-top: clamp(12px, 6dvh - 24px, 46px);
+    }
+    & .heading {
+      padding-block: 12px 16px;
+    }
+    & .index-heading h2 {
+      font-size: clamp(23px, 1.9vw, 34px);
+    }
+    & .transport {
+      padding-block: clamp(6px, 6dvh - 31px, 13px);
+    }
+  }
+}
+@media (max-width: 999px), (max-height: 624px) {
+  .studio:not(.focused) header .wrap {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px;
+    height: 54px;
+    & nav.row {
+      flex-direction: row;
+      gap: 1px;
+    }
+    & .brand {
+      margin-right: 5px;
+    }
+    & .view-tabs {
+      --tab: clamp(40px, 7vw, 70px);
+      margin-inline: auto;
+    }
+    & .view-tabs button .view-icon {
+      width: 33px;
+    }
+  }
+}
+@media (max-width: 624px) and (min-height: 501px), (max-width: 559px) {
+  .studio:not(.focused) header .wrap.row {
+    width: 100%;
+    padding-inline: var(--side);
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-rows: 43px 39px;
+    padding-top: 3px;
+    height: auto;
+    gap: 0;
+    justify-items: center;
+    & nav.row {
+      display: contents;
+    }
+    & .brand {
+      margin: 0;
+    }
+    & .brand .berry {
+      width: 26px;
+      height: 29px;
+    }
+    & nav.row button,
+    & > button {
+      width: 100%;
+      min-width: 0;
+      min-height: 36px;
+    }
+    & nav.row button svg,
+    & > button svg:first-child {
+      width: 19px;
+      height: 19px;
+    }
+    & .view-tabs {
+      grid-row: 2;
+      grid-column: 1/-1;
+      --tab: min(27vw, 108px);
+      justify-content: center;
+    }
+    & .view-tabs button {
+      height: 39px;
+    }
+    & .view-tabs button .view-icon {
+      width: 35px;
+      height: 24px;
+    }
+  }
+  .studio:not(.focused) .heading .actions {
+    gap: 1px;
+  }
+  .studio:not(.focused) .heading .actions button:is(.primary, .example, .plain) {
+    width: 36px;
+    min-width: 34px;
+    min-height: 38px;
+  }
+  .studio[data-instrument='true'] .heading .now h1 strong:lang(ko) {
+    font-size: clamp(24px, 7vw, 34px);
+  }
+}
+@media (max-height: 500px) and (min-width:560px) {
+  .studio:not(.focused) header .wrap.row {
+    height: 42px;
+  }
+  .studio:not(.focused) header .wrap nav.row button,
+  .studio:not(.focused) header .wrap > button {
+    min-width: 29px;
+    min-height: 30px;
+  }
+  .studio .transport .dock,
+  .studio:not(.focused)[data-empty='true'] .transport .dock {
+    & .playback .record-btn {
+      --diam: 35px;
+    }
+    & .mix-controls button.monitor-key {
+      width: 35px;
+      height: 35px;
+      min-height: 35px;
+      min-width: 35px;
+    }
+  }
+  .studio:not(.focused) .heading .actions button:is(.primary, .example, .plain) {
+    min-height: 31px;
+    min-width: 31px;
+    width: 31px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio header nav button svg,
+  .studio header .wrap > button svg,
+  .studio .heading .actions button svg {
+    transition: transform 0.2s var(--curve);
+  }
+  .studio header nav button:enabled:hover svg,
+  .studio header .wrap > button:enabled:hover svg,
+  .studio .heading .actions button:enabled:hover svg {
+    transform: scale(1.13) translateY(-1px);
+  }
+  .studio .dock .record-btn i {
+    transition: transform 0.21s var(--curve);
+  }
+  .studio .dock .record-btn:enabled:active i {
+    transform: scale(0.72);
+  }
+  .studio .melody p svg {
+    animation: touch-note 1.8s ease-in-out 2;
+  }
+}
+@keyframes touch-note {
+  30% {
+    transform: translateY(-5px) rotate(-8deg);
+    color: var(--blue);
+  }
+}
+/* The lesson spread keeps form inputs, audio and the selected section mounted. */
+.chapter-nav {
+  display: none;
+}
+dialog[data-menu='coach'] .sheet .coach {
+  --line: var(--rule);
+  --sub: var(--pencil);
+  & .coach-tabs {
+    background: var(--paper);
+    border-color: var(--rule);
+    & > button {
+      justify-content: center;
+      gap: 6px;
+      color: var(--pencil);
+      border: 0;
+      min-height: 46px;
+    }
+    & > button svg {
+      display: block;
+      width: 18px;
+      height: 18px;
+    }
+    & > button[aria-pressed='true'],
+    & > button[aria-expanded='true'] {
+      box-shadow: inset 0 -2px var(--blue);
+      color: var(--blue);
+    }
+    & > .coach-list {
+      border-left: 1px solid var(--rule);
+    }
+  }
+  & .coach-index {
+    background: var(--paper);
+    border-color: var(--rule);
+  }
+  & .coach-index button {
+    background: var(--paper);
+    color: var(--print);
+    border-color: var(--rule);
+    text-align: left;
+  }
+  & .tools button:not(.primary, .piano button, .tool-stop),
+  & button[data-command]:not(.primary),
+  & .coach-box > button:not(.primary),
+  & .tool-entry button:not(.primary),
+  & .coach-fold > summary {
+    color: var(--print);
+  }
+  &
+    button[aria-pressed='true']:not(
+      .primary,
+      .coach-tabs button,
+      .piano button,
+      .course-line button,
+      .tool-detail button
+    ) {
+    color: var(--blue);
+    box-shadow: inset 0 -2px var(--blue);
+  }
+  & :is(.tools, .tool-entry, .tool-links, .coach-index) button:enabled:not(.primary):hover {
+    background: #e9edff;
+    color: var(--blue);
+  }
+  & .tools button + button {
+    border-color: var(--rule);
+  }
+  & .coach-hero {
+    color: var(--print);
+    border-color: var(--rule);
+    background: transparent;
+  }
+  & .coach-hero:not(:has(h3)) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    flex-wrap: wrap;
+  }
+  & .coach-hero small,
+  & .coach-box p {
+    color: var(--pencil);
+  }
+  & .coach-hero .tools {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  & .coach-hero .tools .primary {
+    background: var(--blue);
+    color: white;
+  }
+  & .coach-box {
+    border-color: var(--rule);
+    gap: 10px;
+  }
+  & .coach-box > h3 {
+    font-size: clamp(19px, 1.68vw, 26px);
+    letter-spacing: -0.047em;
+    line-height: 1.23;
+  }
+  & .coach-box > h3 + small {
+    margin-top: 0;
+  }
+  & .coach-box > .tools > button > svg,
+  & .song-needed svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  & .coach-box > .song-needed {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--pencil);
+  }
+  & .coach-box > .song-needed svg {
+    color: var(--blue);
+  }
+  & .focus-score svg {
+    display: block;
+    color: var(--blue);
+    width: 100%;
+    height: 70px;
+    stroke-width: 0;
+  }
+  & .coach-fold > summary {
+    gap: 7px;
+  }
+  & .coach-fold > summary:after {
+    color: var(--blue);
+  }
+  & .coach-fold[open] > summary,
+  & .coach-fold > summary:is(:hover, :focus-visible) {
+    background: transparent;
+    color: var(--blue);
+    padding-inline-start: 0;
+  }
+  & .coach-fold[open] > summary {
+    box-shadow: inset 0 -2px;
+  }
+  & .coach-box .tools button svg {
+    flex: none;
+  }
+  & .tool-entry button.tool-find {
+    background: transparent;
+    color: var(--blue);
+    padding: 0;
+    min-width: 38px;
+    min-height: 38px;
+    justify-content: center;
+  }
+  & .tool-entry button.tool-find svg {
+    width: 21px;
+    height: 21px;
+  }
+  & .tool-entry:not(.tool-space .tool-entry) {
+    padding-block: 5px;
+    border-bottom: 1px solid var(--rule);
+  }
+  & .coach-box:has(> .lesson-path) {
+    padding-top: 15px;
+  }
+  & .lesson-path {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  & .lesson-path .course-duration {
+    margin: 0;
+  }
+  & .day-score {
+    display: grid;
+    grid-template-columns: repeat(30, 1fr);
+    align-items: center;
+    gap: 3px;
+    height: 24px;
+  }
+  & .day-score i {
+    min-width: 0;
+    height: 7px;
+    background: #cdd0dd;
+  }
+  & .day-score i:nth-child(5n + 1) {
+    margin-left: 2px;
+  }
+  & .day-score i[data-complete='true'] {
+    height: 14px;
+    background: var(--blue);
+  }
+  & .day-score i[data-current='true'] {
+    height: 22px;
+    background: var(--blue);
+  }
+  & .lesson-path .course-line {
+    margin: 6px 0;
+    border-color: var(--rule);
+  }
+  & .lesson-path .course-line button {
+    grid-template-columns: 22px minmax(0, 1fr) minmax(52px, 25%) auto;
+    gap: 9px;
+    color: var(--print);
+    padding: 5px 7px;
+    min-height: 41px;
+  }
+  & .lesson-path .course-line button svg {
+    display: block;
+    height: 20px;
+    max-width: 100%;
+    width: auto;
+    color: var(--blue);
+  }
+  & .lesson-path .course-line button svg:not(.lucide) {
+    width: 100%;
+    stroke-width: 0;
+  }
+  & .lesson-path .course-line button b,
+  & .lesson-path .course-line button small {
+    color: var(--pencil);
+  }
+  & .lesson-path .course-line button[aria-pressed='true'] {
+    color: var(--blue);
+    background: #e7ecff;
+    box-shadow: inset 2px 0;
+  }
+  & .lesson-path .course-line button[aria-pressed='true'] :is(b, small) {
+    color: var(--blue);
+  }
+  & .lesson-path p {
+    margin: 4px 0;
+    color: var(--print);
+  }
+  & .audition-tools button svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+dialog .sheet .dialog-body .coach button[data-command],
+button[data-command] {
+  flex: none;
+  gap: 0;
+  justify-content: center;
+  padding: 6px;
+  min-height: 39px;
+  min-width: 39px;
+  line-height: 1;
+  & svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.9;
+  }
+}
+dialog[data-menu='coach'] .sheet .coach .tools button[data-command]:not(.primary) {
+  color: var(--blue);
+}
+dialog[data-menu='coach'] .sheet .coach .dialog-body button[data-command='delete'],
+dialog[data-menu='coach'] .sheet .coach button[data-command='delete']:not(.primary) {
+  color: var(--signal);
+}
+dialog[data-menu='coach'] .sheet .coach .tools button.primary[data-command] {
+  min-width: 54px;
+}
+dialog[data-menu='training'] .sheet .rehearse button.primary.full {
+  width: 60px;
+  height: 60px;
+  min-height: 52px;
+  margin: 20px auto 0;
+  border-radius: 50%;
+  padding: 0;
+}
+dialog[data-menu='training'] .sheet .rehearse button.primary.full svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  transform: translateX(1px);
+}
+@media (min-width: 1080px) and (min-height: 625px) {
+  dialog[data-menu='coach']:has(.coach[data-contents='true']) {
+    width: min(1060px, 91vw);
+  }
+  dialog[data-menu='coach'] .sheet .coach[data-contents='true'] {
+    --chapters: clamp(240px, 25vw, 302px);
+    --gutter: clamp(23px, 2.8vw, 46px);
+    margin-left: calc(var(--chapters) + var(--gutter));
+    & .coach-tabs {
+      z-index: 5;
+    }
+    & .coach-tabs > button {
+      min-height: 55px;
+    }
+    & .chapter-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      position: absolute;
+      top: 0;
+      right: calc(100% + var(--gutter));
+      width: var(--chapters);
+      max-height: calc(100dvh - 110px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding-right: 12px;
+      border-right: 1px solid var(--rule);
+    }
+    & .chapter-nav button {
+      display: grid;
+      grid-template-columns: 25px 1fr;
+      align-items: center;
+      min-height: 43px;
+      flex: none;
+      color: var(--print);
+      background: none;
+      box-shadow: none;
+      border-bottom: 1px solid var(--rule);
+      text-align: left;
+      border-top: 0;
+      gap: 8px;
+      line-height: 1.28;
+      padding: 8px 5px;
+      font-size: 15px;
+    }
+    & .chapter-nav button small {
+      font-size: 11px;
+      font-weight: 560;
+      font-variant-numeric: tabular-nums;
+    }
+    & .chapter-nav button[aria-current],
+    & .chapter-nav button:is(:hover, :focus-visible) {
+      color: var(--blue);
+      box-shadow: inset 0 -2px;
+    }
+    & .chapter-nav button[aria-current] small {
+      color: var(--blue);
+    }
+    & .coach-index {
+      z-index: 4;
+    }
+  }
+}
+@media (max-width: 620px) {
+  dialog[data-menu='coach'] .sheet .coach .coach-tabs > button:not(.coach-list) {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    line-height: 1.2;
+    padding: 6px 1px;
+    min-height: 52px;
+  }
+  dialog[data-menu='coach'] .sheet .coach .coach-tabs > button svg {
+    width: 18px;
+    height: 18px;
+  }
+  dialog[data-menu='coach'] .sheet .coach .coach-hero:not(:has(h3)) {
+    padding: 4px 0;
+  }
+}
+@media (max-height: 740px) {
+  dialog[data-menu='training'] .sheet .rehearse button.primary.full {
+    width: 48px;
+    height: 48px;
+    min-height: 46px;
+    margin-top: 9px;
+  }
+}
+@media (max-height: 670px) and (max-width: 380px) {
+  .studio[data-instrument='true'] .start-links {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .studio[data-instrument='true'] .transport .dock .mix-controls .monitor-key {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .focus-score svg,
+  .coach .course-line button[aria-pressed='true'] svg {
+    animation: trace-drill 0.44s var(--curve);
+  }
+  .coach .chapter-nav button {
+    animation: write-in 0.3s var(--curve) backwards;
+  }
+  .coach .coach-tabs > button[aria-pressed='true'] svg {
+    animation: place-tone 0.26s var(--curve);
+  }
+  .coach .coach-fold[open] .coach-content {
+    animation: reveal 0.2s var(--curve);
+  }
+  .coach .coach-fold > summary:after {
+    transition: transform 0.2s var(--curve);
+  }
+  .coach .day-score i {
+    transform-origin: bottom;
+    transition: height 0.28s var(--curve);
+  }
+}
+/* File preparation uses the same symbols and the same order as the live controls. */
+dialog .sheet {
+  & .dialog-body input:is([type='checkbox'], [type='radio']) {
+    accent-color: var(--blue);
+  }
+  & .dialog-body .import-order > div {
+    gap: 14px;
+    align-items: center;
+  }
+  & .dialog-body .import-order :is(span, strong) svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+  }
+  & .dialog-body .import-order > div > svg {
+    width: 15px;
+    color: var(--pencil);
+  }
+  & .import-action button.primary {
+    width: 58px;
+    margin-left: auto;
+    padding: 0;
+    min-height: 46px;
+    justify-content: center;
+  }
+  & .import-action button.primary svg {
+    width: 25px;
+    height: 25px;
+  }
+  & .take-export > details summary {
+    color: var(--pencil);
+  }
+  & .dialog-body .take-export > [role='group'] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    & label {
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      position: relative;
+      gap: 5px;
+      justify-content: center;
+      min-height: 89px;
+      border-bottom: 1px solid var(--rule);
+      background: transparent;
+      color: var(--pencil);
+      padding: 10px 0;
+    }
+    & label small {
+      color: inherit;
+      margin: 0;
+      font-size: clamp(10px, 2.65vw, 12px);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    & label svg {
+      height: 35px;
+      width: 50px;
+      color: inherit;
+    }
+    & label:has(:checked) {
+      color: var(--blue);
+      background: #e8edff;
+      box-shadow: inset 0 -3px var(--blue);
+    }
+    & label:focus-within {
+      outline: 2px solid var(--blue);
+      outline-offset: -2px;
+    }
+    & input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      margin: 0;
+    }
+  }
+  & .take-export .movie-aspects label:has(input:checked) {
+    background: #e8edff;
+    color: var(--blue);
+    box-shadow: inset 0 -2px var(--blue);
+  }
+  & .take-export button.primary {
+    gap: 9px;
+  }
+  & .tool-range:empty {
+    display: none;
+  }
+  & .dialog-body .coach .note-review :is(.note-nav, .note-settings) select {
+    color: var(--print);
+  }
+  & .dialog-body .coach .note-review button:not(.primary) {
+    color: var(--blue);
+  }
+  & .dialog-body .coach .note-review button:not(.primary):hover {
+    background: #e9edff;
+  }
+  & .coach .note-review .note-audio .primary {
+    grid-column: span 1;
+  }
+  & .coach .tool-heading .tool-title {
+    background: var(--paper);
+    color: var(--print);
+  }
+  & .coach .tool-heading .tool-title button:not(.tool-stop) {
+    color: var(--blue);
+  }
+  & .coach .tool-space h3 {
+    color: var(--print);
+  }
+  & .coach .tool-detail summary,
+  & .coach .tool-range > small {
+    color: var(--pencil);
+  }
+  & .coach .tool-detail summary:hover {
+    color: var(--blue);
+  }
+  & .coach .tool-detail button[data-command='record'] svg {
+    color: var(--signal);
+    fill: var(--signal);
+  }
+  & .coach .tool-detail .tools:has(button[data-command='record']) {
+    justify-content: center;
+    gap: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog .take-export > div[role='group'] label:has(:checked) svg {
+    animation: trace-drill 0.34s var(--curve);
+  }
+  dialog .import-order span svg,
+  dialog .import-order strong svg {
+    animation: place-tone 0.3s var(--curve);
+  }
+}
+.icon-hint {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1050;
+  padding: 7px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 670;
+  letter-spacing: -0.025em;
+  color: white;
+  background: var(--print);
+  max-width: min(280px, 90vw);
+  word-break: keep-all;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .icon-hint {
+    animation: reveal 0.14s var(--curve);
+  }
+}

@@ -327,10 +327,6 @@
   .studio .lab .sonogram span {
     font-size: 11px;
   }
-  .studio .lab .monitor {
-    display: flex;
-    justify-content: space-between;
-  }
 }
 @media (max-width: 480px) {
   .studio .view-tabs button {

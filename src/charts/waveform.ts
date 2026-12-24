@@ -3,10 +3,12 @@ import { drawPlayhead, type Pen } from './cues.ts'
 import { drawTimeScale, priorColor, type PitchView } from './pitch.ts'
 
 const stride = 128
+const pageSize = 512
 // Summarize only complete blocks that have actually arrived. Edges are read
 // directly so an impulse never leaks across a selection or the recording head.
 export function waveReader(samples: Float32Array) {
-  let blocks: Float64Array | undefined
+  // Allocate only the visible spans of long tracks, even at high zoom.
+  const pages: Float64Array[] = []
   function read(begin: number, end: number) {
     let low = Infinity,
       high = -Infinity,
@@ -26,14 +28,15 @@ export function waveReader(samples: Float32Array) {
     const first = Math.ceil(start / stride)
     const last = Math.floor(end / stride)
     if (last <= first) return read(start, end)
-    if (!blocks) blocks = new Float64Array(Math.floor(samples.length / stride) * 3).fill(NaN)
     const edge = read(start, first * stride)
     const tail = read(last * stride, end)
     let low = Math.min(edge.low, tail.low),
       high = Math.max(edge.high, tail.high),
       power = edge.power + tail.power
     for (let i = first; i < last; i++) {
-      const j = i * 3
+      const page = Math.floor(i / pageSize)
+      const blocks = (pages[page] ??= new Float64Array(pageSize * 3).fill(NaN))
+      const j = (i % pageSize) * 3
       if (Number.isNaN(blocks[j])) {
         const b = read(i * stride, (i + 1) * stride)
         blocks[j] = b.low

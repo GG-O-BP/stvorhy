@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -1 120 124">
+  <!-- Generated from public/mark.svg by npm run icons. -->
+  <g>
+    <path fill="#dbff78" d="M64 31C53 28 35 34 24 15Q41 11 55 20Q55 8 68 3Q75 12 71 21Q84 12 103 17C93 33 78 28 64 31Z"/>
+    <path fill="#dbff78" d="M57 118C36 108 8 76 12 55C15 36 34 30 50 37C77 49 71 87 57 118Z"/>
+    <path fill="#9fdd68" d="M60 118C77 82 79 51 57 37C75 30 94 39 95 56C97 78 77 105 60 118Z"/>
+    <path fill="#4dca96" d="M65 117C86 98 115 55 89 37C112 36 123 58 111 79C101 97 81 111 65 117Z"/>
+  </g>
+  <g fill="#0e1011">
+    <path transform="translate(28 55) rotate(-28)" d="M0-7C4-7 6-3 4 2Q0 13-4 2C-6-3-4-7 0-7Z"/>
+    <path d="M40 62Q40 57 45 59L53 64Q57 67 53 70L45 75Q40 77 40 72Z"/>
+    <path transform="translate(51 88) rotate(-12)" d="M0-7C4-7 6-3 4 2Q0 13-4 2C-6-3-4-7 0-7Z"/>
+  </g>
+</svg>

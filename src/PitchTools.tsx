@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Minus, Plus, X } from 'lucide-react'
 import { clamp, keyLabel, midi, type Segment } from './audio/core.ts'
+import { tr } from './coach/tools/catalog.ts'
 import { compactPitchQuery } from './charts/layout.ts'
 import { adjustRange } from './charts/pitchRange.ts'
 import { showsDeviation, type PitchBands } from './charts/pitch.ts'
@@ -21,7 +22,7 @@ function minDeviation(height: number) {
 }
 
 export function visibleBands(s: Studio, h: number, small: boolean): PitchBands {
-  const volume = s.conditions?.speech || (s.pitchVolume ?? !small)
+  const volume = s.conditions?.speech || s.pitchVolume
   const { level, deviation } = s.bandFractions
   return {
     level: !volume ? 0 : level ? Math.max(26, level * h) : small ? clamp(h * 0.12, 27, 58) : undefined,
@@ -30,8 +31,8 @@ export function visibleBands(s: Studio, h: number, small: boolean): PitchBands {
       : deviation
         ? Math.max(minDeviation(h), deviation * h)
         : small
-          ? clamp(h * 0.17, Math.min(h * 0.25, 40), 68)
-          : undefined,
+          ? clamp(h * 0.125, Math.min(h * 0.25, 34), 56)
+          : clamp(h * 0.14, 32, 72),
   }
 }
 
@@ -40,7 +41,6 @@ export function PitchTools({ s }: { s: Studio }) {
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const small = useCompactPitch()
   const manual = Array.isArray(s.pitchViewport) ? s.pitchViewport : undefined
   const locked = !!s.coach.book.pitchWindow
   const label = manual
@@ -122,7 +122,7 @@ export function PitchTools({ s }: { s: Studio }) {
         onClick={() => show(!open)}
       >
         <ArrowUpDown />
-        <span>{label}</span>
+        <span>{manual || locked ? label : null}</span>
         <ChevronDown />
       </button>
       {open && (
@@ -174,6 +174,45 @@ export function PitchTools({ s }: { s: Studio }) {
               <ArrowUp />
             </button>
           </div>
+          <div className="range-options textures">
+            {(['breath', 'ribbon', 'grain', 'line'] as const).map((kind, i) => {
+              const label = [
+                tr('번짐', 'Glow', '光'),
+                tr('폭', 'Width', '幅'),
+                tr('입자', 'Dots', '粒'),
+                tr('선', 'Line', '線'),
+              ][i]
+              return (
+                <button
+                  key={kind}
+                  aria-label={label}
+                  title={label}
+                  aria-pressed={s.pitchInk === kind}
+                  onClick={() => {
+                    s.pitchInk = kind
+                    s.emit()
+                  }}
+                >
+                  <svg viewBox="0 0 52 28" aria-hidden="true">
+                    {Array.from({ length: 25 }, (_, j) => {
+                      const v = 2 + 10 * Math.sin((Math.PI * j) / 24) ** 2
+                      return (
+                        <path
+                          key={j}
+                          d={'M' + (2 + 2 * j) + ' ' + (14 - v) + 'v' + 2 * v}
+                          stroke="currentColor"
+                          strokeWidth={i === 1 ? 2 : 1}
+                          opacity={[0.55, 0.48, 0.8, 0][i]}
+                          strokeDasharray={i === 2 ? '1 2' : undefined}
+                        />
+                      )
+                    })}
+                    <path stroke="currentColor" strokeWidth="2" d="M0 14H52" />
+                  </svg>
+                </button>
+              )
+            })}
+          </div>
           <p>{ui('두 손가락으로 확대하고 위아래로 끌어 음역을 옮기세요.')}</p>
           <div className="range-options">
             {compare && (
@@ -188,9 +227,9 @@ export function PitchTools({ s }: { s: Studio }) {
               </button>
             )}
             <button
-              aria-pressed={s.pitchVolume ?? !small}
+              aria-pressed={s.pitchVolume}
               onClick={() => {
-                s.pitchVolume = !(s.pitchVolume ?? !small)
+                s.pitchVolume = !s.pitchVolume
                 s.emit()
               }}
             >
@@ -199,7 +238,8 @@ export function PitchTools({ s }: { s: Studio }) {
             <button
               onClick={() => {
                 s.bandFractions = {}
-                s.pitchVolume = undefined
+                s.pitchVolume = false
+                s.pitchInk = 'breath'
                 s.pitchDeviation = true
                 update()
               }}

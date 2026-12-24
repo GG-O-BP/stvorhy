@@ -1,8 +1,11 @@
+import { Command } from './Command.tsx'
+import { findSong } from './coach/next/repertoire.ts'
+import { title as toolTitle, tr } from './coach/tools/catalog.ts'
 import { shiftText, songTitle } from './i18n/display.ts'
 import { ui, term, profileName, locale } from './i18n/index.ts'
 import { ClipPlayer } from './ClipPlayer.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { FolderOpen, Music2, Pencil, Save, Trash2, Users } from 'lucide-react'
+import { Music2, Save, Trash2, Users } from 'lucide-react'
 import { noteName, seconds, songFields, type Catalog } from './audio/core.ts'
 import { aims, chooseSong, type Choice } from './coach/repertoire.ts'
 import { wave } from './audio/mix.ts'
@@ -236,11 +239,13 @@ export function SongLibrary({ s }: { s: Studio }) {
       </div>
     )
   }
-  const matches = items?.filter((item) =>
-    [item.name, songTitle(item), ...Object.values(item.catalog ?? {})].some((v) =>
-      v?.toLowerCase().includes(query.trim().toLowerCase()),
-    ),
+  const hits = new Map(
+    items?.map((item) => [
+      item.id,
+      findSong(item, profile, query, s.coach.book.entries ?? [], songTitle(item)),
+    ]),
   )
+  const matches = items?.filter((item) => hits.get(item.id)?.ok)
   if (rank)
     matches?.sort((a, b) => {
       const x = rank.get(a.id),
@@ -264,14 +269,16 @@ export function SongLibrary({ s }: { s: Studio }) {
       {s.canSaveSong && s.library?.state !== 'saved' && (
         <button
           className="primary full"
+          data-command="save"
+          title={s.library ? ui('현재 곡 다시 저장') : ui('현재 곡 저장')}
+          aria-label={saving ? ui('저장 중…') : s.library ? ui('현재 곡 다시 저장') : ui('현재 곡 저장')}
           disabled={saving || busy}
           onClick={() => {
             search('')
             void s.keepSong(true)
           }}
         >
-          <Save />
-          {saving ? ui('저장 중…') : s.library ? ui('현재 곡 다시 저장') : ui('현재 곡 저장')}
+          {saving ? ui('저장 중…') : <Save />}
         </button>
       )}
       {error ? (
@@ -344,11 +351,30 @@ export function SongLibrary({ s }: { s: Studio }) {
               {ui('선곡을 위한 음역 설정')}
             </button>
           )}
-          {(items.length > 4 || query || items.some((item) => item.catalog)) && (
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            {['N023', 'N025', 'N029', 'N031'].map((id) => (
+              <button
+                key={id}
+                className="mini"
+                onClick={() => {
+                  s.coach.search = ''
+                  s.coach.drafts.set('N023', query)
+                  s.coach.browse(id)
+                }}
+              >
+                {toolTitle(id)}
+              </button>
+            ))}
+          </div>
+          {
             <input
               type="search"
               aria-label={ui('곡 이름 검색')}
-              placeholder={ui('곡 이름, 가수, 언어, 배역, 작곡가 검색')}
+              placeholder={tr(
+                '곡 이름·가수·가사·독음·노래방 번호',
+                'Song, artist, lyric, reading, karaoke ID',
+                '曲・歌手・歌詞・読み・カラオケ番号',
+              )}
               value={query}
               onChange={(e) => {
                 search(e.target.value)
@@ -356,7 +382,7 @@ export function SongLibrary({ s }: { s: Studio }) {
                 confirm('')
               }}
             />
-          )}
+          }
           {!matches?.length && <p>{ui('일치하는 곡이 없습니다.')}</p>}
           {matches?.map((item) => (
             <article className="record saved-song" key={item.id}>
@@ -383,6 +409,28 @@ export function SongLibrary({ s }: { s: Studio }) {
                 {ui('저장')}
               </small>
               {item.catalog && <p>{Object.values(item.catalog).filter(Boolean).join(' · ')}</p>}
+              {hits.get(item.id)?.r && (
+                <div className="row">
+                  <button
+                    className="mini"
+                    disabled={busy || saving}
+                    onClick={() => {
+                      const r = hits.get(item.id)!.r!
+                      void s
+                        .loadSong(item.id)
+                        .then(() => {
+                          if (profile === s.prefs.profile && s.library?.id === item.id) {
+                            s.setLoop(r, true)
+                            s.play()
+                          }
+                        })
+                        .catch(s.error)
+                    }}
+                  >
+                    ▶ {seconds(hits.get(item.id)!.r![0], true)}　{hits.get(item.id)?.phrase}
+                  </button>
+                </div>
+              )}
               {recommendation(item)}
               <button
                 className="mini"
@@ -449,22 +497,34 @@ export function SongLibrary({ s }: { s: Studio }) {
                     </div>
                   </details>
                   <div className="song-editor-actions">
-                    <button type="button" className="plain" disabled={busy} onClick={() => edit('')}>
-                      {ui('취소')}
-                    </button>
-                    <button type="submit" className="primary" disabled={busy || saving || !title.trim()}>
-                      <Save />
-                      {ui('이름 저장')}
-                    </button>
+                    <Command
+                      type="button"
+                      className="plain"
+                      disabled={busy}
+                      onClick={() => edit('')}
+                      symbol="cancel"
+                      label={ui('취소')}
+                    />
+                    <Command
+                      type="submit"
+                      className="primary"
+                      disabled={busy || saving || !title.trim()}
+                      symbol="save"
+                      label={ui('이름 저장')}
+                    />
                   </div>
                 </form>
               ) : deleting === item.id ? (
                 <>
                   <p>{ui('보관함에서 이 곡을 삭제할까요? 레슨 기록은 유지됩니다.')}</p>
                   <div className="row">
-                    <button className="mini" disabled={busy} onClick={() => confirm('')}>
-                      {ui('취소')}
-                    </button>
+                    <Command
+                      className="mini"
+                      disabled={busy}
+                      onClick={() => confirm('')}
+                      symbol="cancel"
+                      label={ui('취소')}
+                    />
                     <button
                       className="mini delete"
                       disabled={busy}
@@ -475,21 +535,21 @@ export function SongLibrary({ s }: { s: Studio }) {
                         })
                       }
                     >
+                      <Trash2 />
                       {ui('삭제 확인')}
                     </button>
                   </div>
                 </>
               ) : (
                 <div className="row">
-                  <button
+                  <Command
                     className="mini active"
                     disabled={saving || busy}
                     onClick={() => s.loadSong(item.id)}
-                  >
-                    <FolderOpen />
-                    {ui('열기')}
-                  </button>
-                  <button
+                    symbol="open"
+                    label={ui('열기')}
+                  />
+                  <Command
                     id={'rename-' + item.id}
                     className="mini"
                     disabled={saving || busy}
@@ -499,10 +559,9 @@ export function SongLibrary({ s }: { s: Studio }) {
                       edit(item.id)
                       confirm('')
                     }}
-                  >
-                    <Pencil />
-                    {ui('이름 변경')}
-                  </button>
+                    symbol="edit"
+                    label={ui('이름 변경')}
+                  />
                   <button
                     title={ui('곡 삭제')}
                     className="delete"

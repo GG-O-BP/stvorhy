@@ -1,6 +1,6 @@
 import { ui, format, term, locale } from '../i18n/index.ts'
 import { useMemo, useState, useSyncExternalStore } from 'react'
-import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Play, Square, Mic } from 'lucide-react'
 import { clamp, seconds, midi, noteName, type Segment, type Frame, type Track } from '../audio/core.ts'
 import type { Audition } from './useAudition.ts'
 import { type Summary } from '../history.ts'
@@ -36,7 +36,14 @@ const noCues: never[] = []
 function Playhead({ s, range: [a, b] }: Props & { range: Segment }) {
   const time = useSyncExternalStore(s.subscribe, () => s.time)
   if (time < a || time > b) return null
-  return <path d={'M' + (420 * (time - a)) / (b - a) + ' 0v126'} stroke="#fff" strokeWidth="2" />
+  return (
+    <path
+      className="note-playhead"
+      d={'M' + (420 * (time - a)) / (b - a) + ' 0v126'}
+      stroke="#15192a"
+      strokeWidth="2"
+    />
+  )
 }
 
 function Trace({
@@ -139,23 +146,23 @@ function Trace({
       onClick={(e) => pick(e.clientX, e.currentTarget)}
     >
       <svg aria-hidden viewBox="0 0 420 126" preserveAspectRatio="none">
-        <rect x={x0} y={0} width={width} height={125} fill="#354541" />
+        <rect x={x0} y={0} width={width} height={125} fill="#e1e6ff" />
         {grid.map((n) => (
-          <path key={n} d={'M0 ' + y(n) + 'h420'} stroke="#98c3bc" opacity={0.16} />
+          <path key={n} d={'M0 ' + y(n) + 'h420'} stroke="#707c9e" opacity={0.16} />
         ))}
         {visible.map((n) => (
           <g key={id(n)}>
-            <path d={'M' + x(n.start) + ' 0v109'} stroke="#d4eee7" opacity={n === focus ? 0.8 : 0.16} />
+            <path d={'M' + x(n.start) + ' 0v109'} stroke="#6d7189" opacity={n === focus ? 0.8 : 0.16} />
             <path
               d={'M' + x(n.start) + ' 118H' + x(n.end)}
               stroke={
                 n === focus
-                  ? '#fff'
+                  ? '#15192a'
                   : n.status === '미대응'
-                    ? '#ffb676'
+                    ? '#9d4213'
                     : n.status === '차이'
-                      ? '#f4c97e'
-                      : '#75918c'
+                      ? '#a94b00'
+                      : '#67739c'
               }
               strokeWidth={n === focus ? 5 : 2}
               strokeDasharray={n.status === '미대응' ? '4 3' : undefined}
@@ -167,7 +174,7 @@ function Trace({
             key={i}
             d={d}
             fill="none"
-            stroke={['#c6c8ff', '#efeee4', '#c1ff73'][i]}
+            stroke={['#525b7c', '#b65108', '#263fea'][i]}
             strokeWidth={[4, 1.5, 2][i]}
             strokeDasharray={i === 1 ? '4 4' : undefined}
             vectorEffect="non-scaling-stroke"
@@ -383,12 +390,14 @@ export function NoteReview({
         ))}
         <button
           className="primary"
+          aria-label={ui('이 음 다시 부르기')}
+          title={ui('이 음 다시 부르기')}
           onClick={() => {
             cancel()
             retry(cut)
           }}
         >
-          {ui('이 음 다시 부르기')}
+          <Mic />
         </button>
       </div>
       <div className="note-settings">

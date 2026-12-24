@@ -1,0 +1,407 @@
+.studio[data-instrument='true'] .desk .read-modes > button.band-start {
+  color: var(--accent);
+  gap: 5px;
+  margin-inline-start: 6px;
+  border-left: 1px solid var(--line);
+}
+.studio .band-start svg,
+.studio .band-control svg {
+  width: 16px;
+  height: 16px;
+}
+.studio .dock .mix-controls .band-control {
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.studio .dock .mix-controls .band-control[data-on='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+/* A continuous strip of four waves, from sparse piano to dense audio. */
+dialog[data-menu='accompany'] .sheet {
+  --paper: #10181c;
+  --ink: #f1f6f4;
+  --sub: #adc0c1;
+  --line: #33474b;
+  --mint: #9ce8d9;
+  --lime: #ceff74;
+  --coral: #ff8781;
+  color-scheme: dark;
+  border-left: 1px solid var(--line);
+}
+dialog[data-menu='accompany'] .sheet .dialog-head {
+  border-color: transparent;
+  padding-bottom: 12px;
+}
+dialog[data-menu='accompany'] .sheet .dialog-head :is(button, .menu-icon, small) {
+  color: var(--mint);
+}
+dialog[data-menu='accompany'] .sheet .dialog-head .live-stop {
+  color: white;
+  border-radius: 0;
+}
+dialog[data-menu='accompany'] .sheet :is(.dialog-head, .live-backing) :focus-visible {
+  outline: 2px solid var(--mint);
+}
+dialog[data-menu='accompany'] .sheet .live-backing button:enabled:hover {
+  background: transparent;
+  color: #fff;
+}
+dialog[data-menu='accompany'] .sheet .live-backing .band-models button[aria-pressed='true'] {
+  color: var(--lime);
+}
+.live-backing {
+  --space: clamp(14px, 2.8vh, 28px);
+  display: grid;
+  gap: var(--space);
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+.band-models {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.band-families {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--mint);
+}
+.band-families span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.band-families span:last-child {
+  color: #b5c5ff;
+}
+.band-families span::before,
+.band-families span::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid;
+  opacity: 0.45;
+}
+dialog .live-backing .band-models button {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 12px;
+  position: relative;
+  gap: 6px;
+  min-width: 0;
+  color: #c4d2d5;
+  background: none;
+  border: 0;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  box-shadow: none;
+  transform: none;
+}
+.band-models button::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  width: 30%;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transition: transform 0.2s var(--curve);
+}
+.band-models button[aria-pressed='true']::after {
+  transform: scaleX(1);
+}
+.live-backing .band-models button svg {
+  width: 100%;
+  height: clamp(80px, 23vw, 148px);
+  stroke: var(--mint);
+  stroke-width: 0.8;
+  stroke-opacity: 0.76;
+  fill: none;
+  overflow: visible;
+  transition:
+    stroke 0.18s,
+    transform 0.24s var(--curve);
+}
+.band-models button:nth-of-type(n + 3) svg {
+  stroke: #9ab4ff;
+}
+.live-backing .band-models button[aria-pressed='true'] svg {
+  stroke: currentColor;
+  stroke-opacity: 0.96;
+  filter: drop-shadow(0 0 5px #ceff7444);
+}
+.live-backing .band-models button:enabled:hover svg {
+  transform: scaleY(1.07);
+}
+.band-load {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  color: #8da4a8;
+}
+.band-load svg {
+  width: 16px;
+  height: 16px;
+}
+.band-load span {
+  flex: 1;
+  height: 13px;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 5px);
+  clip-path: polygon(0 44%, 100% 0, 100% 100%, 0 56%);
+}
+.live-backing small {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sub);
+  font-weight: 550;
+}
+.live-backing label {
+  display: grid;
+  gap: 4px;
+  font-weight: 650;
+}
+.live-backing label > span,
+.live-backing .band-install,
+.live-backing .band-running,
+.live-backing .band-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.live-backing label b {
+  color: var(--mint);
+}
+.live-backing .band-running strong {
+  display: block;
+  font-size: 16px;
+}
+.live-backing .band-running button {
+  color: var(--coral);
+  padding: 8px 0;
+  flex-shrink: 0;
+}
+.live-backing .band-install {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+dialog[data-menu='accompany'] .sheet .live-backing button.primary,
+dialog[data-menu='accompany'] .sheet .live-backing .band-install button,
+.live-backing .band-check button {
+  color: var(--mint);
+  background: none;
+  flex-shrink: 0;
+  padding-inline: 0;
+}
+dialog[data-menu='accompany'] .sheet .live-backing .band-install button.primary {
+  color: var(--lime);
+}
+.live-backing .band-download {
+  margin-top: calc(6px - var(--space));
+}
+.live-backing .band-install b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.live-backing .band-install button {
+  font-size: 14px;
+}
+.live-backing button svg {
+  width: 18px;
+}
+dialog[data-menu='accompany'] .sheet .live-backing select {
+  background: var(--paper);
+  color: var(--mint);
+  padding-inline: 0;
+}
+dialog[data-menu='accompany'] .sheet .live-backing input[type='range'] {
+  height: 30px;
+  margin: 0;
+  background-image: linear-gradient(90deg, var(--mint) var(--fill), #617379 var(--fill));
+  background-size: 100% 2px;
+}
+dialog[data-menu='accompany'] .sheet .live-backing input::-webkit-slider-thumb {
+  width: 7px;
+  height: 21px;
+  background: var(--mint);
+  border: 0;
+  outline: 2px solid var(--paper);
+}
+.live-backing summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: 650;
+  min-height: 30px;
+}
+.live-backing code {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+  margin: 8px 0;
+  color: var(--lime);
+  font-size: 14px;
+  user-select: text;
+}
+dialog .live-backing p {
+  margin: 0;
+  line-height: 1.5;
+  font-size: 15px;
+  color: var(--sub);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+dialog .live-backing p[role='alert'] {
+  color: var(--coral);
+}
+.live-backing :is(.band-tip, .band-about) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+dialog .live-backing .band-about {
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 16px;
+}
+.live-backing p svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--mint);
+}
+.live-backing .band-actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  border-top: 1px solid var(--line);
+  padding-top: var(--space);
+}
+.live-backing .band-actions button {
+  padding: 0;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 17px;
+}
+.live-backing .band-actions svg,
+.live-backing .band-actions i {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.live-backing .band-actions svg {
+  padding: 13px 11px 13px 15px;
+  background: var(--lime);
+  fill: var(--paper);
+  color: var(--paper);
+}
+.band-actions i {
+  border: 1px solid var(--coral);
+  background: radial-gradient(circle, var(--coral) 0 8px, transparent 9px);
+}
+@media (max-width: 640px) {
+  dialog[data-menu='accompany'] .sheet {
+    height: min(740px, calc(100dvh - env(safe-area-inset-top) - 10px));
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .live-backing {
+    --space: clamp(12px, 2.4vh, 20px);
+    font-size: 15px;
+  }
+  dialog .live-backing .band-models button {
+    font-size: 16px;
+  }
+  .band-families {
+    font-size: 13px;
+  }
+  .live-backing small {
+    font-size: 12px;
+  }
+  dialog .live-backing p,
+  dialog .live-backing .band-about {
+    font-size: 14px;
+  }
+  .live-backing .band-actions button {
+    gap: 8px;
+    font-size: 15px;
+  }
+  .live-backing .band-actions svg,
+  .live-backing .band-actions i {
+    width: 40px;
+    height: 40px;
+  }
+  .live-backing .band-actions svg {
+    padding: 10px 8px 10px 12px;
+  }
+  .studio .dock .mix-controls .band-control {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 740px) {
+  dialog[data-menu='accompany'] .sheet .dialog-head {
+    min-height: 64px;
+    padding-block: 10px;
+  }
+  dialog[data-menu='accompany'] .dialog-body {
+    padding-block: 12px;
+  }
+  .live-backing {
+    --space: 12px;
+  }
+  .live-backing .band-models button svg {
+    height: clamp(56px, 12vh, 95px);
+  }
+  .live-backing .band-install {
+    padding-top: 9px;
+  }
+}
+@media (max-height: 600px) {
+  .live-backing {
+    --space: 8px;
+  }
+}
+/* Leave the transport in reach when a phone is turned sideways. */
+@media (min-width: 700px) and (max-height: 500px) {
+  dialog[data-menu='accompany'] {
+    width: min(920px, 100%);
+  }
+  dialog[data-menu='accompany'] .dialog-body {
+    padding: 8px max(22px, env(safe-area-inset-right)) 8px max(22px, env(safe-area-inset-left));
+  }
+  .live-backing {
+    min-height: 100%;
+    align-content: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    font-size: 15px;
+  }
+  .live-backing > * {
+    grid-column: 2;
+  }
+  .live-backing .band-models {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+  .live-backing .band-models button svg {
+    height: clamp(90px, 29vh, 132px);
+  }
+  dialog .live-backing .band-models button,
+  .live-backing .band-actions button {
+    font-size: 16px;
+  }
+  .live-backing .band-actions {
+    padding-top: 4px;
+  }
+}

@@ -1,3 +1,5 @@
+import { tr } from './tools/catalog.ts'
+import { twoChannelCapture, type Duet } from './tools/duet.ts'
 import { ui, term } from '../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { frame, PitchState } from '../audio/dsp.ts'
@@ -86,7 +88,10 @@ function Separation({ pair, gate }: { pair: Frame[][]; gate: number }) {
 
 const poll = 35
 type Source = '스테레오 좌우' | '두 장치'
-export function Duo({ s }: Props) {
+export function Duo({ s, onPair }: Props & { onPair?: (pair: Duet) => Promise<void> }) {
+  const [consent, approve] = useState([false, false])
+  const [saving, save] = useState(false)
+  const finish = useRef<(() => Promise<void>) | undefined>(undefined)
   const [mode, set] = useState<Source>('스테레오 좌우')
   const [devices, list] = useState<MediaDeviceInfo[]>([]),
     [a, left] = useState(''),
@@ -109,6 +114,7 @@ export function Duo({ s }: Props) {
     list((devices ?? []).filter((d) => d.kind === 'audioinput' && d.deviceId))
   }
   function release() {
+    finish.current = undefined
     active.current?.abort()
     active.current = null
   }
@@ -124,12 +130,20 @@ export function Duo({ s }: Props) {
     }
   }, [])
   function stop() {
+    const publish = finish.current
     release()
+    if (publish) {
+      save(true)
+      void publish()
+        .catch(s.error)
+        .finally(() => save(false))
+      approve([false, false])
+    }
     switchTo('화음')
     start(false)
-    info('입력을 종료했습니다. 소리는 저장하지 않았습니다.')
+    info(publish ? '' : '입력을 종료했습니다. 소리는 저장하지 않았습니다.')
   }
-  async function begin() {
+  async function begin(record = false) {
     if (active.current) return
     s.stop()
     s.toast = ''
@@ -199,6 +213,17 @@ export function Duo({ s }: Props) {
       mute.gain.value = 0
       mute.connect(ctx.destination)
       taps.forEach((t) => t.meter.connect(mute))
+      const warnings: [number, number][] = []
+      const drift = new RelativeTiming()
+      if (record && onPair && consent.every(Boolean)) {
+        const render = twoChannelCapture(
+          ctx,
+          taps.map((t) => t.meter),
+          mute,
+          signal,
+        )
+        finish.current = async () => onPair({ channels: await render(), warnings, alignment: drift.readout })
+      }
       const epoch = ctx.currentTime
       const check = new PairCheck(taps[0].data.length, ctx.sampleRate)
       info('측정 중 · 입력별 실시간 추정')
@@ -216,6 +241,15 @@ export function Duo({ s }: Props) {
           s.prefs.gate,
           frames[1].level - frames[0].level,
         )
+        if (record) {
+          const status = drift.add(now, comparison.lag)
+          if (comparison.held || status.unstable || Math.abs(status.change ?? 0) > 10) {
+            const t = now - epoch,
+              prior = warnings.at(-1)
+            if (prior && t - prior[1] < 0.1) prior[1] = t
+            else warnings.push([Math.max(0, t - 0.035), t])
+          }
+        }
         hold(comparison.held)
         if (frames.every((v) => v.peak < -0.5)) timing.current?.add(now, comparison.lag)
         draw((old) => old.map((row, i) => [...row.slice(-119), frames[i]]))
@@ -256,6 +290,7 @@ export function Duo({ s }: Props) {
   const error = interval == null ? undefined : Math.round(100 * (interval - goal))
   return (
     <Box
+      locked={running}
       title={ui('두 사람의 실시간 화음')}
       detail={ui(
         '좌우에 한 사람씩 연결한 인터페이스 또는 별도 입력 두 개를 사용하세요. 한 마이크의 혼합음은 복습에서 분석합니다.',
@@ -309,14 +344,39 @@ export function Duo({ s }: Props) {
           </button>
         </>
       )}
+      {onPair && !running && (
+        <>
+          {consent.map((v, i) => (
+            <label key={i} className="coach-check">
+              <input
+                type="checkbox"
+                checked={v}
+                onChange={(e) => approve(consent.map((x, j) => (i === j ? e.target.checked : x)))}
+              />
+              {i + 1} ·{' '}
+              {tr(
+                '분리 음성 녹음과 기기 보관에 동의',
+                'Consent to separate recording and local storage',
+                '個別録音と端末保存に同意',
+              )}
+            </label>
+          ))}
+          <button
+            disabled={saving || !consent.every(Boolean) || (mode === '두 장치' && (!a || !b || a === b))}
+            onClick={() => void begin(true)}
+          >
+            ● {tr('두 입력 따로 녹음', 'Record separate channels', '2入力を別録音')}
+          </button>
+        </>
+      )}
       <div className={running ? 'duo-head' : 'tools'}>
         <Num title={ui('둘째 성부 간격 (반음)')} min={-24} max={24} value={goal} set={aim} />
         {running ? (
           <button className="primary" onClick={stop}>
-            {ui('화음 측정 중지')}
+            {finish.current ? ui('녹음 중지') : ui('화음 측정 중지')}
           </button>
         ) : (
-          <button disabled={mode === '두 장치' && (!a || !b || a === b)} onClick={begin}>
+          <button disabled={mode === '두 장치' && (!a || !b || a === b)} onClick={() => void begin()}>
             {ui('저장 없이 두 성부 듣기')}
           </button>
         )}

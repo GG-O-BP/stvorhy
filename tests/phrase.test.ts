@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { freq, type Cue, type Frame } from '../src/audio/core.ts'
 import { drawLyrics, type CueLayout, type Cursor, type Pen } from '../src/charts/cues.ts'
-import { pitchReading, guideNotes, currentCue } from '../src/phrase.ts'
+import { pitchReading, guideNotes, firstGuideNote, currentCue } from '../src/phrase.ts'
 
 const point = (t: number, hz: number): Frame => ({
   t,
@@ -13,6 +13,18 @@ const point = (t: number, hz: number): Frame => ({
   center: 0,
   air: 0,
   clarity: 1,
+})
+
+test('lead-in reference follows the first score note through a short pitch scoop', () => {
+  const frames = [
+    point(0, 0),
+    ...Array.from({ length: 30 }, (_, i) => point(0.64 + i * 0.02, freq(i < 2 ? 59.2 : 60))),
+  ]
+  assert.equal(firstGuideNote(frames, 440), 60)
+  assert.equal(firstGuideNote(frames, 415), guideNotes(frames, 415)[0].note)
+  assert.equal(frames[1].hz, freq(59.2))
+  assert.equal(firstGuideNote([{ ...point(0, 440), harmonic: true }], 440), undefined)
+  assert.equal(firstGuideNote([point(0.6, 440)], 440), 69)
 })
 
 test('live difference uses guide at the input frame, not the playhead or closest note', () => {
@@ -90,7 +102,7 @@ function chart(cues: Cue[], height = 100, frames: Frame[] = []) {
     restore() {},
     strokeText() {},
     beginPath() {},
-    roundRect() {},
+    fillRect() {},
     fill() {},
     measureText(text: string) {
       measured.push(text)
@@ -121,7 +133,7 @@ function chart(cues: Cue[], height = 100, frames: Frame[] = []) {
 test('short pitch charts leave a second row for the next cue under a wide active lyric', () => {
   const { draw } = chart(
     [
-      { t: 0, text: '다음음절이길어진다면' },
+      { t: 0, text: '아에이오우아이우에오' },
       { t: 0.85, text: '끝' },
     ],
     62,
@@ -131,7 +143,7 @@ test('short pitch charts leave a second row for the next cue under a wide active
   assert.deepEqual(
     boxes.map(({ cue, y }) => [cue.text, y]),
     [
-      ['다음음절이길어진다면', 12],
+      ['아에이오우아이우에오', 12],
       ['끝', 36],
     ],
   )
