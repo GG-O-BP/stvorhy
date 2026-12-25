@@ -40,10 +40,10 @@ export async function importSong(
   )
   const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
-  if (bed) progress({ stage: '반주 준비', progress: 0 })
+  // Only the alignment signature survives replacement. Give the scratch
+  // track to the matching worker, unlike a backing still used by Studio.
   const reference =
-    bed && result.backing ? await captureReference(result.backing, signal, progress) : undefined
-  const backing = bed ? await mono(bed.data, signal) : result.backing
+    bed && result.backing ? await captureReference(result.backing, signal, progress, 'transfer') : undefined
   let lyrics: Song['lyrics']
   if (language) {
     try {
@@ -52,6 +52,10 @@ export async function importSong(
       warning = e instanceof Error ? e.message : String(e)
     }
   }
+  signal.throwIfAborted()
+  // Keep the second track encoded until both speech workers have exited.
+  if (bed) progress({ stage: '반주 준비', progress: 0 })
+  const backing = bed ? await mono(bed.data, signal) : result.backing
   signal.throwIfAborted()
   const song: Song = {
     uid: crypto.randomUUID(),

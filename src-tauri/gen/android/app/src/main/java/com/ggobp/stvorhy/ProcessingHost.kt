@@ -78,7 +78,13 @@ internal class ProcessingHost(
                     (url.toString() == page || path.startsWith("/assets/") ||
                         path.startsWith("/models/") || path.startsWith("/runtime/"))) {
                     // Use the same offline, versioned asset bundle as the app.
-                    Rust.handleRequest(id, request, true)?.let { return it }
+                    try {
+                        Rust.handleRequest(id, request, true)?.let { return it }
+                    } catch (_: OutOfMemoryError) {
+                        // A failed JNI byte[] allocation must reach the worker
+                        // as a fetch failure, not terminate the whole Activity.
+                        return WebResourceResponse("text/plain", "utf-8", 503, "Insufficient memory", emptyMap(), null)
+                    }
                 }
                 return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), null)
             }

@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { modelPart, modelPartSize } from './src/audio/modelParts.ts'
 import { instructions, koreanInstructions } from './src/coach/next/usage.ts'
 import { localEngine } from './tools/local-engine.mjs'
 import { stageWatch } from './tools/stage-watch.mjs'
@@ -7,6 +9,36 @@ import { defineConfig, type Plugin } from 'vite'
 import { createHash } from 'node:crypto'
 import react from '@vitejs/plugin-react'
 import { youtube } from './tools/youtube.mjs'
+
+// Only the Android bundle needs small responses across the Java bridge.
+// Use the same size table for the main page and all model workers.
+function androidModels(): Plugin {
+  const sizes: Record<string, number> = {}
+  return {
+    name: 'stvorhy-android-models',
+    apply: 'build',
+    config() {
+      if (!process.env.TAURI_ENV_PLATFORM?.startsWith('android')) return
+      for (const file of readdirSync('public/models')) {
+        if (!file.endsWith('.onnx')) continue
+        const path = '/models/' + file
+        const size = statSync('public' + path).size
+        if (size > modelPartSize) sizes[path] = size
+      }
+      return { define: { __ANDROID_MODEL_SIZES__: JSON.stringify(sizes) } }
+    },
+    writeBundle({ dir }) {
+      for (const [path, size] of Object.entries(sizes)) {
+        const target = join(dir!, path)
+        const bytes = readFileSync(target)
+        if (bytes.length !== size) throw Error('Model changed during build: ' + path)
+        for (let i = 0; i < size; i += modelPartSize)
+          writeFileSync(modelPart(target, i), bytes.subarray(i, i + modelPartSize))
+        unlinkSync(target)
+      }
+    },
+  }
+}
 
 // Vite builds each module worker independently. Share immutable ES modules,
 // never live sessions, FFT plans, or the memory of different input streams.
@@ -60,6 +92,7 @@ export default defineConfig({
   resolve: { conditions: ['onnxruntime-web-use-extern-wasm', 'module', 'browser', 'development|production'] },
   plugins: [
     react(),
+    androidModels(),
     audioModules(true),
     {
       // Only the action column belongs in the lazy help panel. Keep chapter

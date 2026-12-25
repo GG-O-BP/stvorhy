@@ -24,7 +24,8 @@ window.__TAURI_INTERNALS__ = {
             // The binary response can arrive before the title on its own channel.
             const title = args.id === 'a1234567890' ? '나의 첫 노래 🎵\\n' : ''
             setTimeout(() => callbacks[args.title.id]({index:0, message:title}), 50)
-            return Uint8Array.from(atob(window.audio), c => c.charCodeAt(0)).buffer
+            const audio = args.id === 'b1234567890' && window.bed || window.audio
+            return Uint8Array.from(atob(audio), c => c.charCodeAt(0)).buffer
         }
         if (command !== 'android_processing') throw Error(command)
         if (args.action === 'exportFile') {
@@ -308,6 +309,72 @@ def verify_service(page, path):
     print("Service completed song and seekable combined WebM before Studio resumed")
 
 
+def verify_dual_import(page, bed):
+    # Observe ownership and worker lifetimes without stubbing inference.
+    observe = """
+    const decode = OfflineAudioContext.prototype.decodeAudioData
+    OfflineAudioContext.prototype.decodeAudioData = function(...args) {
+        top.flow.push('decode')
+        return decode.apply(this, args)
+    }
+    window.Worker = class extends Worker {
+        constructor(url, options) {
+            super(url, options)
+            this.kind = url.pathname.split('/').pop().split('.')[0]
+        }
+        postMessage(data, ...args) {
+            super.postMessage(data, ...args)
+            if (data.capture) top.flow.push(data.capture.byteLength ? 'copied' : 'transferred')
+            if (data.mode === 'fcpe') top.flow.push(data.separated ? 'pitch' : 'separate')
+        }
+        terminate() {
+            super.terminate()
+            top.flow.push(this.kind + ' ended')
+        }
+    }
+    """
+    host = HOST
+    if os.environ.get("STVORHY_SERIAL") == "1":
+        host = host.replace("'stvorhy-work'", "'stvorhy-work-serial'")
+    page.add_init_script("if (window === top) { window.flow = [];" + BRIDGE + host + "} else {" + observe + "}")
+    page.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))
+    page.evaluate("pair => [window.audio, window.bed] = pair", [
+        base64.b64encode(f.read_bytes()).decode() for f in (Path("public/readings/ja_jp.wav"), bed)
+    ])
+    button = lambda name: page.get_by_role("button", name=name, exact=True)
+    button("곡 불러오기").click()
+    button("YouTube").click()
+    page.get_by_label("곡 YouTube 주소").fill("https://youtu.be/a1234567890")
+    page.locator("#import-method").select_option("fcpe")
+    page.get_by_label("별도 반주 파일 사용").check()
+    button("YouTube").last.click()
+    page.get_by_label("반주 YouTube 주소").fill("https://youtu.be/b1234567890")
+    page.get_by_label("가이드에 한글 발음 표시").check()
+    button("불러오기").click()
+    page.wait_for_function("results.length === 1", timeout=300000)
+    assert page.evaluate("results[0]") == "done"
+    flow = page.evaluate("flow")
+    assert flow == [
+        "decode", "separate", "analyze ended", "pitch", "analyze ended",
+        "transferred", "match ended", "lyrics ended", "lyrics ended", "decode",
+    ], flow
+    assert page.evaluate("""async () => {
+        const get = req => new Promise(resolve => req.onsuccess = () => resolve(req.result))
+        const db = await get(indexedDB.open('stvorhy-library'))
+        const [info] = await get(db.transaction('songs').objectStore('songs').getAll())
+        const a = await get(db.transaction('tracks').objectStore('tracks').get(info.id))
+        db.close()
+        return info.bedName === 'YouTube · b1234567890' && !info.separated &&
+            a.backing.size === 3 * 44100 * 4 && a.reference.samples * 4 === a.guide.samples.size &&
+            a.guide.pitch.method === 'fcpe' && a.guide.pitch.hz.some(hz => hz > 0) &&
+            info.lyrics?.language === 'ja' && info.lyrics.cues.some(c => /[가-힣]/.test(c.text))
+    }""")
+    page.evaluate("resumeStudio()")
+    expect(page.locator(".now .saved")).to_be_visible()
+    expect(page.locator("h1 strong")).to_have_text("나의 첫 노래 🎵")
+    print("Two YouTube inputs, isolated FCPE, alignment reference and Japanese cues OK")
+
+
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     path = Path(tmp) / "test-background.wav"
     with wave.open(str(path), "wb") as audio:
@@ -331,4 +398,5 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
 
     verify(new_page(), path)
     verify_service(new_page(), path)
+    verify_dual_import(new_page(), path)
     browser.close()

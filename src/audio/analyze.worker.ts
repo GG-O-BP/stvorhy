@@ -14,7 +14,7 @@ const send = (msg: object, transfer: ArrayBufferLike[] = []) =>
   self.postMessage(msg, { transfer: transfer as ArrayBuffer[] })
 
 self.onmessage = async ({ data }) => {
-  let starting = !!data.threads
+  let starting = data.threads > 1
   try {
     const { mode, right, gate, tempo, key } = data
     if (starting) {
@@ -97,7 +97,7 @@ self.onmessage = async ({ data }) => {
           // SC-Former has released its session. Reuse the warm parallel
           // backend for FCPE's fixed-size, bit-equivalent windows. RMVPE
           // stays on one thread because reduction order changes its scores.
-          if (mode === 'fcpe') {
+          if (mode === 'fcpe' && !data.isolateSeparation) {
             try {
               pitch = await detectFcpe(guide, (n) =>
                 send({ stage: '분리한 보컬 피치 검출 · FCPE', progress: share + n * 0.3 }),

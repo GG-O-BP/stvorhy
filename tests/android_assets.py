@@ -12,6 +12,27 @@ from zipfile import ZipFile
 
 import brotli
 
+MODEL_PART_SIZE = 4 * 1024 * 1024
+
+
+def model_parts(path, digest):
+    # The ordered pieces in the APK must reconstruct the original model.
+    # A single large response can crash Android in Rust.handleRequest.
+    size = path.stat().st_size
+    parts = {}
+    assembled = sha256()
+    for index, start in enumerate(range(0, size, MODEL_PART_SIZE)):
+        part = path.with_suffix(f".{index}.onnx")
+        relative = part.relative_to("public")
+        data = (Path("dist") / relative).read_bytes()
+        if len(data) != min(MODEL_PART_SIZE, size - start):
+            raise SystemExit(f"Wrong model part size: {relative}")
+        assembled.update(data)
+        parts[sha256(data).hexdigest()] = relative.as_posix()
+    if assembled.hexdigest() != digest:
+        raise SystemExit(f"Incorrect Android model parts: {path}")
+    return parts
+
 
 def expected_assets():
     hashes = {}
@@ -88,7 +109,13 @@ def expected_assets():
         hashes[sha256(f.read_bytes()).hexdigest()] = f.relative_to("public").as_posix()
     for line in Path("MODELS.sha256").read_text().splitlines():
         digest, name = line.split()
-        if name.startswith(("public/models/", "public/readings/", "public/lessons/")):
+        if (
+            name.startswith("public/models/")
+            and name.endswith(".onnx")
+            and Path(name).stat().st_size > MODEL_PART_SIZE
+        ):
+            hashes.update(model_parts(Path(name), digest))
+        elif name.startswith(("public/models/", "public/readings/", "public/lessons/")):
             hashes[digest] = name.removeprefix("public/")
     for file in Path("public/runtime").rglob("*"):
         if file.suffix in {".wasm", ".mjs"}:

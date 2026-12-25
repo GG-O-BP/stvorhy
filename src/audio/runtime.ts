@@ -1,4 +1,7 @@
 import * as ort from 'onnxruntime-web/wasm'
+import { readModelParts } from './modelParts.ts'
+
+declare const __ANDROID_MODEL_SIZES__: Record<string, number>
 
 ort.env.wasm.numThreads = 1
 ort.env.wasm.proxy = false
@@ -44,9 +47,12 @@ export async function session(
       graphOptimizationLevel: 'all',
       externalData,
     }
-    return typeof source === 'string'
-      ? backend.InferenceSession.create(source, options)
-      : backend.InferenceSession.create(source, options)
+    if (typeof source !== 'string') return backend.InferenceSession.create(source, options)
+    // Keep the assembled bytes local to session creation. A GPU fallback
+    // can read them again without retaining a second copy for every run.
+    const size = typeof __ANDROID_MODEL_SIZES__ !== 'undefined' && __ANDROID_MODEL_SIZES__[source]
+    if (size) return backend.InferenceSession.create(await readModelParts(source, size), options)
+    return backend.InferenceSession.create(source, options)
   }
   if (!accelerate || !(await gpuAvailable())) return create(false)
   try {

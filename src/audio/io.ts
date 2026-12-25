@@ -137,24 +137,36 @@ export async function analyze(
     }
   }
   const threads = serial ? 1 : deviceLanes(left.byteLength + (right?.byteLength ?? 0))
+  // Releasing an ORT session does not shrink the worker's WASM memory.
+  // On Android, end the separation worker before loading the pitch model,
+  // including when the service has requested single-threaded inference.
+  const isolateSeparation = /Android/i.test(globalThis.navigator?.userAgent ?? '')
   if (
     !stems &&
     (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') &&
-    threads > 1 &&
+    (threads > 1 || isolateSeparation) &&
     !taskPorts.has(signal)
   ) {
-    const result = await runWorker<Stems | Retry>(
-      taskWorker('analyze', signal),
-      signal,
-      progress,
-      (worker) =>
-        worker.postMessage(
-          { left, right, mode, threads },
-          right ? [left.buffer, right.buffer] : [left.buffer],
-        ),
-      warn,
-    )
+    const separate = (threads: number) =>
+      runWorker<Stems | Retry>(
+        taskWorker('analyze', signal),
+        signal,
+        progress,
+        (worker) =>
+          worker.postMessage(
+            { left, right, mode, threads, isolateSeparation },
+            right ? [left.buffer, right.buffer] : [left.buffer],
+          ),
+        warn,
+      )
+    let result = await separate(threads)
     signal.throwIfAborted()
+    if ('retry' in result && isolateSeparation) {
+      left = result.left
+      right = result.right
+      result = await separate(1)
+      signal.throwIfAborted()
+    }
     if ('retry' in result) {
       left = result.left
       right = result.right
@@ -194,13 +206,14 @@ export async function captureReference(
   capture: Float32Array,
   signal: AbortSignal,
   progress: (s: Status) => void,
+  ownership: 'retain' | 'transfer' = 'retain',
 ) {
   try {
     const data = await runWorker<{ reference: Signature }>(
       taskWorker('match', signal),
       signal,
       progress,
-      (worker) => worker.postMessage({ capture }),
+      (worker) => worker.postMessage({ capture }, ownership === 'transfer' ? [capture.buffer] : []),
     )
     return data.reference
   } catch (error) {

@@ -824,6 +824,10 @@ export const messages = {
   '재생 속도와 키를 확인하세요.': ['Check playback speed and key.', '再生速度とキーを確認してください。'],
   '내보낼 녹음이 없습니다.': ['No recording to export.', '書き出す録音がありません。'],
   '모델을 찾지 못했습니다.': ['Model not found.', 'モデルが見つかりません。'],
+  '분석 모델 파일을 확인하세요.': [
+    'Check the analysis model file.',
+    '分析モデルのファイルを確認してください。',
+  ],
   '분석 모델 출력 크기가 올바르지 않습니다.': [
     'Invalid analysis model output size.',
     '分析モデルの出力サイズが不正です。',
