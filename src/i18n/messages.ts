@@ -247,10 +247,9 @@ export const messages = {
     'SC-Former 高音質分離 · 256フレーム',
   ],
   '반주 타이밍 자동 보정': ['Aligning backing track', '伴奏のタイミングを自動調整中'],
-  '동일 반주로 보컬 정제': ['Cleaning vocals with the original backing', '原曲の伴奏でボーカルを補正中'],
-  '정제한 보컬 피치 검출 · SwiftF0': [
-    'Analyzing cleaned vocals · SwiftF0',
-    '補正したボーカルの音高検出 · SwiftF0',
+  '동일 반주 상쇄로 보컬 분리': [
+    'Isolating vocals by cancelling the original backing',
+    '原曲の伴奏を差し引いてボーカルを分離中',
   ],
   '동일 반주 정제 후 · SwiftF0': ['Original backing cleanup · SwiftF0', '原曲の伴奏で補正後 · SwiftF0'],
   '분리 작업 복구 중': ['Resuming separation', '分離処理を復旧中'],
@@ -258,13 +257,17 @@ export const messages = {
     'SC-Former high-quality separation failed. Close other apps and try again.',
     'SC-Formerの高音質分離を完了できませんでした。他のアプリを閉じて再試行してください。',
   ],
-  '타이밍을 확인할 수 없어 반주와 가이드를 그대로 유지했습니다.': [
-    'Could not verify timing. Backing and guide are unchanged.',
-    'タイミングを確認できなかったため、伴奏とガイドは変更していません。',
+  '반주를 정확히 맞출 수 없어 분석을 중단했습니다. 원곡과 반주 파일을 확인하세요.': [
+    'Analysis stopped because the backing could not be aligned precisely. Check the song and backing files.',
+    '伴奏のタイミングを正確に合わせられないため、解析を中止しました。原曲と伴奏のファイルを確認してください。',
   ],
-  '반주 타이밍만 맞추고 보컬 정제는 건너뛰었습니다.': [
-    'Aligned the backing and skipped vocal cleanup.',
-    '伴奏のタイミングを合わせ、ボーカルの補正は省略しました。',
+  '반주 상쇄 결과가 올바르지 않습니다.': [
+    'Backing cancellation produced invalid audio.',
+    '伴奏の差し引き処理でエラーが発生しました。',
+  ],
+  '원곡과 동일한 반주 파일을 선택하세요.': [
+    'Select the backing file used in the original recording.',
+    '原曲と同じ伴奏ファイルを選択してください。',
   ],
   '가이드에 한글 발음 표시': ['Show guide pronunciation in Hangul', 'ガイドの発音をハングルで表示'],
   '가이드·반주·한글 발음은 이 기기의 곡 보관함에 자동 저장됩니다.': [

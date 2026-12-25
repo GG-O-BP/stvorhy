@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { separateBlocks } from '../src/audio/separate.ts'
 import { SR } from '../src/audio/core.ts'
 import { originalTiming, correctClock } from '../src/audio/originalTiming.ts'
-import { refineVocals } from '../src/audio/refine.ts'
+import { isolateOriginal } from '../src/audio/refine.ts'
 import { androidSeparation, retryBlock } from '../src/audio/androidSeparation.ts'
 
 function noise(seed: number, length = SR * 4) {
@@ -17,6 +17,7 @@ const vocal = bed.map((_, i) =>
   i < SR ? 0 : 0.08 * Math.sin(2 * Math.PI * ((i * 238) / SR + 0.5 * Math.sin((i / SR) * 10))),
 )
 const mix = bed.map((x, i) => 0.75 * x + vocal[i])
+const error = (x: Float32Array) => x.reduce((s, y, i) => s + (y - vocal[i]) ** 2, 0)
 
 test('an original backing uses signed sample offsets, never rounded milliseconds', () => {
   for (const lag of [-4403, 0, 14723]) {
@@ -25,7 +26,7 @@ test('an original backing uses signed sample offsets, never rounded milliseconds
       timing: { rate: 1, offset: -Math.round(lag / 44.1) / 1000 },
       sections: 5,
     })
-    assert.ok(timing?.precise)
+    assert.ok(timing)
     assert.ok(Math.abs(timing.offset * SR + lag) < 1e-6)
     assert.equal(timing.rate, 1)
     assert.equal(correctClock(source, 1), source)
@@ -36,35 +37,55 @@ test('drift is fitted independently of a rounded musical match, and the same clo
   const rate = 1.00037
   const source = correctClock(bed, 1 / rate)
   const timing = originalTiming(mix, source, { timing: { rate: 1.0004, offset: 0.003 }, sections: 5 })
-  assert.ok(timing?.precise)
+  assert.ok(timing)
   assert.ok(Math.abs(timing.offset) < 1 / SR)
   assert.ok(Math.abs(timing.rate - rate) * bed.length < 0.4)
   assert.ok(Math.abs(correctClock(source, timing.rate).length - bed.length) <= 1)
+})
+
+test('a short original with clock drift is aligned and cancelled without a supplied timing hint', () => {
+  const rate = 1.00037
+  const source = correctClock(bed, 1 / rate)
+  const { timing, supplied, guide } = isolateOriginal(mix.slice(), source, () => {})
+  assert.ok(Math.abs(timing.rate - rate) * bed.length < 0.4)
+  assert.ok(Math.abs(supplied.length - bed.length) <= 1)
+  assert.ok(error(guide) < 0.1 * error(mix))
 })
 
 test('silence, unrelated audio and edits without consistent phase cannot trigger cancellation', () => {
   for (const source of [
     new Float32Array(bed.length),
     noise(118),
+    bed.slice(0, bed.length / 2),
+    bed.slice(0, bed.length * 0.8),
+    bed.map((v, i) => (i < bed.length * 0.8 ? v : bed[i - 201])),
     bed.map((v, i) => (i < bed.length / 2 ? v : bed[i - 201])),
   ]) {
     const timing = originalTiming(mix, source, { timing: { rate: 1, offset: 0 }, sections: 5 })
-    assert.equal(timing?.precise, false)
+    assert.equal(timing, undefined)
+    const stages = new Set<string>()
+    assert.throws(
+      () => isolateOriginal(mix.slice(), source, (stage) => stages.add(stage)),
+      /반주를 정확히 맞출 수 없어 분석을 중단했습니다/,
+    )
+    assert.deepEqual([...stages], ['반주 타이밍 자동 보정'])
   }
   assert.equal(originalTiming(mix, new Float32Array(500), { sections: 0 }), undefined)
 })
 
-test('hybrid isolation removes bleed without shifting the voice, including a padded backing', () => {
+test('a padded original alone cancels the backing and preserves the position of the voice', () => {
   const lag = 14723
   const source = new Float32Array(bed.length + lag)
   source.set(bed, lag)
-  const separated = vocal.map((v, i) => v + 0.18 * bed[i])
   const progress: number[] = []
-  const result = refineVocals(mix.slice(), separated, source, lag, (p) => progress.push(p))
-  const error = (x: Float32Array) => x.reduce((s, y, i) => s + (y - vocal[i]) ** 2, 0)
-  assert.equal(result.length, vocal.length)
-  assert.ok(error(result) < 0.25 * error(separated))
-  assert.ok(result.subarray(5000, SR - 5000).every((v) => Math.abs(v) < 0.006))
+  const { guide, timing, supplied } = isolateOriginal(mix.slice(), source, (stage, p) => {
+    if (stage === '동일 반주 상쇄로 보컬 분리') progress.push(p)
+  })
+  assert.equal(timing.offset, -lag / SR)
+  assert.equal(supplied, source)
+  assert.equal(guide.length, vocal.length)
+  assert.ok(error(guide) < 0.015 * error(mix))
+  assert.ok(guide.subarray(5000, SR - 5000).every((v) => Math.abs(v) < 0.006))
   assert.equal(progress.at(-1), 1)
 })
 

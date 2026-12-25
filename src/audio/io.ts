@@ -104,7 +104,8 @@ export async function analyze(
   left: Float32Array,
   right: Float32Array | undefined,
   mode:
-    | GuideMethod
+    | Exclude<GuideMethod, 'swift'>
+    | { mode: 'swift'; separated: true; refined: true }
     | 'student'
     | {
         tempo: number
@@ -120,13 +121,6 @@ export async function analyze(
   warn: (msg: string) => void,
   quick = false,
   serial = false,
-  refine?: (
-    guide: Float32Array,
-    backing: Float32Array,
-  ) => Promise<{
-    guide: Float32Array
-    refined: boolean
-  }>,
 ) {
   // ONNX Runtime selects its thread pool once per worker. Restrict parallelism
   // to the original-song models, separation and FCPE. RMVPE and the small classifiers
@@ -148,12 +142,10 @@ export async function analyze(
   // Releasing an ORT session does not shrink the worker's WASM memory.
   // On Android, end the separation worker before loading the pitch model,
   // including when the service has requested single-threaded inference.
-  const isolateSeparation = !!refine || /Android/i.test(globalThis.navigator?.userAgent ?? '')
+  const isolateSeparation = /Android/i.test(globalThis.navigator?.userAgent ?? '')
   if (
     !stems &&
-    typeof mode === 'string' &&
-    mode !== 'student' &&
-    mode !== 'solo' &&
+    (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') &&
     (threads > 1 || isolateSeparation) &&
     !taskPorts.has(signal)
   ) {
@@ -189,19 +181,10 @@ export async function analyze(
       right = undefined
     }
   }
-  // SwiftF0 always sees separated vocals, even when alignment is inconclusive.
-  let refined = false
-  if (refine) {
-    if (!stems) throw Error('SC-Former 고품질 분리를 완료하지 못했습니다. 다른 앱을 닫고 다시 시도하세요.')
-    const cleaned = await refine(stems.guide, stems.backing)
-    signal.throwIfAborted()
-    left = cleaned.guide
-    refined = cleaned.refined
-  }
   const transfer = [left.buffer]
   if (right) transfer.push(right.buffer)
   if (stems?.pitch) transfer.push(stems.pitch.hz.buffer, stems.pitch.confidence.buffer)
-  const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch, refined } : mode
+  const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch } : mode
   const result = await runWorker<{
     guide: Float32Array
     backing?: Float32Array
@@ -217,15 +200,14 @@ export async function analyze(
     warn,
   )
   if (stems) {
-    if (!refine) result.backing = stems.backing
+    result.backing = stems.backing
     result.backingVocals = stems.backingVocals
   }
   return result
 }
 
 export function alignOriginal(
-  guide: Float32Array,
-  backing: Float32Array,
+  mix: Float32Array,
   supplied: Float32Array,
   signal: AbortSignal,
   progress: (s: Status) => void,
@@ -234,10 +216,9 @@ export function alignOriginal(
     guide: Float32Array
     reference: Signature
     supplied: Float32Array
-    refined: boolean
-    timing?: { offset: number; rate: number; precise: boolean }
+    timing: { offset: number; rate: number }
   }>(taskWorker('match', signal), signal, progress, (worker) => {
-    worker.postMessage({ guide, backing, supplied }, [guide.buffer, backing.buffer, supplied.buffer])
+    worker.postMessage({ mix, supplied }, [mix.buffer, supplied.buffer])
   })
 }
 // Capture the separated track before it is replaced. A missing optional

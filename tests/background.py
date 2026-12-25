@@ -331,6 +331,8 @@ def reference_pair(folder):
 
 def verify_dual_import(page, bed):
     same = os.environ.get("STVORHY_ORIGINAL") == "1"
+    models = []
+    page.context.on("request", lambda r: models.append(r.url.split("/")[-1]) if "/models/" in r.url else None)
     # Observe ownership and worker lifetimes without stubbing inference.
     observe = """
     const decode = OfflineAudioContext.prototype.decodeAudioData
@@ -416,22 +418,54 @@ def verify_dual_import(page, bed):
         original.check()
         expect(method.locator("option:checked")).to_have_text("분리 후 · SwiftF0")
     page.get_by_label("가이드에 한글 발음 표시").check()
+    if same:
+        # Send unrelated audio first. The service must stop before pitch, speech
+        # or storage, and leave the same form available for a corrected retry.
+        page.evaluate("bad => { window.goodBed = window.bed; window.bed = bad }",
+                      base64.b64encode(bed.read_bytes()).decode())
+        button("불러오기").click()
+        page.wait_for_function("results.length === 1", timeout=30000)
+        assert page.evaluate("results[0]") == "error"
+        assert page.evaluate("flow") == ["decode", "decode", "reference", "match ended"]
+        assert page.evaluate("updates.every(s => s.stage === '반주 타이밍 자동 보정')")
+        assert not page.evaluate("localStorage.getItem('stvorhy-pending-song')")
+        assert not models, models
+        page.evaluate("resumeStudio()")
+        expect(page.get_by_text("반주를 정확히 맞출 수 없어 분석을 중단했습니다.", exact=False).first).to_be_visible()
+        expect(original).to_be_checked()
+        expect(method).to_be_disabled()
+        expect(method).to_have_value("swift")
+        expect(page.get_by_label("반주 YouTube 주소")).to_have_value("https://youtu.be/b1234567890")
+        expect(quality).to_have_count(0)
+        page.evaluate("window.bed = goodBed; window.flow = []; window.results = []")
     button("불러오기").click()
     page.wait_for_function("results.length === 1", timeout=300000)
     assert page.evaluate("results[0]") == "done"
     flow = page.evaluate("flow")
     expected = [
-        "decode", "separate", "analyze ended", "decode", "reference", "match ended",
+        "decode", "decode", "reference", "match ended",
         "swift", "analyze ended", "lyrics ended", "lyrics ended", "decode",
     ] if same else [
         "decode", "separate", "analyze ended", "pitch", "analyze ended",
         "transferred", "match ended", "lyrics ended", "lyrics ended", "decode",
     ]
     assert flow == expected, flow
+    stages = page.evaluate("[...new Set(updates.map(s => s.stage))]")
+    if same:
+        assert stages[:3] == [
+            "반주 타이밍 자동 보정", "동일 반주 상쇄로 보컬 분리", "분리한 보컬 피치 검출 · SwiftF0",
+        ], stages
+        assert not any("SC-Former" in stage for stage in stages), stages
+        assert "swift-f0.onnx" in models and not any("sc-former" in model for model in models), models
+    else:
+        assert "SC-Former 고품질 분리 · 256프레임" in stages, stages
+        assert "sc-former-256.onnx" in models, models
     assert page.evaluate("""async same => {
         const get = req => new Promise(resolve => req.onsuccess = () => resolve(req.result))
         const db = await get(indexedDB.open('stvorhy-library'))
-        const [info] = await get(db.transaction('songs').objectStore('songs').getAll())
+        const songs = await get(db.transaction('songs').objectStore('songs').getAll())
+        if (songs.length !== 1) return false
+        const [info] = songs
         const a = await get(db.transaction('tracks').objectStore('tracks').get(info.id))
         db.close()
         const correct = same

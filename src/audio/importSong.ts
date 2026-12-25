@@ -23,33 +23,31 @@ export async function importSong(
   commit = false,
   serial = false,
 ) {
-  const { left, right } = await decode(data, signal)
+  let audio: { left: Float32Array; right?: Float32Array }
   let warning = ''
   let reference: Song['reference']
   let prepared: Float32Array | undefined
   let offset = 0
-  // Only an explicit user choice enables the reference path. A different
-  // performance remains a playback-only replacement, even at the same BPM.
-  const refine =
-    bed && mode === 'swift'
-      ? async (guide: Float32Array, backing: Float32Array) => {
-          progress({ stage: '반주 타이밍 자동 보정', progress: 0 })
-          // decodeAudioData detaches its input. Keep compressed bytes for a
-          // second decode after speech, instead of retaining full PCM throughout.
-          const encoded = language && bed.data instanceof ArrayBuffer ? bed.data.slice(0) : bed.data
-          const result = await alignOriginal(guide, backing, await mono(encoded, signal), signal, progress)
-          reference = result.reference
-          offset = result.timing?.offset ?? 0
-          if (!language || (result.timing && result.timing.rate !== 1)) prepared = result.supplied
-          if (!result.timing) warning = '타이밍을 확인할 수 없어 반주와 가이드를 그대로 유지했습니다.'
-          else if (!result.refined) warning = '반주 타이밍만 맞추고 보컬 정제는 건너뛰었습니다.'
-          return result
-        }
-      : undefined
+  // The original backing is the separator in this mode. Finish cancellation
+  // before starting any analysis worker. An alignment error ends the import.
+  if (mode === 'swift') {
+    if (!bed) throw Error('원곡과 동일한 반주 파일을 선택하세요.')
+    const mix = await mono(data, signal)
+    progress({ stage: '반주 타이밍 자동 보정', progress: 0 })
+    // decodeAudioData detaches its input. Keep compressed bytes for a second
+    // decode after speech instead of retaining the full PCM throughout.
+    const encoded = language && bed.data instanceof ArrayBuffer ? bed.data.slice(0) : bed.data
+    const aligned = await alignOriginal(mix, await mono(encoded, signal), signal, progress)
+    signal.throwIfAborted()
+    reference = aligned.reference
+    offset = aligned.timing.offset
+    if (!language || aligned.timing.rate !== 1) prepared = aligned.supplied
+    audio = { left: aligned.guide }
+  } else audio = await decode(data, signal)
   const result = await analyze(
-    left,
-    right,
-    mode,
+    audio.left,
+    audio.right,
+    mode === 'swift' ? { mode, separated: true, refined: true } : mode,
     mode === 'solo' || mode === 'swift' ? -55 : gate,
     signal,
     progress,
@@ -58,7 +56,6 @@ export async function importSong(
     },
     false,
     serial,
-    refine,
   )
   const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }

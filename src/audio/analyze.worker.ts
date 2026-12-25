@@ -36,7 +36,9 @@ self.onmessage = async ({ data }) => {
       backingVocals: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
-    const after = mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift'
+    if (mode === 'swift' && (!data.separated || !data.refined))
+      throw Error('반주를 정확히 맞출 수 없어 분석을 중단했습니다. 원곡과 반주 파일을 확인하세요.')
+    const after = mode === 'rmvpe' || mode === 'fcpe'
     const split = mode === 'split' || mode === 'mftfa' || after
     if ((mode === 'split' || mode === 'mftfa') && !data.separated) {
       // Keep both source channels intact until the entire pitch pass ends.
@@ -69,7 +71,7 @@ self.onmessage = async ({ data }) => {
     } else if (split) {
       const share = after ? 0.6 : 0.5
       if (!data.separated) {
-        const leadOnly = mode !== 'swift' && installed.has('duality')
+        const leadOnly = installed.has('duality')
         let stage = leadOnly ? 'Duality · KARA 2' : 'SC-Former 고품질 분리 · 256프레임'
         send({ stage, progress: completed })
         const report = (n: number) => {
@@ -123,7 +125,7 @@ self.onmessage = async ({ data }) => {
           send({ stage, progress: share + n * 0.3 }),
         )
       }
-      completed = mode === 'swift' ? 0 : 0.9
+      completed = 0.9
     } else if (right) {
       for (let i = 0; i < guide.length; i++) guide[i] = 0.5 * (guide[i] + right[i])
     }
@@ -131,11 +133,8 @@ self.onmessage = async ({ data }) => {
     const state = new PitchState()
     let last: AI | undefined
     const swiftGuide = mode === 'solo' || mode === 'swift'
-    const swiftStage = data.refined
-      ? '정제한 보컬 피치 검출 · SwiftF0'
-      : mode === 'swift'
-        ? '분리한 보컬 피치 검출 · SwiftF0'
-        : '보컬 단독 · SwiftF0와 배음 분석'
+    const swiftStage =
+      mode === 'swift' ? '분리한 보컬 피치 검출 · SwiftF0' : '보컬 단독 · SwiftF0와 배음 분석'
     if (swiftGuide && !pitch) send({ stage: swiftStage, progress: 0 })
     const neural =
       !quick && !pitch
