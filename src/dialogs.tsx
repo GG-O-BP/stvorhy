@@ -197,7 +197,7 @@ function Import({ s }: { s: Studio }) {
   const [language, select] = useState<LyricLanguage>('ja')
   const canAddBed = mode !== 'student' && mode !== 'bed'
   const withBed = canAddBed && dual
-  const separates = canAddBed && mode !== 'solo'
+  const showSeparationInfo = mode !== 'solo' && !locked
   return (
     <>
       <div className="dialog-body">
@@ -303,17 +303,8 @@ function Import({ s }: { s: Studio }) {
                   </>
                 )}
               </div>
-              <p>
-                {mode === 'solo'
-                  ? ui('반주가 없는 녹음에 적합합니다. 원본을 그대로 가이드로 쓰고 반주를 만들지 않습니다.')
-                  : locked
-                    ? ui('원곡과 동일한 반주를 사용하면 분리한 보컬의 피치 검출 방식이 SwiftF0로 고정됩니다.')
-                    : mode === 'rmvpe' || mode === 'fcpe'
-                      ? ui('분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.')
-                      : ui('원곡에서 음정을 찾은 뒤 보컬과 반주를 나눕니다.')}
-              </p>
             </div>
-            {separates && <small>{ui('SC-Former 고품질 분리 · 256프레임')}</small>}
+            {showSeparationInfo && <small>{ui('SC-Former 고품질 분리 · 256프레임')}</small>}
             <label className="check">
               <input
                 type="checkbox"
@@ -336,9 +327,6 @@ function Import({ s }: { s: Studio }) {
                   />
                   {ui('원곡과 동일한 반주')}
                 </label>
-                {sameBacking && (
-                  <small>{ui('반주 타이밍을 자동으로 맞추고 보컬에 남은 반주를 줄입니다.')}</small>
-                )}
               </>
             )}
             <label className="check">

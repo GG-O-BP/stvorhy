@@ -240,27 +240,11 @@ export const messages = {
   원곡: ['Original track', '原曲'],
   '보컬 분리': ['Vocal separation', 'ボーカル分離'],
   '피치 검출': ['Pitch detection', '音高検出'],
-  '반주가 없는 녹음에 적합합니다. 원본을 그대로 가이드로 쓰고 반주를 만들지 않습니다.': [
-    'For unaccompanied vocals. Uses the original as the guide without creating a backing track.',
-    '無伴奏の録音向けです。原音をそのままガイドに使い、伴奏は作りません。',
-  ],
-  'SC-Former로 분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.': [
-    'Detects pitch in vocals isolated by SC-Former. Sounds lost during separation may be missed.',
-    'SC-Formerで分離したボーカルから音高を検出します。分離時に消えた音は拾えない場合があります。',
-  ],
-  '두 모델로 원곡에서 음정을 찾은 뒤 SC-Former로 보컬과 반주를 나눕니다.': [
-    'Two models detect pitch in the original track before SC-Former separates vocals and backing.',
-    '2つのモデルで原曲の音高を検出してから、SC-Formerでボーカルと伴奏を分離します。',
-  ],
   '별도 반주 파일 사용': ['Use a separate backing track', '別の伴奏ファイルを使う'],
   '원곡과 동일한 반주': ['Same backing as the original', '原曲と同じ伴奏'],
   'SC-Former 고품질 분리 · 256프레임': [
     'SC-Former high quality · 256 frames',
     'SC-Former 高音質分離 · 256フレーム',
-  ],
-  '반주 타이밍을 자동으로 맞추고 보컬에 남은 반주를 줄입니다.': [
-    'Aligns the backing and reduces its bleed into the vocals.',
-    '伴奏のタイミングを自動で合わせ、ボーカルに残った伴奏を抑えます。',
   ],
   '반주 타이밍 자동 보정': ['Aligning backing track', '伴奏のタイミングを自動調整中'],
   '동일 반주로 보컬 정제': ['Cleaning vocals with the original backing', '原曲の伴奏でボーカルを補正中'],
@@ -269,10 +253,6 @@ export const messages = {
     '補正したボーカルの音高検出 · SwiftF0',
   ],
   '동일 반주 정제 후 · SwiftF0': ['Original backing cleanup · SwiftF0', '原曲の伴奏で補正後 · SwiftF0'],
-  '원곡과 동일한 반주를 사용하면 분리한 보컬의 피치 검출 방식이 SwiftF0로 고정됩니다.': [
-    'Using the original backing locks pitch detection to SwiftF0 after separation.',
-    '原曲と同じ伴奏を使う場合、分離後の音高検出はSwiftF0に固定されます。',
-  ],
   '분리 작업 복구 중': ['Resuming separation', '分離処理を復旧中'],
   'SC-Former 고품질 분리를 완료하지 못했습니다. 다른 앱을 닫고 다시 시도하세요.': [
     'SC-Former high-quality separation failed. Close other apps and try again.',
@@ -703,14 +683,6 @@ export const messages = {
   '원곡 보컬 피치 검출 · MF-TFA B': [
     'Detecting pitch in the original · MF-TFA B',
     '原曲の音高検出 · MF-TFA B',
-  ],
-  '원곡에서 음정을 찾은 뒤 보컬과 반주를 나눕니다.': [
-    'Detect pitch in the mix before separating vocals and accompaniment.',
-    '原曲から音高を検出し、歌声と伴奏を分離します。',
-  ],
-  '분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.': [
-    'Detect pitch in the vocal stem. Sounds lost during separation may be missed.',
-    '分離した歌声から音高を検出します。分離で消えた音は検出できない場合があります。',
   ],
   '분리 전 · Mamba B + MF-TFA B': ['Before separation · Mamba B + MF-TFA B', '分離前 · Mamba B + MF-TFA B'],
   '분리 후 · RMVPE': ['After separation · RMVPE', '分離後 · RMVPE'],

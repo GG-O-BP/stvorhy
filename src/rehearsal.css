@@ -570,17 +570,7 @@
     color: var(--fly);
     box-shadow: inset 0 -2px var(--fly);
   }
-  &
-    :is(
-      .coach-box p,
-      .empty,
-      .empty small,
-      .tool-range,
-      .file small,
-      .import-order p,
-      .dialog-body p,
-      .dialog-body small
-    ) {
+  & :is(.coach-box p, .empty, .empty small, .tool-range, .file small, .dialog-body p, .dialog-body small) {
     color: var(--ash);
   }
   & .day-score i:not([data-current='true']) {

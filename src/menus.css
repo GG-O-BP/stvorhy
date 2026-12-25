@@ -872,9 +872,6 @@ progress:indeterminate {
   height: 16px;
   color: #516c62;
 }
-.dialog-body .import-order p {
-  margin: 6px 0 0;
-}
 .audio-picker .file {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
