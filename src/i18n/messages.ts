@@ -378,7 +378,8 @@ export const messages = {
   '여기 고정': ['Pin here', 'ここを固定'],
   '보정 전': ['Before', '補正前'],
   '보정 후': ['After', '補正後'],
-  '함께 듣기': ['Listen together', '一緒に聴く'],
+  '가이드만 듣기': ['Guide only', 'ガイドのみ'],
+  '함께 듣기': ['Both tracks', '一緒に聴く'],
   '고정한 곳에서 2초 이상 떨어진 위치로 이동하세요.': [
     'Move at least 2 seconds away from the pin.',
     '固定位置から2秒以上離れた位置に移動してください。',
@@ -387,9 +388,9 @@ export const messages = {
     'Drag the backing to change speed while keeping the pin in sync.',
     '伴奏をドラッグすると固定位置を保ったまま速度を調整できます。',
   ],
-  '아래 파형을 끌어 맞추세요. 미리 듣기에서는 두 소리가 함께 납니다.': [
-    'Drag the lower waveform. Preview plays both tracks.',
-    '下の波形をドラッグして合わせます。試聴では両方の音が流れます。',
+  '아래 파형을 끌어 맞추세요.': [
+    'Drag the lower waveform to align the tracks.',
+    '下の波形をドラッグして合わせます。',
   ],
   '미세 음정': ['Tuning', '微調整'],
   '재생 멈추고 반주 맞추기': ['Pause to sync backing', '再生を止めて伴奏を調整'],

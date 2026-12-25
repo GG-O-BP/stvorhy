@@ -43,7 +43,7 @@ export const sameRender = (a: BackingSettings, b: BackingSettings) =>
 // or late backing may be partly or entirely outside the preview window.
 export async function previewMix(
   guide: Track,
-  bed: Float32Array,
+  bed: Float32Array | undefined,
   from: number,
   length: number,
   offset: number,
@@ -54,6 +54,7 @@ export async function previewMix(
   const first = Math.round((from - guide.start) * SR)
   if (first < guide.samples.length && first + voice.length > 0)
     voice.set(guide.samples.subarray(Math.max(0, first), first + voice.length), Math.max(0, -first))
+  if (!bed) return mix(voice, undefined, 0, 1, 0)
   const start = from - offset
   if (start + length <= 0 || start * rate * SR >= bed.length) return mix(voice, undefined, 0, 0.52, 0)
   if (!render) return mix(voice, bed, start, 0.52, 0.48)

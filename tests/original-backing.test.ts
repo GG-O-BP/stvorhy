@@ -89,6 +89,41 @@ test('a padded original alone cancels the backing and preserves the position of 
   assert.equal(progress.at(-1), 1)
 })
 
+test('local level and sub-sample phase changes cancel without erasing a quieter overlapping voice', () => {
+  // A single clock and EQ cannot undo a changing transfer between masters.
+  const voice = vocal.map((v, i) => v * (i < SR * 2 ? 0.28 : 0.65))
+  const track = bed.map((x, i) => {
+    const time = i / SR
+    const shift = 0.55 * Math.sin(2 * Math.PI * time)
+    const next = bed[i + Math.sign(shift)] ?? 0
+    const level = 0.88 + 0.19 * Math.sin(2.3 * time)
+    return level * (x + Math.abs(shift) * (next - x)) + voice[i]
+  })
+  const { guide } = isolateOriginal(track.slice(), bed, () => {})
+  const power = (signal: Float32Array) => signal.reduce((sum, value) => sum + value * value, 0)
+  const intro = (signal: Float32Array) => power(signal.subarray(0, SR - 4096))
+  assert.ok(intro(guide) < 0.001 * intro(track))
+  assert.ok(power(guide.map((v, i) => v - voice[i])) < 0.01 * power(voice))
+  // Check the recovered amplitude against the known dry source separately
+  // for the quiet and loud parts. Silencing the guide must not pass.
+  for (const [start, end] of [
+    [SR, 2 * SR],
+    [2 * SR, 4 * SR],
+  ]) {
+    const dry = voice.subarray(start, end)
+    const gain = dry.reduce((sum, v, i) => sum + v * guide[start + i], 0) / power(dry)
+    assert.ok(Math.abs(gain - 1) < 0.02, String(gain))
+  }
+})
+
+test('the canceller leaves exposed vocals intact when the reference drops to silence', () => {
+  const quiet = bed.map((v, i) => (i > SR && i < 2 * SR ? 0 : v))
+  const track = quiet.map((v, i) => v + vocal[i])
+  const { guide } = isolateOriginal(track, quiet, () => {})
+  const start = SR + 4096
+  assert.ok(guide.subarray(start, 2 * SR - 4096).every((v, i) => Math.abs(v - vocal[start + i]) < 1e-5))
+})
+
 test('SC-Former 256 uses 253 valid hops, 16 overlap hops and a fresh transferred buffer for the tail', async () => {
   const left = Float32Array.from({ length: 275333 }, (_, i) => 0.4 * Math.sin(i * 0.09))
   const right = left.map((v) => v * 0.5)

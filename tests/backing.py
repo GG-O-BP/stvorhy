@@ -104,6 +104,14 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     initial = audio()
     offset = p.get_by_role("spinbutton", name="반주 시작 보정 · 초")
     open_mixer()
+    levels = p.locator(".track-level input")
+    initial_levels = levels.evaluate_all("els => els.map(e => e.value)")
+    for label in ("가이드만 듣기", "함께 듣기"):
+        button(label).click()
+        expect(p.locator(".bed-cursor")).to_be_visible()
+        button("중지").click()
+        expect(p.locator(".bed-cursor")).not_to_be_visible()
+        assert levels.evaluate_all("els => els.map(e => e.value)") == initial_levels
     button("반주 100ms 앞당기기").click()
     button("반주 10ms 늦추기").click()
     expect(offset).to_have_value("-0.09")

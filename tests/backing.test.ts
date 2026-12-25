@@ -89,6 +89,17 @@ test('timing pivot preserves the first sync point and the dragged second point',
   )
 })
 
+test('guide-only preview keeps the guide clock and never renders the backing', async () => {
+  const samples = Float32Array.of(0.21, -0.41, 0.5)
+  const guide: Track = { start: 0.5, frames: [], samples }
+  const preview = await previewMix(guide, undefined, 0.5 - 2 / SR, 6 / SR, -1, 1.3, async () => {
+    throw Error('unexpected backing render')
+  })
+  assert.deepEqual(preview, Float32Array.of(0, 0, ...samples, 0))
+  const late = await previewMix(guide, undefined, 0.5 + 1 / SR, 2 / SR, 1, 0.7)
+  assert.deepEqual(late, samples.subarray(1))
+})
+
 test('both preview clocks agree with the take mix for early, late and absent backing', async () => {
   const guide: Track = { frames: [], start: 0.1, samples: new Float32Array(SR).fill(0.4) }
   const backing = Float32Array.from({ length: SR }, (_, i) => i / SR)

@@ -9,8 +9,7 @@ const n = 4096,
   hop = n / 4,
   bins = n / 2 + 1
 const vector = () => new Float64Array(bins)
-function neighborhood(x: Float64Array, radius: number) {
-  const out = vector()
+function neighborhood(x: Float64Array, radius: number, out = vector()) {
   let sum = 0
   for (let i = -radius; i < bins; i++) {
     if (i + radius < bins) sum += x[i + radius]
@@ -64,20 +63,79 @@ function response(mix: Float32Array, bed: Float32Array, delay: number) {
   return { real, imag }
 }
 
-// The input mix and the clock-corrected instrumental are the only sources.
-// Suppress small residuals in bins dominated by the fitted accompaniment.
-function subtractBacking(mix: Float32Array, bed: Float32Array, delay: number, progress: (n: number) => void) {
-  const { real, imag } = response(mix, bed, delay)
-  const fft = transform(n)
-  const original = new Float32Array(n + 2)
-  const residual = vector(),
+// Global EQ is a prior. A one-sample timing error rotates the phase by
+// 90 degrees at 11 kHz, so even a good clock fit needs a local correction.
+// Share a complex gain over nearby bins instead of fitting each note.
+function localResponse(base: ReturnType<typeof response>) {
+  const real = vector(),
+    imag = vector()
+  const power = vector(),
+    crossR = vector(),
+    crossI = vector()
+  const p = vector(),
+    r = vector(),
+    i = vector()
+  const result = { real, imag }
+  return (source: Float32Array, bed: Float32Array) => {
+    for (let pass = 0; pass < 2; pass++) {
+      const estimate = pass ? result : base
+      for (let k = 0; k < bins; k++) {
+        const j = 2 * k
+        const xr = source[j],
+          xi = source[j + 1],
+          br = bed[j],
+          bi = bed[j + 1]
+        const b = br * br + bi * bi
+        const x = xr * xr + xi * xi
+        const t = estimate.real[k],
+          u = estimate.imag[k]
+        const error = (xr - t * br + u * bi) ** 2 + (xi - t * bi - u * br) ** 2
+        // First normalize level, then discount outliers (especially vocals).
+        const w = 1 / ((pass ? 0.005 : 1) * (x + b) + error + 1e-6)
+        power[k] = w * b
+        crossR[k] = w * (xr * br + xi * bi)
+        crossI[k] = w * (xi * br - xr * bi)
+      }
+      // ±48 bins is about half a kHz. When the reference is quiet or
+      // unrelated in this band, fall back to the song-wide EQ.
+      neighborhood(power, 48, p)
+      neighborhood(crossR, 48, r)
+      neighborhood(crossI, 48, i)
+      const prior = pass ? 8 : 4
+      for (let k = 0; k < bins; k++) {
+        real[k] = (r[k] + prior * base.real[k]) / (p[k] + prior)
+        imag[k] = (i[k] + prior * base.imag[k]) / (p[k] + prior)
+      }
+    }
+    return result
+  }
+}
+
+// This score is 2 Re(X conj(B)) / (|X|² + |B|²), with the cross term
+// recovered from the residual energy. Opposite phase or an absent reference
+// means zero agreement, even when the two notes occupy the same frequency.
+function agreement(mix: number, backing: number, residual: number) {
+  const joint = mix + backing
+  return joint > 1e-8 ? Math.max(0, 1 - Math.max(0, residual) / joint) : 0
+}
+
+// Keep only one frame and a fixed set of running sums on mobile.
+function canceller(base: ReturnType<typeof response>) {
+  const adapt = localResponse(base)
+  let mostlyBacking = 0
+  const mixture = vector(),
+    residual = vector(),
     instrument = vector()
-  const overlap = new Float32Array(n)
-  const guide = new Float32Array(mix.length)
-  for (let start = hop - n; start < mix.length; start += hop) {
-    // Both transforms share one FFT workspace. Preserve the mix first.
-    original.set(fft.forward(mix, start).subarray(0, n + 2))
-    const spectrum = fft.forward(bed, start + delay)
+  const mixBand = vector(),
+    residualBand = vector(),
+    backingBand = vector()
+  return (original: Float32Array, spectrum: Float32Array) => {
+    const { real, imag } = adapt(original, spectrum)
+    let mismatch = 0,
+      weight = 0,
+      total = 0,
+      difference = 0,
+      reference = 0
     for (let k = 0; k < bins; k++) {
       const j = k * 2,
         r = spectrum[j],
@@ -88,25 +146,58 @@ function subtractBacking(mix: Float32Array, bed: Float32Array, delay: number, pr
       spectrum[j + 1] = original[j + 1] - bi
       residual[k] = spectrum[j] ** 2 + spectrum[j + 1] ** 2
       instrument[k] = br * br + bi * bi
+      mixture[k] = original[j] ** 2 + original[j + 1] ** 2
+      if (k === 0) continue
+      const w = instrument[k] / (instrument[k] + 1e-4)
+      mismatch += (w * residual[k]) / (residual[k] + 0.002 * instrument[k] + 1e-8)
+      weight += w
+      total += mixture[k]
+      difference += residual[k]
+      reference += instrument[k]
     }
-    // Smooth the mask across five adjacent bins without allocating per hop.
-    let d = 0,
-      b = 0
-    for (let k = -2; k < bins; k++) {
-      if (k + 2 < bins) {
-        d += residual[k + 2]
-        b += instrument[k + 2]
-      }
-      if (k > 2) {
-        d -= residual[k - 3]
-        b -= instrument[k - 3]
-      }
-      if (k < 0) continue
-      const leakage = 0.01 * Math.max(0, b)
-      const gain = 1 - (0.9 * leakage) / (Math.max(0, d) + leakage + 1e-8)
+
+    // A silent mix must stay silent, even if the backing extends into it.
+    // Individual bins can be quiet because the two sources cancel there.
+    if (total === 0) {
+      mostlyBacking = 0
+      spectrum.fill(0)
+      return
+    }
+    // Preserve weak voices when direct subtraction already works. Apply
+    // stronger suppression only for widespread mismatch (e.g. lossy audio).
+    const strength = (mismatch / (weight + 1e-8)) ** 5
+    // Protect syllable endings. Increase suppression only after about
+    // 280 ms of sustained agreement, and release immediately on a new voice.
+    const overall = agreement(total, reference, difference)
+    mostlyBacking = Math.min(1, mostlyBacking + hop / (SR * 0.28), Math.max(0, (overall - 0.94) / 0.04))
+    neighborhood(residual, 3, residualBand)
+    neighborhood(instrument, 3, backingBand)
+    neighborhood(mixture, 3, mixBand)
+    for (let k = 0; k < bins; k++) {
+      // Require agreement both at the bin and over its neighbours. Spare
+      // distinct partials, breaths and consonants inside an otherwise loud band.
+      const band = agreement(mixBand[k], backingBand[k], residualBand[k])
+      const center = agreement(mixture[k], instrument[k], residual[k])
+      const local = band * center
+      const common = local ** 3
+      const shared = Math.min(1, 1.6 * local)
+      const gain = 1 - 0.99 * strength * (common + (1 - common) * mostlyBacking * shared)
       spectrum[2 * k] *= gain
       spectrum[2 * k + 1] *= gain
     }
+  }
+}
+
+function subtractBacking(mix: Float32Array, bed: Float32Array, delay: number, progress: (n: number) => void) {
+  const cancel = canceller(response(mix, bed, delay))
+  const fft = transform(n)
+  const original = new Float32Array(n + 2)
+  const overlap = new Float32Array(n)
+  const guide = new Float32Array(mix.length)
+  for (let start = hop - n; start < mix.length; start += hop) {
+    // Both transforms share one FFT workspace. Preserve the mix first.
+    original.set(fft.forward(mix, start).subarray(0, n + 2))
+    cancel(original, fft.forward(bed, start + delay))
     const wave = fft.synthesize()
     for (let i = 0; i < n; i++) overlap[i] += wave[i]
     if (start >= 0)

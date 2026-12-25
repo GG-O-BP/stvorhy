@@ -20,6 +20,7 @@ import './backing-mixer.css'
 const round = (x: number, places = 3) => Number(x.toFixed(places))
 const signed = (n: number) => (n > 0 ? '+' + n : String(n))
 const clipLength = 4
+type Preview = 'before' | 'after' | 'guide'
 
 export function StartControl({
   value,
@@ -171,7 +172,7 @@ export function BackingMixer({ s }: { s: Studio }) {
   const [pin, setPin] = useState<Pin>()
   const [notice, setNotice] = useState('')
   const [progress, setProgress] = useState<number>()
-  const [playing, setPlaying] = useState<'before' | 'after'>()
+  const [playing, setPlaying] = useState<Preview>()
   const [ready, setReady] = useState(false)
   const job = useRef<AbortController>(null)
   const cursor = useRef<HTMLDivElement>(null)
@@ -251,7 +252,7 @@ export function BackingMixer({ s }: { s: Studio }) {
       if (!signal.aborted) stop()
     }
   }
-  async function preview(which: 'before' | 'after') {
+  async function preview(which: Preview) {
     stop()
     if (playing === which) return
     const { signal } = (job.current = new AbortController())
@@ -274,7 +275,7 @@ export function BackingMixer({ s }: { s: Studio }) {
       signal.throwIfAborted()
       const samples = await previewMix(
         guide,
-        render ? source : s.song.backing!,
+        which === 'guide' ? undefined : render ? source : s.song.backing!,
         from,
         clipLength,
         settings.offset,
@@ -314,7 +315,7 @@ export function BackingMixer({ s }: { s: Studio }) {
     if (!d || d.id !== e.pointerId || near || busy) return
     update(dragBacking(d.start, ((e.clientX - d.x) * clipLength) / e.currentTarget.clientWidth, time, pin))
   }
-  function listen(which: 'before' | 'after', label: string) {
+  function listen(which: Preview, label: string) {
     const active = playing === which
     return (
       <button aria-pressed={active} onClick={() => preview(which)}>
@@ -412,7 +413,7 @@ export function BackingMixer({ s }: { s: Studio }) {
                 {pin ? ui('해제') + ' ' + seconds(pin.time) : ui('여기 고정')}
               </button>
             )}
-            {changed && listen('before', ui('보정 전'))}
+            {changed ? listen('before', ui('보정 전')) : listen('guide', ui('가이드만 듣기'))}
             {listen('after', changed ? ui('보정 후') : ui('함께 듣기'))}
           </div>
         </div>
@@ -426,7 +427,7 @@ export function BackingMixer({ s }: { s: Studio }) {
               ? near
                 ? ui('고정한 곳에서 2초 이상 떨어진 위치로 이동하세요.')
                 : ui('반주를 끌면 고정한 곳을 유지하며 속도를 맞춥니다.')
-              : ui('아래 파형을 끌어 맞추세요. 미리 듣기에서는 두 소리가 함께 납니다.')}
+              : ui('아래 파형을 끌어 맞추세요.')}
           </small>
         )}
         <StartControl
