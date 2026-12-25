@@ -175,6 +175,10 @@ def check(apk):
         raise SystemExit(f"{apk}: display scale changes can tear down the microphone plugin")
     if "ai.onnxruntime.TelemetryInitializer" in manifest:
         raise SystemExit(f"{apk}: unexpected ONNX Runtime telemetry provider")
+    service = next((block for block in re.split(r"(?m)^ *E: ", manifest)
+                    if block.startswith("service ") and ".SeparationService" in block), "")
+    if '":separation"' not in service or not re.search(r"android:exported.*\)0x0\b", service):
+        raise SystemExit(f"{apk}: missing private separation process")
     package = subprocess.check_output(["aapt", "dump", "badging", apk], text=True)
     if f"versionName='{version}'" not in package.splitlines()[0]:
         raise SystemExit(f"{apk}: Android version differs from {version}")
@@ -220,6 +224,10 @@ def check(apk):
             arch = {"arm64-v8a": "aarch64", "x86_64": "x86_64"}[abi]
             build = target / f"{arch}-linux-android/release/build"
             binary = archive.read(lib)
+            if b"/models/sc-former.onnx" in binary or b"/models/sc-former.0.onnx" in binary:
+                raise SystemExit(f"{apk}: unexpected legacy SC-Former graph")
+            if b"/models/sc-former-256.0.onnx" not in binary:
+                raise SystemExit(f"{apk}: missing SC-Former 256 graph")
             missing = expected_assets()
             # The cache can contain several builds. Only accept complete Brotli
             # streams present in this APK, not a filename or a partial prefix.

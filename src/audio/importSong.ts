@@ -1,6 +1,6 @@
 import { detector } from './provenance.ts'
 import { SR, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
-import { analyze, captureReference, decode, mono, recognizeLyrics, type Status } from './io.ts'
+import { analyze, alignOriginal, captureReference, decode, mono, recognizeLyrics, type Status } from './io.ts'
 import { saveSong } from '../library.ts'
 
 export const pendingSong = 'stvorhy-pending-song'
@@ -25,11 +25,32 @@ export async function importSong(
 ) {
   const { left, right } = await decode(data, signal)
   let warning = ''
+  let reference: Song['reference']
+  let prepared: Float32Array | undefined
+  let offset = 0
+  // Only an explicit user choice enables the reference path. A different
+  // performance remains a playback-only replacement, even at the same BPM.
+  const refine =
+    bed && mode === 'swift'
+      ? async (guide: Float32Array, backing: Float32Array) => {
+          progress({ stage: '반주 타이밍 자동 보정', progress: 0 })
+          // decodeAudioData detaches its input. Keep compressed bytes for a
+          // second decode after speech, instead of retaining full PCM throughout.
+          const encoded = language && bed.data instanceof ArrayBuffer ? bed.data.slice(0) : bed.data
+          const result = await alignOriginal(guide, backing, await mono(encoded, signal), signal, progress)
+          reference = result.reference
+          offset = result.timing?.offset ?? 0
+          if (!language || (result.timing && result.timing.rate !== 1)) prepared = result.supplied
+          if (!result.timing) warning = '타이밍을 확인할 수 없어 반주와 가이드를 그대로 유지했습니다.'
+          else if (!result.refined) warning = '반주 타이밍만 맞추고 보컬 정제는 건너뛰었습니다.'
+          return result
+        }
+      : undefined
   const result = await analyze(
     left,
     right,
     mode,
-    mode === 'solo' ? -55 : gate,
+    mode === 'solo' || mode === 'swift' ? -55 : gate,
     signal,
     progress,
     (text) => {
@@ -37,13 +58,13 @@ export async function importSong(
     },
     false,
     serial,
+    refine,
   )
   const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
   // Only the alignment signature survives replacement. Give the scratch
   // track to the matching worker, unlike a backing still used by Studio.
-  const reference =
-    bed && result.backing ? await captureReference(result.backing, signal, progress, 'transfer') : undefined
+  if (bed && result.backing) reference = await captureReference(result.backing, signal, progress, 'transfer')
   let lyrics: Song['lyrics']
   if (language) {
     try {
@@ -55,7 +76,7 @@ export async function importSong(
   signal.throwIfAborted()
   // Keep the second track encoded until both speech workers have exited.
   if (bed) progress({ stage: '반주 준비', progress: 0 })
-  const backing = bed ? await mono(bed.data, signal) : result.backing
+  const backing = bed ? (prepared ?? (await mono(bed.data, signal))) : result.backing
   signal.throwIfAborted()
   const song: Song = {
     uid: crypto.randomUUID(),
@@ -67,7 +88,7 @@ export async function importSong(
     lyrics,
     backing,
     reference,
-    separated: (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') && !bed,
+    separated: mode !== 'solo' && !bed,
     bedName:
       bed?.data instanceof File ? bed.data.name : (bed?.title ?? (backing ? '분리한 반주' : undefined)),
   }
@@ -91,7 +112,7 @@ export async function importSong(
           hasGuide: true,
           hasBacking: !!backing,
           mix: { guide: backing ? 0 : 0.65, backing: 0.85 },
-          offset: 0,
+          offset,
           tempo: 1,
           key: 0,
           backingKey: 0,
@@ -109,6 +130,6 @@ export async function importSong(
       warning = '곡을 저장하지 못했습니다. 저장 공간과 권한을 확인한 뒤 곡 보관함에서 다시 저장하세요.'
     }
   }
-  return { song, library, warning }
+  return { song, library, warning, offset }
 }
 export type ImportedSong = Awaited<ReturnType<typeof importSong>>

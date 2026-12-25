@@ -129,23 +129,23 @@ test('source pitch wins even over a silent stem or an instrumental tone, includi
 })
 
 test('SC-Former complex STFT reconstructs stereo, high frequencies, overlap and tail without shifting', async () => {
-  const left = Float32Array.from({ length: 260013 }, (_, i) => 0.4 * Math.sin((i * 2 * Math.PI * 16000) / SR))
+  const left = Float32Array.from({ length: 526013 }, (_, i) => 0.4 * Math.sin((i * 2 * Math.PI * 16000) / SR))
   const right = left.map((_, i) => 0.2 * Math.cos((i * 2 * Math.PI * 440) / SR))
   const progress: number[] = []
   const { guide, backing } = await separateBlocks(
     left,
     right,
     async (spec) => {
-      assert.equal(spec.length, 4 * 2048 * 128)
+      assert.equal(spec.length, 4 * 2048 * 256)
       if (progress.length === 2) {
         // Reused tensor storage must not leak the preceding full block.
-        const valid = left.length - 2 * 109 * 1024
+        const valid = left.length - 2 * 237 * 1024
         const used = 3 + Math.ceil(valid / 1024)
-        assert.ok(spec.some((v, i) => i % 128 === used - 1 && v !== 0))
-        assert.ok(spec.every((v, i) => i % 128 < used || v === 0))
+        assert.ok(spec.some((v, i) => i % 256 === used - 1 && v !== 0))
+        assert.ok(spec.every((v, i) => i % 256 < used || v === 0))
       }
       // Only the L real and imaginary planes pass through.
-      spec.fill(0, 2 * 2048 * 128)
+      spec.fill(0, 2 * 2048 * 256)
       return spec
     },
     (p) => progress.push(p),
@@ -182,8 +182,8 @@ test('a very short mono clip is padded on the model input only', async () => {
 })
 
 test('SC-Former reuses exact stereo windows before crossfading and preserves partial tail and progress', async () => {
-  const stride = 109 * 1024
-  const length = 125 * 1024
+  const stride = 237 * 1024
+  const length = 253 * 1024
   const left = new Float32Array(5 * stride + length + 517)
   for (let i = 0; i < 6; i++) left[i * stride + length / 2] = i % 2 ? 0.25 : 0.75
   left[left.length - 1] = -0.25
@@ -202,7 +202,7 @@ test('SC-Former reuses exact stereo windows before crossfading and preserves par
         // A left-only prediction with nonzero energy on both edges, even
         // though the distinct right channels force the reference to run.
         input.fill(0, input.length / 2)
-        input.fill(input[65] * 100, 0, 128)
+        input.fill(input[129] * 100, 0, 256)
         return input
       },
       (p) => progress.push(p),

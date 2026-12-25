@@ -2,19 +2,37 @@ import { realFFT } from './realFft.ts'
 import { loadModel, predict } from './models.ts'
 import { blockSources, sameSamples } from './blocks.ts'
 
-// SC-Former Small, vocals-only graph. Each block covers 125 hops plus
+// SC-Former Small, vocals-only graph. Each block covers 253 hops plus
 // three STFT context frames. Layout is [L real, L imag, R real, R imag].
 const n = 4096,
   hop = 1024,
-  bins = n / 2,
-  frames = 128
-const shape = [1, 4, bins, frames]
-const length = (frames - 3) * hop
+  bins = n / 2
 const overlap = 16 * hop
-const stride = length - overlap
 
-export async function separate(left: Float32Array, right: Float32Array, progress: (n: number) => void) {
-  const model = await loadModel('sc-former')
+const frames = 256
+export async function separate(
+  left: Float32Array,
+  right: Float32Array,
+  progress: (n: number) => void,
+  native = false,
+) {
+  if (native) {
+    const run = (input: Float32Array) =>
+      new Promise<Float32Array>((resolve, reject) => {
+        // The parent owns the Android bridge. Keep this worker's PCM and
+        // crossfade state alive across a restart of the inference process.
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = ({ data }) => {
+          port1.close()
+          if (data instanceof Float32Array && data.length === 4 * bins * frames) resolve(data)
+          else reject(Error('SC-Former 고품질 분리를 완료하지 못했습니다. 다른 앱을 닫고 다시 시도하세요.'))
+        }
+        self.postMessage({ native: port2, input }, { transfer: [port2, input.buffer as ArrayBuffer] })
+      })
+    return separateBlocks(left, right, run, progress)
+  }
+  const model = await loadModel('sc-former-256')
+  const shape = [1, 4, bins, frames]
   try {
     return await separateBlocks(left, right, (input) => predict(model, input, shape, shape), progress)
   } finally {
@@ -28,6 +46,8 @@ export async function separateBlocks(
   run: (input: Float32Array) => Promise<Float32Array>,
   progress: (n: number) => void,
 ) {
+  const length = (frames - 3) * hop
+  const stride = length - overlap
   const guide = new Float32Array(left.length),
     backing = new Float32Array(left.length)
   const fft = realFFT(n)
@@ -41,8 +61,8 @@ export async function separateBlocks(
   const time = new Float32Array(n),
     z = new Float32Array(n * 2),
     inverse = new Float32Array(n)
-  const input = new Float32Array(4 * bins * frames),
-    block = new Float32Array(length)
+  let input: Float32Array = new Float32Array(4 * bins * frames)
+  const block = new Float32Array(length)
   async function render(start: number, valid: number) {
     const used = 3 + Math.ceil(valid / hop)
     for (const [c, samples] of [left, right].entries()) {
@@ -86,6 +106,8 @@ export async function separateBlocks(
     }
     // Output is the complex vocal spectrogram, not a magnitude mask.
     const output = await run(input)
+    // Android transferred ownership and returned the same storage.
+    if (!input.byteLength) input = output
     block.fill(0)
     for (let c = 0; c < 2; c++) {
       for (let j = 0; j < used; j++) {

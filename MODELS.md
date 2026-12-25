@@ -160,11 +160,15 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 ## 분리·재생
 
-분리 후 피치 경로에서는 설치한 SubRoformer Base를 우선합니다. 그 밖의 분리에는 Duality 팩이 있으면 코러스를 반주에 합칩니다. 두 팩을 쓸 수 없을 때에는 SC-Former를 사용합니다.
+기본 설정에서 분리 후 피치 경로는 설치한 SubRoformer Base를 우선합니다. 그 밖의 분리에는 Duality 팩이 있으면 코러스를 반주에 합칩니다. 두 팩을 쓸 수 없을 때에는 SC-Former를 사용합니다.
 
 SC-Former는 같은 음원 안에서 좌우 채널의 샘플이 모두 비트 단위로 일치하는 완전한 구간만 분리 결과를 재사용합니다. 교차 페이드는 각 구간의 실제 이웃을 기준으로 다시 계산합니다. 좌우 입력이 완전히 같을 때는 주파수 변환을 한 번만 수행하며 모델의 두 출력은 독립적으로 복원합니다.
 
-원곡 전체의 피치 추론을 마치고 세션을 해제한 후 [SC-Former Small, MUSDB18HQ + MoisesDB](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24)의 [보컬 전용 FP16 ONNX](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx)를 실행합니다. 스테레오 복소 스펙트럼을 좌 실수·좌 허수·우 실수·우 허수 순서로 넣습니다. 4,096점 FFT, 1,024샘플 홉, 2,048개 주파수 빈과 학습 시의 Hann 창을 사용합니다. 128프레임 중 125홉에 해당하는 출력을 복원하고 이웃 블록은 16홉 동안 교차 페이드합니다. 마지막 블록의 패딩은 제거합니다.
+[SC-Former Small, MUSDB18HQ + MoisesDB](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24)는 [256프레임 보컬 전용 FP16 ONNX](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b256f.fp16.onnx)만 사용합니다. 스테레오 복소 스펙트럼을 좌 실수·좌 허수·우 실수·우 허수 순서로 넣습니다. 4,096점 FFT, 1,024샘플 홉, 2,048개 주파수 빈과 학습 시의 Hann 창을 사용합니다. 256프레임 중 253홉에 해당하는 출력을 복원하고 이웃 블록은 16홉 동안 교차 페이드합니다. 마지막 블록의 패딩은 제거합니다.
+
+Android 8.1 이상에서 실행 기기와 APK의 ABI가 일치하고 WebView가 이진 메시지를 지원하면 로컬 처리 페이지가 앱 전용 `:separation` 서비스에 추론을 맡깁니다. 워커가 기존 창 함수와 스테레오 변환을 담당합니다. 모델과 스펙트럼을 512KiB 이하로 전달하고 서비스에서 공유 메모리의 모델 해시를 검증한 후 ONNX Runtime CPU로 실행합니다. 이 서비스는 WebView를 열지 않습니다. 작업이 끝나거나 취소되면 연결을 끊고 프로세스를 종료합니다. 메모리 할당 실패나 프로세스 종료 시 원본 PCM과 앞서 끝난 구간을 유지한 채 해당 블록부터 한 스레드로 한 번 재시도합니다. 다시 실패하면 해당 가져오기를 중단합니다. 부분 결과는 저장하지 않습니다. 지원하지 않는 환경에서는 기존 웹 추론 경로를 씁니다.
+
+**원곡과 동일한 반주**를 직접 선택한 경우에만 원곡과 별도 반주를 비교합니다. 음악 특징으로 얻은 시간차와 속도 추정치를 여러 지점의 정규화된 파형 상관으로 보정합니다. 일관된 시간차는 재생 오프셋에, 샘플 클록 차이는 반주에 반영합니다. 같은 정렬을 보컬 정제에도 사용합니다. 원곡과 반주의 주파수별 복소 이득을 반복 추정하고, 반주를 뺀 잔차와 분리 모델 결과를 결합합니다. 위상이 일치하지 않으면 정제를 생략하고, 음악적 시간 정렬도 불확실하면 원래 타이밍을 유지합니다. 정제가 끝나면 처음 고른 피치 방식과 관계없이 정제한 모노 가이드를 SwiftF0로 분석합니다. 정제를 생략하면 선택한 피치 방식을 유지하며, 분리 전 방식에는 원곡의 좌우 채널을 다시 디코딩해 전달합니다.
 
 가이드는 복원한 좌우 보컬의 평균이며 반주는 모노 원곡에서 가이드를 뺀 잔차입니다. 코러스나 악기가 남을 수 있습니다. 모델은 기기에서 순서대로 실행하며 추가 다운로드가 필요 없습니다. 곡 길이가 짧아도 추론용 메모리가 필요합니다. 데스크톱 Node.js 단일 스레드 WASM에서 4초 혼합 음원을 검출·분리한 프로세스의 최대 상주 메모리는 약 1.24 GiB였습니다. 휴대폰의 메모리 사용량과 처리 시간은 다를 수 있습니다.
 
@@ -232,7 +236,7 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 5. [ZIPA 배포본](https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/dfe87c97662606fa6db90ad06f627d4363314744)의 model.int8.onnx와 tokens.txt를 public/models/zipa.onnx와 zipa.txt로 복사합니다.
 6. [한국어 Zipformer 배포본](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4)의 encoder, decoder, joiner로 시작하는 *-epoch-99-avg-1.int8.onnx 세 파일과 tokens.txt를 public/models의 ko-encoder.onnx, ko-decoder.onnx, ko-joiner.onnx와 ko.txt로 복사합니다.
 7. [OhMyMelody](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)의 mamba_b.onnx와 mftfa_b.onnx를 public/models에 같은 이름으로 복사합니다.
-8. [SC-Former 보컬 출력 모델](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx)을 public/models/sc-former.onnx로 복사합니다.
+8. [SC-Former 256프레임 보컬 출력 모델](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b256f.fp16.onnx)을 public/models/sc-former-256.onnx로 복사합니다.
 9. 원본 폴더에 [RMVPE ONNX](https://huggingface.co/Scicom-intl/rmvpe-onnx/resolve/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54/rmvpe.onnx)를 `rmvpe.onnx`로, [RomajiASR ONNX](https://github.com/Xiantaidu/RomajiASR/releases/download/v1.0.0/model_onnx.zip)를 `model_onnx.zip`으로 둡니다. 프로젝트 루트에서 Python 3.13, NumPy 2.5.5, ONNX 1.23.2로 `python tools/convert-import.py 원본폴더`를 실행합니다. 원본 해시를 확인한 뒤 큰 가중치에 채널별 INT8 양자화를 적용합니다. RomajiASR는 행렬 곱에 동적 양자화를 쓰고 최종 ArgMax 앞의 값을 반환합니다. 어휘표도 기호 번호순으로 저장합니다. 다른 폴더에서 비교하려면 `--dest 경로`를 추가합니다.
 10. [VocalSet 1.2](https://zenodo.org/records/1442513)의 `data_by_technique` 폴더를 준비하고 3번의 Python 환경에서 프로젝트 루트의 `python tools/train_timbre.py /경로/data_by_technique --output /경로/timbre.onnx`를 실행합니다. [파일 목록](tools/timbre-train.txt)의 가수 11명, 녹음 453개를 순서대로 읽어 원본 SHA-256 해시 목록의 해시를 확인합니다. 5.5 Hz, 약 ±50센트 변조와 스펙트럼 기울기 변화를 섞어 21회 학습합니다. 난수 시드는 372입니다. `--output`을 생략하면 앱의 보조 모델을 갱신합니다.
 

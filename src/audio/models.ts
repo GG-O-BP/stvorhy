@@ -7,7 +7,7 @@ import { session } from './runtime.ts'
 export async function loadModel(name: string) {
   return session(
     '/models/' + name + '.onnx',
-    ['sc-former', 'mamba_b', 'mftfa_b', 'fcpe', 'rmvpe', 'romaji', 'beats'].includes(name),
+    ['sc-former-256', 'mamba_b', 'mftfa_b', 'fcpe', 'rmvpe', 'romaji', 'beats'].includes(name),
   )
 }
 // Nine overlapping 64 ms Hann windows cover the same 250 ms as the

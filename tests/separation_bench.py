@@ -43,7 +43,7 @@ def sc_former(session, wave):
     # and the 16-hop crossfade. NumPy FFT is the common CPU reference here.
     window = np.hanning(N + 2)[1:-1]
     norm = np.sum(window.reshape(4, H) ** 2, axis=0)
-    overlap, length = 16 * H, 125 * H
+    overlap, length = 16 * H, 253 * H
     fade = 0.5 - 0.5 * np.cos(np.pi * np.arange(overlap) / overlap)
     result = np.zeros(len(wave))
     for start in range(0, len(wave), length - overlap):
@@ -52,7 +52,7 @@ def sc_former(session, wave):
         spec = np.fft.rfft(frames(pcm) * window).T[:-1]
         y = run(session, spec)
         time = np.fft.irfft(np.pad(y.T, ((0, 0), (0, 1))), n=N)
-        wet = add(time * window)[3 * H : 3 * H + length] / np.tile(norm, 125)
+        wet = add(time * window)[3 * H : 3 * H + length] / np.tile(norm, 253)
         if start:
             wet[:overlap] = (
                 result[start : start + overlap] * (1 - fade) + wet[:overlap] * fade
@@ -107,7 +107,7 @@ def main():
     opt.enable_cpu_mem_arena = False
     sessions = []
     for method, path in [
-        (sc_former, "public/models/sc-former.onnx"),
+        (sc_former, "public/models/sc-former-256.onnx"),
         (scnet, args.scnet),
     ]:
         start = perf_counter()

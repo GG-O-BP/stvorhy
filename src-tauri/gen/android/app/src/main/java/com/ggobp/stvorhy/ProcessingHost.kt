@@ -28,7 +28,7 @@ private fun preferSerialAnalysis(context: Context): Boolean = runCatching {
 
 // Dedicated worker owner for the lifetime of one foreground job. Wry pauses
 // the Activity WebView on every app switch. This WebView has no Activity,
-// window, UI, native JS interface or access to an external origin.
+// window, UI, Tauri bridge or access to an external origin.
 internal class ProcessingHost(
     context: Context,
     private val exports: ExportStore,
@@ -40,6 +40,7 @@ internal class ProcessingHost(
     private val engine = WebView(context)
     private val origin = Uri.parse("https://tauri.localhost")
     private val page = "$origin/processing.html"
+    private val separation = attachSeparation(engine, page)
 
     @SuppressLint("SetJavaScriptEnabled")
     fun connect(studio: RustWebView) {
@@ -101,6 +102,7 @@ internal class ProcessingHost(
     }
 
     fun close() {
+        separation?.close()
         control?.close()
         control = null
         engine.stopLoading()

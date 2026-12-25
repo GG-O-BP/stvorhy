@@ -792,7 +792,7 @@ export class Studio {
           profile: this.prefs.profile,
         }
         const transfer = [data, bedTrack?.data].filter((v): v is ArrayBuffer => v instanceof ArrayBuffer)
-        const { song, library, warning } = await (serviceJob<ImportedSong>(
+        const { song, library, warning, offset } = await (serviceJob<ImportedSong>(
           signal,
           'import',
           request,
@@ -801,6 +801,7 @@ export class Studio {
         ) ?? importSong(request, signal, this.progress))
         signal.throwIfAborted()
         this.reset(song)
+        this.offset = offset
         if (song.backing) {
           this.mix.guide = 0
           if (!warning) this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')

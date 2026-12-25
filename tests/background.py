@@ -2,6 +2,7 @@
 import base64
 import math
 import os
+import random
 import shutil
 import struct
 import tempfile
@@ -309,7 +310,27 @@ def verify_service(page, path):
     print("Service completed song and seekable combined WebM before Studio resumed")
 
 
+def reference_pair(folder):
+    # A reproducible, broadband backing with a known 330 ms delay.
+    with wave.open("public/readings/ja_jp.wav", "rb") as f:
+        assert (f.getframerate(), f.getnchannels(), f.getsampwidth()) == (16000, 1, 2)
+        voice = struct.unpack(f"<{f.getnframes()}h", f.readframes(f.getnframes()))
+    rng = random.Random(23)
+    backing = [rng.randrange(-4500, 4500) for _ in voice]
+    mix = [int(v * 0.8) + b for v, b in zip(voice, backing)]
+
+    def write(name, pcm):
+        file = folder / name
+        with wave.open(str(file), "wb") as audio:
+            audio.setparams((1, 2, 16000, 0, "NONE", "PCM"))
+            audio.writeframes(struct.pack(f"<{len(pcm)}h", *pcm))
+        return file
+
+    return write("mix.wav", mix), write("original.wav", [0] * 5280 + backing)
+
+
 def verify_dual_import(page, bed):
+    same = os.environ.get("STVORHY_ORIGINAL") == "1"
     # Observe ownership and worker lifetimes without stubbing inference.
     observe = """
     const decode = OfflineAudioContext.prototype.decodeAudioData
@@ -326,6 +347,9 @@ def verify_dual_import(page, bed):
             super.postMessage(data, ...args)
             if (data.capture) top.flow.push(data.capture.byteLength ? 'copied' : 'transferred')
             if (data.mode === 'fcpe') top.flow.push(data.separated ? 'pitch' : 'separate')
+            if (data.mode === 'swift' && !data.separated) top.flow.push('separate')
+            if (data.supplied) top.flow.push('reference')
+            if (data.refined && data.mode === 'swift' && data.separated && !data.pitch) top.flow.push('swift')
         }
         terminate() {
             super.terminate()
@@ -338,41 +362,83 @@ def verify_dual_import(page, bed):
         host = host.replace("'stvorhy-work'", "'stvorhy-work-serial'")
     page.add_init_script("if (window === top) { window.flow = [];" + BRIDGE + host + "} else {" + observe + "}")
     page.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))
+    pair = reference_pair(bed.parent) if same else (Path("public/readings/ja_jp.wav"), bed)
     page.evaluate("pair => [window.audio, window.bed] = pair", [
-        base64.b64encode(f.read_bytes()).decode() for f in (Path("public/readings/ja_jp.wav"), bed)
+        base64.b64encode(f.read_bytes()).decode() for f in pair
     ])
     button = lambda name: page.get_by_role("button", name=name, exact=True)
     button("곡 불러오기").click()
     button("YouTube").click()
     page.get_by_label("곡 YouTube 주소").fill("https://youtu.be/a1234567890")
     page.locator("#import-method").select_option("fcpe")
+    quality = page.get_by_text("SC-Former 고품질 분리 · 256프레임", exact=True)
+    expect(quality).to_be_visible()
+    expect(page.get_by_role("checkbox", name="SC-Former")).to_have_count(0)
+    page.locator("#import-method").select_option("solo")
+    expect(quality).to_have_count(0)
+    page.locator("#import-method").select_option("fcpe")
+    original = page.get_by_label("원곡과 동일한 반주")
+    expect(original).to_have_count(0)
     page.get_by_label("별도 반주 파일 사용").check()
+    expect(original).not_to_be_checked()
+    method = page.locator("#import-method")
+    take = button("내 녹음 분석")
+    for choice in ("rmvpe", "mftfa", "split", "solo", "fcpe"):
+        method.select_option(choice)
+        original.check()
+        expect(method).to_be_disabled()
+        expect(method).to_have_value("swift")
+        expect(method.locator("option:checked")).to_have_text("분리 후 · SwiftF0")
+        expect(take).to_be_disabled()
+        expect(quality).to_be_visible()
+        original.uncheck()
+        expect(method).to_be_enabled()
+        expect(take).to_be_enabled()
+        expect(method).to_have_value(choice)
+        expect(method.locator("option[value=swift]")).to_have_count(0)
+    original.check()
+    page.get_by_label("별도 반주 파일 사용").uncheck()
+    expect(method).to_be_enabled()
+    expect(method).to_have_value("fcpe")
+    page.get_by_label("별도 반주 파일 사용").check()
+    expect(original).not_to_be_checked()
     button("YouTube").last.click()
     page.get_by_label("반주 YouTube 주소").fill("https://youtu.be/b1234567890")
+    if same:
+        original.check()
+        expect(page.locator(".import-order")).to_contain_text("SwiftF0")
     page.get_by_label("가이드에 한글 발음 표시").check()
     button("불러오기").click()
     page.wait_for_function("results.length === 1", timeout=300000)
     assert page.evaluate("results[0]") == "done"
     flow = page.evaluate("flow")
-    assert flow == [
+    expected = [
+        "decode", "separate", "analyze ended", "decode", "reference", "match ended",
+        "swift", "analyze ended", "lyrics ended", "lyrics ended", "decode",
+    ] if same else [
         "decode", "separate", "analyze ended", "pitch", "analyze ended",
         "transferred", "match ended", "lyrics ended", "lyrics ended", "decode",
-    ], flow
-    assert page.evaluate("""async () => {
+    ]
+    assert flow == expected, flow
+    assert page.evaluate("""async same => {
         const get = req => new Promise(resolve => req.onsuccess = () => resolve(req.result))
         const db = await get(indexedDB.open('stvorhy-library'))
         const [info] = await get(db.transaction('songs').objectStore('songs').getAll())
         const a = await get(db.transaction('tracks').objectStore('tracks').get(info.id))
         db.close()
-        return info.bedName === 'YouTube · b1234567890' && !info.separated &&
-            a.backing.size === 3 * 44100 * 4 && a.reference.samples * 4 === a.guide.samples.size &&
-            a.guide.pitch.method === 'fcpe' && a.guide.pitch.hz.some(hz => hz > 0) &&
+        const correct = same
+            ? Math.abs(info.offset + 0.33) < 1/44100 && a.guide.pitch.refined &&
+                a.guide.pitch.method === 'swift' && !a.guide.pitch.solo && a.guide.engine.startsWith('SwiftF0')
+            : info.offset === 0 && a.backing.size === 3 * 44100 * 4 && a.guide.pitch.method === 'fcpe'
+        return correct && info.bedName === 'YouTube · b1234567890' && !info.separated &&
+            a.reference.samples * 4 === a.guide.samples.size &&
+            a.guide.selected === (same ? 'swift' : 'fcpe') && a.guide.pitch.hz.some(hz => hz > 0) &&
             info.lyrics?.language === 'ja' && info.lyrics.cues.some(c => /[가-힣]/.test(c.text))
-    }""")
+    }""", same)
     page.evaluate("resumeStudio()")
     expect(page.locator(".now .saved")).to_be_visible()
     expect(page.locator("h1 strong")).to_have_text("나의 첫 노래 🎵")
-    print("Two YouTube inputs, isolated FCPE, alignment reference and Japanese cues OK")
+    print("Two YouTube inputs, alignment and Japanese cues OK", "SwiftF0" if same else "FCPE")
 
 
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:

@@ -23,9 +23,9 @@ Stvorhy implements the CFP feature extraction in TypeScript.
 https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models
 https://github.com/Fan2me/OhMyMelody/blob/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/cfp.py
 SC-Former Small by Roman Solovyev (ZFTurbo, MIT), MUSDB18HQ + MoisesDB.
-Vocal-only FP16 ONNX export by diarizeapp, 128 frames, renamed sc-former.onnx.
+Vocal-only FP16 ONNX export by diarizeapp, 256 frames, renamed sc-former-256.onnx.
 https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24
-https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b128f.fp16.onnx
+https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b256f.fp16.onnx
 RMVPE by Dream-High (Apache-2.0), RVC weights (MIT), Scicom ONNX export.
 https://github.com/Dream-High/RMVPE
 https://huggingface.co/Scicom-intl/rmvpe-onnx/tree/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54

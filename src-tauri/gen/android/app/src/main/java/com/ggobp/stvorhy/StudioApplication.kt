@@ -14,6 +14,8 @@ import java.util.concurrent.Executors
 class StudioApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // The inference process must never open the app WebView profile.
+        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() != packageName) return
         // Overlap provider loading with the native runtime. Never hold up
         // Activity creation waiting for a callback on its own main looper.
         val loader = Executors.newSingleThreadExecutor()

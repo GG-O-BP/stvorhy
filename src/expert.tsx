@@ -127,7 +127,11 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
       <h3>
         {term(name)} <b>{fullLabel(f, s.shown, term)}</b>
       </h3>
-      {guidePitch?.method && <small>{term(guideMethods[guidePitch.method])}</small>}
+      {guidePitch?.method && (
+        <small>
+          {guidePitch.refined ? ui('동일 반주 정제 후 · SwiftF0') : term(guideMethods[guidePitch.method])}
+        </small>
+      )}
       <p>{describe(f, s.shown, term)}</p>
       {f?.stars != null && (
         <small>

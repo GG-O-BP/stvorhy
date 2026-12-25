@@ -70,6 +70,7 @@ export const guideMethods = {
   split: '분리 전 · Mamba B + MF-TFA B',
   rmvpe: '분리 후 · RMVPE',
   fcpe: '분리 후 · FCPE',
+  swift: '분리 후 · SwiftF0',
   mftfa: '분리 전 · MF-TFA B',
   solo: '분리 없이 · SwiftF0',
 } as const
@@ -82,6 +83,7 @@ export type GuidePitch = {
   hz: Float32Array
   confidence: Float32Array
   solo: boolean
+  refined?: boolean
   frameRate?: number
   method?: GuideMethod
 }

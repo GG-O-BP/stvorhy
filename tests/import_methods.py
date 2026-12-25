@@ -65,10 +65,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
     results = {}
     for mode, expected in [
         ("solo", ["swift-f0.onnx"]),
-        ("rmvpe", ["sc-former.onnx", "rmvpe.onnx"]),
-        ("fcpe", ["sc-former.onnx", "fcpe.onnx"]),
-        ("mftfa", ["mftfa_b.onnx", "sc-former.onnx"]),
-        ("split", ["mamba_b.onnx", "mftfa_b.onnx", "sc-former.onnx"]),
+        ("rmvpe", ["sc-former-256.onnx", "rmvpe.onnx"]),
+        ("fcpe", ["sc-former-256.onnx", "fcpe.onnx"]),
+        ("mftfa", ["mftfa_b.onnx", "sc-former-256.onnx"]),
+        ("split", ["mamba_b.onnx", "mftfa_b.onnx", "sc-former-256.onnx"]),
     ]:
         file = Path(d) / (mode + ".wav")
         shutil.copyfile(source, file)

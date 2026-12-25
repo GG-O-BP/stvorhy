@@ -253,6 +253,39 @@ export const messages = {
     '2つのモデルで原曲の音高を検出してから、SC-Formerでボーカルと伴奏を分離します。',
   ],
   '별도 반주 파일 사용': ['Use a separate backing track', '別の伴奏ファイルを使う'],
+  '원곡과 동일한 반주': ['Same backing as the original', '原曲と同じ伴奏'],
+  'SC-Former 고품질 분리 · 256프레임': [
+    'SC-Former high quality · 256 frames',
+    'SC-Former 高音質分離 · 256フレーム',
+  ],
+  '반주 타이밍을 자동으로 맞추고 보컬에 남은 반주를 줄입니다.': [
+    'Aligns the backing and reduces its bleed into the vocals.',
+    '伴奏のタイミングを自動で合わせ、ボーカルに残った伴奏を抑えます。',
+  ],
+  '반주 타이밍 자동 보정': ['Aligning backing track', '伴奏のタイミングを自動調整中'],
+  '동일 반주로 보컬 정제': ['Cleaning vocals with the original backing', '原曲の伴奏でボーカルを補正中'],
+  '정제한 보컬 피치 검출 · SwiftF0': [
+    'Analyzing cleaned vocals · SwiftF0',
+    '補正したボーカルの音高検出 · SwiftF0',
+  ],
+  '동일 반주 정제 후 · SwiftF0': ['Original backing cleanup · SwiftF0', '原曲の伴奏で補正後 · SwiftF0'],
+  '원곡과 동일한 반주를 사용하면 분리한 보컬의 피치 검출 방식이 SwiftF0로 고정됩니다.': [
+    'Using the original backing locks pitch detection to SwiftF0 after separation.',
+    '原曲と同じ伴奏を使う場合、分離後の音高検出はSwiftF0に固定されます。',
+  ],
+  '분리 작업 복구 중': ['Resuming separation', '分離処理を復旧中'],
+  'SC-Former 고품질 분리를 완료하지 못했습니다. 다른 앱을 닫고 다시 시도하세요.': [
+    'SC-Former high-quality separation failed. Close other apps and try again.',
+    'SC-Formerの高音質分離を完了できませんでした。他のアプリを閉じて再試行してください。',
+  ],
+  '타이밍을 확인할 수 없어 반주와 가이드를 그대로 유지했습니다.': [
+    'Could not verify timing. Backing and guide are unchanged.',
+    'タイミングを確認できなかったため、伴奏とガイドは変更していません。',
+  ],
+  '반주 타이밍만 맞추고 보컬 정제는 건너뛰었습니다.': [
+    'Aligned the backing and skipped vocal cleanup.',
+    '伴奏のタイミングを合わせ、ボーカルの補正は省略しました。',
+  ],
   '가이드에 한글 발음 표시': ['Show guide pronunciation in Hangul', 'ガイドの発音をハングルで表示'],
   '가이드·반주·한글 발음은 이 기기의 곡 보관함에 자동 저장됩니다.': [
     'The guide, backing and Hangul readings are saved automatically to this device’s song library.',
@@ -660,6 +693,11 @@ export const messages = {
   ],
   'Zipformer 음절 사전 오류': ['Invalid Zipformer syllable dictionary', 'Zipformer の音節辞書が無効です'],
   '분리 후 · FCPE': ['After separation · FCPE', '分離後 · FCPE'],
+  '분리 후 · SwiftF0': ['After separation · SwiftF0', '分離後 · SwiftF0'],
+  '분리한 보컬 피치 검출 · SwiftF0': [
+    'Analyzing separated vocals · SwiftF0',
+    '分離したボーカルの音高検出 · SwiftF0',
+  ],
   '분리 전 · MF-TFA B': ['Before separation · MF-TFA B', '分離前 · MF-TFA B'],
   '분리한 보컬 피치 검출 · FCPE': ['Detecting separated vocal pitch · FCPE', '分離後の音高検出 · FCPE'],
   '원곡 보컬 피치 검출 · MF-TFA B': [

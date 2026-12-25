@@ -17,6 +17,7 @@ test('the guide choices name the point where pitch is extracted', () => {
     split: '분리 전 · Mamba B + MF-TFA B',
     rmvpe: '분리 후 · RMVPE',
     fcpe: '분리 후 · FCPE',
+    swift: '분리 후 · SwiftF0',
     mftfa: '분리 전 · MF-TFA B',
     solo: '분리 없이 · SwiftF0',
   })

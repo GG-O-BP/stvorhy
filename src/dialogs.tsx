@@ -182,17 +182,22 @@ function AudioPicker({
 function Import({ s }: { s: Studio }) {
   const song = useAudioInput()
   const bed = useAudioInput()
-  const [mode, change] = useState<ImportMode>('rmvpe')
+  const [choice, change] = useState<ImportMode>('rmvpe')
   const [previous, remember] = useState<ImportMode>('rmvpe')
   const chooseMode = (next: ImportMode) => {
-    if (mode !== 'student') remember(mode)
+    if (choice !== 'student') remember(choice)
     change(next)
   }
   const [dual, setDual] = useState(false)
+  const [sameBacking, setSameBacking] = useState(false)
+  // Keep the manual choice intact so either checkbox can release the lock.
+  const locked = dual && sameBacking
+  const mode = locked ? 'swift' : choice
   const [lyrics, showLyrics] = useState(false)
   const [language, select] = useState<LyricLanguage>('ja')
   const canAddBed = mode !== 'student' && mode !== 'bed'
   const withBed = canAddBed && dual
+  const separates = canAddBed && mode !== 'solo'
   return (
     <>
       <div className="dialog-body">
@@ -203,18 +208,26 @@ function Import({ s }: { s: Studio }) {
             <button
               type="button"
               aria-pressed={mode === 'student'}
+              disabled={locked}
               onClick={() => chooseMode(mode === 'student' ? previous : 'student')}
             >
               {toolText('내 녹음 분석', 'Analyze my take', '自分の録音を解析')}
             </button>
           </div>
-          <select id="import-method" value={mode} onChange={(e) => chooseMode(e.target.value as ImportMode)}>
+          <select
+            id="import-method"
+            value={mode}
+            disabled={locked}
+            onChange={(e) => chooseMode(e.target.value as ImportMode)}
+          >
             <optgroup label={ui('가이드 음정 분석')}>
-              {Object.entries(guideMethods).map(([key, text]) => (
-                <option value={key} key={key}>
-                  {term(text)}
-                </option>
-              ))}
+              {Object.entries(guideMethods)
+                .filter(([key]) => key !== 'swift' || locked)
+                .map(([key, text]) => (
+                  <option value={key} key={key}>
+                    {term(text)}
+                  </option>
+                ))}
             </optgroup>
             <optgroup
               label={
@@ -270,7 +283,7 @@ function Import({ s }: { s: Studio }) {
                   )}
                 </span>
                 <ArrowRight aria-hidden="true" />
-                {(mode === 'rmvpe' || mode === 'fcpe') && (
+                {(mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift') && (
                   <>
                     <span title={ui('보컬 분리')}>
                       <Split aria-label={ui('보컬 분리')} />
@@ -293,16 +306,41 @@ function Import({ s }: { s: Studio }) {
               <p>
                 {mode === 'solo'
                   ? ui('반주가 없는 녹음에 적합합니다. 원본을 그대로 가이드로 쓰고 반주를 만들지 않습니다.')
-                  : mode === 'rmvpe' || mode === 'fcpe'
-                    ? ui('분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.')
-                    : ui('원곡에서 음정을 찾은 뒤 보컬과 반주를 나눕니다.')}
+                  : locked
+                    ? ui('원곡과 동일한 반주를 사용하면 분리한 보컬의 피치 검출 방식이 SwiftF0로 고정됩니다.')
+                    : mode === 'rmvpe' || mode === 'fcpe'
+                      ? ui('분리한 보컬에서 음정을 찾습니다. 분리 중 사라진 소리는 놓칠 수 있습니다.')
+                      : ui('원곡에서 음정을 찾은 뒤 보컬과 반주를 나눕니다.')}
               </p>
             </div>
+            {separates && <small>{ui('SC-Former 고품질 분리 · 256프레임')}</small>}
             <label className="check">
-              <input type="checkbox" checked={dual} onChange={(e) => setDual(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={dual}
+                onChange={(e) => {
+                  setDual(e.target.checked)
+                  if (!e.target.checked) setSameBacking(false)
+                }}
+              />
               {ui('별도 반주 파일 사용')}
             </label>
-            {dual && <AudioPicker input={bed} backing />}
+            {dual && (
+              <>
+                <AudioPicker input={bed} backing />
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={sameBacking}
+                    onChange={(e) => setSameBacking(e.target.checked)}
+                  />
+                  {ui('원곡과 동일한 반주')}
+                </label>
+                {sameBacking && (
+                  <small>{ui('반주 타이밍을 자동으로 맞추고 보컬에 남은 반주를 줄입니다.')}</small>
+                )}
+              </>
+            )}
             <label className="check">
               <input type="checkbox" checked={lyrics} onChange={(e) => showLyrics(e.target.checked)} />
               {ui('가이드에 한글 발음 표시')}

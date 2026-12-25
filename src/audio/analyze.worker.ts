@@ -36,7 +36,8 @@ self.onmessage = async ({ data }) => {
       backingVocals: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
-    const split = mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa'
+    const after = mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift'
+    const split = mode === 'split' || mode === 'mftfa' || after
     if ((mode === 'split' || mode === 'mftfa') && !data.separated) {
       // Keep both source channels intact until the entire pitch pass ends.
       const stage =
@@ -66,10 +67,10 @@ self.onmessage = async ({ data }) => {
       }
       completed = 0.5
     } else if (split) {
-      const share = mode === 'rmvpe' || mode === 'fcpe' ? 0.6 : 0.5
+      const share = after ? 0.6 : 0.5
       if (!data.separated) {
-        const leadOnly = installed.has('duality')
-        let stage = leadOnly ? 'Duality · KARA 2' : '보컬과 반주 분리 · SC-Former'
+        const leadOnly = mode !== 'swift' && installed.has('duality')
+        let stage = leadOnly ? 'Duality · KARA 2' : 'SC-Former 고품질 분리 · 256프레임'
         send({ stage, progress: completed })
         const report = (n: number) => {
           starting = false
@@ -86,10 +87,11 @@ self.onmessage = async ({ data }) => {
           } catch (error) {
             console.warn(error)
             send({ warning: 'Duality → SC-Former' })
-            stage = '보컬과 반주 분리 · SC-Former'
+            stage = 'SC-Former 고품질 분리 · 256프레임'
           }
         if (!backing) {
-          const res = await separate(guide, right ?? guide, report)
+          if (data.nativeSc) starting = false
+          const res = await separate(guide, right ?? guide, report, data.nativeSc)
           guide = res.guide
           backing = res.backing
         }
@@ -121,19 +123,24 @@ self.onmessage = async ({ data }) => {
           send({ stage, progress: share + n * 0.3 }),
         )
       }
-      completed = 0.9
+      completed = mode === 'swift' ? 0 : 0.9
     } else if (right) {
       for (let i = 0; i < guide.length; i++) guide[i] = 0.5 * (guide[i] + right[i])
     }
     const runGame = installed.has('game') && !quick && guide.length >= SR * 0.5
     const state = new PitchState()
     let last: AI | undefined
-    if (mode === 'solo' && !pitch) send({ stage: '보컬 단독 · SwiftF0와 배음 분석', progress: 0 })
+    const swiftGuide = mode === 'solo' || mode === 'swift'
+    const swiftStage = data.refined
+      ? '정제한 보컬 피치 검출 · SwiftF0'
+      : mode === 'swift'
+        ? '분리한 보컬 피치 검출 · SwiftF0'
+        : '보컬 단독 · SwiftF0와 배음 분석'
+    if (swiftGuide && !pitch) send({ stage: swiftStage, progress: 0 })
     const neural =
       !quick && !pitch
         ? await swift().catch((e) => {
-            if (mode === 'solo')
-              throw Error('SwiftF0를 불러오지 못했습니다. 모델과 기기 메모리를 확인하세요.')
+            if (swiftGuide) throw Error('SwiftF0를 불러오지 못했습니다. 모델과 기기 메모리를 확인하세요.')
             console.warn(e)
             send({ warning: 'SwiftF0 로드 실패 · 파형과 배음으로 분석합니다.' })
           })
@@ -149,7 +156,7 @@ self.onmessage = async ({ data }) => {
     const stride = 512
     const styleInput = ai && new Float32Array(4000)
     const pitchInput = neural && new Float32Array(Math.min(count, stride + 21) * 256)
-    const stage = pitch ? '가이드 음량과 음색 분석' : '피치와 음색 분석'
+    const stage = pitch ? '가이드 음량과 음색 분석' : mode === 'swift' ? swiftStage : '피치와 음색 분석'
     for (let first = 0; first < count; first += stride) {
       const end = Math.min(first + stride, count),
         lo = Math.max(0, first - 11),
@@ -183,7 +190,13 @@ self.onmessage = async ({ data }) => {
         console.warn(error)
         send({ warning: 'GAME → F0' })
       })
-    if (mode === 'solo' && !pitch) pitch = { ...pitchFromFrames(frames), solo: true, method: 'solo' }
+    if (swiftGuide && !pitch)
+      pitch = {
+        ...pitchFromFrames(frames),
+        solo: mode === 'solo',
+        method: mode,
+        refined: data.refined || undefined,
+      }
     const buffers = [guide.buffer]
     if (backing) buffers.push(backing.buffer)
     if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
@@ -210,6 +223,6 @@ self.onmessage = async ({ data }) => {
       return
     }
     console.error(error)
-    send({ error: String(error) })
+    send({ error: error instanceof Error ? error.message : String(error) })
   }
 }

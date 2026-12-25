@@ -5,6 +5,7 @@ import { koreanCues } from './hangul.ts'
 import type { Signature, Match } from './match.ts'
 import { serviceJob, taskPorts, taskWorker, type TaskWorker } from './taskWorker.ts'
 import { ExportWriter, withExport } from './androidExport.ts'
+import { androidSeparation } from './androidSeparation.ts'
 import { Channel, isTauri, invoke } from '@tauri-apps/api/core'
 import { SR, type Frame, type GuidePitch, type GuideMethod, type Cue, type LyricLanguage } from './core.ts'
 
@@ -119,6 +120,13 @@ export async function analyze(
   warn: (msg: string) => void,
   quick = false,
   serial = false,
+  refine?: (
+    guide: Float32Array,
+    backing: Float32Array,
+  ) => Promise<{
+    guide: Float32Array
+    refined: boolean
+  }>,
 ) {
   // ONNX Runtime selects its thread pool once per worker. Restrict parallelism
   // to the original-song models, separation and FCPE. RMVPE and the small classifiers
@@ -140,25 +148,30 @@ export async function analyze(
   // Releasing an ORT session does not shrink the worker's WASM memory.
   // On Android, end the separation worker before loading the pitch model,
   // including when the service has requested single-threaded inference.
-  const isolateSeparation = /Android/i.test(globalThis.navigator?.userAgent ?? '')
+  const isolateSeparation = !!refine || /Android/i.test(globalThis.navigator?.userAgent ?? '')
   if (
     !stems &&
-    (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') &&
+    typeof mode === 'string' &&
+    mode !== 'student' &&
+    mode !== 'solo' &&
     (threads > 1 || isolateSeparation) &&
     !taskPorts.has(signal)
   ) {
-    const separate = (threads: number) =>
-      runWorker<Stems | Retry>(
+    const separate = (threads: number) => {
+      const native = androidSeparation(serial, () => progress({ stage: '분리 작업 복구 중', progress: 0 }))
+      return runWorker<Stems | Retry>(
         taskWorker('analyze', signal),
         signal,
         progress,
         (worker) =>
           worker.postMessage(
-            { left, right, mode, threads, isolateSeparation },
+            { left, right, mode, threads, isolateSeparation, nativeSc: !!native },
             right ? [left.buffer, right.buffer] : [left.buffer],
           ),
         warn,
-      )
+        native,
+      ).finally(() => native?.close())
+    }
     let result = await separate(threads)
     signal.throwIfAborted()
     if ('retry' in result && isolateSeparation) {
@@ -176,10 +189,19 @@ export async function analyze(
       right = undefined
     }
   }
+  // SwiftF0 always sees separated vocals, even when alignment is inconclusive.
+  let refined = false
+  if (refine) {
+    if (!stems) throw Error('SC-Former 고품질 분리를 완료하지 못했습니다. 다른 앱을 닫고 다시 시도하세요.')
+    const cleaned = await refine(stems.guide, stems.backing)
+    signal.throwIfAborted()
+    left = cleaned.guide
+    refined = cleaned.refined
+  }
   const transfer = [left.buffer]
   if (right) transfer.push(right.buffer)
   if (stems?.pitch) transfer.push(stems.pitch.hz.buffer, stems.pitch.confidence.buffer)
-  const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch } : mode
+  const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch, refined } : mode
   const result = await runWorker<{
     guide: Float32Array
     backing?: Float32Array
@@ -195,10 +217,28 @@ export async function analyze(
     warn,
   )
   if (stems) {
-    result.backing = stems.backing
+    if (!refine) result.backing = stems.backing
     result.backingVocals = stems.backingVocals
   }
   return result
+}
+
+export function alignOriginal(
+  guide: Float32Array,
+  backing: Float32Array,
+  supplied: Float32Array,
+  signal: AbortSignal,
+  progress: (s: Status) => void,
+) {
+  return runWorker<{
+    guide: Float32Array
+    reference: Signature
+    supplied: Float32Array
+    refined: boolean
+    timing?: { offset: number; rate: number; precise: boolean }
+  }>(taskWorker('match', signal), signal, progress, (worker) => {
+    worker.postMessage({ guide, backing, supplied }, [guide.buffer, backing.buffer, supplied.buffer])
+  })
 }
 // Capture the separated track before it is replaced. A missing optional
 // reference must never prevent importing an otherwise usable song.
@@ -461,6 +501,7 @@ function runWorker<T>(
   progress: (s: Status) => void,
   send: (worker: TaskWorker, start: number) => void,
   warn?: (msg: string) => void,
+  native?: ReturnType<typeof androidSeparation>,
 ) {
   return new Promise<T>((ok, fail) => {
     const cancel = () => {
@@ -478,6 +519,17 @@ function runWorker<T>(
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted) return
+      if (data.native && native) {
+        const port: MessagePort = data.native
+        void native
+          .run(data.input)
+          .then(
+            (output) => port.postMessage(output, [output.buffer]),
+            () => port.postMessage(null),
+          )
+          .finally(() => port.close())
+        return
+      }
       if (data.stage) progress(data)
       if (data.warning) warn?.(data.warning)
       if (data.next != null) send(worker, data.next)

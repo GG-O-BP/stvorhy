@@ -1,0 +1,160 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { separateBlocks } from '../src/audio/separate.ts'
+import { SR } from '../src/audio/core.ts'
+import { originalTiming, correctClock } from '../src/audio/originalTiming.ts'
+import { refineVocals } from '../src/audio/refine.ts'
+import { androidSeparation, retryBlock } from '../src/audio/androidSeparation.ts'
+
+function noise(seed: number, length = SR * 4) {
+  return Float32Array.from({ length }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return 0.4 * (seed / 2 ** 32 - 0.5)
+  })
+}
+const bed = noise(113)
+const vocal = bed.map((_, i) =>
+  i < SR ? 0 : 0.08 * Math.sin(2 * Math.PI * ((i * 238) / SR + 0.5 * Math.sin((i / SR) * 10))),
+)
+const mix = bed.map((x, i) => 0.75 * x + vocal[i])
+
+test('an original backing uses signed sample offsets, never rounded milliseconds', () => {
+  for (const lag of [-4403, 0, 14723]) {
+    const source = Float32Array.from({ length: bed.length + lag }, (_, i) => bed[i - lag] ?? 0)
+    const timing = originalTiming(mix, source, {
+      timing: { rate: 1, offset: -Math.round(lag / 44.1) / 1000 },
+      sections: 5,
+    })
+    assert.ok(timing?.precise)
+    assert.ok(Math.abs(timing.offset * SR + lag) < 1e-6)
+    assert.equal(timing.rate, 1)
+    assert.equal(correctClock(source, 1), source)
+  }
+})
+
+test('drift is fitted independently of a rounded musical match, and the same clock is used for playback', () => {
+  const rate = 1.00037
+  const source = correctClock(bed, 1 / rate)
+  const timing = originalTiming(mix, source, { timing: { rate: 1.0004, offset: 0.003 }, sections: 5 })
+  assert.ok(timing?.precise)
+  assert.ok(Math.abs(timing.offset) < 1 / SR)
+  assert.ok(Math.abs(timing.rate - rate) * bed.length < 0.4)
+  assert.ok(Math.abs(correctClock(source, timing.rate).length - bed.length) <= 1)
+})
+
+test('silence, unrelated audio and edits without consistent phase cannot trigger cancellation', () => {
+  for (const source of [
+    new Float32Array(bed.length),
+    noise(118),
+    bed.map((v, i) => (i < bed.length / 2 ? v : bed[i - 201])),
+  ]) {
+    const timing = originalTiming(mix, source, { timing: { rate: 1, offset: 0 }, sections: 5 })
+    assert.equal(timing?.precise, false)
+  }
+  assert.equal(originalTiming(mix, new Float32Array(500), { sections: 0 }), undefined)
+})
+
+test('hybrid isolation removes bleed without shifting the voice, including a padded backing', () => {
+  const lag = 14723
+  const source = new Float32Array(bed.length + lag)
+  source.set(bed, lag)
+  const separated = vocal.map((v, i) => v + 0.18 * bed[i])
+  const progress: number[] = []
+  const result = refineVocals(mix.slice(), separated, source, lag, (p) => progress.push(p))
+  const error = (x: Float32Array) => x.reduce((s, y, i) => s + (y - vocal[i]) ** 2, 0)
+  assert.equal(result.length, vocal.length)
+  assert.ok(error(result) < 0.25 * error(separated))
+  assert.ok(result.subarray(5000, SR - 5000).every((v) => Math.abs(v) < 0.006))
+  assert.equal(progress.at(-1), 1)
+})
+
+test('SC-Former 256 uses 253 valid hops, 16 overlap hops and a fresh transferred buffer for the tail', async () => {
+  const left = Float32Array.from({ length: 275333 }, (_, i) => 0.4 * Math.sin(i * 0.09))
+  const right = left.map((v) => v * 0.5)
+  let calls = 0
+  const { guide, backing } = await separateBlocks(
+    left,
+    right,
+    async (x) => {
+      assert.equal(x.length, 4 * 2048 * 256)
+      if (++calls === 2) {
+        const used = 3 + Math.ceil((left.length - 237 * 1024) / 1024)
+        assert.ok(x.every((v, i) => i % 256 < used || v === 0))
+      }
+      return structuredClone(x, { transfer: [x.buffer] })
+    },
+    () => {},
+  )
+  assert.equal(calls, 2)
+  assert.equal(guide.length, left.length)
+  assert.ok(guide.every((v, i) => Math.abs(v - 0.75 * left[i]) < 0.0002))
+  assert.ok(backing.every((v) => Math.abs(v) < 0.0002))
+})
+
+test('a failed inference can retry once without dropping the current input or looping on repeated failure', async () => {
+  let attempts = 0,
+    resets = 0
+  const block = Float32Array.of(5)
+  const run = async () => {
+    if (++attempts === 2) return block
+    throw Error('process died')
+  }
+  const reset = () => ++resets === 1
+  assert.equal(await retryBlock(run, reset), block)
+  await assert.rejects(retryBlock(run, reset))
+  assert.equal(attempts, 3)
+})
+
+test('native recovery reloads only the packaged 256 graph, replays the interrupted block and stops after a second failure', async (t) => {
+  const opens: string[] = [],
+    inputs: number[] = []
+  const chunk = 512 * 1024
+  let calls = 0,
+    recovered = 0,
+    written = 0
+  const channel = {
+    onmessage: null as null | ((msg: { data: string | ArrayBuffer }) => void),
+    postMessage(data: string | ArrayBuffer) {
+      if (data === 'close') return
+      let reply: string | ArrayBuffer = 'ok'
+      if (data instanceof ArrayBuffer) {
+        assert.ok(data.byteLength <= chunk)
+        if (data.byteLength === chunk) {
+          if (!written) inputs.push(new Float32Array(data)[0])
+          written += data.byteLength
+        }
+      } else if (data === 'run') {
+        assert.equal(written, 4 * 2048 * 256 * 4)
+        written = 0
+        calls++
+        if (calls === 2 || calls === 4) reply = 'failed'
+      } else if (data === 'read') reply = new Float32Array(chunk / 4).fill(calls).buffer
+      else if (data !== 'open') opens.push(data)
+      this.onmessage!({ data: reply })
+    },
+  }
+  Object.assign(globalThis, {
+    StvorhySeparation: channel,
+    __ANDROID_MODEL_SIZES__: { '/models/sc-former-256.onnx': 4 },
+  })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'StvorhySeparation')
+    Reflect.deleteProperty(globalThis, '__ANDROID_MODEL_SIZES__')
+  })
+  t.mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/models/sc-former-256.0.onnx')
+    return new Response('test')
+  })
+  const native = androidSeparation(false, () => recovered++)!
+  const input = new Float32Array(4 * 2048 * 256)
+  input[0] = 12
+  assert.equal((await native.run(input))[0], 1)
+  input[0] = 34
+  assert.equal((await native.run(input)).at(-1), 3)
+  input[0] = 56
+  await assert.rejects(native.run(input))
+  native.close()
+  assert.equal(recovered, 1)
+  assert.deepEqual(opens, ['2/4', '1/4'])
+  assert.deepEqual(inputs, [12, 34, 34, 56])
+})
