@@ -1,3 +1,4 @@
+mod compute;
 #[cfg(desktop)]
 mod engine;
 #[cfg(target_os = "linux")]
@@ -214,6 +215,7 @@ pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
         .on_page_load(|_view, event| {
             if matches!(event.event(), tauri::webview::PageLoadEvent::Started) {
                 separation::cancel_on_navigation();
+                stvorhy_compute::clear(0);
                 #[cfg(target_os = "linux")]
                 {
                     _view.state::<keyboard::Keyboard>().stop(None);
@@ -288,6 +290,8 @@ pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
     );
     builder
         .setup(|_app| {
+            #[cfg(target_os = "android")]
+            let _ = compute::APP.set(_app.handle().clone());
             // AndroidX additionally requires Document-Isolation-Policy on the
             // local document and its workers. This hook only serves Tauri assets.
             #[cfg(target_os = "android")]
@@ -315,6 +319,8 @@ pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            compute::audio_compute,
             #[cfg(target_os = "linux")]
             keyboard::keyboard_start,
             #[cfg(target_os = "linux")]

@@ -18,7 +18,7 @@ import org.json.JSONObject
 
 // ORT fixes the WASM thread pool at initialization. Sample the device once
 // per job and communicate only a restriction, never the raw device readings.
-private fun preferSerialAnalysis(context: Context): Boolean = runCatching {
+internal fun preferSerialAnalysis(context: Context): Boolean = runCatching {
     val activity = context.getSystemService(ActivityManager::class.java)
     val memory = ActivityManager.MemoryInfo().also(activity::getMemoryInfo)
     val power = context.getSystemService(PowerManager::class.java)
@@ -41,6 +41,7 @@ internal class ProcessingHost(
     private val origin = Uri.parse("https://tauri.localhost")
     private val page = "$origin/processing.html"
     private val separation = attachSeparation(engine, page)
+    private val compute = ComputeChannel.attach(engine, page)
 
     @SuppressLint("SetJavaScriptEnabled")
     fun connect(studio: RustWebView) {
@@ -103,6 +104,7 @@ internal class ProcessingHost(
 
     fun close() {
         separation?.close()
+        compute?.close()
         control?.close()
         control = null
         engine.stopLoading()

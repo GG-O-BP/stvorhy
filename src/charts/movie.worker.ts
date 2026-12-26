@@ -1,7 +1,8 @@
+import { encoderConfig } from '../audio/videoEncoder.ts'
 import { movieSize, type MovieAspect, type Layout } from './layout.ts'
 import { fps, moviePainter, restoreMovieTrack, type Block, type Packet } from './movie.ts'
 
-function stream(layout: Layout, aspect: MovieAspect) {
+async function stream(layout: Layout, aspect: MovieAspect) {
   const { width, height } = movieSize(layout, aspect)
   const paint = moviePainter(layout, aspect)
   const packets: Packet[] = []
@@ -25,14 +26,16 @@ function stream(layout: Layout, aspect: MovieAspect) {
       if (encoder.encodeQueueSize < queueLimit) resume?.()
     }
   }
-  encoder.configure({
-    codec: 'vp8',
-    width,
-    height,
-    framerate: fps,
-    bitrate: Math.max(1800000, Math.round(width * height * 3.1)),
-    latencyMode: 'quality',
-  })
+  encoder.configure(
+    await encoderConfig({
+      codec: 'vp8',
+      width,
+      height,
+      framerate: fps,
+      bitrate: Math.max(1800000, Math.round(width * height * 3.1)),
+      latencyMode: 'quality',
+    }),
+  )
   return async ({ first, end, duration, sources, settings, recording }: Block) => {
     for (let i = first; i < end; i++) {
       // Pace both streams while the microphone and pitch models are active.
@@ -76,9 +79,9 @@ self.onmessage = async ({ data }: MessageEvent<Block>) => {
     restoreStudent(data.sources.student)
     if (data.sources.guide) restoreGuide(data.sources.guide)
     await Promise.all(
-      data.layouts.map((layout) => {
+      data.layouts.map(async (layout) => {
         if (!streams.has(layout)) streams.set(layout, stream(layout, data.settings.aspect))
-        return streams.get(layout)!(data)
+        return (await streams.get(layout)!)(data)
       }),
     )
     self.postMessage({ ready: true })

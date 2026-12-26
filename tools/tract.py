@@ -44,14 +44,40 @@ class Inversion:
                 "encoder"
             ]
         )
+        self.device = "cpu"
+        for backend in ("cuda", "xpu", "mps"):
+            api = getattr(torch, backend, None)
+            if api is not None and api.is_available():
+                try:
+                    self.ssl.to(backend)
+                    self.encoder.to(backend)
+                    self.device = backend
+                    break
+                except (RuntimeError, NotImplementedError):
+                    self.ssl.cpu()
+                    self.encoder.cpu()
         self.motor = MotorProcessor()
         vtl.calculate_tongueroot_automatically(True)
 
     @torch.inference_mode()
     def controls(self, samples):
         x = torch.from_numpy(resample_poly(samples, 160, 441).astype("float32"))
-        encoded, _ = self.encoder(*self.ssl(x[None], torch.tensor([len(x)])))
-        motor = self.motor.denorm(encoded[0]).numpy().T
+        def encode():
+            audio = x[None].to(self.device)
+            lengths = torch.tensor([len(x)], device=self.device)
+            encoded, _ = self.encoder(*self.ssl(audio, lengths))
+            return encoded[0].cpu()
+
+        try:
+            encoded = encode()
+        except (RuntimeError, NotImplementedError):
+            if self.device == "cpu":
+                raise
+            self.ssl.cpu()
+            self.encoder.cpu()
+            self.device = "cpu"
+            encoded = encode()
+        motor = self.motor.denorm(encoded).numpy().T
         # As in MotorProcessor.tensor_to_series, retain the speaker prototype's
         # TRX/TRY (computed by VTL) and insert TS1/2/3 after them. No glottal data.
         tract = np.tile(self.motor.proto_shape[:19], (len(motor), 1))

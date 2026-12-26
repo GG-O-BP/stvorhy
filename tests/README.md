@@ -1,5 +1,21 @@
 # 테스트 재현
 
+## 설치형 앱의 네이티브 연산
+
+`npm test`는 실행기 요청과 출력 형식, 잘린 블록 거부, 곡 압축·복원, 무음과 부분 구간을 검사합니다. 다음 검사는 네이티브 코드와 기존 워커에 같은 합성 입력을 넣습니다. 라이브러리는 [모델 문서](../MODELS.md#네이티브-onnx-runtime)를 따릅니다.
+
+```sh
+cargo build -p stvorhy-compute --example protocol
+node --experimental-strip-types tests/native_compute.mjs
+cargo test -p stvorhy-compute bundled_graphs -- --ignored --nocapture
+# Linux with Rubber Band R3
+cargo test -p stvorhy-compute offline_two_pass -- --ignored
+```
+
+- 0.1.28에서 Zstd와 DPA 블록은 양방향 복원 후 원본과 바이트 단위로 일치했습니다. 340프레임 CFP의 정규화 후 최대 절대 오차는 약 5.96 × 10⁻⁸이었습니다.
+- Linux Iris Xe, ORT 1.24.1, OpenVINO 2025.4.1에서 고정 크기 그래프 3종의 GPU와 CPU 출력을 비교했습니다. Mamba B·MF-TFA B·FCPE의 최대 절대 차이는 각각 2.35 × 10⁻¹⁵, 1.38 × 10⁻⁶, 1.91 × 10⁻⁶ 이내였습니다. 이 표본에서 Beat This!와 일본어 모델은 출력 차이가 컸고 RMVPE는 실행 오류, 한국어 인코더와 ZIPA는 초기화 오류가 발생했습니다. OpenVINO 대상은 세 고정 크기 모델로 제한합니다. 이 검사는 분리 품질이나 처리 속도 벤치마크가 아닙니다.
+- Android x86_64 AVD에서 직전 서명의 0.1.27을 설치하고 `adb install -r`로 업데이트했습니다. 44.1 kHz 합성 WAV를 불러와 Neri 분리, RMVPE의 NNAPI 세션, 음색 분류기 3개의 네이티브 CPU 세션과 보관함 저장을 확인했습니다. 에뮬레이터의 NNAPI 참조 장치로 실제 단말의 가속 성능을 판단할 수 없습니다.
+
 ## 자유 연습 실시간 반주
 
 `npm test`가 음표 토큰 순서, 마디 경계, 16·44.1·48·96 kHz 입력의 위상과 스테레오 출력을 검사합니다. 기본 웹 빌드를 `npm start`로 실행한 상태에서 별도 터미널을 사용하세요.

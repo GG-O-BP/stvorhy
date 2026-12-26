@@ -20,6 +20,7 @@ import kotlin.math.roundToInt
 class MainActivity : TauriActivity() {
   private var studioView: WebView? = null
   private var separation: AutoCloseable? = null
+  private var compute: ComputeChannel? = null
   private var fontScale = 1f
   private var drawListener: Window.OnFrameMetricsAvailableListener? = null
 
@@ -67,6 +68,7 @@ class MainActivity : TauriActivity() {
 
   override fun onDestroy() {
     separation?.close()
+    compute?.close()
     super.onDestroy()
   }
 
@@ -80,7 +82,9 @@ class MainActivity : TauriActivity() {
     webView.setBackgroundColor(Color.rgb(14, 16, 17))
     allowStudioIsolation(webView)
     separation?.close()
+    compute?.close()
     separation = attachSeparation(webView, "https://tauri.localhost/")
+    compute = ComputeChannel.attach(webView, "https://tauri.localhost/")
     studioView = webView
     fontScale = resources.configuration.fontScale
   }

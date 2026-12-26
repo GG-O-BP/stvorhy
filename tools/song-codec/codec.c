@@ -4,7 +4,13 @@
 #define ZSTD_STATIC_LINKING_ONLY
 #include "zstd.h"
 
+#if defined(__wasm__)
 #define EXPOSE(name) __attribute__((export_name(#name)))
+#else
+#define EXPOSE(name)
+#define input stv_codec_input
+#define output stv_codec_output
+#endif
 #define BLOCK (4u * 1024 * 1024)
 static _Alignas(8) uint8_t src[BLOCK + 8], dst[BLOCK + 8], workspace[1024 * 1024];
 

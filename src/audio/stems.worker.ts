@@ -1,5 +1,5 @@
-import { Tensor, InferenceSession } from 'onnxruntime-web/wasm'
-import './runtime.ts'
+import { Tensor } from 'onnxruntime-web/wasm'
+import { session } from './runtime.ts'
 import { spectralHead, timeHead, instrumentCore, reconstruct } from './instrumentCore.ts'
 import {
   localInstrumentModel,
@@ -13,8 +13,7 @@ async function split(input: Float32Array, model: boolean, progress: (n: number) 
   const blob = await localInstrumentModel()
   const bytes = blob && (await validInstrumentModel(blob))
   if (!bytes) throw Error('model')
-  const network = await InferenceSession.create(instrumentCore(bytes), {
-    executionProviders: ['wasm'],
+  const network = await session(instrumentCore(bytes), true, undefined, {
     enableCpuMemArena: false,
     enableMemPattern: false,
     graphOptimizationLevel: 'basic',

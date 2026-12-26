@@ -105,28 +105,39 @@ pub async fn desktop_engine(request: Request<'_>) -> Result<Response, String> {
             .await
             .map_err(|_| "timeout".to_string())?;
         }
-        let mut child = Command::new(std::path::PathBuf::from(root).join(env).join("bin/python"))
-            .args([
-                "-I",
-                "-c",
-                include_str!("../../tools/local-engine.py"),
-                &name,
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        let mut stdin = child.stdin.take().ok_or("stdin")?;
-        stdin.write_all(input).await.map_err(|e| e.to_string())?;
-        drop(stdin);
-        let out = child.wait_with_output().await.map_err(|e| e.to_string())?;
-        if out.status.success() {
-            Ok(Response::new(out.stdout))
-        } else {
-            Err("engine".to_owned())
+        for retry in [false, true] {
+            let mut command =
+                Command::new(std::path::Path::new(&root).join(env).join("bin/python"));
+            if retry {
+                command.env("STVORHY_CPU", "1");
+            }
+            let mut child = command
+                .args([
+                    "-I",
+                    "-c",
+                    include_str!("../../tools/local-engine.py"),
+                    &name,
+                ])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            let mut stdin = child.stdin.take().ok_or("stdin")?;
+            let write = stdin.write_all(input).await;
+            drop(stdin);
+            let out = child.wait_with_output().await.map_err(|e| e.to_string())?;
+            if !retry && out.status.code() == Some(75) {
+                continue;
+            }
+            write.map_err(|e| e.to_string())?;
+            if out.status.success() {
+                return Ok(Response::new(out.stdout));
+            }
+            break;
         }
+        Err("engine".to_owned())
     };
     let result = tokio::select! {r=run=>r,_=rx=>Err("cancelled".into())};
     RUNS.lock().unwrap().remove(&id);
@@ -153,9 +164,11 @@ async fn tract_windows() {
             panic!("expected binary contours");
         };
         assert_eq!(bytes.len(), 248 * 4);
-        assert!(bytes
-            .chunks_exact(4)
-            .all(|bytes| { f32::from_le_bytes(bytes.try_into().unwrap()).abs() <= 16. }));
+        assert!(
+            bytes
+                .chunks_exact(4)
+                .all(|bytes| { f32::from_le_bytes(bytes.try_into().unwrap()).abs() <= 16. })
+        );
         assert_ne!(previous, bytes);
         previous = bytes;
     }

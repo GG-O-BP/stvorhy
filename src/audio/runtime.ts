@@ -1,3 +1,5 @@
+import { nativeWorker } from './nativeCompute.ts'
+import { nativeSession } from './nativeSession.ts'
 import * as ort from 'onnxruntime-web/wasm'
 import { readModelParts } from './modelParts.ts'
 
@@ -30,6 +32,21 @@ export async function session(
   source: string | Uint8Array,
   accelerate = true,
   externalData?: ort.InferenceSession.SessionOptions['externalData'],
+  tuning?: ort.InferenceSession.SessionOptions,
+) {
+  const web = () => webSession(source, accelerate, externalData, tuning)
+  if (nativeWorker && typeof source === 'string' && !externalData) {
+    const name = /^\/models\/([a-z0-9_-]+)\.onnx$/.exec(source)?.[1]
+    if (name) return nativeSession(name, web).catch(web)
+  }
+  return web()
+}
+
+async function webSession(
+  source: string | Uint8Array,
+  accelerate: boolean,
+  externalData?: ort.InferenceSession.SessionOptions['externalData'],
+  tuning?: ort.InferenceSession.SessionOptions,
 ) {
   let backend: typeof ort = ort
   const create = async (gpu: boolean) => {
@@ -45,6 +62,7 @@ export async function session(
       executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'],
       executionMode: 'sequential',
       graphOptimizationLevel: 'all',
+      ...tuning,
       externalData,
     }
     if (typeof source !== 'string') return backend.InferenceSession.create(source, options)

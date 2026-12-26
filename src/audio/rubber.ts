@@ -1,3 +1,4 @@
+import { compute, nativeWorker } from './nativeCompute.ts'
 import { RubberBandInterface, RubberBandOption as Option } from 'rubberband-wasm'
 import { SR } from './core.ts'
 
@@ -24,6 +25,33 @@ export async function rubber(
 ) {
   const target = new Float32Array(Math.round(samples.length / tempo))
   const block = 4096
+  if (nativeWorker && !/Android/i.test(navigator.userAgent)) {
+    try {
+      await compute({ op: 'rubber', tempo, key, frames: samples.length })
+      let written = 0
+      const stride = 64 * block
+      for (const study of [true, false]) {
+        for (let i = 0; i < samples.length; i += stride) {
+          const pcm = samples.subarray(i, i + stride)
+          const output = await compute({ op: 'process', study, last: i + pcm.length === samples.length }, [
+            pcm,
+          ])
+          if (!study) {
+            const part = new Float32Array(output).subarray(0, target.length - written)
+            target.set(part, written)
+            written += part.length
+          }
+          progress?.(0.5 * ((study ? 0 : 1) + (i + pcm.length) / samples.length))
+        }
+      }
+      if (written < target.length - 1) throw Error('R3')
+      return target
+    } catch {
+      target.fill(0)
+    } finally {
+      await compute({ op: 'release', name: 'rubber' }).catch(() => {})
+    }
+  }
   const api = await RubberBandInterface.initialize(await (library ??= moduleForWorker()))
   const state = api.rubberband_new(
     SR,

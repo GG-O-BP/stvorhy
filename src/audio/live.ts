@@ -1,4 +1,5 @@
 /// <reference lib="es2024.arraybuffer" />
+import { computeWorker } from './nativeCompute.ts'
 import { base64 } from './androidExport.ts'
 import { constrainedCapture } from './capacity.ts'
 import { androidStartup, type LiveModel, type ModelWorker } from './modelStartup.ts'
@@ -52,12 +53,15 @@ export function finishCapture(samples: Float32Array, head: number) {
 const engine = detector('SwiftF0')
 const lookahead = 11 * step
 const windowSpan = 0.32
-const inference = () => new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' })
+const inference = () =>
+  computeWorker(new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' }))
 
 function openModel(id: LiveModel) {
   const start = (): ModelWorker => {
     if (id === 'beat')
-      return { worker: new Worker(new URL('./beat.worker.ts', import.meta.url), { type: 'module' }) }
+      return {
+        worker: computeWorker(new Worker(new URL('./beat.worker.ts', import.meta.url), { type: 'module' })),
+      }
     const worker = inference()
     if (id !== 'pitch' && androidStartup) {
       const { port1, port2 } = new MessageChannel()

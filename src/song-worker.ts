@@ -1,3 +1,4 @@
+import { computeWorker } from './audio/nativeCompute.ts'
 import type { Codec, Result } from './song-codec.ts'
 
 // One operation owns one worker. The caller processes blocks serially,
@@ -14,7 +15,9 @@ export async function withSongCodec<T>(signal: AbortSignal, task: (codec: Codec)
   const codec: Codec = (job) =>
     new Promise((resolve, reject) => {
       signal.throwIfAborted()
-      worker ??= new Worker(new URL('./song-codec.worker.ts', import.meta.url), { type: 'module' })
+      worker ??= computeWorker(
+        new Worker(new URL('./song-codec.worker.ts', import.meta.url), { type: 'module' }),
+      )
       rejectJob = reject
       worker.onmessage = (e: MessageEvent<Result | null>) => {
         rejectJob = undefined

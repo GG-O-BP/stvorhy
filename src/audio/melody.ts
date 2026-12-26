@@ -1,8 +1,26 @@
-import { bands, features, framesPerBlock, hop, melodySamples } from './cfp.ts'
+import { compute, nativeWorker } from './nativeCompute.ts'
+import { bands, features, framesPerBlock, hop, melodySamples, normalizeFeatures } from './cfp.ts'
 import { featureQueue, featureStride } from './featureQueue.ts'
 import { type Frame, type GuidePitch } from './core.ts'
 import { loadModel, predict } from './models.ts'
 import { blockSources } from './blocks.ts'
+
+// Keep normalization across the original 20.48 s interval. Transfer up to
+// four raw blocks per call, with the original hop grid and both edge pads.
+async function nativeFeatures(samples: Float32Array, first: number, count: number, serial: boolean) {
+  const blocks: Float32Array[] = []
+  const size = 3 * bands * framesPerBlock
+  for (let start = first; start < first + count; start += 512) {
+    const n = Math.min(512, first + count - start)
+    const from = Math.max(0, start - 5)
+    const pcm = samples.subarray(from * hop, (start + n + 5) * hop)
+    const out = await compute({ op: 'cfp', first: start - from, count: n, serial }, [pcm])
+    if (out.byteLength !== 4 * size * Math.ceil(n / framesPerBlock)) throw Error('CFP')
+    for (let offset = 0; offset < out.byteLength; offset += size * 4)
+      blocks.push(new Float32Array(out, offset, size))
+  }
+  return normalizeFeatures(blocks)
+}
 
 // Both models already output softmax probabilities, including class 0 for
 // no melody. Combine classes before selecting a peak (never average Hz).
@@ -51,13 +69,22 @@ export async function detectMelody(
   const mamba = single ? undefined : await loadModel('mamba_b')
   try {
     const mftfa = await loadModel('mftfa_b')
-    const queue = featureQueue(samples, parallel)
+    let native = nativeWorker
+    const queue = featureQueue(samples, parallel && !native)
     try {
       const input = [1, 3, bands, framesPerBlock],
         output = [1, bands + 1, framesPerBlock]
       for (let i = 0; i < count; i += featureStride) {
-        const blocks =
-          queue && i ? await queue.read(i) : features(samples, i, Math.min(featureStride, count - i))
+        const length = Math.min(featureStride, count - i)
+        let blocks: Float32Array[] | undefined
+        if (native) {
+          try {
+            blocks = await nativeFeatures(samples, i, length, !parallel)
+          } catch {
+            native = false
+          }
+        }
+        blocks ??= queue && i ? await queue.read(i) : features(samples, i, length)
         // Compare after group normalization and before recycling detaches
         // any buffer. Even silence gets the models' real predictions.
         const sources = blockSources(blocks)

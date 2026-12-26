@@ -1,3 +1,4 @@
+import { nativeWorker, compute } from './nativeCompute.ts'
 import { installed } from './installed.generated.ts'
 import { loadPack } from './runtime.ts'
 import { streamingKorean } from './streamingKorean.ts'
@@ -75,9 +76,21 @@ async function koreanRecognizer() {
   const encoder = await loadModel('ko-encoder')
   const decoder = await loadModel('ko-decoder')
   const joiner = await loadModel('ko-joiner')
+  let native = nativeWorker
   return async (pcm: Float32Array) => {
     const { encoder_out } = await encoder.run(features(pcm))
     const vectors = encoder_out.data as Float32Array
+    if (native) {
+      try {
+        const ids = new Uint32Array(await compute({ op: 'korean' }, [vectors]))
+        if (ids.length !== encoder_out.dims[1]) throw Error('Korean')
+        const result: Cue[] = []
+        for (const [i, id] of ids.entries()) if (id >= 3) result.push({ t: i * 0.04, text: pieces[id] })
+        return result
+      } catch {
+        native = false
+      }
+    }
     const context = [-1n, 0n]
     const predict = async () => (await decoder.run({ y: new Tensor('int64', context, [1, 2]) })).decoder_out
     let prediction = await predict()

@@ -83,6 +83,8 @@ npm start
 
 **보컬 분리**는 설치형 Tauri 앱에서 동작합니다. 데스크톱에서는 Neri Ultra v5(기본)와 Gaborformer 6-stem 중 하나를 고를 수 있고 Android에서는 Neri만 사용합니다. 두 모델은 비상업용입니다. 최초 빌드 시 Python 3.10 이상으로 [가중치를 준비](tools/separation-models.py)하고 앱에 넣습니다. 설치 후에는 오프라인에서도 GPU 또는 CPU로 실행합니다.
 
+**기기 내 분석**은 내장 모델 16개에 네이티브 ONNX Runtime을 우선 사용합니다. Android는 APK의 런타임을 사용하고, 데스크톱은 호환되는 공유 라이브러리를 찾아 사용합니다. [기기별 실행 경로와 대체 처리](MODELS.md#설치형-앱의-연산-경로)를 확인하세요.
+
 <details>
 <summary><b>Windows · Linux · Android 빌드</b></summary>
 

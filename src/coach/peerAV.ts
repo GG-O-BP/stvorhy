@@ -1,3 +1,4 @@
+import { encoderConfig } from '../audio/videoEncoder.ts'
 import { Pictures } from './webm.ts'
 // Linux companion for WebKitGTK builds with WebCodecs but without browser
 // WebRTC. Only the instructor's explicitly selected stream ever enters encode.
@@ -102,14 +103,16 @@ function broadcast(stream: MediaStream, preview?: HTMLVideoElement | null): Broa
     const height = (canvas.height = Math.min(960, Math.max(240, 2 * Math.round((width * ratio) / 2))))
     const draw = canvas.getContext('2d', { alpha: false })!
     const encoder = (image = new VideoEncoder({ output: (c) => transmit(c, true), error: fail }))
-    encoder.configure({
-      codec: 'vp8',
-      width,
-      height,
-      latencyMode: 'realtime',
-      bitrate: 720000,
-      framerate: 20,
-    })
+    encoder.configure(
+      await encoderConfig({
+        codec: 'vp8',
+        width,
+        height,
+        latencyMode: 'realtime',
+        bitrate: 720000,
+        framerate: 20,
+      }),
+    )
     let since = 0
     timer = window.setInterval(() => {
       if (closed || player.readyState < 2 || encoder.encodeQueueSize >= 2) return

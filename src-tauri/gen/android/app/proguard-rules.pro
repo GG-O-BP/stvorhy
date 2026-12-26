@@ -41,3 +41,4 @@
 -dontwarn org.tukaani.xz.SingleXZInputStream
 -dontwarn org.tukaani.xz.XZInputStream
 -keep class com.ggobp.stvorhy.SeparationService { *; }
+-keep class com.ggobp.stvorhy.ComputeChannel { *; }

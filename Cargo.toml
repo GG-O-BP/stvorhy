@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "src-tauri/separation"]
+members = ["src-tauri", "src-tauri/separation", "src-tauri/compute"]
 
 [profile.release]
 opt-level = 3

@@ -71,7 +71,23 @@ import soxr
 
 torch.set_num_threads(max(1, min(6, (os.cpu_count() or 2) // 2)))
 torch.set_grad_enabled(False)
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = "cpu"
+if not os.environ.get("STVORHY_CPU") and action in ("sub", "qwen", "qwen17", "md", "stars"):
+    for backend in ("cuda", "xpu", "mps"):
+        api = getattr(torch, backend, None)
+        if api is not None and api.is_available():
+            device = backend
+            break
+
+if device != "cpu":
+    # Retry in a clean process. A GPU failure can leave the allocator or
+    # the model unusable. Rust retains the original PCM and timing data.
+    def retry_on_cpu(kind, error, traceback):
+        sys.__excepthook__(kind, error, traceback)
+        if issubclass(kind, (RuntimeError, ValueError, AssertionError, TypeError)):
+            os._exit(75)
+
+    sys.excepthook = retry_on_cpu
 if action in ("kara", "stars"):
     lyrics = json.loads(sys.stdin.buffer.readline(1 << 20))
 
@@ -284,7 +300,7 @@ elif action == "stars":
             )
             (out / "phone_set.json").write_bytes(vocab.read_bytes())
             h["processed_data_dir"] = str(out)
-            model = engine.build_model(torch.device("cpu"), False)
+            model = engine.build_model(torch.device(device), False)
             rate, hop = h["audio_sample_rate"], h["hop_size"]
             detected = []
             for k, (start, end, text) in enumerate(lyrics):
@@ -319,7 +335,7 @@ elif action == "stars":
                 uv = api.pad_or_cut_xd(torch.FloatTensor(uv), n, 0)
                 coarse = api.f0_to_coarse(api.denorm_f0(pitch, uv))
                 args = {
-                    key: b[key]
+                    key: b[key].to(device) if torch.is_tensor(b[key]) else b[key]
                     for key in (
                         "mel_nonpadding",
                         "mel2ph",
@@ -333,14 +349,14 @@ elif action == "stars":
                     )
                 }
                 result = model(
-                    mel=b["mels"],
-                    pitch=coarse[None],
-                    uv=uv.long()[None],
+                    mel=b["mels"].to(device),
+                    pitch=coarse[None].to(device),
+                    uv=uv.long()[None].to(device),
                     train=False,
                     global_steps=engine.global_steps,
                     **args,
                 )
-                scores = torch.sigmoid(result["tech_logits"][0])
+                scores = torch.sigmoid(result["tech_logits"][0]).cpu()
                 for i, (a, z, *_) in enumerate(result["ph_of_list"][0]):
                     detected.append(
                         [
