@@ -10,7 +10,7 @@ import {
   rawFeatures,
 } from '../src/audio/cfp.ts'
 import { decodeMelody, applyMelody } from '../src/audio/melody.ts'
-import { separateBlocks } from '../src/audio/separate.ts'
+import { separateBlocks, neriSamples, separatorForDevice, mobileSeparation } from '../src/audio/separate.ts'
 import { blockSources, sameSamples } from '../src/audio/blocks.ts'
 import { frame } from '../src/audio/dsp.ts'
 import { SR, step, pitchFromFrames } from '../src/audio/core.ts'
@@ -128,40 +128,37 @@ test('source pitch wins even over a silent stem or an instrumental tone, includi
   assert.equal(track.hz[4], 440)
 })
 
-test('SC-Former complex STFT reconstructs stereo, high frequencies, overlap and tail without shifting', async () => {
-  const left = Float32Array.from({ length: 526013 }, (_, i) => 0.4 * Math.sin((i * 2 * Math.PI * 16000) / SR))
-  const right = left.map((_, i) => 0.2 * Math.cos((i * 2 * Math.PI * 440) / SR))
+test('desktop permits both models and mobile always selects Neri, including tablet desktop mode', () => {
+  for (const [userAgent, platform, maxTouchPoints, mobile] of [
+    ['Linux desktop', 'Linux x86_64', 0, false],
+    ['Android 16', 'Linux armv8l', 5, true],
+    ['iPhone', 'iPhone', 5, true],
+    ['Macintosh', 'MacIntel', 5, true],
+  ] as const) {
+    assert.equal(mobileSeparation({ userAgent, platform, maxTouchPoints } as Navigator), mobile)
+    assert.equal(separatorForDevice('gabor', mobile), mobile ? 'neri' : 'gabor')
+    assert.equal(separatorForDevice(undefined, mobile), 'neri')
+  }
+})
+
+test('Neri restores the exact tail and stereo mean when the final two windows almost coincide', async () => {
+  const left = Float32Array.from({ length: neriSamples + 1 }, (_, i) => 0.4 * Math.sin(i * 0.7))
+  const right = left.map((x, i) => x + Math.cos(i * 0.07))
   const progress: number[] = []
   const { guide, backing } = await separateBlocks(
     left,
     right,
-    async (spec) => {
-      assert.equal(spec.length, 4 * 2048 * 256)
-      if (progress.length === 2) {
-        // Reused tensor storage must not leak the preceding full block.
-        const valid = left.length - 2 * 237 * 1024
-        const used = 3 + Math.ceil(valid / 1024)
-        assert.ok(spec.some((v, i) => i % 256 === used - 1 && v !== 0))
-        assert.ok(spec.every((v, i) => i % 256 < used || v === 0))
-      }
-      // Only the L real and imaginary planes pass through.
-      spec.fill(0, 2 * 2048 * 256)
-      return spec
+    async (input) => {
+      assert.equal(input.length, 2 * neriSamples)
+      assert.equal(input[0], left[progress.length])
+      assert.equal(input[neriSamples], right[progress.length])
+      return input.slice(0, neriSamples).map((v) => 0.5 * v)
     },
     (p) => progress.push(p),
   )
-  assert.equal(progress.length, 3)
-  assert.ok(progress[0] < progress[1] && progress[1] < 1)
-  assert.equal(progress[2], 1)
-  assert.equal(guide.length, left.length)
-  assert.equal(backing.length, right.length)
-  let worst = 0
-  for (let i = 0; i < guide.length; i++) {
-    worst = Math.max(worst, Math.abs(guide[i] - 0.5 * left[i]), Math.abs(backing[i] - 0.5 * right[i]))
-    assert.ok(Math.abs(guide[i] + backing[i] - (left[i] + right[i]) * 0.5) < 1e-6)
-  }
-  // A Nyquist bin is intentionally omitted by this model.
-  assert.ok(worst < 0.0002, 'largest reconstruction error ' + worst)
+  assert.deepEqual(progress, [0.5, 1])
+  assert.ok(guide.every((x, i) => Math.abs(x - left[i] / 2) < 1e-6))
+  assert.ok(backing.every((x, i) => Math.abs(x - right[i] / 2) < 1e-6))
 })
 
 test('a very short mono clip is padded on the model input only', async () => {
@@ -173,7 +170,7 @@ test('a very short mono clip is padded on the model input only', async () => {
       const half = input.length / 2
       assert.ok(input.some((value) => value !== 0))
       assert.deepEqual(input.subarray(0, half), input.subarray(half))
-      return input.fill(0)
+      return new Float32Array(half)
     },
     (p) => assert.equal(p, 1),
   )
@@ -181,16 +178,16 @@ test('a very short mono clip is padded on the model input only', async () => {
   assert.deepEqual(backing, a)
 })
 
-test('SC-Former reuses exact stereo windows before crossfading and preserves partial tail and progress', async () => {
-  const stride = 237 * 1024
-  const length = 253 * 1024
+test('Neri reuses exact stereo windows before crossfading and preserves partial tail and progress', async () => {
+  const length = neriSamples
+  const stride = Math.floor(0.94 * length)
   const left = new Float32Array(5 * stride + length + 517)
-  for (let i = 0; i < 6; i++) left[i * stride + length / 2] = i % 2 ? 0.25 : 0.75
+  for (let i = 0; i < 6; i++) left[i * stride + Math.floor(length / 2)] = i % 2 ? 0.25 : 0.75
   left[left.length - 1] = -0.25
   const right = left.slice()
-  right[5 * stride + 20000] = 0.125
+  right[5 * stride + 25000] = 0.125
   const distinct = right.slice()
-  for (let i = 0; i < 6; i++) distinct[i * stride + 20001] = (i + 1) * 0.1
+  for (let i = 0; i < 6; i++) distinct[i * stride + 25001] = (i + 1) * 0.1
   async function analyze(channel: Float32Array) {
     let runs = 0
     const progress: number[] = []
@@ -203,7 +200,7 @@ test('SC-Former reuses exact stereo windows before crossfading and preserves par
         // though the distinct right channels force the reference to run.
         input.fill(0, input.length / 2)
         input.fill(input[129] * 100, 0, 256)
-        return input
+        return input.slice(0, neriSamples)
       },
       (p) => progress.push(p),
     )

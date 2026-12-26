@@ -1174,3 +1174,64 @@ dialog .sheet .dialog-body .movie-aspects label:has(:checked) > b {
 .movie-aspects b {
   font-size: 13px;
 }
+
+.separator-choice {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.separator-field {
+  position: relative;
+  min-width: 0;
+}
+#root dialog .separator-field select {
+  padding-inline-end: 6rem;
+}
+.separator-field select:disabled {
+  appearance: none;
+  opacity: 1;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}
+dialog .separator-field .separator-info {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 1.6rem;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 8px;
+  border: none;
+}
+.separator-field select:disabled + .separator-info {
+  inset-inline-end: 0;
+}
+.separator-info svg {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  color: var(--sub);
+}
+.separator-info:is(:hover, :focus-visible, [aria-expanded='true']) svg {
+  color: var(--blue);
+}
+#root dialog .separator-field #separator-note {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  bottom: calc(100% + 4px);
+  width: max-content;
+  max-width: min(100%, 20rem);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.separator-field #separator-note[hidden] {
+  display: none;
+}

@@ -1,5 +1,6 @@
 """Run in dev mode with flat, matching MIR-1K .pv and .wav files in argv[1]."""
 
+from native_separation import native_separation
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import json, sys, shutil, statistics
@@ -16,6 +17,7 @@ with sync_playwright() as pw:
         "**/fixtures/*",
         lambda route: route.fulfill(path=folder / Path(route.request.url).name),
     )
+    native_separation(p)
     p.goto("http://127.0.0.1:1420/")
     results = []
     for path in sorted(folder.glob("*.pv")):

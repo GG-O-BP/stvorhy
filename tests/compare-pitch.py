@@ -6,6 +6,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from native_separation import native_separation
 from playwright.sync_api import sync_playwright
 
 folder = Path(sys.argv[1])
@@ -23,6 +24,7 @@ with sync_playwright() as pw:
         "**/benchmark-host",
         lambda r: r.fulfill(content_type="text/html", body='<html lang="ko"></html>'),
     )
+    native_separation(p)
     p.goto(
         os.getenv("STVORHY_URL", "http://127.0.0.1:1420").rstrip("/")
         + "/benchmark-host"

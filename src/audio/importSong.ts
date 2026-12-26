@@ -1,10 +1,12 @@
 import { detector } from './provenance.ts'
 import { SR, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
 import { analyze, alignOriginal, captureReference, decode, mono, recognizeLyrics, type Status } from './io.ts'
+import { separatorForDevice, separatorNames, type Separator } from './separate.ts'
 import { saveSong } from '../library.ts'
 
 export const pendingSong = 'stvorhy-pending-song'
 export type SongRequest = {
+  separator?: Separator
   data: ArrayBuffer | File
   title: string
   bed?: { data: ArrayBuffer | File; title: string }
@@ -17,7 +19,7 @@ export type SongRequest = {
 // Keep all passes together. In Android's service this also commits the library
 // entry, even when Chromium has frozen the Activity's JavaScript event loop.
 export async function importSong(
-  { data, title, bed, mode, language, gate, profile }: SongRequest,
+  { data, title, bed, mode, language, gate, profile, separator }: SongRequest,
   signal: AbortSignal,
   progress: (status: Status) => void,
   commit = false,
@@ -56,6 +58,7 @@ export async function importSong(
     },
     false,
     serial,
+    separator,
   )
   const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
@@ -80,7 +83,15 @@ export async function importSong(
     name: title,
     kind: data instanceof File ? '내 파일' : 'YouTube',
     duration: track.samples.length / SR,
-    guide: { ...track, engine: detector(result.engine), selected: mode, fallback: fallback || undefined },
+    guide: {
+      ...track,
+      engine:
+        mode === 'swift' || mode === 'solo'
+          ? detector(result.engine)
+          : detector(result.engine) + ' · ' + separatorNames[separatorForDevice(separator)],
+      selected: mode,
+      fallback: fallback || undefined,
+    },
     backingVocals: bed ? undefined : result.backingVocals,
     lyrics,
     backing,

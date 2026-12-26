@@ -158,6 +158,8 @@ for name, items in (("Web", web), ("Source", source)):
                     or file.is_symlink()
                     or not file.is_file()
                     or file.is_relative_to("public/runtime")
+                    or file.is_relative_to("src-tauri/weights")
+                    or file.is_relative_to("dist/separation")
                     or file.name == "tauri.conf.json"
                     and "assets" in file.parts
                 ):

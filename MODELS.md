@@ -145,7 +145,7 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 ### 분리 전 · Mamba B + MF-TFA B
 
-[OhMyMelody 모델 두 개](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)로 먼저 피치를 구합니다. 검출이 끝나면 SC-Former에 원래 좌우 채널을 전달합니다.
+[OhMyMelody 모델 두 개](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)로 먼저 피치를 구합니다. 검출이 끝나면 선택한 분리 모델에 원래 좌우 채널을 전달합니다.
 
 1. 좌우 평균을 44.1 kHz에서 8 kHz로 저역 통과 필터링해 변환합니다. [CFP 전처리](https://github.com/Fan2me/OhMyMelody/blob/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/cfp.py)와 같은 768샘플 Blackman–Harris 창, 4,000점 DFT, 80샘플 홉을 사용합니다. 스펙트럼, 주파수 및 주기 특성을 최대 20.48초씩 채널별로 정규화합니다. 논리 프로세서가 6개 이상이고 병렬 분석이 가능할 때 첫 구간 뒤에 128프레임 이상 남으면 보조 워커가 다음 구간의 특성을 미리 계산합니다. 두 모델이 처리를 마친 입력 버퍼를 재사용합니다. 이때도 정규화 범위는 동일하며 보조 워커를 사용할 수 없으면 분석 워커가 직접 계산합니다.
 2. 입력은 `[1, 3, 360, 128]`이며 출력은 361개 클래스의 확률입니다. 두 모델 출력을 시점별로 산술평균합니다. 0번이 가장 높으면 비워 둡니다. 그 외에는 최고점 좌우 두 칸까지 로그 주파수 축에서 가중평균합니다. 1번은 C1, 226번은 440 Hz이며 한 칸은 20센트입니다. 검출 점수는 1에서 0번 확률을 뺀 값입니다.
@@ -187,21 +187,22 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 ## 분리·재생
 
-분리 후 RMVPE와 FCPE는 설치한 SubRoformer Base를 우선합니다. 모델로 분리하는 나머지 경로에서는 Duality 팩이 있으면 코러스를 반주에 합칩니다. 두 팩을 쓸 수 없을 때에는 SC-Former를 사용합니다.
+Tauri의 **곡 불러오기 → 보컬 분리 모델**에서 데스크톱은 Neri Ultra v5(기본)와 Gaborformer 6-stem 중 하나를 선택합니다. Android에는 Neri만 들어갑니다. 피치 검출 시점과 관계없이 같은 모델을 사용하며, 설치한 보조 팩은 선택을 변경하지 않습니다. 두 가중치 모두 비상업용입니다.
 
-SC-Former는 같은 음원 안에서 좌우 채널의 샘플이 모두 비트 단위로 일치하는 완전한 구간만 분리 결과를 재사용합니다. 교차 페이드는 각 구간의 실제 이웃을 기준으로 다시 계산합니다. 좌우 입력이 완전히 같을 때는 주파수 변환을 한 번만 수행하며 모델의 두 출력은 독립적으로 복원합니다.
+- [Neri Ultra v5](https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4)는 nvs-p-v5-f16.gguf의 16비트 가중치를 사용합니다. 44.1 kHz 스테레오 338,247샘플씩 처리합니다. FFT 크기는 2,048, 홉은 441샘플이며 768프레임을 사용합니다. 약 6%씩 겹치고 마지막 창은 곡 끝에 맞춥니다. [가중치 고지](public/licenses/neri-ultra-v5.txt)를 확인하세요.
+- [Gaborformer 6-stem](https://huggingface.co/sevagh/gaborformer/tree/615b26c7c63d60cc6fb3c1b5341d1a2665b1ba38)은 단일 패스 6스템 FP16 모델입니다. 공유 신경망과 독립적인 보컬 마스크만 사용합니다. 8초씩 분석하며 양끝을 패딩하고 4초씩 겹칩니다. 악기별 다섯 트랙은 생성하지 않습니다. [가중치 사용 조건](public/licenses/gaborformer-weights.txt)을 확인하세요.
 
-[SC-Former Small, MUSDB18HQ + MoisesDB](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24)는 [256프레임 보컬 전용 FP16 ONNX](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b256f.fp16.onnx)만 사용합니다. 스테레오 복소 스펙트럼을 좌 실수·좌 허수·우 실수·우 허수 순서로 넣습니다. 4,096점 FFT, 1,024샘플 홉, 2,048개 주파수 빈과 학습 시의 Hann 창을 사용합니다. 256프레임 중 253홉에 해당하는 출력을 복원하고 이웃 블록은 16홉 동안 교차 페이드합니다. 마지막 블록의 패딩은 제거합니다.
+[네이티브 추론](src-tauri/separation/src/lib.rs)은 큰 행렬 곱에서 wgpu로 외장 GPU와 내장 GPU를 차례로 검사합니다. 실제 연산 검사를 통과한 장치 하나를 사용합니다. 장치가 실패하면 같은 계산을 다음 GPU, 마지막으로 CPU에서 수행합니다. 주파수 변환과 어텐션 등은 CPU에서 실행합니다. [분리 워커](src/audio/separate.ts)는 같은 음원의 양쪽 채널이 비트 단위로 일치하는 완전한 구간만 재사용하며, 실제 이웃에 맞춰 교차 페이드를 적용합니다.
 
-Android 8.1 이상에서 실행 기기와 APK의 ABI가 일치하고 WebView가 이진 메시지를 지원하면 로컬 처리 페이지가 앱 전용 `:separation` 서비스에 추론을 맡깁니다. 워커가 기존 창 함수와 스테레오 변환을 담당합니다. 모델과 스펙트럼을 512KiB 이하로 전달하고 서비스에서 공유 메모리의 모델 해시를 검증한 후 ONNX Runtime CPU로 실행합니다. 이 서비스는 WebView를 열지 않습니다. 작업이 끝나거나 취소되면 연결을 끊고 프로세스를 종료합니다. 메모리 할당 실패나 프로세스 종료 시 원본 PCM과 앞서 끝난 구간을 유지한 채 해당 블록부터 한 스레드로 한 번 재시도합니다. 다시 실패하면 해당 가져오기를 중단합니다. 부분 결과는 저장하지 않습니다. 지원하지 않는 환경에서는 기존 웹 추론 경로를 씁니다.
+Android는 이진 메시지를 지원하는 WebView에서 앱 전용 `:separation` 서비스로 한 번에 256 KiB 이하의 PCM을 보냅니다. 서비스는 APK의 압축하지 않은 Neri 가중치를 직접 읽습니다. 작업을 취소하거나 마치면 연결을 해제합니다. 프로세스가 중단되면 같은 PCM으로 해당 구간부터 CPU 한 스레드에서 한 번 재시도합니다. 반복 실패 시 부분 결과를 저장하지 않습니다.
 
-**원곡과 동일한 반주**를 직접 선택하면 SC-Former, SubRoformer, Duality를 모두 건너뜁니다. [원곡과 별도 반주의 정렬](src/audio/originalTiming.ts)에는 음악 특징과 여러 구간의 파형 상관을 사용합니다. 곡 길이의 60% 이상에 걸쳐 파형이 일치해야 합니다. 강한 상관을 보이면서 다른 시간차를 가리키는 지점이 여럿이거나 반주가 원곡의 5% 넘게 잘려 소리가 있는 구간이 빠진 경우에도 중단합니다. 반주 전체에 걸쳐 누적되는 속도 차이는 리샘플링으로 보정하고 시작 시각의 차이는 샘플 단위로 구해 재생 오프셋에 반영합니다.
+**원곡과 동일한 반주**를 직접 선택하면 신경망 분리를 건너뜁니다. [원곡과 별도 반주의 정렬](src/audio/originalTiming.ts)에는 음악 특징과 여러 구간의 파형 상관을 사용합니다. 곡 길이의 60% 이상에 걸쳐 파형이 일치해야 합니다. 강한 상관을 보이면서 다른 시간차를 가리키는 지점이 여럿이거나 반주가 원곡의 5% 넘게 잘려 소리가 있는 구간이 빠진 경우에도 중단합니다. 반주 전체에 걸쳐 누적되는 속도 차이는 리샘플링으로 보정하고 시작 시각의 차이는 샘플 단위로 구해 재생 오프셋에 반영합니다.
 
 [반주 상쇄](src/audio/refine.ts)는 사용자가 지정한 반주에 보컬이 없다고 전제합니다. 모노 원곡과 정렬한 반주의 주파수별 복소 이득을 곡 전체에서 추정한 뒤, 4,096샘플 창을 1,024샘플씩 옮기며 구간별 음량과 위상 변화를 보정합니다. 이때 주변 주파수를 함께 보고 보컬이 우세한 성분의 가중치를 줄여 반주를 추정합니다.
 
 원곡에서 추정한 반주를 뺀 뒤에는 각 주파수와 그 주변 모두에서 원곡과 반주 파형이 일치하는 정도에 따라 잔여 신호를 줄입니다. 곡 중 반주만 두드러지는 부분에서 억제량을 서서히 늘리고, 새로운 소리가 나면 바로 줄여 약한 보컬을 보호합니다. 두 파일의 편집·마스터링과 압축 차이로 악기 소리가 일부 남을 수 있습니다. 이 가이드를 SwiftF0와 선택한 발음 분석기에 전달합니다. 파형 정렬을 확인하지 못하면 피치·발음 분석이나 저장을 시작하지 않고 해당 곡의 불러오기를 중단합니다.
 
-SC-Former를 사용할 때 가이드는 복원한 좌우 보컬의 평균이며 반주는 모노 원곡에서 가이드를 뺀 잔차입니다. 코러스나 악기가 남을 수 있습니다. 모델은 기기에서 순서대로 실행하며 추가 다운로드가 필요 없습니다. 곡 길이가 짧아도 추론용 메모리가 필요합니다. 데스크톱 Node.js 단일 스레드 WASM에서 4초 혼합 음원을 검출·분리한 프로세스의 최대 상주 메모리는 약 1.24 GiB였습니다. 휴대폰의 메모리 사용량과 처리 시간은 다를 수 있습니다.
+두 모델 모두 복원한 좌우 보컬의 평균을 가이드로 사용합니다. 모노 원곡에서 이 가이드를 빼서 반주를 만듭니다. 코러스나 악기가 남을 수 있습니다. 가중치는 앱에 포함되어 오프라인으로 실행할 수 있습니다. 짧은 곡도 한 구간에 필요한 메모리를 사용합니다.
 
 [Mediabunny 1.66.8](https://mediabunny.dev/guide/media-sinks)을 영상 오디오 트랙 읽기에 사용합니다.
 
@@ -267,7 +268,7 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 5. [ZIPA 배포본](https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/dfe87c97662606fa6db90ad06f627d4363314744)의 model.int8.onnx와 tokens.txt를 public/models/zipa.onnx와 zipa.txt로 복사합니다.
 6. [한국어 Zipformer 배포본](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4)의 encoder, decoder, joiner로 시작하는 *-epoch-99-avg-1.int8.onnx 세 파일과 tokens.txt를 public/models의 ko-encoder.onnx, ko-decoder.onnx, ko-joiner.onnx와 ko.txt로 복사합니다.
 7. [OhMyMelody](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)의 mamba_b.onnx와 mftfa_b.onnx를 public/models에 같은 이름으로 복사합니다.
-8. [SC-Former 256프레임 보컬 출력 모델](https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b256f.fp16.onnx)을 public/models/sc-former-256.onnx로 복사합니다.
+8. Python 3.10 이상에서 `python3 tools/separation-models.py`를 실행합니다. Android만 빌드할 때는 `--mobile`을 붙입니다. 원본 GGUF와 safetensors를 이미 보관하고 있다면 `--cache 디렉터리`로 지정합니다. 원본과 변환본의 해시를 검사한 후 `src-tauri/weights`에 저장합니다. Tauri 빌드는 이 단계를 자동으로 실행합니다.
 9. 원본 폴더에 [RMVPE ONNX](https://huggingface.co/Scicom-intl/rmvpe-onnx/resolve/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54/rmvpe.onnx)를 `rmvpe.onnx`로, [RomajiASR ONNX](https://github.com/Xiantaidu/RomajiASR/releases/download/v1.0.0/model_onnx.zip)를 `model_onnx.zip`으로 둡니다. 프로젝트 루트에서 Python 3.13, NumPy 2.5.5, ONNX 1.23.2로 `python tools/convert-import.py 원본폴더`를 실행합니다. 원본 해시를 확인한 뒤 큰 가중치에 채널별 INT8 양자화를 적용합니다. RomajiASR는 행렬 곱에 동적 양자화를 쓰고 최종 ArgMax 앞의 값을 반환합니다. 어휘표도 기호 번호순으로 저장합니다. 다른 폴더에서 비교하려면 `--dest 경로`를 추가합니다.
 10. [VocalSet 1.2](https://zenodo.org/records/1442513)의 `data_by_technique` 폴더를 준비하고 3번의 Python 환경에서 프로젝트 루트의 `python tools/train_timbre.py /경로/data_by_technique --output /경로/timbre.onnx`를 실행합니다. [파일 목록](tools/timbre-train.txt)의 가수 11명, 녹음 453개를 순서대로 읽어 원본 SHA-256 해시 목록의 해시를 확인합니다. 5.5 Hz, 약 ±50센트 변조와 스펙트럼 기울기 변화를 섞어 21회 학습합니다. 난수 시드는 372입니다. `--output`을 생략하면 앱의 보조 모델을 갱신합니다.
 

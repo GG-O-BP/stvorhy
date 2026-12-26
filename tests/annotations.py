@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
         )
     btn("곡 불러오기").click()
     p.locator("input[type=file]").first.set_input_files(audio)
-    p.locator("dialog select").select_option("solo")
+    p.locator("#import-method").select_option("solo")
     btn("불러오기").click()
     expect(p.locator(".now strong")).to_have_text("intervals", timeout=80000)
     btn("음형·청음").click()

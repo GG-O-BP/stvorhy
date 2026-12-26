@@ -9,6 +9,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+from native_separation import native_separation
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -84,7 +85,7 @@ def verify(page, path):
     def start(retry=False, audio=path):
         if not retry:
             button("곡 불러오기").click()
-            page.locator("dialog select").select_option("solo")
+            page.locator("#import-method").select_option("solo")
             page.locator("dialog input[type=file]").first.set_input_files(audio)
         button("불러오기").click()
         page.wait_for_function("!!window.proceed")
@@ -192,7 +193,7 @@ def verify(page, path):
         button("곡 불러오기").click()
         button("YouTube").click()
         page.get_by_label("곡 YouTube 주소").fill("https://youtu.be/" + video)
-        page.locator("dialog select").select_option("bed")
+        page.locator("#import-method").select_option("bed")
         button("불러오기").click()
         page.wait_for_function("!!window.proceed")
         release()
@@ -268,7 +269,7 @@ def verify_service(page, path):
     page.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))
     button = lambda name: page.get_by_role("button", name=name, exact=True)
     button("곡 불러오기").click()
-    page.locator("dialog select").select_option("solo")
+    page.locator("#import-method").select_option("solo")
     page.locator("dialog input[type=file]").first.set_input_files(path)
     button("불러오기").click()
     page.evaluate("setHidden(true)")
@@ -333,6 +334,7 @@ def verify_dual_import(page, bed):
     same = os.environ.get("STVORHY_ORIGINAL") == "1"
     models = []
     page.context.on("request", lambda r: models.append(r.url.split("/")[-1]) if "/models/" in r.url else None)
+    native_separation(page, models)
     # Observe ownership and worker lifetimes without stubbing inference.
     observe = """
     const decode = OfflineAudioContext.prototype.decodeAudioData
@@ -373,9 +375,20 @@ def verify_dual_import(page, bed):
     button("YouTube").click()
     page.get_by_label("곡 YouTube 주소").fill("https://youtu.be/a1234567890")
     page.locator("#import-method").select_option("fcpe")
-    quality = page.get_by_text("SC-Former 고품질 분리 · 256프레임", exact=True)
+    quality = page.locator("#import-separator")
     expect(quality).to_be_visible()
-    expect(page.get_by_role("checkbox", name="SC-Former")).to_have_count(0)
+    expect(quality).to_be_disabled()
+    expect(quality.locator("option")).to_have_text(["Neri Ultra v5"])
+    note = page.locator("#separator-note")
+    expect(note).to_be_hidden()
+    before = page.locator(".check").first.bounding_box()["y"]
+    page.locator(".separator-info").tap()
+    expect(note).to_be_visible()
+    expect(note).to_contain_text("Gaborformer 6-stem은 데스크톱에서만")
+    expect(note).to_contain_text("비상업적")
+    assert before == page.locator(".check").first.bounding_box()["y"]
+    page.keyboard.press("Escape")
+    expect(note).to_be_hidden()
     page.locator("#import-method").select_option("solo")
     expect(quality).to_have_count(0)
     page.locator("#import-method").select_option("fcpe")
@@ -455,11 +468,11 @@ def verify_dual_import(page, bed):
         assert stages[:3] == [
             "반주 타이밍 자동 보정", "동일 반주 상쇄로 보컬 분리", "분리한 보컬 피치 검출 · SwiftF0",
         ], stages
-        assert not any("SC-Former" in stage for stage in stages), stages
-        assert "swift-f0.onnx" in models and not any("sc-former" in model for model in models), models
+        assert "Neri Ultra v5" not in stages, stages
+        assert "swift-f0.onnx" in models and "Neri Ultra v5" not in models, models
     else:
-        assert "SC-Former 고품질 분리 · 256프레임" in stages, stages
-        assert "sc-former-256.onnx" in models, models
+        assert "Neri Ultra v5" in stages, stages
+        assert "Neri Ultra v5" in models, models
     assert page.evaluate("""async same => {
         const get = req => new Promise(resolve => req.onsuccess = () => resolve(req.result))
         const db = await get(indexedDB.open('stvorhy-library'))

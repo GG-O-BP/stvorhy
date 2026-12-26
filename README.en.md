@@ -79,6 +79,8 @@ On the web, select **Settings → Set up offline use** to practice without a con
 
 After installing the web dependencies, set up the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). The project uses Rust 1.100.1 and Tauri CLI 2.13.1.
 
+**Vocal separation** runs in the installed Tauri app. Desktop offers Neri Ultra v5 (default) and Gaborformer 6-stem. Android includes Neri only. Both models are for non-commercial use. The first build requires Python 3.10+ to [prepare the weights](tools/separation-models.py). Inference runs offline on the GPU or CPU.
+
 <details>
 <summary><b>Windows, Linux and Android builds</b></summary>
 

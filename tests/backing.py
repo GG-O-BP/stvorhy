@@ -95,7 +95,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     p.on("request", lambda r: errors.append(r.url) if r.url.startswith("http") and not r.url.startswith(url) else None)
     p.goto(url)
     button("곡 불러오기").click()
-    p.locator("dialog select").select_option("solo")
+    p.locator("#import-method").select_option("solo")
     p.locator("dialog input[type=file]").first.set_input_files(guide)
     p.get_by_text("별도 반주 파일 사용").click()
     p.locator("dialog input[type=file]").last.set_input_files(bed)
@@ -171,7 +171,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert audio() == initial
     # A backing-only edit must preserve the student take and the current cue.
     button("곡 불러오기").click()
-    p.locator("dialog select").select_option("student")
+    p.locator("#import-method").select_option("student")
     p.locator("dialog input[type=file]").first.set_input_files(guide)
     button("불러오기").click()
     expect(p.locator(".overlay")).to_have_count(0, timeout=90000)
@@ -188,7 +188,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert audio()[0] == initial[0]
     # Replacing the file drops all file-specific corrections.
     button("곡 불러오기").click()
-    p.locator("dialog select").select_option("bed")
+    p.locator("#import-method").select_option("bed")
     p.locator("dialog input[type=file]").first.set_input_files(guide)
     button("불러오기").click()
     expect(p.locator(".overlay")).to_have_count(0, timeout=90000)

@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     file = Path(os.environ["STVORHY_SONG"])
     btn("곡 불러오기").click()
     p.locator("input[type=file]").first.set_input_files(file)
-    p.locator("dialog select").select_option("bed")
+    p.locator("#import-method").select_option("bed")
     btn("불러오기").click()
     expect(p.locator(".now strong")).to_have_text(file.stem, timeout=8000)
     btn("구간·반복").click()

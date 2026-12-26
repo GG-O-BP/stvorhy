@@ -14,3 +14,4 @@ __pycache__/
 /src-tauri/gen/android/buildSrc/.kotlin/
 /src/audio/pffft.generated.ts
 /src/audio/installed.generated.ts
+/src-tauri/weights/

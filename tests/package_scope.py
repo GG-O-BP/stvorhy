@@ -25,6 +25,7 @@ private = {
     "docs/guide.png/hidden.txt", "docs/quality/diagram.svg/private.txt",
     "src-tauri/test.p12", "tests/.env.local", "src/user.key", "public/runtime/model.bin",
     ".dev/tract/install/weights/tract/tt2.pt",
+    "src-tauri/weights/neri/neri.bin", "dist/separation/gabor.0.bin",
 }
 
 with TemporaryDirectory() as workspace:
@@ -87,7 +88,7 @@ with TemporaryDirectory() as workspace:
     (root / "docs/next-tools.ko.md").write_text(prose)
     (root / "README.en.md").write_text("[Tests](tests/README.md)")
     (root / "README.ja.md").write_text("[テスト](tests/README.md)")
-    (root / "dist").mkdir()
+    (root / "dist").mkdir(exist_ok=True)
     (root / "dist/NOTICE.txt").write_text("terms")
     run(
         [sys.executable, str(script), "--training-guide", "guide.html", "--output", "links"],

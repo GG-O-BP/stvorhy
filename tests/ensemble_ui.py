@@ -59,7 +59,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
 
     click("곡 불러오기")
     p.locator("input[type=file]").first.set_input_files(path)
-    p.locator("dialog select").select_option("student")
+    p.locator("#import-method").select_option("student")
     click("불러오기")
     expect(p.locator(".overlay")).to_have_count(0, timeout=45000)
     click("테이크 복습")

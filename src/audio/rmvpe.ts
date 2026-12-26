@@ -8,7 +8,7 @@ const hop = 160
 const rate = 100
 const stride = 640
 const context = 96
-// F1 within 50 cents after SC-Former on the MIR-1K subset in docs/import-methods.md.
+// Historical F1 within 50 cents on the MIR-1K subset in docs/import-methods.md.
 const voicingThreshold = 0.5
 
 // RMVPE reports independent saliences, not a probability distribution.

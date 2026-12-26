@@ -81,6 +81,8 @@ npm start
 
 웹 의존성을 설치한 뒤 [Tauri 개발 환경](https://v2.tauri.app/start/prerequisites/)을 준비하세요. 이 저장소에서 확인한 버전은 Rust 1.100.1과 Tauri CLI 2.13.1입니다.
 
+**보컬 분리**는 설치형 Tauri 앱에서 동작합니다. 데스크톱에서는 Neri Ultra v5(기본)와 Gaborformer 6-stem 중 하나를 고를 수 있고 Android에서는 Neri만 사용합니다. 두 모델은 비상업용입니다. 최초 빌드 시 Python 3.10 이상으로 [가중치를 준비](tools/separation-models.py)하고 앱에 넣습니다. 설치 후에는 오프라인에서도 GPU 또는 CPU로 실행합니다.
+
 <details>
 <summary><b>Windows · Linux · Android 빌드</b></summary>
 

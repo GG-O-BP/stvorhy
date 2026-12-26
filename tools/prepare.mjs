@@ -1,3 +1,4 @@
+import { prepareSeparators } from './tauri-models.mjs'
 import { copyFileSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileHash } from './file-hash.mjs'
 
@@ -55,3 +56,5 @@ generate(
     JSON.stringify(modelVersions) +
     '\n',
 )
+
+if (process.env.TAURI_ENV_PLATFORM) prepareSeparators(process.env.TAURI_ENV_PLATFORM)

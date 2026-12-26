@@ -2,8 +2,12 @@
 mod engine;
 #[cfg(target_os = "linux")]
 mod keyboard;
+#[cfg(target_os = "android")]
+mod neri_android;
 #[cfg(target_os = "linux")]
 mod peer;
+#[cfg(desktop)]
+mod separation;
 #[cfg(desktop)]
 mod youtube;
 #[cfg(desktop)]
@@ -203,15 +207,20 @@ pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
     #[cfg(target_os = "linux")]
     let builder = builder
         .manage(keyboard::Keyboard::default())
-        .manage(peer::Connections::default())
-        .on_page_load(|view, event| {
+        .manage(peer::Connections::default());
+    #[cfg(desktop)]
+    let builder = builder
+        .manage(youtube::Downloads::default())
+        .on_page_load(|_view, event| {
             if matches!(event.event(), tauri::webview::PageLoadEvent::Started) {
-                view.state::<keyboard::Keyboard>().stop(None);
-                view.state::<peer::Connections>().clear();
+                separation::cancel_on_navigation();
+                #[cfg(target_os = "linux")]
+                {
+                    _view.state::<keyboard::Keyboard>().stop(None);
+                    _view.state::<peer::Connections>().clear();
+                }
             }
         });
-    #[cfg(desktop)]
-    let builder = builder.manage(youtube::Downloads::default());
     // Wry Android handles OS permissions itself. Reading WebView.url()
     // synchronously inside its Java permission callback deadlocks the UI thread.
     #[cfg(desktop)]
@@ -320,6 +329,8 @@ pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
             peer::peer_close,
             #[cfg(desktop)]
             engine::desktop_engine,
+            #[cfg(desktop)]
+            separation::separate_vocals,
             youtube_audio,
             cancel_youtube,
             #[cfg(target_os = "android")]

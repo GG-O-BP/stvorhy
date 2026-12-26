@@ -1,105 +1,85 @@
 package com.ggobp.stvorhy
 
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import android.app.Service
 import android.content.Intent
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.IBinder
-import android.os.Message
-import android.os.Messenger
-import android.os.Process
-import android.os.SharedMemory
+import android.os.*
 import android.util.Log
-import androidx.annotation.RequiresApi
-import java.nio.ByteOrder
-import java.security.MessageDigest
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 
-internal const val OPEN_SC = 1
-internal const val RUN_SC = 2
-internal const val FAILED_SC = 3
-internal const val SC_FRAMES = 256
-internal const val SC_BYTES = 4 * 2048 * SC_FRAMES * Float.SIZE_BYTES
+internal const val OPEN_NERI = 1
+internal const val WRITE_NERI = 2
+internal const val RUN_NERI = 3
+internal const val READ_NERI = 4
+internal const val FAILED_NERI = 5
+internal const val NERI_CHUNK = 256 * 1024
+private const val OUTPUT_BYTES = 338247 * 4
 
-// This service alone runs in :separation. No WebView, storage, network or
-// Activity is needed here. One session and two pinned tensors per binding.
-@RequiresApi(27)
+// One stereo block at most. A process exit drops the device and all native
+// allocations, including during cancellation. Binder payloads stay bounded.
 class SeparationService : Service() {
-    private val thread = HandlerThread("SC-Former")
-    private lateinit var session: OrtSession
-    private lateinit var input: OnnxTensor
-    private lateinit var output: OnnxTensor
+    private val thread = HandlerThread("Neri")
+    private val audio = ByteBuffer.allocateDirect(2 * OUTPUT_BYTES)
+    private var reading = false
+    private external fun loadNeri(model: ByteBuffer, threads: Int, gpu: Boolean): Boolean
+    private external fun runNeri(audio: ByteBuffer): Boolean
+
+    private fun open(threads: Int, gpu: Boolean) {
+        System.loadLibrary("stvorhy_lib")
+        assets.openFd("neri.bin").use { asset ->
+            asset.createInputStream().use { file ->
+                val model = file.channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
+                check(loadNeri(model, threads, gpu))
+            }
+        }
+        audio.clear()
+        reading = false
+    }
 
     override fun onBind(intent: Intent): IBinder {
         thread.start()
         return Messenger(Handler(thread.looper) { message ->
-            val result = try {
+            val result = Message.obtain(null, message.what)
+            try {
                 when (message.what) {
-                    OPEN_SC -> open(message)
-                    RUN_SC -> session.run(mapOf("input" to input), mapOf("output" to output)).close()
+                    OPEN_NERI -> open(message.arg1, message.arg2 != 0)
+                    WRITE_NERI -> {
+                        val bytes = requireNotNull(message.data.getByteArray("pcm"))
+                        require(!reading && bytes.size in 1..NERI_CHUNK)
+                        audio.put(bytes)
+                    }
+                    RUN_NERI -> {
+                        check(!reading && !audio.hasRemaining())
+                        check(runNeri(audio))
+                        audio.clear().limit(OUTPUT_BYTES)
+                        reading = true
+                    }
+                    READ_NERI -> {
+                        check(reading)
+                        val bytes = ByteArray(minOf(audio.remaining(), NERI_CHUNK))
+                        audio.get(bytes)
+                        result.data.putByteArray("pcm", bytes)
+                        if (!audio.hasRemaining()) {
+                            reading = false
+                            audio.clear()
+                        }
+                    }
                     else -> error("Unknown operation")
                 }
-                message.what
-            } catch (e: Throwable) {
-                Log.w("StvorhySC", "Native inference failed", e)
-                FAILED_SC
+            } catch (error: Throwable) {
+                Log.w("StvorhyNeri", "Native separation failed", error)
+                result.what = FAILED_NERI
             }
             try {
-                message.replyTo.send(Message.obtain(null, result))
-            } catch (_: android.os.RemoteException) {
-                // The host has already cancelled the job.
+                message.replyTo.send(result)
+            } catch (_: RemoteException) {
+                // The import was cancelled.
             }
             true
         }).binder
     }
-
-    @Suppress("DEPRECATION")
-    private fun open(message: Message) {
-        val threads = message.arg1
-        require(threads == 1 || threads == 2)
-        val env = OrtEnvironment.getEnvironment()
-        val model = requireNotNull(message.data.getParcelable<SharedMemory>("model"))
-        val io = requireNotNull(message.data.getParcelable<SharedMemory>("io"))
-        val graph = model.mapReadOnly()
-        try {
-            // Only the packaged 256-frame graph may enter native ORT.
-            val digest = MessageDigest.getInstance("SHA-256").apply { update(graph.duplicate()) }
-                .digest().joinToString("") { "%02x".format(it) }
-            require(digest == "3764c4e01780aa93da313cb330ca67f58c3d8b9f2ddd761ba90510c8d2f496c6")
-            OrtSession.SessionOptions().use { options ->
-                options.setIntraOpNumThreads(threads)
-                options.setInterOpNumThreads(1)
-                options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                // Avoid holding the high-water arena between music blocks.
-                options.setCPUArenaAllocator(false)
-                options.setMemoryPatternOptimization(false)
-                session = env.createSession(graph, options)
-            }
-        } finally {
-            SharedMemory.unmap(graph)
-            model.close()
-        }
-        val size = SC_BYTES
-        require(io.size == 2 * size)
-        val bytes = io.mapReadWrite()
-        io.close()
-        val shape = longArrayOf(1, 4, 2048, SC_FRAMES.toLong())
-        fun tensor(start: Int): OnnxTensor {
-            bytes.limit(start + size).position(start)
-            val floats = bytes.slice().order(ByteOrder.nativeOrder()).asFloatBuffer()
-            return OnnxTensor.createTensor(env, floats, shape)
-        }
-        input = tensor(0)
-        output = tensor(size)
-        Log.i("StvorhySC", "ONNX Runtime ready, frames=$SC_FRAMES threads=$threads")
-    }
-
     override fun onUnbind(intent: Intent): Boolean {
-        // Release native allocators immediately, including a blocked run()
-        // when the user cancels. This process has no other components.
-        Process.killProcess(Process.myPid())
+        android.os.Process.killProcess(android.os.Process.myPid())
         return false
     }
 }

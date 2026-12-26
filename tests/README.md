@@ -291,13 +291,15 @@ PY
 
 ### Android 백그라운드 처리
 
+브라우저에서 분리 흐름을 검사할 때는 먼저 `python3 tools/separation-models.py --mobile`과 `cargo build -p stvorhy-separation --example compare`를 실행합니다. [테스트용 브리지](native_separation.py)가 로컬 Rust 실행 파일로 PCM을 전달합니다. APK 검사는 Neri 가중치의 해시와 압축 여부, JNI 함수, 데스크톱 전용 모델의 제외 여부도 확인합니다.
+
 빌드한 웹 앱을 로컬에서 실행한 뒤 `STVORHY_URL=http://127.0.0.1:1421 .venv-test/bin/python tests/background.py`를 실행합니다. 일회용 브라우저 프로필에 Android 브리지와 화면 표시 상태를 모의합니다. 합성 WAV를 실제로 디코딩하고 분석해 IndexedDB에 저장합니다. 알림 취소와 재시도, 이전 작업의 늦은 취소, 저장 중 취소 차단, 완료된 곡의 1회 복원, 프로필 분리, 저장 창 대기와 서비스 시작 거부 시 화면 내 처리를 확인합니다. 모의 YouTube 응답은 오디오 뒤에 제목을 전달합니다. 한글과 이모지가 포함된 제목, 제목이 없을 때 영상 ID로 저장되는 경우를 검사합니다.
 
 같은 테스트에서 별도 프레임에 실제 `processing.html`을 열고 연습실로 가는 메시지를 보류합니다. 연습실이 응답을 받기 전에 곡 저장 또는 영상 파일 마무리까지 끝나야 합니다. 통합 영상은 쓰기 위치에 맞춰 재조립한 뒤 끝부분으로 이동해 재생 가능 여부를 검사합니다.
 
 원곡과 별도 반주에 서로 다른 YouTube 응답을 주는 검사에는 일본어 예제와 합성 반주를 사용합니다. **분리 후 · FCPE**에서 분리 워커가 끝난 뒤 피치를 검출하는지, 정렬용 반주의 소유권이 워커로 넘어가는지, ZIPA와 RomajiASR이 종료된 뒤 별도 반주를 디코딩하는지 확인합니다. 저장된 피치와 한글 발음, 반주 길이, 정렬 기준도 대조합니다. `STVORHY_SERIAL=1`로 같은 검사를 실행하면 절전 모드의 단일 스레드 경로를 확인할 수 있습니다.
 
-같은 환경에서 `STVORHY_ORIGINAL=1 .venv-test/bin/python tests/background.py`를 실행하면 지연이 330 ms인 합성 반주와 일본어 예제를 섞어 검사합니다. 다섯 선택지에서 **원곡과 동일한 반주**를 켜면 **분리 후 · SwiftF0**로 고정되고 체크를 풀면 이전 선택이 복원되어야 합니다. 관련 없는 반주로 먼저 시도해 모델 호출과 저장 전에 중단하고 입력을 유지하는지 확인합니다. 올바른 반주로 재시도하면 SC-Former 요청과 안내 없이 반주 정렬, 상쇄, SwiftF0 피치 검출을 순서대로 진행해야 합니다. 선택과 실제 검출기, 보정값, 발음을 보관함에서 확인합니다. `tests/original-backing.test.ts`는 시간차와 클록 드리프트, 상쇄 정확도, 정렬 실패, 분리 프로세스 재시도와 반복 실패를 검사합니다.
+같은 환경에서 `STVORHY_ORIGINAL=1 .venv-test/bin/python tests/background.py`를 실행하면 지연이 330 ms인 합성 반주와 일본어 예제를 섞어 검사합니다. 다섯 선택지에서 **원곡과 동일한 반주**를 켜면 **분리 후 · SwiftF0**로 고정되고 체크를 풀면 이전 선택이 복원되어야 합니다. 관련 없는 반주로 먼저 시도해 모델 호출과 저장 전에 중단하고 입력을 유지하는지 확인합니다. 올바른 반주로 재시도하면 분리 모델 요청과 안내 없이 반주 정렬, 상쇄, SwiftF0 피치 검출을 순서대로 진행해야 합니다. 선택과 실제 검출기, 보정값, 발음을 보관함에서 확인합니다. `tests/original-backing.test.ts`는 시간차와 클록 드리프트, 상쇄 정확도, 정렬 실패, 분리 프로세스 재시도와 반복 실패를 검사합니다.
 
 Android 릴리스 빌드 직후 `tests/android_assets.py`는 APK에 들어간 대형 ONNX 모델의 4 MiB 조각을 검사하고 순서대로 이어 붙인 데이터의 해시를 `MODELS.sha256`과 대조합니다. 메모리 회귀 검사는 Java 힙 상한이 80 MiB인 일회용 AVD에서 일본어 음성 파일과 **가이드에 한글 발음 표시 → 일본어**를 선택해 실행합니다. 0.1.20에서는 RomajiASR을 불러올 때 `Rust.handleRequest`에서 `OutOfMemoryError`가 발생했습니다. 분석 전후 앱 프로세스 번호가 같고 보관된 곡에 한글 발음이 남는지 확인합니다.
 
@@ -484,7 +486,7 @@ Linux x86-64와 Android API 36 에뮬레이터에서 앱 데이터를 지우지 
 
 `npm run dev`로 1420번 서버를 시작하고 별도 터미널에서 `python tests/benchmark.py /path/to/samples`를 실행합니다. 같은 이름의 WAV와 PV 파일 쌍을 하나의 폴더에 둡니다. Playwright가 브라우저 테스트 페이지의 요청에 파일을 공급합니다. 외부로 전송하지 않습니다.
 
-검증한 [데이터 리비전](https://huggingface.co/datasets/AnhP/Mir-1k-use-DJCM-training/tree/d6b7565ab4d85c0fa752eeb3ac63618c94620edd/MIR-1K)에서 Wavfile과 PitchLabel 폴더를 사용했습니다. 정확한 샘플 이름과 측정 결과는 [mir-results.jsonl](mir-results.jsonl)에 있습니다. 원음은 제공하지 않습니다. 기록된 수치는 교체 전 모델의 결과입니다. 현재 benchmark.js는 원곡에서 먼저 음정을 검출한 후 SC-Former로 분리합니다. 처리 시간은 CPU와 다른 프로그램의 부하에 따라 달라집니다.
+검증한 [데이터 리비전](https://huggingface.co/datasets/AnhP/Mir-1k-use-DJCM-training/tree/d6b7565ab4d85c0fa752eeb3ac63618c94620edd/MIR-1K)에서 Wavfile과 PitchLabel 폴더를 사용했습니다. 정확한 샘플 이름과 측정 결과는 [mir-results.jsonl](mir-results.jsonl)에 있습니다. 원음은 제공하지 않습니다. 기록된 수치는 교체 전 모델의 결과입니다. 현재 benchmark.js는 원곡에서 먼저 음정을 검출한 후 Neri Ultra v5로 분리합니다. 처리 시간은 CPU와 다른 프로그램의 부하에 따라 달라집니다.
 
 ## 모델 교체 전 설치본 검증
 
@@ -754,7 +756,12 @@ STVORHY_LONG_MONITOR=120 .venv-test/bin/python tests/latency_bench.py 1 1426 142
 
 ### 모델과 실제 가창
 
-브라우저 검사는 기본 모델만 설치한 빌드를 사용합니다. CPU 모델 비교는 별도 Python 환경에 NumPy, SciPy, SoundFile, ONNX 1.24.0, ONNX Runtime 1.32.0을 설치하고 실행합니다. 첫 인수 MIR은 같은 이름의 wav와 pv가 쌍을 이루는 MIR-1K 평가 폴더입니다. SCNET은 [SCNet ONNX](https://huggingface.co/square-zero-labs/scnet/tree/af9bf78fdf676109a67211b32a3b54a1069acd40)의 scnet.int8.onnx를 별도 디렉터리에 받은 경로입니다. SHA-256이 다르면 비교를 중단합니다.
+모델 비교에는 NumPy, SciPy, SoundFile이 필요합니다. MIR은 같은 이름의 wav와 pv가 쌍을 이루는 MIR-1K 평가 폴더입니다. 두 분리기의 전체 불러오기 시간과 SI-SDR을 측정합니다. `--cpu`를 붙이면 CPU로만 실행합니다.
+
+```bash
+python3 tools/separation-models.py
+cargo build --release -p stvorhy-separation --example compare
+```
 
 ```bash
 .venv-test/bin/python tests/ort_bench.py --port 1421 --providers 1,4,webgpu --runs 3
@@ -762,7 +769,7 @@ STVORHY_LONG_MONITOR=120 .venv-test/bin/python tests/latency_bench.py 1 1426 142
 .venv-test/bin/python tests/ort_bench.py --providers webgpu --swiftshader timbre swift-f0 fcpe
 python tests/precision_bench.py --runs 5
 node tests/pitch-live.ts "$MIR" --compare
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python tests/separation_bench.py "$MIR" "$SCNET" --count 6
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python tests/separation_bench.py "$MIR" --count 6
 python tools/convert-pitch-beat.py "$CHECKPOINT" --dest "$run_dir/onnx" --compare public/models
 python tools/install-engines.py "$STVORHY_ENGINES" sub md qwen qwen17 stars gt kara --verify
 ```

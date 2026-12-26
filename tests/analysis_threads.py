@@ -3,6 +3,7 @@
 import os
 import shutil
 
+from native_separation import native_separation
 from playwright.sync_api import sync_playwright
 
 
@@ -65,6 +66,7 @@ with sync_playwright() as pw:
         args=["--disable-gpu", "--mute-audio"],
     )
     page = browser.new_page(service_workers="block")
+    native_separation(page)
     page.goto(os.getenv("STVORHY_URL", "http://127.0.0.1:1420"))
     assert page.evaluate("crossOriginIsolated && typeof SharedArrayBuffer === 'function'")
     cdp = page.context.new_cdp_session(page)
@@ -100,23 +102,23 @@ with sync_playwright() as pw:
         cdp.send("Emulation.setHardwareConcurrencyOverride", {"hardwareConcurrency": cores})
         result = page.evaluate(ANALYZE, mode)
         count = sum("analyze.worker" in url for url in workers)
-        assert count == (1 if cores == 2 else 2), workers
+        assert count == (3 if blocked else 2), workers
         print(mode, cores, "logical cores,", result.pop("ms"), "ms")
         return result
 
-    for method in ("split", "rmvpe"):
+    blocked = []
+    for method in ("rmvpe", "split"):
         reference = run(method, 2)
         assert run(method, 8) == reference, method
 
-    # The first worker cannot start WASM. A replacement must receive both
-    # untouched stereo channels and run the entire RMVPE path on its own.
-    blocked = []
+    # Original-song pitch startup fails before Neri. Preserve both channels
+    # for the serial replacement and still run separation only once.
 
     def block_runtime(route):
         blocked.append(route.request.url)
         route.abort()
 
     page.route("**/runtime/ort-wasm-simd-threaded.mjs", block_runtime, times=1)
-    assert run("rmvpe", 8) == reference
+    assert run("split", 8) == reference
     assert len(blocked) == 1
     browser.close()

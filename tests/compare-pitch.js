@@ -29,11 +29,13 @@
     return { voiced, hit, n, false: wrong, octaves, ms }
   }
   if (postSplit) {
-    const { separate } = await import('/src/audio/separate.ts')
+    const { separateBlocks } = await import('/src/audio/separate.ts')
+    const { androidSeparation } = await import('/src/audio/androidSeparation.ts')
+    const native = androidSeparation(false, () => {})
     const { rmvpeBlocks } = await import('/src/audio/rmvpe.ts')
     const begin = performance.now()
     const mix = right.map((x, i) => (x + left[i]) / 2)
-    const { guide } = await separate(mix, mix, () => {})
+    const { guide } = await separateBlocks(mix, mix, native.run, () => {}).finally(native.close)
     const model = await (window.rmvpe ??= loadModel('rmvpe'))
     const raw = await rmvpeBlocks(
       guide,

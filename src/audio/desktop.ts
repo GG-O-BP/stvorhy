@@ -73,12 +73,21 @@ export async function desktopJob<T>(
   signal.throwIfAborted()
   return JSON.parse(new TextDecoder().decode(out)) as T
 }
-export async function subroformer(left: Float32Array, right: Float32Array, signal: AbortSignal) {
-  const input = new Blob([left as Float32Array<ArrayBuffer>, right as Float32Array<ArrayBuffer>])
-  const guide = new Float32Array(await request('sub', input, signal))
-  signal.throwIfAborted()
-  if (guide.length !== left.length || !guide.every(Number.isFinite)) throw Error('SubRoformer')
-  const backing = new Float32Array(left.length)
-  for (let i = 0; i < left.length; i++) backing[i] = 0.5 * (left[i] + right[i]) - guide[i]
-  return { guide, backing }
+export function desktopSeparation(model: 'neri' | 'gabor') {
+  const job = crypto.randomUUID()
+  const call = (op: string, body: ArrayBuffer = new ArrayBuffer(0)) =>
+    invoke<ArrayBuffer>('separate_vocals', body, { headers: { 'x-stvorhy-model': op, 'x-stvorhy-job': job } })
+  let opened: Promise<ArrayBuffer> | undefined
+  let closed = false
+  return {
+    async run(input: Float32Array<ArrayBuffer>) {
+      await (opened ??= call(model))
+      if (closed) throw Error('취소')
+      return new Float32Array(await call('run', input.buffer))
+    },
+    close() {
+      closed = true
+      return opened?.then(() => call('close')).catch(() => {})
+    },
+  }
 }

@@ -79,6 +79,8 @@ Web 版では「設定 → オフライン利用の準備」を済ませると�
 
 Web 版の依存パッケージをインストールしてから、[Tauri の開発環境](https://v2.tauri.app/start/prerequisites/)を用意します。プロジェクトでは Rust 1.100.1 と Tauri CLI 2.13.1 を使用しています。
 
+**ボーカル分離**はインストール版の Tauri アプリで利用できます。デスクトップでは Neri Ultra v5（初期設定）と Gaborformer 6-stem を選べます。Android では Neri のみ利用できます。どちらも非商用に限ります。初回ビルド時に Python 3.10 以上で[重みを準備](tools/separation-models.py)します。インストール後はオフラインで GPU または CPU を使って処理します。
+
 <details>
 <summary><b>Windows・Linux・Android のビルド</b></summary>
 

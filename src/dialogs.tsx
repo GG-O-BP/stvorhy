@@ -19,6 +19,9 @@ import {
 } from './i18n/index.ts'
 import {
   LocateFixed,
+  Hourglass,
+  Monitor,
+  CircleDollarSign,
   Repeat2,
   Globe,
   Volume2,
@@ -87,6 +90,7 @@ import {
 } from './charts/layout.ts'
 import { ViewIcon } from './views.tsx'
 import type { Choice } from './charts/download.ts'
+import { mobileSeparation, separatorNames, type Separator } from './audio/separate.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { comparison, corrected } from './coach/analysis.ts'
 const span = (n: number) => (n > 0 ? '+' + n : String(n))
@@ -179,6 +183,84 @@ function AudioPicker({
   )
 }
 
+function SeparatorChoice({
+  mobile,
+  value,
+  onChange,
+}: {
+  mobile: boolean
+  value: Separator
+  onChange: (model: Separator) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const detail = mobile
+    ? toolText(
+        'Gaborformer 6-stem은 데스크톱에서만 사용할 수 있습니다.',
+        'Gaborformer 6-stem is available on desktop only.',
+        'Gaborformer 6-stemはデスクトップでのみ使用できます。',
+      )
+    : value === 'gabor'
+      ? toolText(
+          'Neri보다 분리에 시간이 더 걸립니다.',
+          'Separation takes longer than with Neri.',
+          'Neriより分離に時間がかかります。',
+        )
+      : ''
+  const license = toolText(
+    '비상업적 용도로만 사용하세요.',
+    'Non-commercial use only.',
+    '非商用利用に限ります。',
+  )
+  const note = [detail, license].filter(Boolean).join(' ')
+  return (
+    <div className="import-mode separator-choice">
+      <label htmlFor="import-separator">
+        {toolText('보컬 분리 모델', 'Vocal separation model', 'ボーカル分離モデル')}
+      </label>
+      <div className="separator-field">
+        <select
+          id="import-separator"
+          value={mobile ? 'neri' : value}
+          disabled={mobile}
+          aria-describedby="separator-note"
+          onChange={(e) => onChange(e.target.value === 'gabor' ? 'gabor' : 'neri')}
+        >
+          <option value="neri">{separatorNames.neri}</option>
+          {!mobile && <option value="gabor">{separatorNames.gabor}</option>}
+        </select>
+        <button
+          type="button"
+          className="separator-info"
+          aria-label={note}
+          title={open ? undefined : note}
+          aria-expanded={open}
+          aria-controls="separator-note"
+          onClick={(e) => {
+            e.currentTarget.focus({ preventScroll: true })
+            setOpen(!open)
+          }}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(e) => {
+            if (open && e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              setOpen(false)
+            }
+          }}
+        >
+          {mobile ? <Monitor aria-hidden /> : detail && <Hourglass aria-hidden />}
+          <CircleDollarSign aria-hidden>
+            <path d="M4.9 4.9 19.1 19.1" />
+          </CircleDollarSign>
+        </button>
+        <small hidden={!open} id="separator-note">
+          {note}
+        </small>
+      </div>
+    </div>
+  )
+}
+
 function Import({ s }: { s: Studio }) {
   const song = useAudioInput()
   const bed = useAudioInput()
@@ -197,6 +279,8 @@ function Import({ s }: { s: Studio }) {
   const [language, select] = useState<LyricLanguage>('ja')
   const canAddBed = mode !== 'student' && mode !== 'bed'
   const withBed = canAddBed && dual
+  const mobile = mobileSeparation()
+  const [separator, setSeparator] = useState<Separator>('neri')
   const showSeparationInfo = mode !== 'solo' && !locked
   return (
     <>
@@ -304,7 +388,9 @@ function Import({ s }: { s: Studio }) {
                 )}
               </div>
             </div>
-            {showSeparationInfo && <small>{ui('SC-Former 고품질 분리 · 256프레임')}</small>}
+            {showSeparationInfo && (
+              <SeparatorChoice mobile={mobile} value={separator} onChange={setSeparator} />
+            )}
             <label className="check">
               <input
                 type="checkbox"
@@ -360,6 +446,7 @@ function Import({ s }: { s: Studio }) {
               mode,
               withBed ? bed.source : undefined,
               canAddBed && lyrics ? language : undefined,
+              showSeparationInfo && canAddBed && !mobile ? separator : 'neri',
             )
           }
         >

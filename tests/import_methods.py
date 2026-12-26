@@ -6,6 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from native_separation import native_separation
 from playwright.sync_api import expect, sync_playwright
 
 source = Path(sys.argv[1])
@@ -33,6 +34,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
             requests.append(r.url.rsplit("/", 1)[1]) if "/models/" in r.url else None
         ),
     )
+    native_separation(p, requests)
     p.goto(url)
 
     def button(name):
@@ -65,10 +67,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as d:
     results = {}
     for mode, expected in [
         ("solo", ["swift-f0.onnx"]),
-        ("rmvpe", ["sc-former-256.onnx", "rmvpe.onnx"]),
-        ("fcpe", ["sc-former-256.onnx", "fcpe.onnx"]),
-        ("mftfa", ["mftfa_b.onnx", "sc-former-256.onnx"]),
-        ("split", ["mamba_b.onnx", "mftfa_b.onnx", "sc-former-256.onnx"]),
+        ("rmvpe", ["Neri Ultra v5", "rmvpe.onnx"]),
+        ("fcpe", ["Neri Ultra v5", "fcpe.onnx"]),
+        ("mftfa", ["mftfa_b.onnx", "Neri Ultra v5"]),
+        ("split", ["mamba_b.onnx", "mftfa_b.onnx", "Neri Ultra v5"]),
     ]:
         file = Path(d) / (mode + ".wav")
         shutil.copyfile(source, file)

@@ -21,6 +21,8 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "4.4.5" } }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("timbre").get().asFile)
     sourceSets["main"].assets.srcDir("../../../../vendor")
+    sourceSets["main"].assets.srcDir("../../../weights/neri")
+    androidResources { noCompress += "bin" }
     namespace = "com.ggobp.stvorhy"
     packaging { jniLibs.useLegacyPackaging = true }
     defaultConfig {

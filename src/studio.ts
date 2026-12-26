@@ -21,6 +21,7 @@ import {
   type InputSetup,
 } from './coach/criteria.ts'
 import { sameRender, type BackingSettings } from './audio/backing.ts'
+import type { Separator } from './audio/separate.ts'
 import { importSong, pendingSong, type ImportedSong } from './audio/importSong.ts'
 import { serviceJob } from './audio/taskWorker.ts'
 import { notice, ui, type Notice } from './i18n/index.ts'
@@ -670,7 +671,13 @@ export class Studio {
     this.stage = status
     this.emit()
   }
-  async load(source: AudioSource, mode: ImportMode, bed?: AudioSource, language?: LyricLanguage) {
+  async load(
+    source: AudioSource,
+    mode: ImportMode,
+    bed?: AudioSource,
+    language?: LyricLanguage,
+    separator?: Separator,
+  ) {
     const file = source instanceof File ? source : undefined
     await this.task(
       async (signal) => {
@@ -787,6 +794,7 @@ export class Studio {
           title,
           bed: bedTrack,
           mode,
+          separator,
           language,
           gate: this.prefs.gate,
           profile: this.prefs.profile,

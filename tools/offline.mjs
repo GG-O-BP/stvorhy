@@ -1,3 +1,4 @@
+import { embedSeparators } from './tauri-models.mjs'
 // Only shipped, immutable application resources belong in Cache Storage.
 import { fileHash } from './file-hash.mjs'
 import { byteRange } from './byte-range.mjs'
@@ -51,3 +52,5 @@ writeFileSync(
     ';\n' +
     code,
 )
+
+embedSeparators(process.env.TAURI_ENV_PLATFORM)

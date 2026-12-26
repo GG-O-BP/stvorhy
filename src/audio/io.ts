@@ -1,5 +1,6 @@
+import { separatorForDevice, type Separator } from './separate.ts'
 import { deviceLanes } from './capacity.ts'
-import { desktopJob, desktopModels, subroformer } from './desktop.ts'
+import { desktopJob, desktopModels, desktopSeparation } from './desktop.ts'
 import { dictionSequence } from './articulation.ts'
 import { koreanCues } from './hangul.ts'
 import type { Signature, Match } from './match.ts'
@@ -121,43 +122,34 @@ export async function analyze(
   warn: (msg: string) => void,
   quick = false,
   serial = false,
+  selection: Separator = 'neri',
 ) {
   // ONNX Runtime selects its thread pool once per worker. Restrict parallelism
   // to the original-song models, separation and FCPE. RMVPE and the small classifiers
   // need their original reduction order, including at decision thresholds.
   let stems: Stems | undefined
-  if ((mode === 'fcpe' || mode === 'rmvpe') && (await desktopModels(signal)).has('sub')) {
-    progress({ stage: 'SubRoformer Base', progress: 0 })
-    try {
-      stems = await subroformer(left, right ?? left, signal)
-      left = stems.guide
-      right = undefined
-    } catch (error) {
-      signal.throwIfAborted()
-      console.warn(error)
-      warn('SubRoformer → SC-Former / Duality')
-    }
-  }
+  const separator = separatorForDevice(selection)
   const threads = serial ? 1 : deviceLanes(left.byteLength + (right?.byteLength ?? 0))
   // Releasing an ORT session does not shrink the worker's WASM memory.
   // On Android, end the separation worker before loading the pitch model,
   // including when the service has requested single-threaded inference.
   const isolateSeparation = /Android/i.test(globalThis.navigator?.userAgent ?? '')
   if (
-    !stems &&
     (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') &&
-    (threads > 1 || isolateSeparation) &&
     !taskPorts.has(signal)
   ) {
     const separate = (threads: number) => {
-      const native = androidSeparation(serial, () => progress({ stage: '분리 작업 복구 중', progress: 0 }))
+      const native =
+        androidSeparation(serial, () => progress({ stage: '분리 작업 복구 중', progress: 0 })) ??
+        (isTauri() && !isolateSeparation ? desktopSeparation(separator) : undefined)
+      if (!native) throw Error('보컬 분리는 설치된 앱에서 사용할 수 있습니다.')
       return runWorker<Stems | Retry>(
         taskWorker('analyze', signal),
         signal,
         progress,
         (worker) =>
           worker.postMessage(
-            { left, right, mode, threads, isolateSeparation, nativeSc: !!native },
+            { left, right, mode, threads, isolateSeparation, separator },
             right ? [left.buffer, right.buffer] : [left.buffer],
           ),
         warn,
@@ -166,15 +158,14 @@ export async function analyze(
     }
     let result = await separate(threads)
     signal.throwIfAborted()
-    if ('retry' in result && isolateSeparation) {
+    if ('retry' in result) {
       left = result.left
       right = result.right
       result = await separate(1)
       signal.throwIfAborted()
     }
     if ('retry' in result) {
-      left = result.left
-      right = result.right
+      throw Error('분석 작업을 시작할 수 없습니다.')
     } else {
       stems = result
       left = stems.guide
@@ -482,7 +473,7 @@ function runWorker<T>(
   progress: (s: Status) => void,
   send: (worker: TaskWorker, start: number) => void,
   warn?: (msg: string) => void,
-  native?: ReturnType<typeof androidSeparation>,
+  native?: ReturnType<typeof androidSeparation> | ReturnType<typeof desktopSeparation>,
 ) {
   return new Promise<T>((ok, fail) => {
     const cancel = () => {
@@ -500,7 +491,12 @@ function runWorker<T>(
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted) return
-      if (data.native && native) {
+      if (data.native) {
+        if (!native) {
+          close()
+          fail(Error('보컬 분리는 설치된 앱에서 사용할 수 있습니다.'))
+          return
+        }
         const port: MessagePort = data.native
         void native
           .run(data.input)

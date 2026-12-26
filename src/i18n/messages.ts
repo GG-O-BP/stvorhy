@@ -242,10 +242,6 @@ export const messages = {
   '피치 검출': ['Pitch detection', '音高検出'],
   '별도 반주 파일 사용': ['Use a separate backing track', '別の伴奏ファイルを使う'],
   '원곡과 동일한 반주': ['Same backing as the original', '原曲と同じ伴奏'],
-  'SC-Former 고품질 분리 · 256프레임': [
-    'SC-Former high quality · 256 frames',
-    'SC-Former 高音質分離 · 256フレーム',
-  ],
   '반주 타이밍 자동 보정': ['Aligning backing track', '伴奏のタイミングを自動調整中'],
   '동일 반주 상쇄로 보컬 분리': [
     'Isolating vocals by cancelling the original backing',
@@ -253,9 +249,13 @@ export const messages = {
   ],
   '동일 반주 정제 후 · SwiftF0': ['Original backing cleanup · SwiftF0', '原曲の伴奏で補正後 · SwiftF0'],
   '분리 작업 복구 중': ['Resuming separation', '分離処理を復旧中'],
-  'SC-Former 고품질 분리를 완료하지 못했습니다. 다른 앱을 닫고 다시 시도하세요.': [
-    'SC-Former high-quality separation failed. Close other apps and try again.',
-    'SC-Formerの高音質分離を完了できませんでした。他のアプリを閉じて再試行してください。',
+  '보컬 분리를 완료하지 못했습니다. 모델 파일과 기기 메모리를 확인하세요.': [
+    'Could not separate the vocals. Check the model files and device memory.',
+    'ボーカルを分離できませんでした。モデルファイルと端末のメモリを確認してください。',
+  ],
+  '보컬 분리는 설치된 앱에서 사용할 수 있습니다.': [
+    'Vocal separation is available in the installed app.',
+    'ボーカル分離はインストールしたアプリで利用できます。',
   ],
   '반주를 정확히 맞출 수 없어 분석을 중단했습니다. 원곡과 반주 파일을 확인하세요.': [
     'Analysis stopped because the backing could not be aligned precisely. Check the song and backing files.',
@@ -625,10 +625,6 @@ export const messages = {
     '原曲の音高検出 · Mamba B + MF-TFA B',
   ],
   '가이드 속도와 키 조정': ['Adjusting guide speed and key', 'ガイドの速度とキーを調整中'],
-  '보컬과 반주 분리 · SC-Former': [
-    'Separating vocals and backing · SC-Former',
-    'ボーカルと伴奏の分離 · SC-Former',
-  ],
   '분리한 보컬 피치 검출 · RMVPE': ['Detecting isolated vocal pitch · RMVPE', '分離した声の音高検出 · RMVPE'],
   '보컬 단독 · SwiftF0와 배음 분석': [
     'Solo vocals · SwiftF0 and harmonics',
@@ -868,9 +864,10 @@ export const messages = {
     'RMVPEの時間軸を確認できません。',
   ],
   'RMVPE 검출값이 올바르지 않습니다.': ['Invalid RMVPE results.', 'RMVPEの検出値が不正です。'],
-  'SC-Former 보컬 분리 결과가 올바르지 않습니다.': [
-    'Invalid SC-Former vocal separation result.',
-    'SC-Formerの分離結果が不正です。',
+  '보컬 분리 결과가 올바르지 않습니다.': ['Invalid vocal separation result.', 'ボーカル分離結果が不正です。'],
+  '보컬 분리 입력 길이가 올바르지 않습니다.': [
+    'Invalid input length for vocal separation.',
+    'ボーカル分離の入力の長さが不正です。',
   ],
   '배속 변환 결과가 올바르지 않습니다.': ['Invalid time-stretch result.', '速度変換の結果が不正です。'],
   쉼: ['Rest', '休符'],

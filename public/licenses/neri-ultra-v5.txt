@@ -1,0 +1,63 @@
+NeriPlayer vocal separation model "nvs-p-v5"
+Files: nvs-p-v5.pte (CPU, 8-bit), nvs-p-v5-f16.gguf (NPU, 16-bit)
+
+Licence
+  Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+  https://creativecommons.org/licenses/by-nc-sa/4.0/
+  It may not be used commercially.
+  The parts taken from the model it is derived from remain under the Apache License 2.0,
+  see LICENSE-Apache-2.0.txt.
+
+Derived from musetric/mel-band-roformer-duality-student (Apache-2.0)
+  https://huggingface.co/musetric/mel-band-roformer-duality-student
+  revision c9d2c65a65d820bdd4efdc7d62bb348998969592
+  model.safetensors SHA-256 1cf7f6892980477363d34ffd1319cd209a009c2e4f352705af2122ce977536c3
+
+Lineage, as stated by its authors
+  KimberleyJSN/melbandroformer (MIT)
+  SYH99999/MelBandRoformerMergedSYHFTBeta1 (MIT)
+  Aname-Tommy/Mel-Band-Roformer_Duality (Apache-2.0)
+  musetric/mel-band-roformer-duality-student (Apache-2.0)
+
+Model code it is based on: musetric/lab, MIT, Copyright (c) 2020-2026 Vladlen Popelenkov,
+after lucidrains/BS-RoFormer (MIT).
+
+It is not derived from nvs-p-v4. Training started again from the musetric model.
+
+Changes made by cwuom for NeriPlayer (https://github.com/cwuom/NeriPlayer), 2026
+  - fine-tuned in several stages on the data listed below, with weight averaging between stages.
+    The first stage is 30 % unchanged musetric weights and 70 % the mean of three fine-tuned runs
+  - rewritten as an equivalent graph for XNNPACK with a fixed window of 768 frames (about 7.7 s)
+  - complex spectrum in and out, the highest frequency bin is dropped
+  - .pte: linear layers quantized to 8-bit weights with dynamic 8-bit activations, exported to
+    ExecuTorch
+  - .gguf: the same weights as 16-bit floats, for ggml
+
+Fine-tuning data
+  - 8,014 tracks of the Free Music Archive dataset (https://github.com/mdeff/fma), all licensed
+    CC0, public domain or CC BY. None of these FMA tracks is ShareAlike, NonCommercial or
+    NoDerivatives. Artist, title, album and licence of every track are listed in
+    nvs-p-v5-training-data.csv.
+    Defferrard, Benzi, Vandergheynst, Bresson: FMA: A Dataset For Music Analysis. ISMIR 2017.
+  - the training part of MUSDB18-HQ, for non-commercial, educational use: 86 songs for training
+    and 14 for choosing checkpoints. https://doi.org/10.5281/zenodo.3338373
+    Rafii, Liutkus, Stoeter, Mimilakis, Bittner: MUSDB18-HQ - an uncompressed version of
+    MUSDB18. 2019.
+  - GTSinger, CC BY-NC-SA 4.0, https://github.com/AaronZ345/GTSinger
+    Chinese, English and Japanese recordings. Zhang et al.: GTSinger: A Global Multi-Technique
+    Singing Corpus with Realistic Music Scores for All Singing Tasks. NeurIPS 2024.
+  - M4Singer, CC BY-NC-SA 4.0, https://github.com/M4Singer/M4Singer
+    Zhang et al.: M4Singer: A Multi-Style, Multi-Singer and Musical Score Provided Mandarin
+    Singing Corpus. NeurIPS 2022.
+  - the test part of MUSDB18-HQ was used only for evaluation, never for training.
+
+Models that produced training targets for the Free Music Archive tracks
+  - Aname-Tommy/Mel-Band-Roformer_Duality (Apache-2.0)
+  - BS-RoFormer ViperX 1297, from the model list of Ultimate Vocal Remover
+    (https://github.com/Anjok07/ultimatevocalremovergui). Its download page has no licence for
+    this file. Its weights are not included here and were not merged into this model.
+
+The training data of the earlier models in the lineage, and of the two models above, is not
+fully documented by their authors.
+
+No audio from any of these sources is included in this release.

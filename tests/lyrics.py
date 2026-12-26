@@ -59,7 +59,7 @@ with sync_playwright() as pw:
 
     def load(mode):
         button("곡 불러오기").click()
-        page.locator("dialog select").select_option(mode)
+        page.locator("#import-method").select_option(mode)
         page.locator("dialog input[type=file]").first.set_input_files(source)
         if mode == "solo":
             page.get_by_text("가이드에 한글 발음 표시").click()

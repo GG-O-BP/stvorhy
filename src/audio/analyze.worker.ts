@@ -7,7 +7,7 @@ import { frame, sample16, refine, PitchState } from './dsp.ts'
 import { classifier, swift } from './models.ts'
 import { detectFcpe } from './fcpe.ts'
 import { detectRmvpe } from './rmvpe.ts'
-import { separate } from './separate.ts'
+import { separate, separatorNames, separatorForDevice } from './separate.ts'
 import { applyMelody, detectMelody } from './melody.ts'
 import { stretch } from './mix.ts'
 const send = (msg: object, transfer: ArrayBufferLike[] = []) =>
@@ -33,7 +33,6 @@ self.onmessage = async ({ data }) => {
     }
     let guide: Float32Array = data.left,
       backing: Float32Array | undefined,
-      backingVocals: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
     if (mode === 'swift' && (!data.separated || !data.refined))
@@ -71,35 +70,20 @@ self.onmessage = async ({ data }) => {
     } else if (split) {
       const share = after ? 0.6 : 0.5
       if (!data.separated) {
-        const leadOnly = installed.has('duality')
-        let stage = leadOnly ? 'Duality · KARA 2' : 'SC-Former 고품질 분리 · 256프레임'
+        const model = separatorForDevice(data.separator)
+        const stage = separatorNames[model]
         send({ stage, progress: completed })
-        const report = (n: number) => {
-          starting = false
-          send({ stage, progress: completed + n * share })
-        }
-        if (leadOnly)
-          try {
-            const { duality } = await import('./duality.ts')
-            const { lead, instrumental, chorus } = await duality(guide, right ?? guide, report)
-            backingVocals = chorus
-            guide = lead
-            backing = instrumental
-            for (let i = 0; i < backing.length; i++) backing[i] += chorus[i]
-          } catch (error) {
-            console.warn(error)
-            send({ warning: 'Duality → SC-Former' })
-            stage = 'SC-Former 고품질 분리 · 256프레임'
-          }
-        if (!backing) {
-          if (data.nativeSc) starting = false
-          const res = await separate(guide, right ?? guide, report, data.nativeSc)
-          guide = res.guide
-          backing = res.backing
-        }
+        starting = false
+        const stems = await separate(
+          guide,
+          right ?? guide,
+          (n) => send({ stage, progress: completed + n * share }),
+          model,
+        )
+        guide = stems.guide
+        backing = stems.backing
         if (data.threads) {
-          // SC-Former has released its session. Reuse the warm parallel
-          // backend for FCPE's fixed-size, bit-equivalent windows. RMVPE
+          // Reuse the parallel backend for FCPE's fixed-size windows. RMVPE
           // stays on one thread because reduction order changes its scores.
           if (mode === 'fcpe' && !data.isolateSeparation) {
             try {
@@ -113,8 +97,7 @@ self.onmessage = async ({ data }) => {
           }
           const buffers = [guide.buffer, backing.buffer]
           if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
-          if (backingVocals) buffers.push(backingVocals.buffer)
-          send({ done: true, guide, backing, backingVocals, pitch }, buffers)
+          send({ done: true, guide, backing, pitch }, buffers)
           return
         }
       }
@@ -200,13 +183,11 @@ self.onmessage = async ({ data }) => {
     if (backing) buffers.push(backing.buffer)
     if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
     send({ stage, progress: 1 })
-    if (backingVocals) buffers.push(backingVocals.buffer)
     send(
       {
         done: true,
         guide,
         backing,
-        backingVocals,
         frames,
         pitch,
         engine: pitch?.method ?? (neural ? 'SwiftF0' : 'DSP'),

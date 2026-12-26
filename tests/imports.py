@@ -10,6 +10,7 @@ import wave
 from pathlib import Path
 
 from coach_sections import expand
+from native_separation import native_separation
 from playwright.sync_api import expect, sync_playwright
 
 song = Path(sys.argv[1])
@@ -49,6 +50,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             else None
         ),
     )
+    native_separation(p)
     p.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1421"))
     button = lambda n: p.get_by_role("button", name=n, exact=True)
     title = lambda n: p.get_by_title(n, exact=True)
@@ -73,12 +75,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     def load(file, mode):
         button("곡 불러오기").click()
         p.locator("input[type=file]").first.set_input_files(file)
-        p.locator("dialog select").select_option(mode)
+        p.locator("#import-method").select_option(mode)
         button("불러오기").click()
         stage = p.locator(".loading h2")
         expect(stage).to_contain_text("MF-TFA B" if mode=="split" else "SwiftF0")
         if mode == "split":
-            expect(stage).to_contain_text("SC-Former", timeout=180000)
+            expect(stage).to_contain_text("Neri Ultra v5", timeout=180000)
         expect(p.locator(".overlay")).to_have_count(0, timeout=240000)
         expect(p.locator(".now strong")).to_have_text(file.stem)
 

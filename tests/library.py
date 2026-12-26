@@ -49,7 +49,7 @@ def close():
 
 def load(mode, filename, bed=None):
     button("곡 불러오기").click()
-    page.locator("dialog select").select_option(mode)
+    page.locator("#import-method").select_option(mode)
     inputs = page.locator("dialog input[type=file]")
     inputs.first.set_input_files(folder / filename)
     if bed:

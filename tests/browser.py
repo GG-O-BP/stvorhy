@@ -3,6 +3,7 @@
 import re, math, os, shutil, struct, tempfile, wave
 from pathlib import Path
 from urllib.parse import quote
+from native_separation import native_separation
 from playwright.sync_api import sync_playwright, expect
 
 
@@ -70,9 +71,29 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.goto(os.environ.get("STVORHY_URL", "http://127.0.0.1:1420"))
     button = lambda n: p.get_by_role("button", name=n, exact=True)
     title = lambda n: p.get_by_title(n, exact=True)
+    # Exercise desktop model selection before emulating the mobile PCM bridge.
+    button("곡 불러오기").click()
+    separator = p.locator("#import-separator")
+    expect(separator.locator("option")).to_have_text(["Neri Ultra v5", "Gaborformer 6-stem"])
+    expect(separator).to_have_value("neri")
+    separator.select_option("gabor")
+    note = p.locator("#separator-note")
+    expect(note).to_be_hidden()
+    p.locator(".separator-info").press("Enter")
+    expect(note).to_be_visible()
+    expect(note).to_contain_text("Neri보다")
+    p.keyboard.press("Escape")
+    expect(note).to_be_hidden()
+    for mode in ("split", "mftfa", "fcpe", "rmvpe"):
+        p.locator("#import-method").select_option(mode)
+        expect(separator).to_have_value("gabor")
+    p.locator("#import-method").select_option("solo")
+    expect(separator).to_have_count(0)
+    native_separation(p)
+    p.reload()
     button("곡 불러오기").click()
     p.locator("input[type=file]").first.set_input_files(d / "guide.wav")
-    p.locator("dialog select").select_option("solo")
+    p.locator("#import-method").select_option("solo")
     p.get_by_text("별도 반주 파일 사용").click()
     p.locator("input[type=file]").last.set_input_files(d / "piano.wav")
     button("불러오기").click()
@@ -233,7 +254,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         else:
             song.get_by_text("YouTube").click()
             p.get_by_label("곡 YouTube 주소").fill("https://youtu.be/aqz-KE-bpKQ")
-        p.locator("dialog select").select_option(mode)
+        p.locator("#import-method").select_option(mode)
         p.get_by_text("별도 반주 파일 사용").click()
         bed.locator("input[type=file]").set_input_files(d / "voice.wav")
         bed.get_by_text("YouTube").click()

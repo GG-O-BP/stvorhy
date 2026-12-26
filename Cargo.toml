@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri"]
+members = ["src-tauri", "src-tauri/separation"]
 
 [profile.release]
 opt-level = 3
@@ -12,4 +12,12 @@ strip = true
 opt-level = 3
 
 [profile.release.package.brotli-decompressor]
+opt-level = 3
+
+# Debug imports still run full-sized transformer layers.
+[profile.dev.package.stvorhy-separation]
+opt-level = 3
+[profile.dev.package.matrixmultiply]
+opt-level = 3
+[profile.dev.package.rustfft]
 opt-level = 3

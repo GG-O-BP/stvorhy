@@ -40,10 +40,15 @@ OhMyMelody by Fan2me (MIT). Unmodified Mamba B and MF-TFA B ONNX models.
 Stvorhy implements the CFP feature extraction in TypeScript.
 https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models
 https://github.com/Fan2me/OhMyMelody/blob/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/cfp.py
-SC-Former Small by Roman Solovyev (ZFTurbo, MIT), MUSDB18HQ + MoisesDB.
-Vocal-only FP16 ONNX export by diarizeapp, 256 frames, renamed sc-former-256.onnx.
-https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.24
-https://huggingface.co/diarizeapp/scnet-roformer-vocal-onnx/blob/1316cb80ce97ca715805a8566919b5b98da0db9f/scnet_xl_b256f.fp16.onnx
+Neri Ultra v5 (nvs-p-v5) by cwuom for NeriPlayer, 2026. Non-commercial use only.
+https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4
+Stvorhy repacked the FP16 GGUF tensors for local Tauri inference.
+The adapted weights retain CC BY-NC-SA 4.0, see licenses/neri-ultra-v5.txt
+and licenses/Apache-2.0 for the original model components.
+Gaborformer 6-stem by Sevag Hanssian, 2026. Non-commercial weights, desktop only.
+https://huggingface.co/sevagh/gaborformer
+Stvorhy repacked the single-pass FP16 weights with the vocal output head only.
+See licenses/gaborformer-weights.txt and licenses/gaborformer-MIT.txt.
 RMVPE by Dream-High (Apache-2.0), RVC weights (MIT), Scicom ONNX export.
 https://github.com/Dream-High/RMVPE
 https://huggingface.co/Scicom-intl/rmvpe-onnx/tree/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54

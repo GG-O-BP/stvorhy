@@ -133,7 +133,7 @@ def run(browser, folder):
 
     button("곡 불러오기").click()
     page.locator("input[type=file]").first.set_input_files(folder / "guide.wav")
-    page.locator("dialog select").select_option("solo")
+    page.locator("#import-method").select_option("solo")
     page.get_by_text("별도 반주 파일 사용").click()
     page.locator("input[type=file]").last.set_input_files(folder / "piano.wav")
     button("불러오기").click()

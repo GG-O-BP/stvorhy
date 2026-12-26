@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { separateBlocks } from '../src/audio/separate.ts'
+import { separateBlocks, neriSamples } from '../src/audio/separate.ts'
 import { SR } from '../src/audio/core.ts'
 import { originalTiming, correctClock } from '../src/audio/originalTiming.ts'
 import { isolateOriginal } from '../src/audio/refine.ts'
@@ -124,27 +124,41 @@ test('the canceller leaves exposed vocals intact when the reference drops to sil
   assert.ok(guide.subarray(start, 2 * SR - 4096).every((v, i) => Math.abs(v - vocal[start + i]) < 1e-5))
 })
 
-test('SC-Former 256 uses 253 valid hops, 16 overlap hops and a fresh transferred buffer for the tail', async () => {
+test('Gabor pads both edges and blends 50 percent overlap on separate transferred buffers', async () => {
+  const length = 352800
   const left = Float32Array.from({ length: 275333 }, (_, i) => 0.4 * Math.sin(i * 0.09))
   const right = left.map((v) => v * 0.5)
   let calls = 0
   const { guide, backing } = await separateBlocks(
     left,
     right,
-    async (x) => {
-      assert.equal(x.length, 4 * 2048 * 256)
-      if (++calls === 2) {
-        const used = 3 + Math.ceil((left.length - 237 * 1024) / 1024)
-        assert.ok(x.every((v, i) => i % 256 < used || v === 0))
-      }
-      return structuredClone(x, { transfer: [x.buffer] })
+    async (block) => {
+      assert.equal(block.length, 2 * length)
+      const x = structuredClone(block, { transfer: [block.buffer] })
+      if (++calls === 1) assert.ok(x.subarray(0, length / 2).every((v) => v === 0))
+      if (calls === 3) assert.ok(x.subarray(left.length - length / 2, length).every((v) => v === 0))
+      return x.slice(0, length).map((v, i) => (v + x[i + length]) / 2)
     },
     () => {},
+    'gabor',
   )
-  assert.equal(calls, 2)
+  assert.equal(calls, 3)
   assert.equal(guide.length, left.length)
-  assert.ok(guide.every((v, i) => Math.abs(v - 0.75 * left[i]) < 0.0002))
-  assert.ok(backing.every((v) => Math.abs(v) < 0.0002))
+  assert.ok(guide.every((v, i) => Math.abs(v - 0.75 * left[i]) < 1e-6))
+  assert.ok(backing.every((v) => Math.abs(v) < 1e-6))
+})
+
+test('invalid output cannot enter the library', async () => {
+  const x = Float32Array.of(1)
+  for (const invalid of [x, new Float32Array(neriSamples).fill(NaN)])
+    await assert.rejects(
+      separateBlocks(
+        x,
+        x,
+        async () => invalid,
+        () => {},
+      ),
+    )
 })
 
 test('a failed inference can retry once without dropping the current input or looping on repeated failure', async () => {
@@ -161,10 +175,11 @@ test('a failed inference can retry once without dropping the current input or lo
   assert.equal(attempts, 3)
 })
 
-test('native recovery reloads only the packaged 256 graph, replays the interrupted block and stops after a second failure', async (t) => {
+test('Neri recovery restarts on CPU, replays the interrupted block and stops after a second failure', async (t) => {
   const opens: string[] = [],
     inputs: number[] = []
-  const chunk = 512 * 1024
+  const chunk = 256 * 1024
+  let remaining = 0
   let calls = 0,
     recovered = 0,
     written = 0
@@ -175,34 +190,27 @@ test('native recovery reloads only the packaged 256 graph, replays the interrupt
       let reply: string | ArrayBuffer = 'ok'
       if (data instanceof ArrayBuffer) {
         assert.ok(data.byteLength <= chunk)
-        if (data.byteLength === chunk) {
-          if (!written) inputs.push(new Float32Array(data)[0])
-          written += data.byteLength
-        }
+        if (!written) inputs.push(new Float32Array(data)[0])
+        written += data.byteLength
       } else if (data === 'run') {
-        assert.equal(written, 4 * 2048 * 256 * 4)
+        assert.equal(written, 2 * neriSamples * 4)
         written = 0
+        remaining = neriSamples * 4
         calls++
         if (calls === 2 || calls === 4) reply = 'failed'
-      } else if (data === 'read') reply = new Float32Array(chunk / 4).fill(calls).buffer
-      else if (data !== 'open') opens.push(data)
+      } else if (data === 'read') {
+        reply = new Float32Array(Math.min(chunk, remaining) / 4).fill(calls).buffer
+        remaining -= reply.byteLength
+      } else opens.push(data)
       this.onmessage!({ data: reply })
     },
   }
-  Object.assign(globalThis, {
-    StvorhySeparation: channel,
-    __ANDROID_MODEL_SIZES__: { '/models/sc-former-256.onnx': 4 },
-  })
+  Object.assign(globalThis, { StvorhySeparation: channel })
   t.after(() => {
     Reflect.deleteProperty(globalThis, 'StvorhySeparation')
-    Reflect.deleteProperty(globalThis, '__ANDROID_MODEL_SIZES__')
-  })
-  t.mock.method(globalThis, 'fetch', async (path: string) => {
-    assert.equal(path, '/models/sc-former-256.0.onnx')
-    return new Response('test')
   })
   const native = androidSeparation(false, () => recovered++)!
-  const input = new Float32Array(4 * 2048 * 256)
+  const input = new Float32Array(2 * neriSamples)
   input[0] = 12
   assert.equal((await native.run(input))[0], 1)
   input[0] = 34
@@ -211,6 +219,6 @@ test('native recovery reloads only the packaged 256 graph, replays the interrupt
   await assert.rejects(native.run(input))
   native.close()
   assert.equal(recovered, 1)
-  assert.deepEqual(opens, ['2/4', '1/4'])
+  assert.deepEqual(opens, ['open', 'cpu'])
   assert.deepEqual(inputs, [12, 34, 34, 56])
 })

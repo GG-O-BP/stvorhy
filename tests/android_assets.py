@@ -8,7 +8,7 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 from struct import unpack_from
-from zipfile import ZipFile
+from zipfile import ZIP_STORED, ZipFile
 
 import brotli
 
@@ -208,6 +208,18 @@ def check(apk):
     subprocess.run(["zipalign", "-c", "-P", "16", "4", apk], check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
     with ZipFile(apk) as archive:
+        if any("gabor" in name.lower() for name in archive.namelist()):
+            raise SystemExit(f"{apk}: unexpected desktop weights")
+        model = archive.getinfo("assets/neri.bin")
+        if model.compress_type != ZIP_STORED:
+            raise SystemExit(f"{apk}: cannot map compressed Neri weights")
+        digest = sha256()
+        with archive.open(model) as stream:
+            while chunk := stream.read(1024 * 1024):
+                digest.update(chunk)
+        if digest.hexdigest() != "e059a8652c291a32d9cf7d8bbc7f97a504ef65eb1b50ad548ea5c9342a2b8634":
+            raise SystemExit(f"{apk}: incorrect Neri weights")
+        print(f"{apk} verified Neri Ultra v5")
         if archive.read("assets/timbre.onnx") != Path("public/models/timbre.onnx").read_bytes():
             raise SystemExit(f"{apk}: missing or corrupt native timbre classifier")
         for name in archive.namelist():
@@ -226,10 +238,12 @@ def check(apk):
             arch = {"arm64-v8a": "aarch64", "x86_64": "x86_64"}[abi]
             build = target / f"{arch}-linux-android/release/build"
             binary = archive.read(lib)
-            if b"/models/sc-former.onnx" in binary or b"/models/sc-former.0.onnx" in binary:
-                raise SystemExit(f"{apk}: unexpected legacy SC-Former graph")
-            if b"/models/sc-former-256.0.onnx" not in binary:
-                raise SystemExit(f"{apk}: missing SC-Former 256 graph")
+            for method in ("loadNeri", "runNeri"):
+                symbol = f"Java_com_ggobp_stvorhy_SeparationService_{method}"
+                if symbol.encode() not in binary:
+                    raise SystemExit(f"{apk}: missing JNI method {method}")
+            if b"/separation/gabor." in binary or b"/separation/neri." in binary:
+                raise SystemExit(f"{apk}: desktop weights in WebView assets")
             missing = expected_assets()
             # The cache can contain several builds. Only accept complete Brotli
             # streams present in this APK, not a filename or a partial prefix.
