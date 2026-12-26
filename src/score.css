@@ -118,14 +118,11 @@
 .studio[data-instrument='true'] {
   & main > .wrap {
     display: grid;
-    grid-template-columns: minmax(0, 2.12fr) minmax(305px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(285px, 1fr) auto auto;
-    grid-template-areas: 'title drills' 'octave drills' 'index index' 'quick quick';
-    column-gap: clamp(22px, 4vw, 84px);
     padding-top: clamp(19px, 3.9dvh, 50px);
   }
   & .heading {
-    grid-area: title;
     padding: 0;
     min-width: 0;
     gap: 8px;
@@ -196,7 +193,6 @@
     display: none;
   }
   & .desk {
-    grid-area: octave;
     min-height: 0;
   }
   & .desk .pitch {
@@ -264,16 +260,6 @@
   & .desk .read-modes > button[aria-pressed='true'] {
     color: var(--blue);
   }
-  & .drill-index {
-    grid-area: drills;
-    min-width: 0;
-  }
-  & .start-links {
-    grid-area: quick;
-  }
-  & .directory {
-    grid-area: index;
-  }
 }
 .instrument {
   display: flex;
@@ -289,11 +275,16 @@
 }
 .strings-art {
   display: grid;
+  container-type: size;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   & > canvas {
+    width: 100%;
     height: 100%;
     min-width: 0;
+    /* Keep the waves slender on wide keyboards without narrowing the keys. */
+    max-width: max(42px, 42cqh);
+    justify-self: center;
   }
   pointer-events: none;
   position: absolute;
@@ -357,92 +348,13 @@
 .studio .melody-beads span {
   font-weight: 750;
 }
-.index-heading {
-  display: flex;
-  gap: 6px;
-  justify-content: space-between;
-  align-items: center;
-}
-.index-heading h2 {
+.directory h2 {
   font-size: clamp(19px, 1.64vw, 30px);
   font-weight: 790;
   letter-spacing: -0.054em;
 }
-.index-heading button {
-  color: var(--blue);
-  padding: 0;
-  min-height: 34px;
-  gap: 4px;
-  font-size: 14px;
-}
-.index-heading button svg {
-  width: 17px;
-  height: 17px;
-}
-.drill-index {
-  display: flex;
-  flex-direction: column;
-}
-.drill-list {
-  display: grid;
-  grid-template-rows: repeat(8, 1fr);
-  flex: 1;
-  border-top: 1.5px solid var(--print);
-  margin-top: 10px;
-}
-.drill-list button {
-  display: grid;
-  grid-template-columns: auto 1fr 29% 14px;
-  gap: clamp(8px, 1vw, 16px);
-  padding: 0 2px 0 0;
-  min-width: 0;
-  text-align: left;
-  color: var(--print);
-  font-weight: 680;
-  min-height: 37px;
-  font-size: clamp(14px, 1.11vw, 18px);
-  border-bottom: 1px solid var(--rule);
-}
-.drill-list button small {
-  font-size: 12px;
-  font-weight: 570;
-  color: var(--pencil);
-}
-.drill-list button svg:first-of-type {
-  width: 100%;
-  height: 23px;
-  color: var(--blue);
-  stroke-width: 0;
-}
-.drill-list button svg:last-child {
-  color: var(--pencil);
-  width: 15px;
-  height: 15px;
-}
-.course-links {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding-top: 8px;
-  flex-wrap: wrap;
-}
-.course-links button {
-  color: var(--blue);
-  padding: 2px 0;
-  font-size: 14px;
-}
-.course-links i {
-  font-size: 18px;
-  font-weight: 800;
-  font-style: normal;
-}
-.course-links button svg {
-  width: 18px;
-}
 .directory {
-  border-top: 1.5px solid var(--print);
-  margin-top: clamp(16px, 3dvh, 40px);
+  border-top: 1px solid var(--rule);
   padding: clamp(8px, 1.7dvh, 25px) 0;
 }
 .directory-list {
@@ -505,10 +417,6 @@
 }
 @media (min-width: 768px) and (max-width: 1160px) {
   .studio[data-instrument='true'] {
-    & main > .wrap {
-      column-gap: 2.6vw;
-      grid-template-columns: minmax(0, 1fr) minmax(270px, 32%);
-    }
     & .heading .actions {
       gap: 3px;
     }
@@ -571,10 +479,6 @@
   .start-links small {
     display: none;
   }
-  .course-links button {
-    font-size: 13px;
-    gap: 5px;
-  }
 }
 @media (max-width: 767px), (max-height: 500px) {
   .studio .brand .berry {
@@ -584,7 +488,7 @@
   .studio[data-instrument='true'] {
     & main > .wrap {
       padding-top: 14px;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(156px, 1fr) auto auto;
     }
     & .heading {
       gap: 6px;
@@ -688,11 +592,6 @@
     & .melody-beads span {
       padding-inline: 2px;
     }
-    & .drill-index {
-      padding-block: 14px 5px;
-      border-top: 1px solid var(--print);
-      margin-top: 12px;
-    }
   }
   .strings-art {
     height: calc(100% - 32px);
@@ -701,38 +600,8 @@
     width: 5px;
     height: 5px;
   }
-  .index-heading h2 {
+  .directory h2 {
     font-size: 18px;
-  }
-  .index-heading button {
-    font-size: 13px;
-  }
-  .drill-list {
-    border-top: 0;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: repeat(4, 1fr);
-    column-gap: 5vw;
-    margin: 6px 0 0;
-  }
-  .drill-list button {
-    font-size: 14px;
-    grid-template-columns: 1fr 30%;
-    padding: 0;
-    gap: 4px;
-    min-height: 41px;
-  }
-  .drill-list button :is(small, svg:last-child) {
-    display: none;
-  }
-  .drill-list button svg:first-of-type {
-    height: 17px;
-  }
-  .course-links {
-    padding: 3px 0 0;
-    gap: 0;
-  }
-  .course-links button {
-    font-size: 13px;
   }
   .start-links {
     gap: 0 5vw;
@@ -755,16 +624,15 @@
     height: 17px;
   }
   .directory {
-    margin: 0 0 10px;
-    padding: 12px 0;
+    padding: 8px 0;
   }
   .directory-list {
-    grid-template-columns: 1fr 1fr;
-    column-gap: 5vw;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 10px;
     margin-top: 5px;
   }
   .directory-list button {
-    gap: 7px;
+    gap: 5px;
     font-size: 13px;
     min-height: 40px;
   }
@@ -772,7 +640,10 @@
     width: 17px;
     height: 17px;
   }
-  .directory-list button:nth-child(n + 3) {
+  .directory-list small {
+    display: none;
+  }
+  .directory-list button:nth-child(n + 4) {
     border-top: 1px solid var(--rule);
   }
 }
@@ -795,24 +666,11 @@
     font-size: 13px;
     padding-inline: 9px;
   }
-  .drill-list button {
-    font-size: 13px;
-  }
 }
 @media (max-height: 725px) and (max-width: 767px) {
   .studio[data-instrument='true'] {
     & main > .wrap {
       padding-top: 8px;
-    }
-    & .drill-index {
-      margin-top: 6px;
-      padding-top: 5px;
-    }
-    & .drill-list {
-      margin-top: 0;
-    }
-    & .drill-list button {
-      min-height: 33px;
     }
     & .melody {
       min-height: 36px;
@@ -825,8 +683,6 @@
 @media (max-height: 500px) and (min-width: 560px) {
   .studio[data-instrument='true'] {
     & main > .wrap {
-      grid-template-columns: minmax(0, 1.54fr) minmax(235px, 1fr);
-      column-gap: 18px;
       padding-top: 5px;
     }
     & .heading .actions .example {
@@ -836,23 +692,6 @@
     & .heading .now h1 {
       font-size: 20px;
     }
-    & .drill-index {
-      margin: 0;
-      padding: 0;
-      border-top: 0;
-    }
-    & .drill-list {
-      margin-top: 0;
-      column-gap: 10px;
-    }
-    & .drill-list button {
-      font-size: 12px;
-      min-height: 32px;
-    }
-    & .course-links button {
-      font-size: 12px;
-      min-height: 32px;
-    }
     & .start-links,
     & .directory-list {
       grid-template-columns: repeat(4, 1fr);
@@ -860,9 +699,6 @@
     }
     & .directory-list button:nth-child(-n + 4) {
       border-top: 0;
-    }
-    & .start-links {
-      margin: 6px 0 0;
     }
   }
 }
@@ -898,9 +734,6 @@
 .studio .strings .tone-orb:enabled:is([data-last='true'], :hover, :focus-visible) i {
   scale: 1.75;
 }
-.index-switch {
-  display: none;
-}
 @media (min-width: 768px) and (max-height: 800px) and (min-height: 501px) {
   .studio[data-instrument='true'] {
     & main > .wrap {
@@ -908,14 +741,7 @@
       grid-template-rows: auto minmax(235px, 1fr) auto auto;
     }
     & .directory {
-      margin-top: 12px;
       padding-block: 8px;
-    }
-    & .drill-list button {
-      min-height: 34px;
-    }
-    & .course-links {
-      padding-top: 2px;
     }
     & .start-links {
       padding-block: 6px;
@@ -933,86 +759,8 @@
 }
 @media (max-width: 767px), (max-height: 500px) {
   .studio[data-instrument='true'] {
-    & main > .wrap {
-      grid-template-areas: 'title' 'octave' 'switch' 'browse' 'quick';
-      grid-template-rows: auto clamp(168px, calc(50dvh - 154px), 355px) auto auto auto;
-      align-content: start;
-    }
-    & .index-switch {
-      grid-area: switch;
-      display: flex;
-      align-items: center;
-      border-top: 1px solid var(--print);
-      margin-top: 10px;
-      gap: clamp(12px, 4vw, 24px);
-      padding: 6px 0 2px;
-    }
-    & .index-switch button {
-      gap: 5px;
-      padding: 0;
-      font-weight: 750;
-      font-size: 16px;
-      letter-spacing: -0.04em;
-      color: var(--pencil);
-      min-height: 35px;
-    }
-    & .index-switch button svg {
-      width: 17px;
-      height: 17px;
-    }
-    & .index-switch button[aria-pressed='true'] svg {
-      color: var(--blue);
-    }
-    & .index-switch button:last-child {
-      color: var(--blue);
-      margin-left: auto;
-      gap: 3px;
-      font-size: 13px;
-    }
-    & .index-switch button:last-child svg {
-      width: 16px;
-    }
-    & .index-switch button[aria-pressed='true'] {
-      color: var(--print);
-      box-shadow: inset 0 -2px var(--blue);
-    }
-    & .index-heading {
-      display: none;
-    }
-    & .index-switch[data-tools='true'] ~ .drill-index,
-    & .index-switch[data-tools='false'] ~ .directory {
-      display: none;
-    }
-    & .drill-index,
-    & .directory {
-      grid-area: browse;
-      margin: 0;
-      padding: 0 0 3px;
-      border: 0;
-    }
-    & .drill-list button {
-      min-height: clamp(33px, 4.85dvh, 43px);
-    }
     & .strings .tone-orb:before {
       --base: 32px;
-    }
-    & .drill-list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    & .directory-list {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      column-gap: 10px;
-    }
-    & .directory-list button {
-      min-height: 45px;
-      gap: 5px;
-      font-size: 13px;
-    }
-    & .directory-list small {
-      display: none;
-    }
-    & .directory-list button:nth-child(3) {
-      border-top: 0;
     }
     & .desk .pitch[data-side='true'] .read-modes {
       grid-area: 2/2/3/-1;
@@ -1025,15 +773,9 @@
   }
 }
 @media (max-width: 370px), (max-height: 675px) {
-  .studio[data-instrument='true'] .index-switch {
-    margin-top: 4px;
-    padding-top: 2px;
-  }
-  .studio[data-instrument='true'] .index-switch button {
-    font-size: 14px;
-  }
   .studio[data-instrument='true'] .directory-list button {
     font-size: 12px;
+    min-height: 36px;
   }
   .studio[data-instrument='true'] .start-links {
     padding-block: 2px;
@@ -1042,11 +784,13 @@
     min-height: 30px;
   }
 }
+@media (max-width: 365px) {
+  .directory-list button svg {
+    display: none;
+  }
+}
 @media (max-width: 767px) and (max-height: 610px) and (min-height: 501px) {
   .studio[data-instrument='true'] {
-    & main > .wrap {
-      grid-template-rows: auto 156px auto auto auto;
-    }
     & .start-links {
       grid-template-columns: repeat(4, 1fr);
       gap: 3px;
@@ -1058,26 +802,10 @@
     & .start-links button i {
       display: none;
     }
-    & .drill-list button {
-      min-height: 30px;
-    }
-    & .course-links button {
-      min-height: 32px;
-    }
   }
 }
 @media (max-height: 500px) and (min-width: 560px) {
   .studio[data-instrument='true'] {
-    & main > .wrap {
-      grid-template-areas: 'title switch' 'octave browse' 'quick quick';
-      grid-template-columns: minmax(0, 1.54fr) minmax(235px, 1fr);
-    }
-    & .index-switch {
-      margin: 0;
-      padding: 0;
-      border-top: 0;
-      gap: 12px;
-    }
     & .desk .pitch[data-side='true'] .read-modes {
       margin: 0;
     }
@@ -1087,23 +815,6 @@
     & .desk .pitch[data-side='true'] .read-modes .zoom {
       margin-left: auto;
     }
-    & .directory-list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    & .directory-list button {
-      font-size: 12px;
-      min-height: 32px;
-    }
-    & .directory-list button:nth-child(n + 3) {
-      border-top: 1px solid var(--rule);
-    }
-    & .course-links {
-      padding-top: 0;
-    }
-    & .drill-list button,
-    & .drill-list {
-      min-height: 30px;
-    }
     & .start-links {
       margin-top: 2px;
       padding-block: 0;
@@ -1111,18 +822,8 @@
     & .start-links button {
       min-height: 31px;
     }
-    & .directory-list {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    & .directory-list button {
-      min-height: 34px;
-      font-size: 11px;
-    }
-    & .directory-list button:nth-child(3) {
-      border-top: 0;
-    }
     & main > .wrap {
-      grid-template-rows: auto max(140px, calc(100dvh - 182px)) auto;
+      grid-template-rows: auto max(140px, calc(100dvh - 156px)) auto auto;
     }
   }
 }
@@ -1142,31 +843,17 @@
   body:has(dialog[open]) .strings-art {
     animation-play-state: paused;
   }
-  .drill-list button,
   .directory-list button {
     animation: write-in 0.42s var(--curve) backwards;
     animation-delay: calc(16ms * var(--order));
   }
-  .drill-list button span,
   .directory-list button svg,
-  .start-links i,
-  .course-links i,
-  .index-heading svg {
+  .start-links i {
     transition: transform 0.28s var(--curve);
   }
-  .drill-list button:hover span {
-    transform: translateX(5px);
-  }
-  .drill-list button:hover svg:first-of-type {
-    animation: trace-drill 0.55s var(--curve);
-  }
   .directory-list button:hover svg,
-  .start-links button:hover i,
-  .course-links button:hover i {
+  .start-links button:hover i {
     transform: rotate(-10deg) scale(1.14);
-  }
-  .index-heading button:hover svg {
-    transform: translate(3px, -3px);
   }
   .studio .heading .actions .listen-now:hover svg {
     animation: pluck 0.46s var(--curve);
@@ -1470,7 +1157,7 @@
     gap: clamp(8px, 1.4vw, 26px);
   }
   .studio .desk .monitor .reading .note {
-    font-size: clamp(42px, 4.3vw, 78px);
+    font-size: min(19.5cqi, clamp(42px, 4.3vw, 78px));
     min-width: 1.48em;
   }
   .studio[data-paper='true'][data-instrument='false'] .heading .now h1 {
@@ -2205,11 +1892,6 @@ dialog .sheet .coach .tool-space:has(.tool-categories) {
   .studio header .view-tabs button .view-icon {
     width: 28px;
   }
-  .studio .drill-list button:not(:lang(ko)) {
-    font-size: 12px;
-    line-height: 1.2;
-    grid-template-columns: 1fr 24%;
-  }
 }
 @media (max-width: 360px) {
   .studio header nav.row button svg {
@@ -2220,12 +1902,6 @@ dialog .sheet .coach .tool-space:has(.tool-categories) {
   }
   .studio header .view-tabs button .view-icon {
     width: 26px;
-  }
-  .studio .drill-list button:not(:lang(ko)) {
-    grid-template-columns: 1fr;
-  }
-  .studio .drill-list button:not(:lang(ko)) svg:first-of-type {
-    display: none;
   }
   .studio[data-instrument='true'] .heading .now h1 strong:lang(en) {
     font-size: 15px;
@@ -2252,27 +1928,9 @@ dialog .sheet .coach .tool-space:has(.tool-categories) {
   .studio[data-instrument='true'] .desk .pitch .read-modes .band-start {
     font-size: 12px;
   }
-  .studio[data-instrument='true'] .drill-list {
-    flex: none;
-    grid-template-rows: repeat(4, minmax(28px, auto));
-  }
-  .studio[data-instrument='true'] .drill-list button {
-    min-height: 28px;
-    line-height: 1.15;
-  }
-  .studio[data-instrument='true'] .drill-index {
-    justify-content: space-between;
-    min-height: 145px;
-  }
 }
 @media (max-height: 500px) and (max-width: 700px) {
   .studio[data-instrument='true'] {
-    & .drill-list button {
-      grid-template-columns: 1fr;
-    }
-    & .drill-list button svg:first-of-type {
-      display: none;
-    }
     & .heading .actions .listen-now {
       font-size: 12px;
       padding-inline: 5px;
@@ -2516,11 +2174,6 @@ dialog .sheet .take-facts .take-range svg {
   height: 16px;
   margin-right: 3px;
 }
-@media (max-width: 370px), (max-height: 500px) {
-  .studio .index-switch button[aria-pressed] svg {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   dialog .sheet .take-facts .take-range svg g {
     animation: trace-drill 0.45s var(--curve);
@@ -2535,9 +2188,6 @@ dialog .sheet .take-facts .take-range svg {
   }
   .studio .lab details[id^='lab-'][open] > :not(summary) {
     animation: write-in 0.24s var(--curve);
-  }
-  .studio .index-switch button[aria-pressed='true'] svg {
-    animation: place-tone 0.23s var(--curve);
   }
 }
 @keyframes play-drill {

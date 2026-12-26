@@ -120,10 +120,10 @@ def wait_for_input(name, limit=4):
 def run():
     shell("am", "force-stop", app)
     shell("am", "start", "-W", "-n", activity)
-    open_jp = "일본어 가창 트레이너"
-    first = require(open_jp)
+    first = require("트레이닝")
     shot("home")
-    tap(first[open_jp])
+    tap(first["트레이닝"])
+    tap(require("일본어 가창 트레이너")["일본어 가창 트레이너"])
     tap(require("다음 곡")["다음 곡"])
     song = "おかえりらぶっ！"
     # Some WebViews expose the selector's name, but not its current value.

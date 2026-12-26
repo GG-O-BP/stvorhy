@@ -31,6 +31,7 @@ function VisibleLens({ s, paper }: LensProps) {
     v = s.conditions?.mixed ? undefined : s.song.student?.frames,
     prev = s.comparison?.frames
   const cues = s.showLyrics ? s.song.lyrics?.cues : undefined
+  const hasBreath = useMemo(() => cues?.some((cue) => cue.breath || cue.alternate), [cues])
   const noteFrames = cues?.length ? undefined : g
   const notes = useMemo(
     () => (noteFrames ? guideNotes(noteFrames, s.prefs.a4) : []),
@@ -176,7 +177,7 @@ function VisibleLens({ s, paper }: LensProps) {
           ui('비교할 소리 대기')
         )}
       </div>
-      {breath && <small>{term(breath)}</small>}
+      {hasBreath && <small>{breath && term(breath)}</small>}
       <div className="lens-list">
         {items.slice(Math.max(0, idx - 1), idx + 4).map((item, j) => {
           const pos = Math.max(0, idx - 1) + j

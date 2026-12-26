@@ -36,6 +36,7 @@ def verify():
     shell("pm", "revoke", app, permission)
     shell("pm", "clear-permission-flags", app, permission, "user-set", "user-fixed")
     shell("am", "start", "-W", "-n", activity)
+    tap(require("트레이닝")["트레이닝"])
     tap(require("일본어 가창 트레이너")["일본어 가창 트레이너"])
     tap(require("이 소절로 시작")["이 소절로 시작"])
     record = "소절 녹음"

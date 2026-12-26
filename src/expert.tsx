@@ -3,7 +3,7 @@ import { supportedLines } from './audio/stars.ts'
 import { ui, format, term } from './i18n/index.ts'
 import { VowelMap } from './coach/VowelMap.tsx'
 import { Region } from './coach/Region.tsx'
-import { useEffect, useState, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { tr } from './coach/tools/catalog.ts'
 import {
   AudioLines,
@@ -111,9 +111,18 @@ function Spectrum({ cfg, a, b, previous }: { cfg: Config; a?: Acoustics; b?: Aco
   return <canvas className="spectrum" ref={ref} aria-label={ui('보컬 주파수 스펙트럼')} />
 }
 const pc = (x?: number) => (x == null ? '—' : Math.round(x * 100) + '%')
-function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
+function Evidence({ s, f, frames, name }: { s: Studio; f?: Frame; frames?: Frame[]; name: string }) {
   const ai = f?.ai
   const recent = s.liveOn && name === '수강생'
+  // Keep optional rows (and an open disclosure) mounted through gaps in
+  // the analysis. A completed analysis can update the same array in place.
+  const models = useMemo(
+    () => ({
+      stars: frames?.some((frame) => frame.stars != null),
+      gt: frames?.some((frame) => frame.ai?.gt),
+    }),
+    [frames, recent, !!s.stage],
+  )
   const guidePitch = name === '가이드' ? s.song.guide?.pitch : undefined
   const neural =
     recent && f
@@ -133,12 +142,12 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
         </small>
       )}
       <p>{describe(f, s.shown, term)}</p>
-      {f?.stars != null && (
+      {models.stars && (
         <small>
-          STARS · {term('비브라토')} {pc(f.stars)}
+          STARS · {term('비브라토')} {pc(f?.stars)}
         </small>
       )}
-      {ai?.gt && (
+      {(models.gt || ai?.gt) && (
         <details>
           <summary>{ui('GTSinger · 연구용 추정')}</summary>
           <p>
@@ -148,7 +157,7 @@ function Evidence({ s, f, name }: { s: Studio; f?: Frame; name: string }) {
           </p>
           {['혼성', '가성', '브레시', '인두 발성', '글리산도', '비브라토'].map((key, i) => (
             <div key={key}>
-              {term(key)} {pc(ai.gt?.[i])}
+              {term(key)} {pc(ai?.gt?.[i])}
             </div>
           ))}
         </details>
@@ -689,8 +698,8 @@ export function Expert({ s }: { s: Studio }) {
       <details open={!!b && !s.demo} className="more" id="lab-evidence">
         <summary>{ui('AI 판정 근거와 신뢰도')}</summary>
         <div className="two">
-          <Evidence s={s} f={fa} name={s.comparison ? '이전 녹음' : '가이드'} />
-          <Evidence s={s} f={fb} name={s.demo ? '예시 보컬' : '수강생'} />
+          <Evidence s={s} f={fa} frames={a?.frames} name={s.comparison ? '이전 녹음' : '가이드'} />
+          <Evidence s={s} f={fb} frames={b?.frames} name={s.demo ? '예시 보컬' : '수강생'} />
         </div>
         {b && !s.demo && !s.liveOn && (
           <div className="row rerun">

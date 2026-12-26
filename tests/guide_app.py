@@ -58,8 +58,7 @@ def training_entry():
         view = studio.get_by_role("tab", name=title, exact=True)
         view.click()
         expect(view).to_have_attribute("aria-selected", "true")
-        if title == "피치-볼륨":
-            expect(studio.locator(".jp-start button")).to_be_in_viewport()
+        expect(studio.locator("main")).not_to_contain_text("일본어 가창 트레이너")
         train = studio.get_by_role("button", name="트레이닝", exact=True)
         expect(train).to_be_in_viewport()
         train.click()

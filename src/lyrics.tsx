@@ -394,10 +394,11 @@ export function LyricBar({ s, reading }: { s: Studio; reading: string }) {
           })}
         </div>
       )}
-      {(!busy || !mora) && (
+      {(!s.liveOn || !mora) && (
         <div className="lyric-bar row">
-          {mora && !busy && (
+          {mora && !s.liveOn && (
             <button
+              disabled={busy}
               aria-label={tr(
                 '일본어 가창 트레이너 열기',
                 'Open Japanese singing trainer',
@@ -422,8 +423,9 @@ export function LyricBar({ s, reading }: { s: Studio; reading: string }) {
               <Captions />
             </button>
           )}
-          {current && !mora && !busy && !s.coach.run && s.layout === 'pitch' && (
+          {current && !mora && !s.liveOn && !s.coach.run && s.layout === 'pitch' && (
             <button
+              disabled={busy}
               className="cue-listen"
               aria-label={action + ' · ' + listenLabel}
               title={current.text + ' · ' + action + ' · ' + listenLabel}

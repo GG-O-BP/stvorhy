@@ -19,7 +19,8 @@ def capture(folder):
             part.screenshot(path=folder / (name + ".png"), animations="disabled")
             print(name, part.bounding_box(), flush=True)
 
-        entry = p.locator(".jp-start button")
+        a.button("트레이닝").click()
+        entry = p.locator(".jp-training")
         picture("start", entry)
         entry.click()
         expect(t).to_have_attribute("data-tool", "JP")

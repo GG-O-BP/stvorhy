@@ -196,13 +196,19 @@
 .evidence {
   border-top: 1px solid var(--line);
   padding: 14px 0;
+  container: evidence / inline-size;
 }
 .evidence h3 {
-  flex-wrap: wrap;
   font-size: 15px;
 }
 .evidence h3 b {
   color: var(--reference);
+  flex: 1;
+  min-width: 0;
+  height: 2lh;
+  align-content: safe center;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 .evidence + .evidence h3 b {
   color: var(--green);
@@ -210,6 +216,15 @@
 .evidence p {
   text-wrap: balance;
   margin: 6px 0 12px;
+}
+.evidence > p {
+  height: 2lh;
+  overflow: auto;
+}
+@container evidence (max-width: 340px) {
+  .evidence > p {
+    height: 3lh;
+  }
 }
 .metric {
   display: grid;

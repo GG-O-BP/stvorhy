@@ -67,7 +67,7 @@ import './pitch-view.css'
 import { Moments, markMoment } from './PracticeField.tsx'
 import './field.css'
 import './live-backing.css'
-import { DrillList, PracticeIndex } from './PracticeIndex.tsx'
+import { PracticeIndex } from './PracticeIndex.tsx'
 import './score.css'
 import './instrument.css'
 import './rehearsal.css'
@@ -102,10 +102,11 @@ function Header() {
           <button
             title={ui('트레이닝')}
             aria-label={ui('트레이닝')}
+            aria-haspopup="dialog"
             disabled={s.liveOn || s.waiting}
             onClick={() => s.open('training')}
           >
-            <Dumbbell />
+            <Dumbbell aria-hidden="true" />
           </button>
           <button
             disabled={s.liveOn || s.waiting}
@@ -161,7 +162,7 @@ function Heading({ start }: { start: boolean }) {
   const [tools, setTools] = useState(false)
   const song = s.song
   return (
-    <div className="heading row" data-tools={tools} data-take={!!s.song.student}>
+    <div className="heading row" data-tools={tools} data-take={!!s.song.student} inert={s.waiting}>
       <div className="now">
         <h1>
           <strong dir="auto" title={songTitle(song)}>
@@ -189,7 +190,7 @@ function Heading({ start }: { start: boolean }) {
           </small>
         )}
       </div>
-      {!start && !s.liveOn && !s.waiting && (
+      {!start && !s.liveOn && (
         <>
           <button
             className="tools-toggle"
@@ -331,7 +332,7 @@ function Transport({ start }: { start: boolean }) {
     <footer className="transport" aria-label={ui('녹음과 재생')}>
       <div className="wrap">
         {!s.modal && !s.stage && (s.toast || s.waiting) && (
-          <div role="status" className="toast">
+          <div role="status" className="toast" data-preparing={s.waiting}>
             {s.waiting ? ui('오디오 준비 중…') : noticeText(s.toast)}
           </div>
         )}
@@ -898,7 +899,6 @@ function App() {
     s.free &&
     !s.hasAudio &&
     !s.mode &&
-    !s.waiting &&
     !s.stage &&
     !s.coach.run &&
     !s.song.pulse &&
@@ -975,7 +975,14 @@ function App() {
             </button>
           </div>
         )}
-        <main ref={main} tabIndex={0} id="analysis" role="tabpanel" aria-labelledby={'view-' + s.layout}>
+        <main
+          ref={main}
+          tabIndex={0}
+          id="analysis"
+          role="tabpanel"
+          aria-labelledby={'view-' + s.layout}
+          inert={start && s.waiting}
+        >
           <div className="wrap">
             {!s.focus && heading}
             {s.focus || s.layout === 'combined' ? (
@@ -991,15 +998,12 @@ function App() {
                   compactSummary={small && !start ? summary : null}
                 />
                 <Lens s={s} paper={false} />
-                {paper && !start && !s.lensOpen && !s.liveOn && !s.waiting && !s.coach.before && (
-                  <DrillList s={s} />
-                )}
               </div>
             )}
             {start && (
               <>
-                <PracticeIndex s={s} />
                 <Quick s={s} featured />
+                <PracticeIndex s={s} />
               </>
             )}
             {!s.focus && (s.layout === 'spectrum' || (s.layout === 'pitch' && !small && !start)) && summary}

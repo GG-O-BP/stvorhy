@@ -135,9 +135,6 @@
     justify-self: stretch;
     margin: 0;
   }
-  .studio.large .monitor .reading {
-    flex-wrap: wrap;
-  }
   .studio.large .pitch .chart-head {
     flex-wrap: wrap;
   }
@@ -145,6 +142,25 @@
     flex-basis: 100%;
     flex-wrap: wrap;
   }
+}
+/* In large type the source and correction status need the full row. Keep
+   both pitch columns in place when a note begins or the singer rests. */
+.studio.large .monitor .reading {
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  gap: 2px 6px;
+}
+.studio.large .monitor .reading .current-pitch {
+  display: contents;
+}
+.studio.large .monitor .reading .current-pitch small {
+  grid-column: 1 / -1;
+  min-height: 1.25em;
+  font-size: clamp(14px, 8cqi, 18px);
+}
+.studio.large .monitor .reading .reference-tone,
+.studio.large .monitor .reading .hz {
+  font-size: clamp(13px, 7cqi, 17px);
 }
 @media (min-width: 541px) and (max-width: 1140px) {
   .studio.large .heading {

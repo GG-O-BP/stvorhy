@@ -783,6 +783,7 @@ canvas {
 
 /* Transport */
 .transport {
+  position: relative;
   grid-row: 3;
   background: white;
   border-top: 1px solid var(--line);
@@ -944,9 +945,22 @@ canvas {
   max-height: 18dvh;
   overflow: auto;
 }
-.toast {
-  margin-bottom: 4px;
+/* Status updates must not take a row from the graphs or move the controls. */
+.transport .toast {
+  position: absolute;
+  z-index: 4;
+  bottom: 100%;
+  inset-inline: var(--side);
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--side));
+  overflow-wrap: anywhere;
+  pointer-events: none;
   animation: reveal 0.18s var(--curve);
+}
+.transport .toast[data-preparing='true'] {
+  animation-delay: 0.25s;
+  animation-fill-mode: backwards;
 }
 .focused header,
 .focused .heading,

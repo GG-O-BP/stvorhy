@@ -312,6 +312,11 @@
 .lens-delta {
   font-size: 13px;
   color: #bdc8cb;
+  min-height: 26px;
+}
+.lens > small {
+  height: 1lh;
+  overflow: auto;
 }
 .lens-delta b {
   font-size: 17px;
@@ -421,8 +426,7 @@
 .studio .dock {
   margin-top: 4px;
 }
-.studio .play,
-.studio .play:hover {
+.studio .play {
   width: 46px;
   height: 46px;
 }

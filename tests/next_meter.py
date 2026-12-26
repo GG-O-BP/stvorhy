@@ -35,7 +35,8 @@ MEASURE = """() => new Promise((resolve, reject) => {
         }
         if (current && row && seq && chart && hz && hz.textContent.includes('330.')) {
             const value = row.querySelector('strong')
-            const info = row.querySelector('[role=img]')
+            const info = row.querySelector('[role=img], button.ink-key')
+            if (!info) return reject(new Error('Missing level indicator: ' + row.innerText))
             const bounds = (el) => el.getBoundingClientRect()
             const kind = value.classList.contains('red') ? 'peak' : 'normal'
             seen[kind] = {

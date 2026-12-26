@@ -120,7 +120,7 @@ export function Dialog({ s }: { s: Studio }) {
               </span>
             )
           )}
-          <div>
+          <div className="dialog-heading">
             {!hiddenSource && (
               <small>
                 {profileName(s.prefs.profile)}　/　{songTitle(s.song)}
@@ -138,6 +138,11 @@ export function Dialog({ s }: { s: Studio }) {
                 </span>
               )}
             </div>
+            {s.modal && s.toast && !saved && (
+              <div className="inline-message" role="status">
+                {noticeText(s.toast)}
+              </div>
+            )}
           </div>
           {s.liveOn && (
             <button className="live-stop" onClick={() => s.stop()}>
@@ -149,11 +154,6 @@ export function Dialog({ s }: { s: Studio }) {
             <X />
           </button>
         </div>
-        {s.modal && s.toast && !saved && (
-          <div className="inline-message" role="status">
-            {noticeText(s.toast)}
-          </div>
-        )}
         <div className={s.modal === 'import' ? 'import-layout' : 'dialog-body'} ref={body}>
           {menu === 'coach' ? (
             <Workspace s={s} />

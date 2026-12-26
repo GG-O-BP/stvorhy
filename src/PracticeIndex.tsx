@@ -1,6 +1,4 @@
 import {
-  ArrowUpRight,
-  ChevronRight,
   ChartNoAxesCombined,
   ListMusic,
   Headphones,
@@ -11,16 +9,13 @@ import {
   Music2,
   Drama,
   CalendarClock,
-  ListTree,
-  Dumbbell,
   GraduationCap,
   Mic,
 } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { drills } from './audio/exercises.ts'
 import { newTools } from './coach/next/registry.ts'
 import { catalog, groups, label, tr } from './coach/tools/catalog.ts'
-import { ui, term } from './i18n/index.ts'
 import type { Studio } from './studio.ts'
 
 export const categoryIcons = [
@@ -95,104 +90,10 @@ const sizes = groups.map(
     newTools.filter((row) => row.group === group).length,
 )
 
-type Props = { s: Studio }
-const stagger = (i: number) => ({ '--order': i }) as CSSProperties
-export function PracticeIndex({ s }: Props) {
-  const [tools, showTools] = useState(false)
+export function PracticeIndex({ s }: { s: Studio }) {
   return (
-    <>
-      <div className="index-switch" data-tools={tools} role="group" aria-label={ui('연습 도구')}>
-        <button aria-pressed={!tools} onClick={() => showTools(false)}>
-          <Dumbbell aria-hidden="true" />
-          {tr('기본 훈련', 'Drills', '基本練習')}
-        </button>
-        <button aria-pressed={tools} onClick={() => showTools(true)}>
-          <ListTree aria-hidden="true" />
-          {tr('분야별 도구', 'Categories', '分野別')}
-        </button>
-        <button
-          title={tr('모든 도구', 'All tools', 'すべてのツール')}
-          aria-label={tr('모든 도구', 'All tools', 'すべてのツール')}
-          onClick={() => browseGroup(s, -1)}
-        >
-          <ArrowUpRight />
-        </button>
-      </div>
-      <DrillList s={s} />
-      <Directory s={s} />
-    </>
-  )
-}
-
-export function DrillList({ s }: Props) {
-  return (
-    <section className="drill-index" aria-label={ui('트레이닝 선택')}>
-      <div className="index-heading">
-        <h2>{ui('트레이닝')}</h2>
-        <button
-          title={tr('전체 훈련', 'All drills', 'すべての練習')}
-          aria-label={tr('전체 훈련', 'All drills', 'すべての練習')}
-          onClick={() => s.coach.show('훈련')}
-        >
-          <ArrowUpRight />
-        </button>
-      </div>
-      <div className="drill-list">
-        {drills.map((item, i) => (
-          <button
-            key={i}
-            aria-label={term(item.name) + ' · ' + tr('연습 설정', 'Set up drill', '練習設定')}
-            onClick={() => {
-              s.trainingDrill = i
-              s.open('training')
-            }}
-            aria-haspopup="dialog"
-            style={stagger(i)}
-          >
-            <small aria-hidden="true">{String(i + 1).padStart(2, '0')}</small>
-            <span>{term(item.name)}</span>
-            <DrillScore index={i} />
-            <ChevronRight aria-hidden="true" />
-          </button>
-        ))}
-      </div>
-      <div className="course-links">
-        <div className="jp-start">
-          <button onClick={() => s.coach.browse('JP')}>
-            <i lang="ja" aria-hidden="true">
-              あ
-            </i>
-            {tr('일본어 가창 트레이너', 'Japanese singing', '日本語の歌')}
-          </button>
-        </div>
-        <button onClick={() => s.coach.browse('CV')}>
-          <Drama />
-          {tr('캬라보 가창', 'Character voice', 'キャラボ歌唱')}
-        </button>
-      </div>
-    </section>
-  )
-}
-
-function browseGroup(s: Studio, i: number) {
-  s.coach.category = i
-  s.coach.search = ''
-  s.coach.browse()
-}
-
-function Directory({ s }: Props) {
-  return (
-    <section className="directory">
-      <div className="index-heading">
-        <h2>{tr('분석과 연습 도구', 'Analysis & practice', '分析と練習ツール')}</h2>
-        <button
-          title={tr('모든 도구', 'All tools', 'すべてのツール')}
-          aria-label={tr('모든 도구', 'All tools', 'すべてのツール')}
-          onClick={() => browseGroup(s, -1)}
-        >
-          <ArrowUpRight />
-        </button>
-      </div>
+    <section className="directory" aria-labelledby="tool-directory">
+      <h2 id="tool-directory">{tr('분석과 연습 도구', 'Analysis & practice', '分析と練習ツール')}</h2>
       <div className="directory-list">
         {[0, 2, 3, 4, 5, 6, 1, 9, 7, 8, 10, 11].map((g, i) => {
           const Icon = categoryIcons[g]
@@ -200,9 +101,13 @@ function Directory({ s }: Props) {
             <button
               key={g}
               data-group={g}
-              style={stagger(i)}
+              style={{ '--order': i } as CSSProperties}
               aria-haspopup="dialog"
-              onClick={() => browseGroup(s, g)}
+              onClick={() => {
+                s.coach.category = g
+                s.coach.search = ''
+                s.coach.browse()
+              }}
             >
               <Icon aria-hidden="true" />
               <span>{label(groups[g])}</span>

@@ -495,7 +495,7 @@ def trainer_keyboard():
                 press(tab)
         raise AssertionError((selector, active()))
 
-    wait("document.querySelector('.jp-start button') != null")
+    wait("""document.querySelector('header button[aria-label="트레이닝"]') != null""")
     press("k", control)
     focused(".tool-search input")
     for char in "jp":
@@ -565,9 +565,10 @@ def trainer():
     assert [name for _,name in socket.if_nameindex()] == ["lo"]
     print("Isolated trainer, loopback only, no host sound device")
     # linux_peer.sh supplies a private PulseAudio 440 Hz monitor only.
-    wait("document.querySelector('.jp-start button')!=null")
+    wait("""document.querySelector('header button[aria-label="트레이닝"]') != null""")
     shot("linux-jp-entry")
-    js("document.querySelector('.jp-start button').click()")
+    click("트레이닝")
+    click("일본어 가창 트레이너")
     assert wait("document.querySelector('.jp-songs select')?.options.length") == 12
     js("""const select=document.querySelector('.jp-songs select')
           select.value='7'

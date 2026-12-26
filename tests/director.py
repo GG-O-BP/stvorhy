@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
 
     btn("트레이닝").click()
     btn("합성 예시 열기").click()
+    btn("연습 도구").click()
     btn("구간·반복").click()
     btn("반주 지휘").click()
     expect(p.locator(".director")).to_be_visible()
@@ -50,13 +51,13 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     delta = float(pos.input_value()) - t
     print("Conductor, 550ms at .55x", delta, flush=True)
     assert 0.1 < delta < 0.65
-    p.locator(".director").get_by_text("중지", exact=True).click()
+    p.locator(".director").get_by_role("button", name="중지", exact=True).click()
     btn("구간·반복").click()
     p.get_by_text("방금 지휘 저장").click()
     btn("지휘 재현").click()
     expect(p.locator(".director")).to_contain_text("저장한 지휘")
     expect(p.locator(".director")).to_contain_text("55%")
-    p.locator(".director").get_by_text("중지", exact=True).click()
+    p.locator(".director").get_by_role("button", name="중지", exact=True).click()
     if os.getenv("STVORHY_TRAINING_ONLY") != "1":
         p.evaluate("""()=>{
      window.inputs=[];
@@ -88,10 +89,16 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     field("박 묶음").fill("3+2 3+2+2")
     field("4분음표 BPM").fill("185")
     p.keyboard.press("Tab")
-    field("전체 마디 수").fill("2")
+    field("전체 마디 수").fill("6")
     p.keyboard.press("Tab")
     btn("박자만 듣기").click()
     p.wait_for_function("document.querySelector('.bar-count')?.dataset.bar==='1'")
+    tap = p.locator(".beat-taps button")
+    y = tap.bounding_box()["y"]
+    btn("일시 정지").click()
+    pos.fill(str(float(pos.get_attribute("max")) - 0.3))
+    expect(p.locator(".bar-count")).to_have_attribute("data-bar", "5")
+    assert abs(tap.bounding_box()["y"] - y) < 0.5
     p.screenshot(path=shots / "pulse.png")
     assert not errors, errors
     b.close()

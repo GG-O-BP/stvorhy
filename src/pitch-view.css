@@ -119,7 +119,7 @@
   & .summary > :not(button),
   & .summary-toggle,
   & .transport .timeline,
-  & .dock :is(button:disabled, .vline) {
+  & .dock :is(button:disabled:not(.monitor-key, .record-btn), .vline) {
     display: none;
   }
   & .transport .dock {
@@ -553,11 +553,22 @@
 }
 
 @media (max-width: 360px) {
+  .studio .heading .actions .live {
+    white-space: nowrap;
+    padding-inline: 4px;
+  }
   .studio .pitch-bottom .summary-toggle svg:first-child {
     display: none;
   }
   .studio .desk .pitch-bottom .summary-toggle {
     gap: 1px;
+  }
+  .studio .desk .pitch-bottom .summary-toggle:lang(en) {
+    font-size: 0;
+    gap: 0;
+  }
+  .studio .desk .pitch-bottom .summary-toggle:lang(en) svg:first-child {
+    display: block;
   }
   .studio .desk .pitch-bottom {
     column-gap: 2px;
@@ -577,6 +588,9 @@
   .studio .analysis-tools .readings {
     flex-wrap: wrap;
     row-gap: 0;
+    line-height: 1.1;
+    min-height: 36px;
+    align-content: center;
   }
   .studio .analysis-tools:has(.captions) .readings span:first-child {
     display: inline;
@@ -663,11 +677,6 @@
   .studio .pitch[data-side='true'] .summary-wrap {
     gap: 2px;
   }
-  .studio .pitch[data-side='true'] .monitor .tech {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1px;
-  }
   .studio .pitch[data-side='true'] .monitor .reading {
     gap: 4px;
   }
@@ -679,35 +688,125 @@
   }
 }
 
-/* Keep two short lines of room for live tone changes. The help button stays
-   beside the reading when the smaller columns cannot fit its whole label. */
-@media (max-width: 767px), (max-height: 500px) {
-  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech {
-    min-height: 34px;
-    flex-wrap: nowrap;
+/* Keep the two readouts aligned across rests, accidentals and corrections. */
+.studio .monitor .current-pitch {
+  width: 43%;
+}
+.studio .monitor .note {
+  white-space: nowrap;
+}
+.studio .monitor .current-pitch small {
+  display: block;
+  line-height: 1.25;
+}
+@container reading (max-width: 285px) {
+  .studio .monitor .current-pitch small {
+    font-size: clamp(11px, 5.5cqi, 13px);
+  }
+  .studio .monitor .current-pitch small:not(:lang(ko)) {
+    min-height: 2.5em;
+  }
+  .studio .monitor .reference-tone {
+    font-size: clamp(12px, 6cqi, 15px);
     gap: 2px;
   }
-  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech button {
-    min-width: 30px;
+  .studio .monitor .pitch-info .cent {
+    font-size: clamp(13px, 7.2cqi, 18px);
+  }
+  .studio .monitor .pitch-info .cent:lang(en) {
+    font-size: clamp(12px, 6.5cqi, 16px);
+    line-height: 1.15;
+    min-height: 2.3em;
+  }
+}
+@container reading (max-width: 360px) {
+  .studio .monitor .past-delta {
+    flex-basis: 100%;
+  }
+}
+
+/* The voice can change several times in one beat. Neither a peak warning
+   nor extra technique labels should resize the shared pitch canvas. */
+.studio .monitor .meter .row {
+  min-height: 26px;
+}
+.studio .monitor .voice-meta {
+  container: voice-meta / inline-size;
+}
+@media (max-width: 767px) and (min-height: 501px) {
+  .studio .monitor .voice-meta {
+    width: clamp(114px, 50vw - 46px, 150px);
+  }
+}
+.studio .monitor .tech {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: max(34px, 2.6em);
+  gap: 0 4px;
+}
+.studio .monitor .tech b,
+.studio .monitor .tech p {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.studio .monitor .tech b {
+  text-align: end;
+  margin-left: 0;
+  line-height: 1.25;
+  height: 100%;
+  align-content: safe center;
+}
+.studio .monitor .tech b small {
+  white-space: normal;
+  font-size: inherit;
+}
+.studio .monitor .tech p {
+  grid-column: 1 / -1;
+  height: 2.7em;
+  line-height: 1.35;
+}
+@container voice-meta (max-width: 215px) {
+  .studio .monitor .tech {
+    grid-template-rows: 34px;
+  }
+  .studio .monitor .voice-meta .tech button {
+    width: 26px;
+    min-width: 26px;
     min-height: 34px;
     font-size: 0;
     gap: 0;
   }
-  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech button svg:first-child {
+  .studio .monitor .tech button svg:first-child {
     display: block;
     width: 18px;
   }
-  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech p,
-  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech button svg:last-child {
+  .studio .monitor .tech button svg:last-child {
     display: none;
   }
-  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech b {
-    min-width: 0;
-    margin-left: 0;
-    text-align: end;
+  .studio .monitor .tech b {
     font-size: 12px;
   }
-  .studio[data-live='true'] .monitor:has(.note-sequence[lang='ja']) .tech b small {
-    white-space: normal;
+}
+@container voice-meta (max-width: 135px) {
+  .studio .monitor .tech {
+    grid-template-rows: 45px;
+  }
+  .studio .monitor .tech b {
+    word-break: normal;
+  }
+}
+/* Keep the legend reachable above the loop controls on short phones. */
+@media (max-width: 767px) and (min-height: 501px) and (max-height: 610px) {
+  .studio[data-view='pitch'] .desk .monitor {
+    padding-block: 0;
+    row-gap: 0;
+  }
+  .studio .monitor .meter .segments {
+    margin-block: 1px;
+  }
+  .studio[data-live='true'] .heading {
+    padding-block: 1px;
   }
 }

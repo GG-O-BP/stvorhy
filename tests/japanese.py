@@ -28,11 +28,8 @@ with sync_playwright() as pw:
             return p.get_by_role("button",name=name,exact=True)
         p.locator(".studio").wait_for()
         shot("start")
-        if p.locator(".jp-start button").is_visible():
-            p.locator(".jp-start button").click()
-        else:
-            btn("트레이닝").click()
-            p.locator(".jp-training").click()
+        btn("트레이닝").click()
+        p.locator(".jp-training").click()
         tool=p.locator("[data-tool=JP]")
         expect(tool).to_contain_text("스토푸리 오리지널")
         songs=tool.locator(".jp-songs select")

@@ -105,6 +105,8 @@ export function PulseBar({ s }: Props) {
     [events],
   )
   const group = p.group.trim().split(/\s+/)
+  // Keep the tap target in place as the window reaches either end.
+  const startBar = Math.max(0, Math.min(e.bar - 1, bars.length - 5))
   return (
     <div className="bar-count" data-bar={e.bar}>
       <span>
@@ -126,7 +128,7 @@ export function PulseBar({ s }: Props) {
         ))}
       </div>
       <section className="beat-track" aria-label={ui('마디별 박 묶음')}>
-        {bars.slice(Math.max(0, e.bar - 1), e.bar + 4).map((v) => (
+        {bars.slice(startBar, startBar + 5).map((v) => (
           <button
             key={v.bar}
             disabled={s.liveOn}
