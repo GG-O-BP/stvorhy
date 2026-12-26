@@ -1,4 +1,17 @@
 {
+  "tract": {
+    "folder": "tract",
+    "urls": {
+      "tt2.pt": "https://drive.usercontent.google.com/download?id=1UIPlLKXCuVHPj3_nmJflw48TzXI4BtUw&export=download&confirm=t",
+      "wavlm/config.json": "https://huggingface.co/microsoft/wavlm-large/resolve/c1423ed94bb01d80a3f5ce5bc39f6026a0f4828c/config.json",
+      "wavlm/pytorch_model.bin": "https://huggingface.co/microsoft/wavlm-large/resolve/c1423ed94bb01d80a3f5ce5bc39f6026a0f4828c/pytorch_model.bin"
+    },
+    "files": {
+      "tt2.pt": "20f14e3f75200158cab9705c03f5d3a306f144e249820d3bbedf1680ceddde62",
+      "wavlm/config.json": "a3d8fe831aaf63d725b54a8ac36f3549cd4365c5086774b2c89cabbc6f9e129d",
+      "wavlm/pytorch_model.bin": "fdee460e529396ddb2f8c8e8ce0ad74cfb747b726bc6f612e666c7c1e1963c9d"
+    }
+  },
   "sub": {
     "url": "https://huggingface.co/archimickey/SubRoformer/resolve/52aec5eb034f06b897421de603b09622d83a9548/",
     "folder": "SubRoformer",

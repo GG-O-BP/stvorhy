@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-type Task = 'list' | 'qwen' | 'qwen17' | 'sub' | 'md' | 'kara' | 'stars'
+type Task = 'list' | 'qwen' | 'qwen17' | 'sub' | 'md' | 'kara' | 'stars' | 'tract'
 const loopback = () =>
   typeof location !== 'undefined' &&
   location.protocol === 'http:' &&
@@ -51,6 +51,15 @@ export async function desktopModels(signal: AbortSignal) {
   const models = await (selected ??= discover())
   signal.throwIfAborted()
   return models
+}
+export async function desktopTract(pcm: Float32Array, signal: AbortSignal) {
+  const data = new Blob([pcm as Float32Array<ArrayBuffer>])
+  const result = await request('tract', data, signal)
+  signal.throwIfAborted()
+  const points = new Float32Array(result)
+  if (points.length !== 248 || !points.every((v) => Number.isFinite(v) && Math.abs(v) <= 16))
+    throw Error('VocalTractLab')
+  return points
 }
 export async function desktopJob<T>(
   task: Task,

@@ -142,6 +142,31 @@ if not args.verify:
         )
         run(py, "-m", "nltk.downloader", "-d", root / "nltk_data", "cmudict")
         run(py, "-I", "-c", "import nltk; nltk.data.find('corpora/cmudict')")
+    if "tract" in names:
+        py = environment("tract")
+        run(
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            py,
+            "--index",
+            "https://download.pytorch.org/whl/cpu",
+            "torch==2.8.0+cpu",
+            "torchaudio==2.8.0+cpu",
+        )
+        run(
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            py,
+            "tensortract2==0.0.4",
+            "vocaltractlab-cython==0.0.17",
+            "transformers==4.55.4",
+            "numpy==2.5.5",
+            "scipy==1.18.1",
+        )
     if "stars" in names:
         repo = root / "STARS"
         commit = "f0e43e96cfe953f71a6cf9efd8b908b2c9d7e167"
@@ -175,7 +200,9 @@ for key in sorted(names - {"gt"}):
     pack = packs[key]
     for file, sha in pack["files"].items():
         install(
-            root / "weights" / pack["folder"] / file, pack["url"] + quote(file), sha
+            root / "weights" / pack["folder"] / file,
+            pack["urls"][file] if "urls" in pack else pack["url"] + quote(file),
+            sha,
         )
     print("Verified", key)
 

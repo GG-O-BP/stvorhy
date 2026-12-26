@@ -43,6 +43,8 @@ test(
       assert.equal(failed.status, 500)
       assert.equal((await failed.arrayBuffer()).byteLength, 0)
       assert.equal((await send('sub', 'null')).status, 403)
+      assert.equal((await send('tract', 'null')).status, 403)
+      assert.equal((await send('tract')).status, 413)
     } finally {
       server.close()
       server.closeAllConnections()

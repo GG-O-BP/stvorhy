@@ -1,13 +1,30 @@
 import { ui, term } from './i18n/index.ts'
-import { layouts, layoutNames, type Layout } from './charts/layout.ts'
+import { views, viewNames, type View } from './charts/layout.ts'
 import { deferred } from './deferred.tsx'
 import type { Studio } from './studio.ts'
 
 export const spectrum = deferred(() => import('./expert.tsx'))
+export const tract = deferred(() => import('./tract/Tract.tsx'))
 
 // Keep the same silhouette in the live selector, shortcuts, and movie formats.
 // A stepped contour, a waveform, and both on a shared vertical playhead.
-export function ViewIcon({ layout }: { layout: Layout }) {
+export function ViewIcon({ layout }: { layout: View }) {
+  if (layout === 'tract')
+    return (
+      <svg
+        className="view-icon"
+        viewBox="0 0 48 30"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 28v-5C2 13 9 2 19 2q8 0 9 8l3.5 5-3.5 1v2h-5l4.5 3v2q0 3-4 3H21v2" />
+        <path d="M21 16c-3 0-5 2-5 5v3M35 12q4 4 0 8M40 8q8 8 0 16" />
+      </svg>
+    )
   const both = layout === 'combined'
   return (
     <svg
@@ -44,7 +61,7 @@ export function ViewIcon({ layout }: { layout: Layout }) {
 }
 
 export function ViewTabs({ s }: { s: Studio }) {
-  const select = (view: Layout) => {
+  const select = (view: View) => {
     s.layout = view
     s.emit()
   }
@@ -56,21 +73,21 @@ export function ViewTabs({ s }: { s: Studio }) {
       aria-orientation="horizontal"
       aria-label={ui('그래프 보기')}
     >
-      {layouts.map((id, i) => (
+      {views.map((id, i) => (
         <button
           key={id}
           role="tab"
           id={'view-' + id}
           aria-controls="analysis"
-          title={term(layoutNames[id])}
-          aria-label={term(layoutNames[id])}
+          title={term(viewNames[id])}
+          aria-label={term(viewNames[id])}
           aria-selected={s.layout === id}
           tabIndex={s.layout === id ? 0 : -1}
-          onPointerEnter={id === 'spectrum' ? spectrum.prepare : undefined}
-          onFocus={id === 'spectrum' ? spectrum.prepare : undefined}
+          onPointerEnter={id === 'spectrum' ? spectrum.prepare : id === 'tract' ? tract.prepare : undefined}
+          onFocus={id === 'spectrum' ? spectrum.prepare : id === 'tract' ? tract.prepare : undefined}
           onClick={() => select(id)}
           onKeyDown={(e) => {
-            const count = layouts.length
+            const count = views.length
             const index = {
               ArrowDown: (i + 1) % count,
               ArrowUp: (i + count - 1) % count,
@@ -81,8 +98,8 @@ export function ViewTabs({ s }: { s: Studio }) {
             }[e.key]
             if (index == null) return
             e.preventDefault()
-            select(layouts[index])
-            document.getElementById('view-' + layouts[index])?.focus()
+            select(views[index])
+            document.getElementById('view-' + views[index])?.focus()
           }}
         >
           <ViewIcon layout={id} />

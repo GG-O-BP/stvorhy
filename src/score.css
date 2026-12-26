@@ -1675,6 +1675,9 @@ dialog .sheet .coach .tool-space:has(.tool-categories) {
   & .view-tabs[data-active='combined']:after {
     translate: 200%;
   }
+  & .view-tabs[data-active='tract']:after {
+    translate: 300%;
+  }
   & .view-tabs button {
     height: 48px;
     width: var(--tab);

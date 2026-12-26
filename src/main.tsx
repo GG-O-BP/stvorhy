@@ -18,6 +18,7 @@ import {
   ChevronDown,
   FileMusic,
   MicOff,
+  LockKeyhole,
   ScanEye,
   ZoomIn,
   Drum,
@@ -46,7 +47,7 @@ import { androidApp } from './audio/android.ts'
 import { drillIndex, exercise } from './audio/exercises.ts'
 import { SR, seconds, noteName } from './audio/core'
 import { useCompactPitch } from './PitchTools.tsx'
-import { ViewTabs, spectrum } from './views.tsx'
+import { ViewTabs, spectrum, tract } from './views.tsx'
 import { Analysis } from './signals.tsx'
 import { PitchGraph, Zoom } from './graphs'
 import { Dialog, prepareDialogs } from './DialogShell.tsx'
@@ -190,7 +191,7 @@ function Heading({ start }: { start: boolean }) {
           </small>
         )}
       </div>
-      {!start && !s.liveOn && (
+      {!start && !s.liveOn && s.layout !== 'tract' && (
         <>
           <button
             className="tools-toggle"
@@ -203,7 +204,9 @@ function Heading({ start }: { start: boolean }) {
           <Quick s={s} />
         </>
       )}
-      {s.mode === 'listen' && !s.modal && !s.coach.humming && !s.coach.holdMeter && <Rewind s={s} />}
+      {s.mode === 'listen' && s.layout !== 'tract' && !s.modal && !s.coach.humming && !s.coach.holdMeter && (
+        <Rewind s={s} />
+      )}
       <div className="actions row">
         {s.liveOn ? (
           <span className={'live live-' + s.mode}>
@@ -216,7 +219,7 @@ function Heading({ start }: { start: boolean }) {
               <Mic aria-label={ui('모니터 중 · 저장 안 함')} />
             )}
           </span>
-        ) : start ? (
+        ) : s.layout === 'tract' ? null : start ? (
           <>
             <button
               aria-label={tr('예시로 보기', 'Try a demo', 'デモを見る')}
@@ -326,6 +329,12 @@ function Transport({ start }: { start: boolean }) {
   const has = s.hasAudio
   const recording = s.mode === 'record',
     monitoring = s.mode === 'listen'
+  const denied = s.layout === 'tract' && s.microphoneDenied && !s.liveOn
+  const micLabel = denied
+    ? tr('마이크 권한 다시 요청', 'Retry microphone permission', 'マイクの許可を再リクエスト')
+    : monitoring
+      ? ui('모니터 중지')
+      : ui('마이크 모니터링')
   const recordLabel = recording ? '녹음 중지' : '녹음 시작'
   const playLabel = s.mode ? '일시 정지' : '재생'
   return (
@@ -355,12 +364,13 @@ function Transport({ start }: { start: boolean }) {
             ) : (
               <time className="focus-time">{seconds(s.time, true)}</time>
             ))}
-          {!s.focus && (
+          {(!s.focus || s.layout === 'tract') && (
             <div className="mix-controls row">
               <button
                 className="monitor-key"
-                title={monitoring ? ui('모니터 중지') : ui('마이크 모니터링')}
-                aria-label={monitoring ? ui('모니터 중지') : start ? ui('자유 연습') : ui('마이크 모니터링')}
+                title={micLabel}
+                aria-label={start && !monitoring ? ui('자유 연습') : micLabel}
+                data-blocked={denied}
                 aria-description={tr(
                   '마이크 입력만 듣기 · 녹음 안 함',
                   'Monitor the microphone without recording',
@@ -370,7 +380,13 @@ function Transport({ start }: { start: boolean }) {
                 disabled={s.waiting || recording}
                 onClick={() => s.play('listen')}
               >
-                {monitoring || recording ? <Mic /> : <MicOff />}
+                {denied ? (
+                  <LockKeyhole />
+                ) : monitoring || recording || s.layout === 'tract' ? (
+                  <Mic />
+                ) : (
+                  <MicOff />
+                )}
                 {monitoring && <AudioWaveform aria-hidden="true" />}
               </button>
               <button
@@ -462,7 +478,7 @@ function Transport({ start }: { start: boolean }) {
               {recording ? <Square /> : <i aria-hidden="true" />}
             </button>
           </div>
-          {s.focus && <Zoom s={s} />}
+          {s.focus && s.layout !== 'tract' && <Zoom s={s} />}
           <div className="outputs row">
             <button aria-label={ui('트랙 믹서')} title={ui('트랙 믹서')} onClick={() => s.open('mixer')}>
               <SlidersVertical />
@@ -984,8 +1000,10 @@ function App() {
           inert={start && s.waiting}
         >
           <div className="wrap">
-            {!s.focus && heading}
-            {s.focus || s.layout === 'combined' ? (
+            {!s.focus && (s.layout !== 'tract' || !s.free || s.mode === 'record' || !!s.current) && heading}
+            {s.layout === 'tract' ? (
+              <tract.Content>{({ Tract }) => <Tract s={s} />}</tract.Content>
+            ) : s.focus || s.layout === 'combined' ? (
               <Analysis s={s} />
             ) : s.layout === 'spectrum' ? (
               <spectrum.Content>{({ Expert }) => <Expert s={s} />}</spectrum.Content>
@@ -1014,7 +1032,9 @@ function App() {
       {s.coach.humming ? (
         <HumView s={s} />
       ) : (
-        s.mode === 'listen' && !s.modal && (s.focus || s.coach.holdMeter) && <Rewind s={s} />
+        s.mode === 'listen' &&
+        !s.modal &&
+        ((s.focus && s.layout !== 'tract') || s.coach.holdMeter) && <Rewind s={s} />
       )}
       <RunStatus s={s} />
       {dialog}

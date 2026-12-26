@@ -28,6 +28,18 @@
 .venv-test/bin/python tests/android_light.py "$SERIAL" .dev/android-light --avd "$AVD"
 ```
 
+## 마이크로 성도 추정하기
+
+`npm run build`와 `npm start` 후 별도 터미널에서 아래 검사를 실행합니다. `tests/tract.py`는 임시 브라우저 프로필과 합성 마이크를 사용합니다. 같은 음높이에서 모음을 바꿔 혀와 입술이 움직이는지, 침묵과 예시 재생 때 기본 모형으로 돌아오는지 확인합니다. 혀와 앞니의 겹침, 혀·입술 터치 확대와 복귀, 순음에서의 추정 억제, 권한 거부 후 재시도, 장시간 모니터링, 탭 전환 중 녹음과 한 번의 저장도 검사합니다. 네 가지 화면 크기에서 마이크와 녹음 시작 위치를 다시 눌러 중지할 수 있는지 확인합니다.
+
+```sh
+STVORHY_SHOTS=.dev/tract-shots .venv-test/bin/python tests/tract.py
+```
+
+[원본 모델 설치](../MODELS.md#실시간-성도-추정) 후 `STVORHY_ENGINES`를 설정한 서버에서는 `.venv-test/bin/python tests/tract.py --direct`로 원본 모델의 응답이 실제 화면에 반영되는지 확인합니다. `npm test`에는 음량·음높이에 따른 모음 대조와 마이크 입력 선별 검사가 포함됩니다.
+
+Linux에서는 같은 환경 변수를 지정하고 `cargo test -p stvorhy --locked --lib engine::tract_windows -- --ignored`를 실행하면 Tauri의 입력 크기 검사와 두 합성음의 연속 추론을 확인할 수 있습니다.
+
 ## 앱 연결과 사용법 확인
 
 프로젝트 루트에서 의존성을 설치한 뒤 `npm run audit:references`를 실행합니다. 이 명령은 앱과 브라우저를 띄우거나 기기를 열지 않습니다. 음원 처리, 네트워크 연결, 설치본 빌드도 하지 않습니다.

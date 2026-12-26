@@ -9,6 +9,18 @@ Built for WebAssembly with static workspaces. See licenses/wasm-zstd.txt.
 The lossless float transform is our own implementation inspired by Ali Heydari's
 dynamic positional alignment, https://arxiv.org/abs/2611.00732.
 
+Live vocal tract estimates
+src/tract/atlas.json contains synthetic spectral references and projected
+contours produced by tools/tract.py. The optional Linux engine uses the same
+models locally. Model weights and Python packages are installed separately.
+TensorTract2 0.0.4 by Altavo GmbH, https://github.com/Altavo/tensortract2
+Apache License 2.0 with Commons Clause License Condition v1.0.
+See licenses/tensortract2.txt for the full terms including the Commons Clause.
+VocalTractLab (JD3), https://github.com/TUD-STKS/VocalTractLabBackend-dev
+VocalTractLab-Cython 0.0.17, https://github.com/paul-krug/vocaltractlab-cython
+GNU GPL version 3, see licenses/GPL-3.
+Microsoft WavLM-Large, https://huggingface.co/microsoft/wavlm-large
+
 Optional live accompaniment, installed separately
 NanoMaestro Realtime Light v2 and Pro INT8 ONNX and matching vocabularies, unmodified.
 utkucoban, CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/

@@ -15,7 +15,7 @@ included = {
     "docs/quality/control.svg", "docs/practice/jp-steps/again.png",
     "docs/engine-followup-20261223.md", "docs/verified-20261223.csv",
     "docs/followup-performance-20261223.csv", "docs/followup-inference-20261223.csv",
-    "tools/stage-watch.mjs", "LICENSE",
+    "tools/stage-watch.mjs", "tools/tract.py", "LICENSE",
 }
 source_only = {"tests/AndroidOrt.java", "tests/android_ort.py"}
 private = {
@@ -24,6 +24,7 @@ private = {
     "docs/practice/jp-steps/guest-lesson.png", "docs/coach/students.csv", "docs/file.txt",
     "docs/guide.png/hidden.txt", "docs/quality/diagram.svg/private.txt",
     "src-tauri/test.p12", "tests/.env.local", "src/user.key", "public/runtime/model.bin",
+    ".dev/tract/install/weights/tract/tt2.pt",
 }
 
 with TemporaryDirectory() as workspace:

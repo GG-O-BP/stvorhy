@@ -16,7 +16,8 @@ def index():
             expect(control).to_be_in_viewport(ratio=1)
         assert not page.locator(".monitor-key").inner_text()
         assert not page.locator(".record-btn").inner_text()
-        for key, layout in (("ArrowRight", "spectrum"), ("End", "combined"), ("ArrowLeft", "spectrum"), ("Home", "pitch")):
+        for key, layout in (("ArrowRight", "spectrum"), ("End", "tract"), ("ArrowLeft", "combined"),
+                            ("ArrowLeft", "spectrum"), ("Home", "pitch")):
             page.locator("header [role=tab][aria-selected=true]").press(key)
             target = page.locator("#view-" + layout)
             expect(target).to_be_focused()

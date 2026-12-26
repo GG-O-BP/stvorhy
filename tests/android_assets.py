@@ -47,6 +47,8 @@ def expected_assets():
         for name in entries:
             hashes[sha256((dist / name).read_bytes()).hexdigest()] = name
     for pattern in (
+        "Tract-*.js",
+        "Tract-*.css",
         "analyze.worker-*.js",
         "beat.worker-*.js",
         "opensheetmusicdisplay.min-*.js",

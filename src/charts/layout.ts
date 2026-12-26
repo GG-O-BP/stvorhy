@@ -1,10 +1,14 @@
 export const layouts = ['pitch', 'spectrum', 'combined'] as const
 export type Layout = (typeof layouts)[number]
+// Microphone-only views are not movie/export formats.
+export const views = [...layouts, 'tract'] as const
+export type View = (typeof views)[number]
 export const layoutNames = {
   pitch: '피치-볼륨',
   spectrum: '스펙트로그램-파형',
   combined: '통합',
 }
+export const viewNames = { ...layoutNames, tract: '성도 추정' }
 
 // The original sizes stay available for the low-cost recording path.
 export const movieAspects = ['standard', 'landscape', 'portrait', 'tall', 'square'] as const

@@ -229,7 +229,7 @@
     & .view-tabs {
       grid-row: 2;
       grid-column: 1/-1;
-      --tab: min(27vw, 108px);
+      --tab: min(22vw, 108px);
       justify-content: center;
     }
     & .view-tabs button {

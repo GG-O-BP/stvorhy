@@ -63,6 +63,33 @@ python3 tools/mrt.py --backend cuda
 4. [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/deploy.html) 1.31.1을 별도 워커에서 사용합니다. 지원되는 대형 그래프는 WebGPU를 시도하고 초기화나 실행에 실패하면 WASM에서 다시 엽니다. 작은 분류기와 양자화 인코더는 WASM을 사용합니다. 원곡 피치 검출과 분리는 출처 간 격리 및 공유 메모리를 지원하고 논리 프로세서가 4개 이상일 때 가용 메모리와 입력 크기에 따라 1~4개를 씁니다. 모바일에서는 최대 2개입니다. 병렬 초기화가 실패하면 원본 채널을 단일 스레드 워커로 넘깁니다.
 5. 주파수 분석은 주기적 Hann 창과 [PFFFT SIMD](https://github.com/jkl1337/pffft-ng.wasm)를 사용합니다. 지원되지 않는 변환과 별도 복소 연산에는 [fft.js](https://github.com/indutny/fft.js)를 사용합니다. [Ngan 0.4.0](https://github.com/wrinh/ngan) 또는 지원되지 않는 WebView에서 [praat-wasm 6.4.6200](https://github.com/reynoldsnlp/praat.github.io)을 로드합니다. 양쪽 엔진 수치에는 차이가 있을 수 있으므로 재평가는 같은 엔진에서 권장합니다.
 
+### 실시간 성도 추정
+
+네 번째 탭을 연 상태에서 모니터링하거나 녹음할 때만 마이크 입력을 분석합니다. 옆얼굴 단면과 정면 입술은 같은 시점의 추정치입니다. 모음에 따라 모양이 어떻게 달라지는지 비교하는 용도입니다. 같은 소리도 여러 조음 자세로 낼 수 있어 개인의 해부 구조나 정확한 혀 위치를 확인할 수 없습니다. 자음, 숨소리, 배경음과 음역에 따라 오차가 커집니다. 무음, 카운트인, 가이드 누출로 판정한 구간과 재생 중에는 기본 모형으로 돌아갑니다.
+
+**내장 모음 대조**는 브라우저와 Linux·Android 앱에서 오프라인으로 동작합니다. [VocalTractLab](https://github.com/TUD-STKS/VocalTractLabBackend-dev)의 JD3 화자로 14개 모음을 9가지 음높이에서 합성했습니다. 합성에 사용한 조음 자세에서 [VocalTractLab-Cython](https://github.com/paul-krug/vocaltractlab-cython)으로 단면과 입술 윤곽을 가져왔습니다. 음높이별로 [TensorTract2](https://github.com/Altavo/tensortract2)가 추정한 입술 중앙 간격과 혀 윗면 높이가 합성 자세와 얼마나 다른지 계산하고, 그 차이의 중앙값이 클수록 화면의 강조를 줄입니다.
+
+앱은 최근 2,048표본에서 32개 대역의 로그 에너지를 정규화해 [기준 데이터](src/tract/atlas.json)와 비교합니다. 스펙트럼이 가까운 모음의 윤곽에 더 큰 가중치를 줍니다. 배음이 부족한 순음이나 모음을 구별하기 어려운 소리에서는 입력만 표시합니다. ≈를 누르면 마이크 상태, 소리 감지, 추정 강도를 아이콘으로 볼 수 있습니다. 막대 수는 추정의 신뢰도를 비교하는 단서이며 해부학적 정확도를 나타내는 확률로 해석할 수 없습니다.
+
+**원본 모델 직접 추론**은 Linux에서 로컬 웹 서버 또는 Tauri를 실행할 때 선택할 수 있습니다. Python 3.11 이상과 uv를 준비한 뒤 프로젝트 루트에서 실행합니다. [가중치와 해시](tools/desktop-packs.json), [라이선스 고지](public/THIRD-PARTY.txt)를 확인하세요. 가중치는 약 1.46 GB이며 Python 실행 환경에 추가 공간이 필요합니다.
+
+```sh
+export STVORHY_ENGINES="$HOME/.local/share/stvorhy/engines"
+python3 tools/install-engines.py "$STVORHY_ENGINES" tract
+python3 tools/install-engines.py "$STVORHY_ENGINES" --verify tract
+npm run build
+npm start
+```
+
+이후 같은 환경 변수를 설정하고 앱을 실행하면 인터넷 연결 없이 사용할 수 있습니다. 한 번에 최근 400 ms의 모노 입력 한 건만 같은 기기의 프로세스에 전달합니다. [WavLM-Large](https://huggingface.co/microsoft/wavlm-large)와 TensorTract2 인코더가 조음 변수를 추정하고 VocalTractLab이 윤곽을 계산합니다. 내장 모형과 혀·턱·입술 위치가 크게 다르면 보정 폭을 줄입니다. 원본 모델 준비 중이거나 결과가 650 ms 넘게 늦을 때, 중간에 소리가 멎거나 모음이 달라졌을 때는 내장 모음 대조를 사용합니다. 발성 중 ≈ 위에 포인터를 올리면 현재 방식을 확인할 수 있습니다. 추론 프로세스는 음성을 파일로 남기지 않으며 요청이 15초 동안 없으면 종료합니다.
+
+설치한 원본 모델로 [생성 도구](tools/tract.py)를 실행하면 합성음만으로 기준 데이터를 다시 만들 수 있습니다. 내장 파일의 해시는 [MODELS.sha256](MODELS.sha256)에 있습니다.
+
+```sh
+"$STVORHY_ENGINES/tract/bin/python" -I tools/tract.py "$STVORHY_ENGINES/weights/tract" --build tract-atlas.json
+sha256sum tract-atlas.json src/tract/atlas.json
+```
+
 ### Android 마이크와 출력 경로
 
 WebView의 녹음이 끝난 뒤에도 통화용 출력 장치 지정이 남는 현상을 줄이기 위해 Android 앱의 녹음·모니터링에는 전용 네이티브 입력을 사용합니다. Android 9 이상은 선택한 장치에서 Oboe와 AAudio로 48 kHz 모노 스트림을 열고 조건을 충족하지 못하면 AudioRecord로 돌아갑니다. 녹음기에서만 [입력 장치를 선택](https://developer.android.com/reference/android/media/AudioRecord#setPreferredDevice(android.media.AudioDeviceInfo))합니다. 블루투스 마이크는 선택 대상에서 제외하고 실제 녹음 경로가 Bluetooth SCO 또는 BLE 헤드셋으로 바뀌면 입력을 종료합니다. 앱은 시스템 통화 모드나 블루투스 SCO를 설정하지 않으며 MODIFY_AUDIO_SETTINGS 권한을 요청하지 않습니다.

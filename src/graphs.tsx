@@ -264,6 +264,25 @@ export function pointer(s: Studio, left: number, right: number, pitch?: { curren
     onLostPointerCapture: (e: ChartEvent) => finish(e, true),
   }
 }
+export function Expand({ s }: { s: Studio }) {
+  return (
+    <button
+      className="expand"
+      title={s.focus ? ui('꽉 찬 화면 닫기') : ui('꽉 찬 화면')}
+      aria-pressed={s.focus}
+      onClick={() => {
+        s.focus = !s.focus
+        if (s.focus && document.fullscreenEnabled && !document.fullscreenElement)
+          void document.documentElement.requestFullscreen().catch(() => {
+            // The in-app view still fills a WebView that declines fullscreen.
+          })
+        s.emit()
+      }}
+    >
+      {s.focus ? <Minimize /> : <Maximize />}
+    </button>
+  )
+}
 export function Zoom({ s }: { s: Studio }) {
   return (
     <div className="zoom row">
@@ -290,21 +309,7 @@ export function Zoom({ s }: { s: Studio }) {
         <ZoomIn />
       </button>
       <span className="vline" />
-      <button
-        className="expand"
-        title={s.focus ? ui('꽉 찬 화면 닫기') : ui('꽉 찬 화면')}
-        aria-pressed={s.focus}
-        onClick={() => {
-          s.focus = !s.focus
-          if (s.focus && document.fullscreenEnabled && !document.fullscreenElement)
-            void document.documentElement.requestFullscreen().catch(() => {
-              // The in-app view still fills a WebView that declines fullscreen.
-            })
-          s.emit()
-        }}
-      >
-        {s.focus ? <Minimize /> : <Maximize />}
-      </button>
+      <Expand s={s} />
     </div>
   )
 }

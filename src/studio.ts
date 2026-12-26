@@ -57,7 +57,7 @@ import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { Processing, waitUntilVisible } from './audio/processing.ts'
 import { watchAudioPorts } from './audio/routes.ts'
 import { mix, wave } from './audio/mix.ts'
-import { compactPitchQuery, type Layout } from './charts/layout.ts'
+import { compactPitchQuery, type View } from './charts/layout.ts'
 import { openRange } from './charts/pitchRange.ts'
 import type { PitchBands } from './charts/pitch.ts'
 import { cancelMovies, recordMovies } from './charts/recording.ts'
@@ -185,7 +185,7 @@ export class Studio {
   showLyrics = true
   pitchGuide = true
   pitchVoice = true
-  layout: Layout = 'pitch'
+  layout: View = 'pitch'
   waveDecibels = true
   // A stored manual offset survives a reload. Verification belongs to this
   // session, since hardware could have changed while the app was closed.

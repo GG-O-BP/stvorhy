@@ -38,12 +38,20 @@ def available():
             "STARS/stars_chinese_english_bilingual/model_ckpt_steps_300000.ckpt",
         ),
         "kara": ("kara", "echora-kara-300m/model.safetensors"),
+        "tract": ("tract", "tract/tt2.pt"),
     }
     return [
         name
         for name, (env, asset) in manifest.items()
         if (home / env / "bin/python").is_file()
         and (weights / asset).is_file()
+        and (
+            name != "tract"
+            or all(
+                (weights / "tract/wavlm" / file).is_file()
+                for file in ("config.json", "pytorch_model.bin")
+            )
+        )
         and (
             not name.startswith("qwen")
             or (weights / "Qwen3-ForcedAligner-0.6B/model.safetensors").is_file()
