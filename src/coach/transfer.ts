@@ -115,6 +115,8 @@ function checkDiction(d?: import('../audio/articulation.ts').Diction | null) {
   )
 }
 export function validSong(s: Song) {
+  const ref = s?.reference,
+    groove = s?.groove
   const track = (t?: Track) =>
     !t ||
     (t.samples instanceof Float32Array &&
@@ -135,12 +137,22 @@ export function validSong(s: Song) {
       (!t.pitch ||
         (t.pitch.hz instanceof Float32Array &&
           t.pitch.confidence instanceof Float32Array &&
-          t.pitch.hz.length === t.pitch.confidence.length)))
+          (t.pitch.confidence.length === 0 || t.pitch.hz.length === t.pitch.confidence.length))))
   return (
     s &&
     (!s.catalog || (typeof s.catalog === 'object' && Object.values(s.catalog).every(str))) &&
     str(s.name) &&
     str(s.kind) &&
+    (s.bedName == null || str(s.bedName)) &&
+    (s.backingVocals == null || s.backingVocals instanceof Float32Array) &&
+    (!ref ||
+      ([ref.onsets, ref.attack, ref.chroma].every((v) => v instanceof Float32Array) &&
+        [ref.samples, ref.leadingZeros, ref.tuning, ref.concentration].every(Number.isFinite))) &&
+    (!groove ||
+      (str(groove.text) &&
+        Array.isArray(groove.pattern) &&
+        groove.pattern.every(Number.isFinite) &&
+        [groove.bpm, groove.swing, groove.late, groove.root].every(Number.isFinite))) &&
     (!s.pulse || !!beatMap(s.pulse)) &&
     (!s.sheet || !!checkScore(s.sheet)) &&
     (!s.follow || validMap(s.follow)) &&
@@ -210,7 +222,23 @@ export function validSong(s: Song) {
         )))
   )
 }
+// The single-file song importer validates each audio snapshot separately.
+// Shared index validation must not require keeping every decoded take alive.
+export type ArchiveIndex = Omit<Archive, 'entries'> & { entries: Pick<Entry, 'summary'>[] }
 export function validate(data: Archive) {
+  validateIndex(data)
+  for (const { song } of data.entries) if (!validSong(song) || !song.student) throw invalid()
+  return data
+}
+export function validMaterial(v: Material) {
+  return (
+    v &&
+    validSong(v.song) &&
+    !v.song.student &&
+    (!v.raw || [v.raw.guide, v.raw.backing].every((t) => !t || t instanceof Float32Array))
+  )
+}
+export function validateIndex(data: ArchiveIndex) {
   const b = data.book
   if (
     data.version !== 1 ||
@@ -314,10 +342,8 @@ export function validate(data: Archive) {
   if (data.mode === '교재' && (data.entries.length || data.assets.length || b.tasks.length || b.privateNote))
     throw invalid()
   const ids = new Set<string>()
-  for (const { song, summary: r } of data.entries) {
+  for (const { summary: r } of data.entries) {
     if (
-      !validSong(song) ||
-      !song.student ||
       !str(r.id) ||
       !str(r.title) ||
       (r.alias != null && !str(r.alias)) ||
@@ -362,11 +388,7 @@ export function validate(data: Archive) {
       !str(id) ||
       media.has(id) ||
       ids.has(id) ||
-      !(v instanceof Blob
-        ? /^(audio\/|video\/|application\/pdf)/.test(v.type)
-        : validSong(v.song) &&
-          !v.song.student &&
-          (!v.raw || [v.raw.guide, v.raw.backing].every((t) => !t || t instanceof Float32Array)))
+      !(v instanceof Blob ? /^(audio\/|video\/|application\/pdf)/.test(v.type) : validMaterial(v))
     )
       throw invalid()
     media.add(id)
@@ -579,7 +601,6 @@ export function validate(data: Archive) {
         throw invalid()
     }
   }
-  return data
 }
 export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
   if (bytes.length > limit || bytes.length < 36) throw invalid()
@@ -881,6 +902,51 @@ export function validLibrary(library: PortableSong[]) {
   }
   return true
 }
+export function insertSong({ info, song, original }: PortableSong, id: string, profile: string) {
+  const {
+    catalog,
+    uid,
+    name: title,
+    kind,
+    duration,
+    bedName,
+    separated,
+    lyrics,
+    sheet,
+    pulse,
+    groove,
+    follow,
+  } = song
+  return saveSong(
+    {
+      catalog,
+      uid,
+      name: title,
+      kind,
+      duration,
+      bedName,
+      separated,
+      lyrics,
+      sheet,
+      pulse,
+      groove,
+      follow,
+      id,
+      profile,
+      mix: info.mix,
+      offset: info.offset,
+      tempo: info.tempo,
+      key: info.key,
+      backingKey: info.backingKey,
+      updated: info.updated,
+      hasGuide: info.hasGuide,
+      hasBacking: info.hasBacking,
+    },
+    song,
+    original,
+    true,
+  )
+}
 export async function restore(c: Session, input: Archive, library: PortableSong[] = []) {
   if ((library.length && input.mode !== '백업') || !validLibrary(library)) throw invalid()
   const data = validate(input),
@@ -1045,49 +1111,7 @@ export async function restore(c: Session, input: Archive, library: PortableSong[
   try {
     for (const { info, song, original } of library) {
       const id = mapped.get(info.id)!
-      const {
-        catalog,
-        uid,
-        name: title,
-        kind,
-        duration,
-        bedName,
-        separated,
-        lyrics,
-        sheet,
-        pulse,
-        groove,
-        follow,
-      } = song
-      await saveSong(
-        {
-          catalog,
-          uid,
-          name: title,
-          kind,
-          duration,
-          bedName,
-          separated,
-          lyrics,
-          sheet,
-          pulse,
-          groove,
-          follow,
-          id,
-          profile: name,
-          mix: info.mix,
-          offset: info.offset,
-          tempo: info.tempo,
-          key: info.key,
-          backingKey: info.backingKey,
-          updated: info.updated,
-          hasGuide: info.hasGuide,
-          hasBacking: info.hasBacking,
-        },
-        song,
-        original,
-        true,
-      )
+      await insertSong({ info, song, original }, id, name)
       added.push(id)
     }
     if (p !== c.profile) throw invalid()

@@ -1,7 +1,13 @@
-Stvorhy — open source and model acknowledgments (2026-12-21)
+Stvorhy — open source and model acknowledgments (2026-12-26)
 See NOTICE.txt for the Stvorhy license and combined GPLv3 builds.
 See MODELS.md, Cargo.lock, package-lock.json and the Android Gradle project in the accompanying source tree.
 License texts are in licenses/. The app runs the audio models locally. No contributor endorses this app.
+
+Song file compression
+Zstandard 1.6.0 (BSD-3-Clause), https://github.com/facebook/zstd/releases/tag/v1.6.0
+Built for WebAssembly with static workspaces. See licenses/wasm-zstd.txt.
+The lossless float transform is our own implementation inspired by Ali Heydari's
+dynamic positional alignment, https://arxiv.org/abs/2611.00732.
 
 Optional live accompaniment, installed separately
 NanoMaestro Realtime Light v2 and Pro INT8 ONNX and matching vocabularies, unmodified.

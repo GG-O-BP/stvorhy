@@ -1,5 +1,5 @@
 import { protect, unprotect } from '../tools/protect.ts'
-import { validate, validLibrary, type PortableSong, type Archive } from '../transfer.ts'
+import { validate, validLibrary, type PortableSong, type Archive, type ArchiveIndex } from '../transfer.ts'
 import { isModel } from '../book.ts'
 
 export const MiB = 1024 * 1024
@@ -20,7 +20,10 @@ function invalid(): never {
 export function checked(bundle: Bundle) {
   const archive = validate(bundle.archive)
   if (archive.mode !== '백업' || !validLibrary(bundle.library)) invalid()
-  const { assets, book, entries } = archive
+  checkLinks(archive)
+  return bundle
+}
+export function checkLinks({ assets, book, entries }: ArchiveIndex) {
   const files = new Map(assets)
   const tasks = new Set<string>()
   const takes = new Map(entries.map((e) => [e.summary.id, e.summary]))
@@ -44,7 +47,6 @@ export function checked(bundle: Bundle) {
   }
   for (const f of book.sheets) if (!hasFile(f.id, 'application/pdf')) invalid()
   for (const row of book.comments) if (row.media && !hasFile(row.id, row.media + '/')) invalid()
-  return bundle
 }
 
 // Binary attachments remain sliceable blobs. Only one output volume needs
@@ -52,11 +54,19 @@ export function checked(bundle: Bundle) {
 export function planParts(bundle: Bundle, encrypted: boolean, maxMiB: number): Series {
   const volume = maxMiB * MiB - 2 * header - (encrypted ? 48 : 32)
   if (!Number.isInteger(maxMiB) || volume < 1 || volume > maxVolume) invalid()
+  const body = new Blob(binaryParts(checked(bundle)))
+  const count = Math.ceil(body.size / volume)
+  if (count > maxCount || body.size > maxBytes) invalid()
+  return { batch: crypto.randomUUID(), count, encrypted, bytes: body.size, volume, body }
+}
+// Keep each attachment separate so a song file can share identical audio
+// between library and lesson snapshots, even if the metadata changed.
+export function binaryParts(data: unknown): BlobPart[] {
   const attachments: BlobPart[] = [],
     used = new Map<Blob | Float32Array, number>()
   let bytes = 0
   const meta = serial.encode(
-    JSON.stringify(checked(bundle), (_, value) => {
+    JSON.stringify(data, (_, value) => {
       if (!(value instanceof Float32Array || value instanceof Blob)) return value
       const previous = used.get(value)
       if (previous != null) return { binaryPart: previous }
@@ -72,10 +82,7 @@ export function planParts(bundle: Bundle, encrypted: boolean, maxMiB: number): S
   if (meta.length > maxManifest) invalid()
   const size = new Uint8Array(4)
   new DataView(size.buffer).setUint32(0, meta.length)
-  const body = new Blob([size, meta, ...attachments])
-  const count = Math.ceil(body.size / volume)
-  if (count > maxCount || body.size > maxBytes) invalid()
-  return { batch: crypto.randomUUID(), count, encrypted, bytes: body.size, volume, body }
+  return [new Blob([size, meta]), ...attachments]
 }
 function prefix(info: Plan, index: number, length: number) {
   const out = new Uint8Array(header),
@@ -186,7 +193,7 @@ async function openPart(row: Member, pass?: string) {
   return new Blob([data.subarray(header)])
 }
 
-async function parseBody(body: Blob) {
+export async function parseBody(body: Blob) {
   const len = new DataView(await body.slice(0, 4).arrayBuffer()).getUint32(0)
   if (!len || len > maxManifest || 4 + len > body.size) invalid()
   let pos = 4 + len
@@ -228,9 +235,9 @@ async function parseBody(body: Blob) {
       if (obj[k] && typeof obj[k] === 'object') obj[k] = await revive(obj[k], depth + 1)
     return obj
   }
-  const bundle = (await revive(meta)) as Bundle
+  const data = await revive(meta)
   if (pos !== body.size) invalid()
-  return checked(bundle)
+  return data
 }
 export async function openParts(parts: Blob[], pass?: string, progress?: (n: number) => void) {
   const { rows, missing, count, encrypted } = await inspectParts(parts)
@@ -241,5 +248,5 @@ export async function openParts(parts: Blob[], pass?: string, progress?: (n: num
     blocks.push(await openPart(rows.get(i)!, pass))
   }
   progress?.(count)
-  return parseBody(new Blob(blocks))
+  return checked((await parseBody(new Blob(blocks))) as Bundle)
 }

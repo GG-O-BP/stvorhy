@@ -9,6 +9,9 @@ import {
   UserRound,
   Mic,
   FileMusic,
+  FileDown,
+  FolderInput,
+  FolderPlus,
   Copy,
   History,
   Dumbbell,
@@ -26,6 +29,14 @@ import {
   ZoomIn,
 } from 'lucide-react'
 
+function FilesDown() {
+  return (
+    <FileDown viewBox="-2 0 25 27" aria-hidden="true">
+      <path d="M0 6v17a3 3 0 0 0 3 3h13" />
+    </FileDown>
+  )
+}
+
 const symbols = {
   save: Save,
   play: Play,
@@ -37,6 +48,10 @@ const symbols = {
   mic: Mic,
   library: FolderOpen,
   import: FileMusic,
+  importSong: FolderInput,
+  saveSong: FileDown,
+  saveLibrary: FilesDown,
+  addToLibrary: FolderPlus,
   copy: Copy,
   history: History,
   training: Dumbbell,

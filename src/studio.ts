@@ -826,13 +826,17 @@ export class Studio {
     if (!this.song.lyrics && lyrics) this.zoom = Math.min(this.zoom, window.innerWidth < 600 ? 4 : 8)
     const previous = this.song.lyrics?.cues,
       updated = lyrics?.cues
+    let guideChanged = false
     if (
       previous &&
       (previous.length !== updated?.length ||
         previous.some((v, i) => v.text !== updated?.[i]?.text || v.t !== updated?.[i]?.t))
     ) {
       if (this.song.student) delete this.song.student.diction
-      if (this.song.guide) markVibrato(this.song.guide, [])
+      if (this.song.guide?.frames.some((f) => f.stars != null)) {
+        markVibrato(this.song.guide, [])
+        guideChanged = true
+      }
       // A neighbouring boundary also limits the alignment window.
       if (lyrics && !restore) {
         const matches = cueMatches(previous, lyrics.cues)
@@ -853,7 +857,7 @@ export class Studio {
     this.showLyrics = true
     if (keepPanel && this.modal === 'coach') this.emit()
     else this.open(null)
-    if (this.library) await this.keepSong()
+    if (this.library) await this.keepSong(guideChanged)
     if (this.current) await this.save(true)
   }
   async analyzeVibrato() {
@@ -865,7 +869,7 @@ export class Studio {
       const spans = await desktopJob<number[][]>('stars', guide.samples, signal, lines)
       if (this.song.guide !== guide || this.song.lyrics !== lyrics || signal.aborted) return
       markVibrato(guide, spans)
-      if (this.library) await this.keepSong()
+      if (this.library) await this.keepSong(true)
       if (this.current) await this.save(true)
     }, 'STARS · 가사와 비브라토 분석')
   }

@@ -536,12 +536,13 @@ export function exportFilename(name: string) {
   const clean = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/[ .]+$/, '') || '녹음'
   return /^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(clean) ? '_' + clean : clean
 }
-export async function saveFile(name: string, data: Uint8Array | Blob, mime: string) {
+export async function saveFile(name: string, data: Uint8Array | Blob, mime: string, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   name = exportFilename(name)
   if (isTauri()) {
     if (/Android/i.test(navigator.userAgent)) {
       return withExport(crypto.randomUUID(), async (send) => {
-        const writer = new ExportWriter(send, new AbortController().signal)
+        const writer = new ExportWriter(send, signal ?? new AbortController().signal)
         if (data instanceof Blob) await writer.writeBlob(data)
         else await writer.write(data)
         await writer.seal(name)
@@ -557,7 +558,19 @@ export async function saveFile(name: string, data: Uint8Array | Blob, mime: stri
     })
     // Stream-based plugin writes require open/write permissions. Keep the
     // existing write-file capability and read only after the user picks a path.
-    if (path) await writeFile(path, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data)
+    if (!path) {
+      if (signal) throw new DOMException('취소', 'AbortError')
+      return
+    }
+    signal?.throwIfAborted()
+    const chunk = 4 * 1024 * 1024
+    if (data instanceof Blob && data.size > chunk) {
+      // Once a destination is selected, finish the write even if the panel closes.
+      for (let start = 0; start < data.size; start += chunk) {
+        const part = data.slice(start, start + chunk)
+        await writeFile(path, new Uint8Array(await part.arrayBuffer()), { append: start > 0 })
+      }
+    } else await writeFile(path, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data)
     return
   }
   const link = document.createElement('a')

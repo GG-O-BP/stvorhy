@@ -469,6 +469,55 @@ textarea::placeholder {
   margin-left: auto;
   color: var(--alert);
 }
+dialog .sheet .dialog-body .song-file-actions {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.song-file-actions .list-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song-file-actions .vline {
+  margin-inline: 6px;
+}
+dialog .sheet .dialog-body :is(.song-file-actions, .song-file-confirm) button[data-command] {
+  min-width: 44px;
+  min-height: 44px;
+}
+dialog .sheet .dialog-body :is(.song-file-actions, .song-file-confirm) button[data-command] svg {
+  width: 23px;
+  height: 23px;
+}
+.song-file-confirm {
+  justify-content: flex-end;
+}
+dialog .sheet .dialog-body .song-file-confirm button.primary[data-command] {
+  width: 64px;
+}
+@media (max-width: 480px) {
+  .song-file-actions .list-row small {
+    display: none;
+  }
+}
+.song-file-actions input[hidden] {
+  display: none;
+}
+.song-transfer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.song-transfer h3 {
+  margin: 0;
+}
+.song-transfer strong {
+  font-size: 18px;
+}
+.song-transfer small {
+  display: block;
+  margin-top: 6px;
+}
 .song-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

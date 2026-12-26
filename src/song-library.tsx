@@ -1,3 +1,4 @@
+import { SongFiles, type FileChoice } from './SongFiles.tsx'
 import { Command } from './Command.tsx'
 import { findSong } from './coach/next/repertoire.ts'
 import { title as toolTitle, tr } from './coach/tools/catalog.ts'
@@ -58,6 +59,10 @@ export function SongLibrary({ s }: { s: Studio }) {
   const { comfort, patterns } = s.coach.book
   const [title, rename] = useState('')
   const [busy, setBusy] = useState(false)
+  const [transfer, choose] = useState<FileChoice>()
+  const input = useRef<HTMLInputElement>(null)
+  const trigger = useRef('')
+  const [added, setAdded] = useState(new Set<string>())
   const profile = s.prefs.profile
   const saving = s.library?.state === 'saving'
   useLayoutEffect(() => {
@@ -239,6 +244,37 @@ export function SongLibrary({ s }: { s: Studio }) {
       </div>
     )
   }
+  useLayoutEffect(() => {
+    if (!transfer && trigger.current) {
+      document.getElementById(trigger.current)?.focus()
+      trigger.current = ''
+    }
+  }, [transfer])
+  if (transfer)
+    return (
+      <SongFiles
+        s={s}
+        choice={transfer}
+        close={(ids) => {
+          choose(undefined)
+          if (ids) {
+            setAdded(new Set(ids))
+            order(undefined)
+            search('')
+            edit('')
+            confirm('')
+            refresh((n) => n + 1)
+            s.notify(tr('곡 보관함에 추가했습니다.', 'Added to the song library.', '曲一覧に追加しました。'))
+          }
+        }}
+      />
+    )
+  const fileBusy = busy || saving || s.liveOn
+  const save = (button: HTMLButtonElement, songs: SongInfo[]) => {
+    trigger.current = button.id
+    audition('')
+    choose({ songs })
+  }
   const hits = new Map(
     items?.map((item) => [
       item.id,
@@ -246,6 +282,7 @@ export function SongLibrary({ s }: { s: Studio }) {
     ]),
   )
   const matches = items?.filter((item) => hits.get(item.id)?.ok)
+  if (added.size) matches?.sort((a, b) => Number(added.has(b.id)) - Number(added.has(a.id)))
   if (rank)
     matches?.sort((a, b) => {
       const x = rank.get(a.id),
@@ -258,14 +295,49 @@ export function SongLibrary({ s }: { s: Studio }) {
     })
   return (
     <>
-      <button className="list-row" onClick={() => s.open('profiles')}>
-        <Users />
-        {profileName(profile)}
-        <small>{ui('수강생 변경')}</small>
-      </button>
-      <p>
-        {ui('불러온 곡과 편집한 발음은 이 기기에 자동 저장됩니다. 녹음은 레슨 기록에서 따로 열 수 있습니다.')}
-      </p>
+      <div className="row song-file-actions">
+        <button className="list-row" onClick={() => s.open('profiles')} title={ui('수강생 변경')}>
+          <Users />
+          <span>{profileName(profile)}</span>
+          <small>{ui('수강생 변경')}</small>
+        </button>
+        <span className="vline" aria-hidden="true" />
+        <input
+          type="file"
+          hidden
+          ref={input}
+          accept={/Android/i.test(navigator.userAgent) ? undefined : '.stvs'}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file && !fileBusy) {
+              audition('')
+              choose({ file })
+            }
+          }}
+        />
+        <Command
+          symbol="importSong"
+          label={tr('곡 파일 불러오기', 'Import song file', '曲ファイル読込')}
+          id="import-song-file"
+          className="mini"
+          disabled={fileBusy}
+          onClick={(e) => {
+            trigger.current = e.currentTarget.id
+            input.current?.click()
+          }}
+        />
+        {!!items?.length && (
+          <Command
+            symbol="saveLibrary"
+            label={tr('전체 저장', 'Save all', 'すべて保存')}
+            id="export-all-songs"
+            className="mini"
+            disabled={fileBusy}
+            onClick={(e) => save(e.currentTarget, items)}
+          />
+        )}
+      </div>
       {s.canSaveSong && s.library?.state !== 'saved' && (
         <button
           className="primary full"
@@ -388,6 +460,9 @@ export function SongLibrary({ s }: { s: Studio }) {
             <article className="record saved-song" key={item.id}>
               <div className="row spread">
                 <strong>{songTitle(item)}</strong>
+                {added.has(item.id) && (
+                  <small className="current-song">{tr('새로 추가됨', 'Imported', '追加済み')}</small>
+                )}
                 {s.library?.id === item.id && s.library.state === 'saved' && (
                   <small className="current-song">{ui('현재 곡')}</small>
                 )}
@@ -395,9 +470,9 @@ export function SongLibrary({ s }: { s: Studio }) {
               <p>
                 {[
                   seconds(item.duration),
-                  item.hasGuide && '가이드',
-                  item.hasBacking && '반주',
-                  item.lyrics && '한글 발음',
+                  item.hasGuide && ui('가이드'),
+                  item.hasBacking && ui('반주'),
+                  item.lyrics && ui('한글 발음'),
                   item.tempo !== 1 && item.tempo + '×',
                   (item.key || item.backingKey) && shiftText(item.key, item.backingKey),
                 ]
@@ -561,6 +636,14 @@ export function SongLibrary({ s }: { s: Studio }) {
                     }}
                     symbol="edit"
                     label={ui('이름 변경')}
+                  />
+                  <Command
+                    symbol="saveSong"
+                    label={tr('파일 저장', 'Save file', 'ファイル保存')}
+                    id={'export-song-' + item.id}
+                    className="mini"
+                    disabled={fileBusy}
+                    onClick={(e) => save(e.currentTarget, [item])}
                   />
                   <button
                     title={ui('곡 삭제')}
