@@ -29,10 +29,10 @@
         <provider
             android:name="ai.onnxruntime.TelemetryInitializer"
             tools:node="remove" />
-        <!-- Keep the same WebView and native microphone plugin when the user
-             changes display or text size. WebView reflows its own content. -->
+        <!-- Keep the WebView and its microphone plugin when display settings
+             change or Android applies a theme overlay, including at boot. -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|colorMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|colorMode|assetsPaths"
             android:launchMode="singleTask"
             android:label="@string/main_activity_title"
             android:name=".MainActivity"

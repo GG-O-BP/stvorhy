@@ -167,14 +167,14 @@ def check(apk):
         ["aapt", "dump", "xmltree", apk, "AndroidManifest.xml"], text=True
     )
     # Validate the packed MainActivity rather than just the source manifest.
-    # Android ActivityInfo.CONFIG_DENSITY, FONT_SCALE, FONT_WEIGHT_ADJUSTMENT
-    # and COLOR_MODE keep the WebView's microphone plugin alive on resize.
+    # Keep the WebView's microphone plugin on density, font scale, font weight,
+    # color mode and asset path changes (e.g. a new system theme overlay).
     main = next((block for block in re.split(r"(?m)^ *E: ", manifest)
                  if block.startswith("activity ") and ".MainActivity" in block), "")
     flags = re.search(r"android:configChanges.*\)(0x[0-9A-Fa-f]+)", main)
-    required = 0x1000 | 0x40000000 | 0x10000000 | 0x4000
+    required = 0x1000 | 0x40000000 | 0x10000000 | 0x4000 | 0x80000000
     if not flags or int(flags[1], 16) & required != required:
-        raise SystemExit(f"{apk}: display scale changes can tear down the microphone plugin")
+        raise SystemExit(f"{apk}: display or theme changes can tear down the microphone plugin")
     if "ai.onnxruntime.TelemetryInitializer" in manifest:
         raise SystemExit(f"{apk}: unexpected ONNX Runtime telemetry provider")
     service = next((block for block in re.split(r"(?m)^ *E: ", manifest)
