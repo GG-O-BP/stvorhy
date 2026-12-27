@@ -96,17 +96,30 @@ export function attemptOptions(mode: CharacterLesson['attempts'][number]['mode']
 
 // The lesson id, register, tuning and tempo must all match. A preview or a
 // general studio recording on the same exercise never fills an A/B slot.
-export function characterTakes(entries: LogItem[], records: Summary[], uid: string, side: 'A' | 'B') {
+export function characterTakes(
+  entries: LogItem[],
+  records: Summary[],
+  uid: string,
+  side: 'A' | 'B',
+  settings: { tempo: number; key: number; a4?: number } = { tempo: 1, key: 0 },
+) {
   const ids = new Set(
     entries.filter((e) => e.tool === 'CV' && e.source === uid && e.tag === side).map((e) => e.take),
   )
   return records
-    .filter((t) => ids.has(t.id) && t.source === uid && t.conditions?.tempo === 1 && t.conditions.key === 0)
+    .filter(
+      (t) =>
+        ids.has(t.id) &&
+        t.source === uid &&
+        t.conditions?.tempo === settings.tempo &&
+        t.conditions.key === settings.key &&
+        (settings.a4 == null || settings.a4 === t.conditions.a4),
+    )
     .sort((a, b) => b.created - a.created)
 }
 
 export function resumeLesson(entries: LogItem[]) {
-  const saved = entries.filter((e) => e.tool === 'CV')
+  const saved = entries.filter((e) => e.tool === 'CV' && !e.link && e.tag !== 'target')
   const latest = saved[0]
   const current = lessons.find((l) => l.id === latest?.data)
   const reviews = lessons.map((l) => saved.find((e) => e.data === l.id && e.tag === 'review'))

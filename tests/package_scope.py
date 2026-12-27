@@ -10,7 +10,7 @@ script = Path(__file__).resolve().parents[1] / "tools/package.py"
 included = {
     "docs/next-tools.ko.md", "docs/next-verification.ko.md",
     "docs/practice-tools.ko.md", "docs/guide.ko.md",
-    "docs/character-voice.ko.md", "docs/live-performance-20261224.ko.md",
+    "docs/character-voice.ko.md", "docs/character-focus.ko.md", "docs/live-performance-20261224.ko.md",
     "docs/coach/graphs/graph.png", "docs/showcase/example.mp4",
     "docs/quality/control.svg", "docs/practice/jp-steps/again.png",
     "docs/engine-followup-20261223.md", "docs/verified-20261223.csv",

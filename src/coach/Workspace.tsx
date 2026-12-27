@@ -8,7 +8,7 @@ import { songTitle, takeTitle } from '../i18n/display.ts'
 import { ui, term, locale } from '../i18n/index.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { keyLabel } from './keys.ts'
-import { midi } from '../audio/core.ts'
+import { midi, SR } from '../audio/core.ts'
 import {
   Undo2,
   RotateCw,
@@ -18,6 +18,7 @@ import {
   CalendarDays,
   Music2,
   Headphones,
+  Speech,
   Square,
 } from 'lucide-react'
 import { Reading } from './Sight.tsx'
@@ -288,6 +289,35 @@ function RestTime({ until }: { until: number }) {
     </>
   )
 }
+function CharacterTurn({ s }: Props) {
+  const r = s.coach.run!
+  const [from, to] = s.coach.range
+  const cue = r.wordCue
+  const at = cue && s.ctx ? s.ctx.currentTime - (s.anchor - cue.before) : -1
+  const hearing = cue && !!s.countIn && at >= 0 && at < cue.samples.length / SR
+  const Icon = hearing ? Headphones : r.role === '낭독' ? Speech : Music2
+  return (
+    <span className="cv-live">
+      <Icon size={18} aria-hidden />
+      {hearing
+        ? tr('목표 듣기', 'Hear target', 'お手本')
+        : s.countIn
+          ? ui('준비') + ' ' + s.countIn
+          : r.instruction}
+      <progress
+        aria-hidden
+        max={1}
+        value={
+          hearing
+            ? (at * SR) / cue.samples.length
+            : s.countIn || to <= from
+              ? 0
+              : (s.time - from) / (to - from)
+        }
+      />
+    </span>
+  )
+}
 export function RunStatus({ s }: Props) {
   const c = s.coach,
     r = c.run
@@ -400,7 +430,9 @@ export function RunStatus({ s }: Props) {
         </div>
       )}
       <span role="status">
-        {s.countIn ? (
+        {r.log?.tool === 'CV' && r.phase === '내 차례' ? (
+          <CharacterTurn s={s} />
+        ) : s.countIn ? (
           ui('준비') + ' ' + s.countIn
         ) : r.follow ? (
           r.follow.gate ? (
@@ -419,8 +451,6 @@ export function RunStatus({ s }: Props) {
           ) : (
             ui('실전 녹음')
           )
-        ) : r.log?.tool === 'CV' && r.phase === '내 차례' ? (
-          r.instruction
         ) : r.phase === '휴식' && r.restEnd ? (
           <>
             <RestTime until={r.restEnd} />　{r.round} / {r.rounds}

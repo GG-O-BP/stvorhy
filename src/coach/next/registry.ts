@@ -19,7 +19,7 @@ export const hidesSource = (id?: string) => !!id && masked.has(revised[id] ?? id
 export type Requirement = 'any' | 'voice' | 'class' | 'guide' | 'lyrics' | 'pair' | 'audio' | 'sheet'
 export type Activity = { id: string; group: number; text: string; need: Requirement; related: string[] }
 const data = `JP|F|any|일본어 가창 트레이너|Japanese singing|日本語ボーカルトレーナー|스토푸리 すとぷり 촉음 장음 요음 ん っ J-POP JPOP 제이팝 일본 노래 발음 후리가나 가나 모라 독음 번역 로마자 히라가나 가타카나 무성화 애니송 ボカロ カラオケ|N033 N034 N042 N043 N142
-CV|I|any|캬라보 가창|Character voice singing|キャラボ歌唱|キャラボ キャラソン キャラクターソング キャラ声 キャラクターボイス 声優 歌い分け 一人二役 ひとり二役 캐릭터 가창 캐릭터송 캐라보 캬라보 성우 연기 캐릭터 보컬 1인 2역 커리큘럼 character song singing in character|JP N052 N142
+CV|I|any|캬라보 가창|Character voice singing|キャラボ歌唱|キャラボ キャラソン キャラクターソング キャラ声 キャラクターボイス 声優 歌い分け 一人二役 ひとり二役 캐릭터 가창 캐릭터송 캐라보 캬라보 성우 연기 캐릭터 보컬 캐릭터 목소리 집중훈련 캬라보가창 목소리 모사 성대모사 보이스 트레이닝 役別 声真似 character focus voice imitation 1인 2역 커리큘럼 character song singing in character|JP N052 N142
 N001|A|voice|확인한 음과 빠진 음|Checked and missing notes|確認音と未確認音|미확인 빈칸 통과율|A04 A06 B04
 N002|A|voice|과제 기준별 복습|Review by task criteria|課題基準で復習|리듬만 음정만|A03 A04 B01
 N003|K|class|악보 마디별 집계|Class by score bar|小節ごとに集計|못갖춘마디 변박 템포|K08 H06

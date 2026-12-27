@@ -91,7 +91,7 @@ android.png backing-sync.md desktop.png engine-upgrade-20261221.md engine-upgrad
 engine-followup-20261223.md verified-20261223.csv followup-performance-20261223.csv followup-inference-20261223.csv
 versions-20261223.csv sources-20261223.csv inference-20261223.csv weights-20261223.csv performance-20261223.csv
 expert.png guide.ko.md guide.png import-methods.md next-tools.ko.md next-verification.ko.md
-character-voice.ko.md live-performance-20261224.ko.md
+character-voice.ko.md character-focus.ko.md live-performance-20261224.ko.md
 practice-tools.ko.md technique-check.ko.md technique-results.csv twang-check-20261221.md
 twang-live-20261221.csv twang-results-20261221.csv
 """.split()

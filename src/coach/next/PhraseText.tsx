@@ -177,7 +177,11 @@ export function MoraStrip({
 
 // Playback progress and the user's selected mora are independent. Paint
 // just the two changed buttons. Draft spacing isn't an acoustic anchor.
-export function useMoraCursor(player: ToolProps['player'], slots: Slot[], gap?: number) {
+export function useMoraCursor(
+  player: ToolProps['player'],
+  slots: Pick<Slot, 'origin' | 'range'>[],
+  gap?: number,
+) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const strip = ref.current

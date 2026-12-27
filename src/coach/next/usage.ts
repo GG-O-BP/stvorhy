@@ -2,8 +2,8 @@ import { revised } from './registry.ts'
 
 export const instructions: Record<string, [string, string]> = {
   CV: [
-    'Record A and B, then tap a kana to compare the sounds around it. Each take covers the whole phrase. Open “Review and notes” to save your cue and mark the lesson as reviewed.',
-    'AとBを録音し、かなを押して前後を聴き比べます。録音は常に一節全体です。「復習とメモ」に次回のヒントを書き、「復習完了」を押します。',
+    'Pick a numbered lesson. Follow the green record button from A to B, then tap a waveform to listen. Try My line → Piano before singing. Character focus lets you shape the voice, add a reference and use your own lines. Mark reviewed and continue to save your note and progress.',
+    '番号で課題を選び、緑の録音ボタンを目印にAとBを録音します。波形を押して聴き比べ、歌う前に「自分の台詞 → 鍵盤」を試しましょう。「役別トレーニング」では声の特徴、台詞、お手本を選べます。「復習を完了して次へ」でメモと進捗を保存します。',
   ],
   JP: [
     'Choose a song, listen to the piano and record the phrase. Select a mora to listen, retry with the surrounding sounds or ask a question. Select Unverified to find the note and check why. Slow preview keeps your take. The melody and tempo are for practice. Tab to the phrase actions shortcut. In a mora row, move with ← → and select with Enter.',

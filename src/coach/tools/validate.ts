@@ -1,3 +1,4 @@
+import { validSample } from '../next/voiceFocus.ts'
 import { checkScore, type Sheet } from '../score.ts'
 import { clipOK, readSpec } from '../next/shortLesson.ts'
 import { validMusic, type PartMusic } from '../next/attendance.ts'
@@ -128,6 +129,9 @@ export function validTools(
       const data = table.get(e.media)
       table.delete(e.media)
       switch (e.tool) {
+        case 'CV':
+          if (e.tag !== 'reference' || !e.link || !validSample(data)) return false
+          break
         case 'N127':
           if (!validDamaged(data as Damaged)) return false
           break
