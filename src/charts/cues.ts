@@ -1,7 +1,9 @@
-import { at, clamp, type Cue } from '../audio/core.ts'
+import { clamp, type Cue } from '../audio/core.ts'
+import { placeLyrics, type CueCache } from './lyricLayout.ts'
 import type { Studio } from '../studio.ts'
 import { currentCue } from '../phrase.ts'
 
+export type { CueBox, CueCache, CueLayout } from './lyricLayout.ts'
 export type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type Cursor = Pick<Studio, 'song' | 'time' | 'bounds' | 'showLyrics'>
 
@@ -30,10 +32,6 @@ export function drawPlayhead(
   if (clip) c.restore()
 }
 
-export type CueBox = { x: number; y: number; half: number; cue: Cue; current: boolean }
-// Owned by a single stationary pitch chart. A viewport, font or data
-// change invalidates it together with the chart behind the lyrics.
-export type CueLayout = { active: number; paint: CueBox[]; targets: CueBox[] }
 export function drawLyrics(
   c: Pen,
   s: Cursor,
@@ -42,7 +40,7 @@ export function drawLyrics(
   top: number,
   bottom: number,
   alternate = false,
-  cache?: { lyrics?: CueLayout },
+  cache?: CueCache,
   paper = false,
 ) {
   const cues = s.song.lyrics?.cues,
@@ -57,63 +55,42 @@ export function drawLyrics(
   const highlight = active >= 0 && s.time < limit(cues[active]) && cues[active].t < end ? active : -1
   c.save()
   const small = bottom - top < 85
-  // In a short plot a label centered on its note can block both adjacent
-  // rows. Start at the top so an overlapping next syllable can use row two.
-  const compact = bottom - top < 72
   c.font = small ? '700 12px "Pretendard Variable", sans-serif' : '700 15px "Pretendard Variable", sans-serif'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.lineJoin = 'round'
-  let layout = cache?.lyrics
-  if (!layout || layout.active !== highlight) {
-    const occupied: CueBox[] = []
-    const widths = new Map<string, number>()
-    // Only boxes intersecting a shared column can collide. A wide syllable
-    // occupies every column it spans, including both clipped edges.
-    const columns: CueBox[][] = []
-    function label(i: number, current: boolean) {
-      const cue = cues![i]
-      const { t, text } = cue
-      const anchor = t + Math.min(0.08, 0.4 * ((cues![i + 1]?.t ?? end) - t))
-      let half = widths.get(text)
-      if (half == null) {
-        half = clamp(c.measureText(text).width / 2 + 5, 12, (right - left) / 2)
-        widths.set(text, half)
-      }
-      const xx = clamp(Math.max(x(anchor), x(t) + half), left + half, right - half)
-      // Consonants can precede the first voiced frame of a syllable.
-      let hz = 0
-      if (!compact)
-        for (const d of [0, 0.04, -0.04, 0.08, -0.08, 0.12]) {
-          hz = at(frames, anchor + d)?.hz ?? 0
-          if (hz) break
-        }
-      const above = clamp(hz ? y(hz) - (small ? 16 : 21) : top + 12, top + 12, bottom - 12)
-      const first = Math.floor((xx - half) / 32)
-      const last = Math.floor((xx + half) / 32)
-      candidates: for (const yy of [above, above - 24, above + 24, above - 48, above + 48]) {
-        if (!(yy >= top + 11 && yy <= bottom - 11)) continue
-        for (let k = first; k <= last; k++) {
-          const column = columns[k]
-          if (!column) continue
-          for (const box of column) {
-            if (Math.abs(xx - box.x) < half + box.half && Math.abs(yy - box.y) < 24) continue candidates
-          }
-        }
-        const box = { x: xx, y: yy, half, cue, current }
-        for (let k = first; k <= last; k++) (columns[k] ??= []).push(box)
-        occupied.push(box)
-        break
-      }
+  const layout = placeLyrics(
+    cues,
+    frames,
+    (text) => c.measureText(text).width,
+    y,
+    { start, end, left, right, top, bottom },
+    highlight,
+    cache,
+  )
+  if (layout.links.size) {
+    c.save()
+    c.lineWidth = 1
+    c.strokeStyle = paper ? '#52587999' : '#c5cfee99'
+    c.setLineDash([1, 3])
+    c.beginPath()
+    for (const box of layout.paint) {
+      const note = layout.links.get(box.cue)
+      if (
+        !note ||
+        note.t < start ||
+        note.t > end ||
+        note.y < top ||
+        note.y > bottom ||
+        Math.abs(note.y - box.y) < 30
+      )
+        continue
+      const side = Math.sign(note.y - box.y)
+      c.moveTo(box.x, box.y + side * 12)
+      c.lineTo(x(note.t), note.y - side * 5)
     }
-    if (highlight >= 0) label(highlight, true)
-    for (let i = Math.max(0, currentCue(cues, start)); i < cues.length && cues[i].t < end; i++) {
-      if (cues[i].t >= start && i !== highlight) label(i, false)
-    }
-    // The active syllable claims space first, but keyboard navigation is chronological.
-    const targets = highlight < 0 ? occupied : occupied.slice().sort((a, b) => a.cue.t - b.cue.t)
-    layout = { active: highlight, paint: occupied, targets }
-    if (cache) cache.lyrics = layout
+    c.stroke()
+    c.restore()
   }
   for (const { x: xx, y: yy, half, cue, current } of layout.paint) {
     const { text } = cue

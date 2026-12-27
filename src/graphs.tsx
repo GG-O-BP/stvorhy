@@ -43,7 +43,7 @@ import type { Studio } from './studio'
 import { LyricBar } from './lyrics'
 import { drawPitch, pairedLevels, showsDeviation, voiceColor, type PitchCache } from './charts/pitch.ts'
 import { adjustRange, fixedRange, LivePitchRange, openRange, practiceRange } from './charts/pitchRange.ts'
-import type { CueBox } from './charts/cues.ts'
+import type { CueBox, CueCache } from './charts/cues.ts'
 import { currentCue, firstGuideNote, pitchReading } from './phrase'
 // The observer measures after layout. Avoid forcing a layout for each chart
 // on every transport tick, while still sizing the initial paint synchronously.
@@ -462,6 +462,11 @@ export function PitchCanvas({
     ],
   )
   const previous = useRef<PitchCache>(null)
+  // Lyric rows stay fixed as the time window scrolls past them.
+  const cueCache = useMemo<CueCache>(
+    () => ({}),
+    [s.song.lyrics?.cues, s.song.guide?.frames, s.prefs.a4, locale],
+  )
   const ref = useCanvas(
     (el, refresh) => {
       const { ctx: c, w, h } = canvas2d(el)
@@ -473,11 +478,13 @@ export function PitchCanvas({
           ? scale.read(s.song.student?.frames ?? [], s.time, reduceMotion.matches)
           : scale
       const range = Array.isArray(s.pitchViewport) && !s.conditions?.speech ? s.pitchViewport : auto
+      if (refresh || lastPlot.current?.range !== range) cueCache.lyrics = undefined
       s.displayedRange = range
       const plot = drawPitch(c, s, w, h, left, right, range, showGuide, showVoice, ruler, {
         alternate: s.coach.planB,
         paper,
         texture: s.pitchInk,
+        cueCache,
         cache,
         bands: visibleBands(s, h, small),
       })

@@ -13,7 +13,7 @@ import {
 import type { Studio } from '../studio.ts'
 import { dynamicsTrace, type Dynamics } from '../audio/dynamics.ts'
 import { pitchDelta } from '../phrase.ts'
-import { drawLyrics, type CueBox, type CueLayout, type Pen, type Cursor } from './cues.ts'
+import { drawLyrics, type CueBox, type CueCache, type Pen, type Cursor } from './cues.ts'
 import { drawInk, type VoiceInk } from './voiceInk.ts'
 import { drawDynamics, drawPitchGap, drawDifferences } from './dynamicsInk.ts'
 import { deviationScale, drawDeviations } from './deviation.ts'
@@ -215,7 +215,6 @@ export type PitchCache = {
     ink: string
     from: number
     to: number
-    lyrics?: CueLayout
     dynamics?: PitchDynamics
   }
 }
@@ -234,6 +233,7 @@ export function drawPitch(
   {
     alternate = false,
     cache,
+    cueCache,
     bands,
     paper = false,
     texture,
@@ -241,6 +241,7 @@ export function drawPitch(
     texture?: VoiceInk
     alternate?: boolean
     cache?: PitchCache
+    cueCache?: CueCache
     bands?: PitchBands
     paper?: boolean
   } = {},
@@ -605,8 +606,7 @@ export function drawPitch(
     const ctx = image.getContext('2d')!
     ctx.clearRect(0, 0, image.width, image.height)
     ctx.drawImage(c.canvas, 0, 0)
-    const lyrics = saved && low === saved.range[0] && high === saved.range[1] ? saved.lyrics : undefined
-    cache.saved = { range, focus, ink, from: before, to: after, lyrics, dynamics }
+    cache.saved = { range, focus, ink, from: before, to: after, dynamics }
   }
   return overlay(dynamics)
 
@@ -678,7 +678,7 @@ export function drawPitch(
       }
     }
     const boxes =
-      words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cache?.saved, paper)
+      words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cueCache, paper)
     c.restore()
     if (reading) drawDifferences(c, px, left, left + gw, top, reading.cents, reading.level, paper)
     return { ...size, range, boxes: boxes || [] }
