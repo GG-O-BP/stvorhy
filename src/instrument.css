@@ -738,7 +738,7 @@ dialog .sheet {
   }
   & .dialog-body .take-export > [role='group'] {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: 1fr 1fr repeat(2, 1fr 1.45fr 1.9fr);
     gap: 4px;
     & label {
       display: flex;
@@ -762,15 +762,30 @@ dialog .sheet {
     & label .view-icon {
       width: 43px;
     }
-    & label .lucide-table-properties {
-      width: 23px;
-      height: 23px;
+    & label :is(.lucide-table-properties, .lucide-chart-no-axes-column) {
+      width: 22px;
+      height: 22px;
     }
-    @container (width < 500px) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    @container (width < 510px) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       & label {
+        grid-column: span 2;
         min-height: 50px;
-        gap: 9px;
+      }
+      & label:nth-child(-n + 2) {
+        grid-column: span 3;
+      }
+    }
+    @container (width < 330px) or (510px <= width < 640px) {
+      & label {
+        gap: 3px;
+      }
+      & label .view-icon {
+        width: 35px;
+      }
+      & label :is(.lucide-table-properties, .lucide-chart-no-axes-column) {
+        width: 19px;
+        height: 19px;
       }
     }
     & label:has(:checked) {

@@ -58,6 +58,7 @@ import {
   X,
   AudioLines,
   TableProperties,
+  ChartNoAxesColumn,
   Drama,
   Users,
   FileMusic,
@@ -1459,7 +1460,8 @@ function TakeExport({ s }: { s: Studio }) {
                 }
               />
               {movie ? <ViewIcon layout={movie.layout} /> : <Volume2 aria-hidden />}
-              {movie?.table && <TableProperties aria-hidden />}
+              {movie?.analysis && <TableProperties aria-hidden />}
+              {movie?.analysis === 'harmonics' && <ChartNoAxesColumn strokeWidth={2.8} aria-hidden />}
             </label>
           )
         })}

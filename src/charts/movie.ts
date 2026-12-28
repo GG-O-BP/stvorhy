@@ -179,7 +179,13 @@ export function moviePainter(
       wave: waveHeight,
       spectrogram: specHeight,
       bands,
-    } = movieLayout(layout, aspect, !!lyrics, !!guide, !!table)
+    } = movieLayout(
+      layout,
+      aspect,
+      !!lyrics,
+      !!guide,
+      table?.partials ? 'harmonics' : table ? 'table' : false,
+    )
     c.setTransform(scale, 0, 0, scale, 0, 0)
     const time = settings.start + elapsed
     const a = Math.max(settings.start, time - settings.span * 0.68)

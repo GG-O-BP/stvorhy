@@ -913,8 +913,16 @@ export const messages = {
     'Spectrogram and waveform + acoustic analysis table',
     'スペクトログラムと波形 + 音響分析（数値表）',
   ],
+  '스펙트로그램-파형 + 음향 분석(수치표) + 주파수 스펙트럼·배음 레벨': [
+    'Spectrogram and waveform + acoustic analysis table + spectrum and harmonic levels',
+    'スペクトログラムと波形 + 音響分析（数値表） + 周波数スペクトル・倍音レベル',
+  ],
   통합: ['Combined', '統合'],
   '통합 + 음향 분석(수치표)': ['Combined + acoustic analysis table', '統合 + 音響分析（数値表）'],
+  '통합 + 음향 분석(수치표) + 주파수 스펙트럼·배음 레벨': [
+    'Combined + acoustic analysis table + spectrum and harmonic levels',
+    '統合 + 音響分析（数値表） + 周波数スペクトル・倍音レベル',
+  ],
   '성도 추정': ['Vocal tract estimate', '声道の推定'],
   '누락된 영상 프레임': ['Missing video frame', '動画フレームの欠落'],
   '영상 인코더를 시작하지 못했습니다.': [

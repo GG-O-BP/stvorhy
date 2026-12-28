@@ -11,7 +11,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from views import MOVIES, TABLE
+from views import HARMONICS, MOVIES, TABLE
 
 
 def tone(path, hz, amplitude):
@@ -81,13 +81,16 @@ def read_output(page, path):
         }
         const both=c.height===1080
         const stacked=both && file.name.includes('수치표')
+        const full=file.name.includes('배음 레벨')
         return {...result, height:c.height, width:c.width, videoTime:v.duration,
-            table:both?colors(835,230,815):colors(75,455,835),
-            pitch:colors(10,stacked?330:370),
-            guideSpectrum:stacked?colors(350,135):colors(both?480:5,170),
-            guideWave:colors(stacked?497:both?688:190,60),
-            voiceSpectrum:stacked?colors(560,135):colors(both?777:265,170),
-            voiceWave:colors(stacked?707:both?980:448,60)}
+            table:full?(both?colors(740,318,235):colors(185,348,627)):
+                both?colors(835,230,815):colors(75,455,835),
+            harmonics:full?(both?colors(910,164,830):colors(193,339,830)):null,
+            pitch:colors(10,stacked?(full?290:330):370),
+            guideSpectrum:stacked?full?colors(310,117):colors(350,135):colors(both?480:5,170),
+            guideWave:colors(stacked?(full?436:497):both?688:190,60),
+            voiceSpectrum:stacked?full?colors(494,117):colors(560,135):colors(both?777:265,170),
+            voiceWave:colors(stacked?(full?619:707):both?980:448,60)}
     }""")
 
 
@@ -108,10 +111,22 @@ def run(browser, folder):
     page.add_init_script("""window.encoded = {pitch:0,spectrum:0,combined:0}
         window.combinedRuns = []
         window.tables = {spectrum:[],combined:[]}
+        window.full = {spectrum:[],combined:[]}
+        window.partials = {spectrum:[],combined:[]}
+        window.measured = 0
         window.Worker = class extends Worker {
             postMessage(data,...args) {
                 const table=data?.sources?.table
-                if (table) window.tables[data.layouts[0]].push(...table.readings)
+                if (data?.parts && data.n && data.revision === undefined) window.measured++
+                if (table) {
+                    const layout=data.layouts[0]
+                    const target=table.partials ? window.full : window.tables
+                    target[layout].push(...table.readings)
+                    if (table.partials) window.partials[layout].push(...table.partials.map(frame=>
+                        Object.fromEntries(Object.entries(frame).map(([key,f])=>[key,f && {
+                            levels:f.levels, peak:f.curve.indexOf(Math.max(...f.curve))/(f.curve.length-1)
+                        }]))))
+                }
                 super.postMessage(data,...args)
             }
             constructor(...args) {
@@ -179,21 +194,22 @@ def run(browser, folder):
     level(page, "반주", 0.3)
     button("완료").click()
     title("내보내기").click()
-    expect(choices).to_have_count(6)
+    expect(choices).to_have_count(8)
     assert choices.evaluate_all("boxes=>boxes.map(b=>b.ariaLabel)") == ["오디오"] + [m + " 영상" for m in MOVIES]
     expect(page.locator(".take-export > [role=group]")).to_have_text("")
-    expect(page.locator(".take-export .lucide-table-properties")).to_have_count(2)
+    expect(page.locator(".take-export .lucide-table-properties")).to_have_count(4)
+    expect(page.locator(".take-export .lucide-chart-no-axes-column")).to_have_count(2)
     choices.first.uncheck()
     expect(action).to_be_disabled()
     for box in choices.all():
         box.check()
-    expect(action).to_have_accessible_name("6개 다운로드 · ZIP")
-    expect(action).to_have_text("6 · ZIP")
+    expect(action).to_have_accessible_name("8개 다운로드 · ZIP")
+    expect(action).to_have_text("8 · ZIP")
     expect(page.locator(".take-export summary")).to_contain_text("내 보컬 50% · 가이드 40% · 반주 30%")
     archive = download()
     print("Batch", archive.name, page.evaluate("encoded"), flush=True)
     with zipfile.ZipFile(archive) as z:
-        assert len(z.namelist()) == 6
+        assert len(z.namelist()) == 8
         z.extractall(folder)
     decoder = browser.new_page()
     decoder.set_content('<input type="file">')
@@ -208,9 +224,11 @@ def run(browser, folder):
         assert abs(video["duration"] - wav["duration"]) < 0.06
         assert abs(video["videoTime"] - wav["duration"]) < 0.06
         assert all(abs(x - y) < 0.015 for x, y in zip(video["levels"], wav["levels"]))
-        # Both colored columns must appear together only in the two table movies.
+        # Check both colored columns in the metrics and harmonic tables.
         has_table = min(video["table"]["green"], video["table"]["guide"]) > 450
         assert has_table == (TABLE in mode)
+        if HARMONICS in mode:
+            assert min(video["harmonics"]["green"], video["harmonics"]["guide"]) > 300
         if not mode.startswith("스펙트로그램-파형"):
             assert min(video["pitch"]["green"], video["pitch"]["guide"]) > 100
             assert video["pitch"]["guideWidth"] >= 90
@@ -219,13 +237,22 @@ def run(browser, folder):
             assert min(video["guideWave"]["guide"], video["voiceWave"]["green"]) > 100
             assert video["guideWave"]["guideWidth"] >= 90
     frames = math.ceil(wav["duration"] * 24 - 1e-8)
-    assert page.evaluate("Object.values(encoded)") == [frames, 2 * frames, 2 * frames]
+    assert page.evaluate("Object.values(encoded)") == [frames, 3 * frames, 3 * frames]
     tables = page.evaluate("tables")
+    assert page.evaluate("full") == tables
     assert tables["combined"] == tables["spectrum"]
     assert len(tables["combined"]) == math.ceil(wav["duration"] * 8 - 1e-8)
+    assert page.evaluate("measured") == len(tables["combined"])
+    partials = page.evaluate("partials")
+    assert partials["combined"] == partials["spectrum"]
+    assert len(partials["combined"]) == len(tables["combined"])
     for key, hz in (("guide", 330), ("voice", 440)):
         values = tables["combined"][8][key]
         assert len(values) == 14 and abs(float(values[0]) - hz) < 5, values
+        point = partials["combined"][8][key]
+        assert abs(40 * (6000 / 40) ** point["peak"] - hz) < 8, point
+        levels = point["levels"]
+        assert len(levels) == 12 and abs(float(levels[0]) - float(levels[1]) - float(values[5])) < 0.2
 
     # Change the mix. Muting must preserve the graph, including a fresh
     # render on devices that do not prepare silent video during recording.

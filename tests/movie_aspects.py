@@ -85,7 +85,7 @@ def run(browser, out, *, recovery=False):
         page.locator(f"input[value={aspect}]").check()
         w, h = SIZES[aspect]
         formats = page.locator(".take-export [role=group] input")
-        assert formats.evaluate_all("els=>els.map(e=>e.ariaDescription)") == ["WAV"] + [f"{w} × {h}"] * 5
+        assert formats.evaluate_all("els=>els.map(e=>e.ariaDescription)") == ["WAV"] + [f"{w} × {h}"] * len(MOVIES)
         if len(views) > 1:
             page.screenshot(path=out / f"{aspect}-menu.png")
         start = perf_counter()
@@ -102,7 +102,7 @@ def run(browser, out, *, recovery=False):
 
     for aspect, size in (() if recovery else SIZES.items()):
         with zipfile.ZipFile(export(aspect, MOVIES).path()) as files:
-            assert len(files.namelist()) == 5
+            assert len(files.namelist()) == len(MOVIES)
             for i, view in enumerate(MOVIES):
                 name = next(n for n in files.namelist() if n.endswith(f"-{view}.webm"))
                 path = out / f"{aspect}-{i}.webm"

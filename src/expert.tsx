@@ -34,7 +34,13 @@ import {
   techniques,
   describe,
 } from './audio/core.ts'
-import { acousticRows, analysisPart, type Acoustics } from './audio/acoustics.ts'
+import {
+  acousticRows,
+  analysisPart,
+  harmonicLabels,
+  harmonicLevel,
+  type Acoustics,
+} from './audio/acoustics.ts'
 import { Monitor, useCanvas, canvas2d, Zoom } from './graphs'
 import { guideColor, priorColor, voiceColor } from './charts/pitch.ts'
 import { SignalTracks, WaveScale } from './signals.tsx'
@@ -666,12 +672,12 @@ export function Expert({ s }: { s: Studio }) {
           <Spectrum cfg={cfg} a={values[0]} b={values[1]} previous={!!s.comparison} />
         </summary>
         <div className="partials">
-          {Array.from({ length: 12 }, (_, i) => (
-            <div key={i}>
-              <b>H{i + 1}</b>
+          {harmonicLabels.map((label, i) => (
+            <div key={label}>
+              <b>{label}</b>
               {values.map((v, k) => (
                 <span key={k} className={k ? 'teal' : 'violet'}>
-                  {v?.harmonics[i]?.toFixed(1) ?? '—'}
+                  {harmonicLevel(v, i)}
                 </span>
               ))}
             </div>

@@ -10,15 +10,26 @@ export const layoutNames = {
 }
 export const viewNames = { ...layoutNames, tract: '성도 추정' }
 
-// The table is an export option. It doesn't add a live tab or a recording encoder.
+// Analysis overlays are export options, independent of the live tabs and encoders.
 export const movieOptions = {
-  pitch: { layout: 'pitch', name: layoutNames.pitch, table: false },
-  spectrum: { layout: 'spectrum', name: layoutNames.spectrum, table: false },
-  spectrumTable: { layout: 'spectrum', name: '스펙트로그램-파형 + 음향 분석(수치표)', table: true },
-  combined: { layout: 'combined', name: layoutNames.combined, table: false },
-  combinedTable: { layout: 'combined', name: '통합 + 음향 분석(수치표)', table: true },
+  pitch: { layout: 'pitch', name: layoutNames.pitch, analysis: false },
+  spectrum: { layout: 'spectrum', name: layoutNames.spectrum, analysis: false },
+  spectrumTable: { layout: 'spectrum', name: '스펙트로그램-파형 + 음향 분석(수치표)', analysis: 'table' },
+  spectrumHarmonics: {
+    layout: 'spectrum',
+    name: '스펙트로그램-파형 + 음향 분석(수치표) + 주파수 스펙트럼·배음 레벨',
+    analysis: 'harmonics',
+  },
+  combined: { layout: 'combined', name: layoutNames.combined, analysis: false },
+  combinedTable: { layout: 'combined', name: '통합 + 음향 분석(수치표)', analysis: 'table' },
+  combinedHarmonics: {
+    layout: 'combined',
+    name: '통합 + 음향 분석(수치표) + 주파수 스펙트럼·배음 레벨',
+    analysis: 'harmonics',
+  },
 } as const
 export type MovieChoice = keyof typeof movieOptions
+type Analysis = (typeof movieOptions)[MovieChoice]['analysis']
 export const movieChoices = Object.keys(movieOptions) as MovieChoice[]
 
 // The original sizes stay available for the low-cost recording path.
@@ -76,27 +87,30 @@ export function movieLayout(
   aspect: MovieAspect,
   captions: boolean,
   guide: boolean,
-  table = false,
+  analysis: Analysis = false,
 ) {
   const { width, height } = movieSize(layout, aspect)
   const combined = layout === 'combined'
+  const harmonics = analysis === 'harmonics'
   const { units, combinedShare } = movieFormats[aspect]
   // Keep both spectra legible when pitch, the table and captions share the frame.
   let w: number = units
   if (combined && aspect === 'landscape') w = 960
-  if (combined && table && aspect === 'square') w = 720
-  if (combined && table && aspect === 'portrait') w = 540
+  if (combined && analysis && aspect === 'square') w = harmonics ? 840 : 720
+  if (combined && analysis && aspect === 'portrait') w = harmonics ? 640 : 540
   const scale = width / w
   const h = height / scale
   // A caption-free pause still occupies the same band as the rest of the song.
   const band = captions ? (aspect === 'standard' ? 64 : aspect === 'landscape' ? 56 : 60) : 0
-  // A wide movie has a single table to the right. Other shapes use two
-  // parallel sets of columns below the charts, above any full-width captions.
-  const side = table && width > height
-  const chartWidth = side ? w - (guide ? 260 : 205) : w
-  const tableHeight = !table ? 0 : side ? h - band : Math.max(174, Math.round(w * 0.3))
+  // Wide movies put analysis to the right. Other shapes reserve a strip
+  // above the full-width captions, with enough room for the spectrum.
+  const side = !!analysis && width > height
+  const sideWidth = harmonics ? Math.round(w * (guide ? 0.49 : 0.42)) : guide ? 260 : 205
+  const chartWidth = side ? w - sideWidth : w
+  const strip = harmonics ? Math.max(232, Math.round(w * 0.4)) : Math.max(174, Math.round(w * 0.3))
+  const tableHeight = !analysis ? 0 : side ? h - band : strip
   const charts = h - band - (side ? 0 : tableHeight)
-  const metrics = table
+  const metrics = analysis
     ? {
         x: side ? chartWidth : 0,
         y: side ? 0 : charts,
@@ -105,7 +119,7 @@ export function movieLayout(
         side,
       }
     : undefined
-  const share = table && !side ? Math.min(combinedShare, 0.48) : combinedShare
+  const share = analysis && !side ? Math.min(combinedShare, 0.48) : combinedShare
   const pitch = combined ? Math.floor(charts * (share + (guide ? 0 : 0.09))) : layout === 'pitch' ? charts : 0
   const row = layout === 'pitch' ? 0 : (charts - pitch - 20) / (guide ? 2 : 1)
   const wave = Math.round(row * (row < 135 ? 0.3 : row > 270 ? 0.25 : 0.29))

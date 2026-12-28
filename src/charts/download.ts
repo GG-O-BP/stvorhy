@@ -33,7 +33,7 @@ import { fps, moviePainter, movieSettings, type Packet, type Sources } from './m
 import { opusSamples } from './opus.ts'
 import { keyFrame } from './webp.ts'
 import { moviePackets } from './recording.ts'
-import { tableRate, type MovieTable } from './movieTable.ts'
+import { movieSpectrum, tableRate, type MovieTable } from './movieTable.ts'
 
 type Progress = (fraction: number) => void
 type FileData = { data?: Uint8Array; ext: string; mime: string }
@@ -390,10 +390,10 @@ export type TakeRequest = {
   gate: number
 }
 
-// Run the lab's worker once per export, even when both table movies are
-// requested. Only the formatted cells survive each pair of analysis windows.
+// Run the lab's worker once for the whole batch. Retain the compact curves
+// only if a movie with harmonic levels is among the selected formats.
 async function measureTake(
-  { sources, settings, language, gate }: TakeRequest,
+  { sources, settings, language, gate, choices }: TakeRequest,
   signal: AbortSignal,
   progress: Progress,
 ): Promise<MovieTable> {
@@ -401,6 +401,11 @@ async function measureTake(
   const { spectrum, start } = settings
   const count = Math.ceil((student.samples.length * tableRate) / SR)
   const readings: MovieTable['readings'] = []
+  const partials: MovieTable['partials'] = choices.some(
+    (id) => id !== 'audio' && movieOptions[id].analysis === 'harmonics',
+  )
+    ? []
+    : undefined
   const cells = (a: Acoustics | null) => (a ? acousticRows.map(([, value]) => value(a)) : undefined)
   const worker = new Worker(new URL('../audio/expert.worker.ts', import.meta.url), { type: 'module' })
   let abort: () => void
@@ -419,7 +424,9 @@ async function measureTake(
     worker.onmessage = ({ data }) => {
       if (data.error) return reject(Error(data.error))
       try {
-        readings.push({ guide: cells(data.results[0]), voice: cells(data.results[1]) })
+        const [a, b] = data.results
+        readings.push({ guide: cells(a), voice: cells(b) })
+        partials?.push({ guide: movieSpectrum(a, spectrum), voice: movieSpectrum(b, spectrum) })
         next()
       } catch (error) {
         reject(error)
@@ -435,6 +442,7 @@ async function measureTake(
     labels: acousticRows.map(([key]) => term(key, language)),
     first: 0,
     readings,
+    partials,
   }
 }
 
@@ -447,7 +455,7 @@ export async function renderTake(
   const { choices, sources, settings, language, base, pcm } = request
   if (language !== 'ko') await prepareTranslations()
   signal.throwIfAborted()
-  const measure = choices.some((id) => id !== 'audio' && movieOptions[id].table)
+  const measure = choices.some((id) => id !== 'audio' && movieOptions[id].analysis)
   const steps = choices.length + Number(measure)
   const table = measure
     ? await measureTake(request, signal, (v) =>
@@ -455,6 +463,7 @@ export async function renderTake(
       )
     : undefined
   const files: Record<string, Uint8Array> = {}
+  const tableOnly = table && { ...table, partials: undefined }
   let name = '',
     mime = ''
   for (const [index, id] of choices.entries()) {
@@ -481,7 +490,9 @@ export async function renderTake(
     }
     const file = movie
       ? await videoFile(
-          movie.table ? { ...sources, table } : sources,
+          movie.analysis
+            ? { ...sources, table: movie.analysis === 'harmonics' ? table : tableOnly }
+            : sources,
           settings,
           movie.layout,
           pcm,

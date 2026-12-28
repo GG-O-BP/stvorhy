@@ -116,6 +116,8 @@ export function acoustic(
 export type Acoustics = ReturnType<typeof acoustic>
 
 const decimal = (n?: number | null) => (n != null && Number.isFinite(n) ? n.toFixed(1) : '—')
+export const harmonicLabels = Array.from({ length: 12 }, (_, i) => 'H' + (i + 1))
+export const harmonicLevel = (a: Acoustics | undefined, i: number) => decimal(a?.harmonics[i])
 export const acousticRows: (readonly [string, (a: Acoustics) => string])[] = [
   ['기준 F0 · Hz', (x) => decimal(x.f0 || null)],
   ['HNR · dB', (x) => decimal(x.hnr)],
