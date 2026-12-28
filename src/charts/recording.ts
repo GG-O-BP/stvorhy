@@ -152,6 +152,7 @@ export async function moviePackets(
   const { student, guide, lyrics } = sources
   const capture = captures.get(student)
   if (
+    !sources.table &&
     layout !== 'combined' &&
     capture &&
     capture.frames === student.frames &&

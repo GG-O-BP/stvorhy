@@ -502,6 +502,9 @@
     ) {
     color: var(--fly);
   }
+  & .dialog-body .movie-aspects label > b {
+    color: inherit;
+  }
   & :is(.coach-tabs button[aria-pressed='true'], .tool-categories button[aria-pressed='true']) {
     color: var(--fly);
     box-shadow: inset 0 -2px currentColor;

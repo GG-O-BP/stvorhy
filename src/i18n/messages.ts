@@ -909,7 +909,12 @@ export const messages = {
   'ZIP 파일로 묶는 중': ['Creating ZIP archive', 'ZIPファイルを作成中'],
   '피치-볼륨': ['Pitch and volume', '音程と音量'],
   '스펙트로그램-파형': ['Spectrogram and waveform', 'スペクトログラムと波形'],
+  '스펙트로그램-파형 + 음향 분석(수치표)': [
+    'Spectrogram and waveform + acoustic analysis table',
+    'スペクトログラムと波形 + 音響分析（数値表）',
+  ],
   통합: ['Combined', '統合'],
+  '통합 + 음향 분석(수치표)': ['Combined + acoustic analysis table', '統合 + 音響分析（数値表）'],
   '성도 추정': ['Vocal tract estimate', '声道の推定'],
   '누락된 영상 프레임': ['Missing video frame', '動画フレームの欠落'],
   '영상 인코더를 시작하지 못했습니다.': [

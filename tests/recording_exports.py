@@ -11,6 +11,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from views import MOVIES, TABLE
+
 
 def tone(path, hz, amplitude):
     with wave.open(str(path), "wb") as file:
@@ -60,8 +62,8 @@ def read_output(page, path):
         const ctx = c.getContext('2d')
         ctx.drawImage(v, 0, 0)
         URL.revokeObjectURL(v.src)
-        function colors(top, h) {
-            const pixels = ctx.getImageData(70, top, 120, h).data
+        function colors(top, h, left=70) {
+            const pixels = ctx.getImageData(left, top, 120, h).data
             let green=0, guide=0, light=0
             const guideColumns = new Set()
             for (let j=0; j<pixels.length; j+=4) {
@@ -78,10 +80,14 @@ def read_output(page, path):
             return {green,guide,light,guideWidth:guideColumns.size}
         }
         const both=c.height===1080
+        const stacked=both && file.name.includes('수치표')
         return {...result, height:c.height, width:c.width, videoTime:v.duration,
-            pitch:colors(10,370),
-            guideSpectrum:colors(both?480:5,170), guideWave:colors(both?688:190,60),
-            voiceSpectrum:colors(both?777:265,170), voiceWave:colors(both?980:448,60)}
+            table:both?colors(835,230,815):colors(75,455,835),
+            pitch:colors(10,stacked?330:370),
+            guideSpectrum:stacked?colors(350,135):colors(both?480:5,170),
+            guideWave:colors(stacked?497:both?688:190,60),
+            voiceSpectrum:stacked?colors(560,135):colors(both?777:265,170),
+            voiceWave:colors(stacked?707:both?980:448,60)}
     }""")
 
 
@@ -101,7 +107,13 @@ def run(browser, folder):
     page.on("console", lambda m: print(m.type, m.text[:200], flush=True) if "재시도" in m.text or m.type == "warning" else None)
     page.add_init_script("""window.encoded = {pitch:0,spectrum:0,combined:0}
         window.combinedRuns = []
+        window.tables = {spectrum:[],combined:[]}
         window.Worker = class extends Worker {
+            postMessage(data,...args) {
+                const table=data?.sources?.table
+                if (table) window.tables[data.layouts[0]].push(...table.readings)
+                super.postMessage(data,...args)
+            }
             constructor(...args) {
                 super(...args)
                 // A cancelled encoder can have completed one or more blocks.
@@ -167,18 +179,21 @@ def run(browser, folder):
     level(page, "반주", 0.3)
     button("완료").click()
     title("내보내기").click()
-    expect(choices).to_have_count(4)
+    expect(choices).to_have_count(6)
+    assert choices.evaluate_all("boxes=>boxes.map(b=>b.ariaLabel)") == ["오디오"] + [m + " 영상" for m in MOVIES]
+    expect(page.locator(".take-export > [role=group]")).to_have_text("")
+    expect(page.locator(".take-export .lucide-table-properties")).to_have_count(2)
     choices.first.uncheck()
     expect(action).to_be_disabled()
     for box in choices.all():
         box.check()
-    expect(action).to_have_accessible_name("4개 다운로드 · ZIP")
-    expect(action).to_have_text("4 · ZIP")
+    expect(action).to_have_accessible_name("6개 다운로드 · ZIP")
+    expect(action).to_have_text("6 · ZIP")
     expect(page.locator(".take-export summary")).to_contain_text("내 보컬 50% · 가이드 40% · 반주 30%")
     archive = download()
     print("Batch", archive.name, page.evaluate("encoded"), flush=True)
     with zipfile.ZipFile(archive) as z:
-        assert len(z.namelist()) == 4
+        assert len(z.namelist()) == 6
         z.extractall(folder)
     decoder = browser.new_page()
     decoder.set_content('<input type="file">')
@@ -186,14 +201,17 @@ def run(browser, folder):
     print("WAV", wav, flush=True)
     a, g, b = wav["levels"]
     assert a > 0.04 and abs(g - 0.1) < 0.006 and abs(b - 0.03) < 0.006
-    for mode in ("피치-볼륨", "스펙트로그램-파형", "통합"):
+    for mode in MOVIES:
         video = read_output(decoder, folder / f"guide-{mode}.webm")
         print(mode, video, flush=True)
-        assert video["width"] == 960 and video["height"] == (1080 if mode == "통합" else 540)
+        assert video["width"] == 960 and video["height"] == (1080 if mode.startswith("통합") else 540)
         assert abs(video["duration"] - wav["duration"]) < 0.06
         assert abs(video["videoTime"] - wav["duration"]) < 0.06
         assert all(abs(x - y) < 0.015 for x, y in zip(video["levels"], wav["levels"]))
-        if mode != "스펙트로그램-파형":
+        # Both colored columns must appear together only in the two table movies.
+        has_table = min(video["table"]["green"], video["table"]["guide"]) > 450
+        assert has_table == (TABLE in mode)
+        if not mode.startswith("스펙트로그램-파형"):
             assert min(video["pitch"]["green"], video["pitch"]["guide"]) > 100
             assert video["pitch"]["guideWidth"] >= 90
         if mode != "피치-볼륨":
@@ -201,7 +219,13 @@ def run(browser, folder):
             assert min(video["guideWave"]["guide"], video["voiceWave"]["green"]) > 100
             assert video["guideWave"]["guideWidth"] >= 90
     frames = math.ceil(wav["duration"] * 24 - 1e-8)
-    assert page.evaluate("Object.values(encoded)") == [frames] * 3
+    assert page.evaluate("Object.values(encoded)") == [frames, 2 * frames, 2 * frames]
+    tables = page.evaluate("tables")
+    assert tables["combined"] == tables["spectrum"]
+    assert len(tables["combined"]) == math.ceil(wav["duration"] * 8 - 1e-8)
+    for key, hz in (("guide", 330), ("voice", 440)):
+        values = tables["combined"][8][key]
+        assert len(values) == 14 and abs(float(values[0]) - hz) < 5, values
 
     # Change the mix. Muting must preserve the graph, including a fresh
     # render on devices that do not prepare silent video during recording.
@@ -226,12 +250,13 @@ def run(browser, folder):
     button("열기").click()
     expect(page.locator(".now strong")).to_have_text("guide")
     title("내보내기").click()
-    choices.last.check()
+    combined = page.get_by_role("checkbox", name="통합 영상", exact=True)
+    combined.check()
     downloads = []
     page.on("download", lambda dl: downloads.append(dl.suggested_filename))
     action.click()
     button("취소").click()
-    expect(choices.last).to_be_checked()
+    expect(combined).to_be_checked()
     expect(choices.first).to_be_checked()
     assert not downloads
     cancelled = page.evaluate("combinedRuns")

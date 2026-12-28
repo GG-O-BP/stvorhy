@@ -1,6 +1,6 @@
-import { ui, term, locale } from '../i18n/index.ts'
+import { ui, term, locale, prepareTranslations } from '../i18n/index.ts'
 import { songTitle } from '../i18n/display.ts'
-import { layoutNames, movieSize, type MovieAspect, type Layout } from './layout.ts'
+import { movieOptions, movieSize, type MovieChoice, type MovieAspect, type Layout } from './layout.ts'
 import {
   ALL_FORMATS,
   BlobSource,
@@ -25,6 +25,7 @@ import { chunkSize, ExportError, ExportWriter, withExport } from '../audio/andro
 import { serviceJob, taskPorts } from '../audio/taskWorker.ts'
 import type { Status } from '../audio/io.ts'
 import { SR } from '../audio/core.ts'
+import { acousticRows, analysisPart, type Acoustics } from '../audio/acoustics.ts'
 import { exportFilename, saveFile } from '../audio/io.ts'
 import { takeMix, wave, writeWave } from '../audio/mix.ts'
 import type { Studio } from '../studio.ts'
@@ -32,11 +33,11 @@ import { fps, moviePainter, movieSettings, type Packet, type Sources } from './m
 import { opusSamples } from './opus.ts'
 import { keyFrame } from './webp.ts'
 import { moviePackets } from './recording.ts'
+import { tableRate, type MovieTable } from './movieTable.ts'
 
 type Progress = (fraction: number) => void
 type FileData = { data?: Uint8Array; ext: string; mime: string }
-const titles = { audio: '오디오', ...layoutNames }
-export type Choice = keyof typeof titles
+export type Choice = 'audio' | MovieChoice
 
 function targetFor(writer?: ExportWriter) {
   if (!writer) return new BufferTarget()
@@ -386,26 +387,87 @@ export type TakeRequest = {
   language: typeof locale
   base: string
   pcm: Float32Array
+  gate: number
+}
+
+// Run the lab's worker once per export, even when both table movies are
+// requested. Only the formatted cells survive each pair of analysis windows.
+async function measureTake(
+  { sources, settings, language, gate }: TakeRequest,
+  signal: AbortSignal,
+  progress: Progress,
+): Promise<MovieTable> {
+  const { student, guide } = sources
+  const { spectrum, start } = settings
+  const count = Math.ceil((student.samples.length * tableRate) / SR)
+  const readings: MovieTable['readings'] = []
+  const cells = (a: Acoustics | null) => (a ? acousticRows.map(([, value]) => value(a)) : undefined)
+  const worker = new Worker(new URL('../audio/expert.worker.ts', import.meta.url), { type: 'module' })
+  let abort: () => void
+  await new Promise<void>((resolve, reject) => {
+    abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    const next = () => {
+      progress(readings.length / count)
+      if (readings.length === count) return resolve()
+      const time = start + readings.length / tableRate
+      const transfer: ArrayBuffer[] = []
+      const parts = [guide, student].map((track) => analysisPart(track, time, gate, spectrum, transfer))
+      worker.postMessage({ parts, n: spectrum.n }, transfer)
+    }
+    worker.onerror = worker.onmessageerror = () => reject(Error('분석 작업을 시작할 수 없습니다.'))
+    worker.onmessage = ({ data }) => {
+      if (data.error) return reject(Error(data.error))
+      try {
+        readings.push({ guide: cells(data.results[0]), voice: cells(data.results[1]) })
+        next()
+      } catch (error) {
+        reject(error)
+      }
+    }
+    next()
+  }).finally(() => {
+    signal.removeEventListener('abort', abort)
+    worker.terminate()
+  })
+  return {
+    title: ui('음향 분석', language),
+    labels: acousticRows.map(([key]) => term(key, language)),
+    first: 0,
+    readings,
+  }
 }
 
 export async function renderTake(
-  { choices, sources, settings, language, base, pcm }: TakeRequest,
+  request: TakeRequest,
   signal: AbortSignal,
   update: (status: Status) => void,
   writer?: ExportWriter,
 ) {
+  const { choices, sources, settings, language, base, pcm } = request
+  if (language !== 'ko') await prepareTranslations()
+  signal.throwIfAborted()
+  const measure = choices.some((id) => id !== 'audio' && movieOptions[id].table)
+  const steps = choices.length + Number(measure)
+  const table = measure
+    ? await measureTake(request, signal, (v) =>
+        update({ stage: ui('음향 분석', language), progress: v / steps }),
+      )
+    : undefined
   const files: Record<string, Uint8Array> = {}
   let name = '',
     mime = ''
   for (const [index, id] of choices.entries()) {
     signal.throwIfAborted()
+    const movie = id === 'audio' ? undefined : movieOptions[id]
+    const title = movie ? term(movie.name, language) : ui('오디오', language)
     const progress = (v: number) =>
       update({
         stage:
           id === 'audio'
             ? ui('오디오 내보내기', language)
-            : ui('{} 영상 내보내기', language).replace('{}', term(titles[id], language)),
-        progress: (index + v) / choices.length,
+            : ui('{} 영상 내보내기', language).replace('{}', title),
+        progress: (index + Number(measure) + v) / steps,
       })
     progress(0)
     if (id === 'audio' && writer) {
@@ -417,12 +479,19 @@ export async function renderTake(
         progress(written / (44 + pcm.length * 2))
       })
     }
-    const file =
-      id === 'audio'
-        ? { data: writer ? undefined : wave(pcm), ext: 'wav', mime: 'audio/wav' }
-        : await videoFile(sources, settings, id, pcm, signal, progress, writer)
+    const file = movie
+      ? await videoFile(
+          movie.table ? { ...sources, table } : sources,
+          settings,
+          movie.layout,
+          pcm,
+          signal,
+          progress,
+          writer,
+        )
+      : { data: writer ? undefined : wave(pcm), ext: 'wav', mime: 'audio/wav' }
     signal.throwIfAborted()
-    name = exportFilename(base + '-' + term(titles[id], language) + '.' + file.ext)
+    name = exportFilename(base + '-' + title + '.' + file.ext)
     mime = file.mime
     if (writer) {
       if (file.data) await writer.write(file.data)
@@ -457,6 +526,7 @@ export async function downloadTake(
     choices,
     sources: { student, guide, lyrics },
     settings: movieSettings(s, aspect),
+    gate: s.prefs.gate,
     language: locale,
     base: (songTitle(s.song) || ui('녹음')) + (s.demo ? ui('-합성예시') : ''),
     pcm: takeMix(s.song, s.mix, s.offset),

@@ -8,6 +8,7 @@ import { drawSpectro, spectrumSettings, type SpectralCache } from './spectral.ts
 
 import { movieFormats, movieLayout, movieSize, type MovieAspect, type Layout } from './layout.ts'
 import { drawCaption } from './cues.ts'
+import { drawMovieTable, tableWindow, type MovieTable } from './movieTable.ts'
 import { drawWaveform, waveReader, type WaveReader } from './waveform.ts'
 export const fps = 24
 
@@ -34,7 +35,7 @@ export function movieSettings(s: Studio, aspect: MovieAspect = 'standard') {
   }
 }
 type Settings = ReturnType<typeof movieSettings>
-export type Sources = Pick<Song, 'guide' | 'lyrics'> & { student: Track }
+export type Sources = Pick<Song, 'guide' | 'lyrics'> & { student: Track; table?: MovieTable }
 export type Block = {
   settings: Settings
   sources: ReturnType<typeof windowSources>
@@ -58,7 +59,7 @@ export function movieCursor(layouts: Layout[], live: boolean) {
 }
 
 export function windowSources(
-  { student, guide, lyrics }: Sources,
+  { student, guide, lyrics, table }: Sources,
   settings: Settings,
   first: number,
   end: number,
@@ -92,6 +93,7 @@ export function windowSources(
   return {
     student: portion(student, to, head, sent.student),
     guide: guide && portion(guide, to + settings.span, guide.samples.length, sent.guide),
+    table: table && tableWindow(table, first / fps, end / fps),
     lyrics: lyrics
       ? {
           language: lyrics.language,
@@ -164,19 +166,20 @@ export function moviePainter(
     right = aspect === 'portrait' ? 12 : aspect === 'standard' ? 14 : 10
   let live: LivePitchRange | undefined
 
-  function paint({ student, guide, lyrics }: Sources, settings: Settings, elapsed: number) {
+  function paint({ student, guide, lyrics, table }: Sources, settings: Settings, elapsed: number) {
     const {
-      w,
+      w: fullWidth,
+      chartWidth: w,
       h,
       scale,
       band,
-      charts,
+      metrics,
       pitch: pitchHeight,
       row,
       wave: waveHeight,
       spectrogram: specHeight,
       bands,
-    } = movieLayout(layout, aspect, !!lyrics, !!guide)
+    } = movieLayout(layout, aspect, !!lyrics, !!guide, !!table)
     c.setTransform(scale, 0, 0, scale, 0, 0)
     const time = settings.start + elapsed
     const a = Math.max(settings.start, time - settings.span * 0.68)
@@ -203,12 +206,12 @@ export function moviePainter(
       },
     }
     c.fillStyle = '#111925'
-    c.fillRect(0, 0, w, h)
-    function panel(y: number, size: number, draw: () => void) {
+    c.fillRect(0, 0, fullWidth, h)
+    function panel(y: number, size: number, draw: () => void, width = w) {
       c.save()
       c.translate(0, y)
       c.beginPath()
-      c.rect(0, 0, w, size)
+      c.rect(0, 0, width, size)
       c.clip()
       draw()
       c.restore()
@@ -257,7 +260,8 @@ export function moviePainter(
       const available = Math.min(voice.samples.length, Math.round((time - voice.start) * SR))
       pair(pitchHeight + (guide ? row : 0), voice, voiceColor, available, voiceCache, true)
     }
-    if (lyrics) panel(charts, band, () => drawCaption(c, lyrics.cues, time, w, band))
+    if (table && metrics) drawMovieTable(c, metrics, table, elapsed, settings, !!guide)
+    if (lyrics) panel(h - band, band, () => drawCaption(c, lyrics.cues, time, fullWidth, band), fullWidth)
     return surface
   }
   return paint

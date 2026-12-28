@@ -9,7 +9,7 @@ from time import perf_counter
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect, sync_playwright
-from views import FIXTURE, URL, VIEWS
+from views import FIXTURE, MOVIES, URL
 
 SIZES = {
     "portrait": (1080, 1350),
@@ -84,9 +84,8 @@ def run(browser, out, *, recovery=False):
             page.get_by_role("checkbox", name=label + " 영상", exact=True).check()
         page.locator(f"input[value={aspect}]").check()
         w, h = SIZES[aspect]
-        expect(page.locator(".take-export [role=group] small")).to_have_text(
-            ["WAV"] + [f"{w} × {h}"] * 3
-        )
+        formats = page.locator(".take-export [role=group] input")
+        assert formats.evaluate_all("els=>els.map(e=>e.ariaDescription)") == ["WAV"] + [f"{w} × {h}"] * 5
         if len(views) > 1:
             page.screenshot(path=out / f"{aspect}-menu.png")
         start = perf_counter()
@@ -102,9 +101,9 @@ def run(browser, out, *, recovery=False):
         return result.value
 
     for aspect, size in (() if recovery else SIZES.items()):
-        with zipfile.ZipFile(export(aspect, VIEWS).path()) as files:
-            assert len(files.namelist()) == 3
-            for i, view in enumerate(VIEWS):
+        with zipfile.ZipFile(export(aspect, MOVIES).path()) as files:
+            assert len(files.namelist()) == 5
+            for i, view in enumerate(MOVIES):
                 name = next(n for n in files.namelist() if n.endswith(f"-{view}.webm"))
                 path = out / f"{aspect}-{i}.webm"
                 path.write_bytes(files.read(name))
@@ -135,7 +134,7 @@ def run(browser, out, *, recovery=False):
     else:
         page.evaluate("() => { window.VideoEncoder = undefined }")
     path = out / "recorder.webm"
-    export("tall", ["통합"]).save_as(path)
+    export("tall", [MOVIES[-1]]).save_as(path)
     check_video(decoder, path, SIZES["tall"], path.with_suffix(".png"))
     if recovery:
         assert page.evaluate("window.recoveryFrames") == 27

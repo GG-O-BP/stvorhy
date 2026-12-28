@@ -57,6 +57,7 @@ import {
   Trash2,
   X,
   AudioLines,
+  TableProperties,
   Drama,
   Users,
   FileMusic,
@@ -81,8 +82,8 @@ import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
 import { saveFile } from './audio/io.ts'
 import {
-  layouts,
-  layoutNames,
+  movieChoices,
+  movieOptions,
   movieSize,
   movieAspects,
   movieFormats,
@@ -1441,22 +1442,24 @@ function TakeExport({ s }: { s: Studio }) {
         <p role="alert">{ui('모든 트랙이 음소거되어 무음으로 저장됩니다.')}</p>
       )}
       <div role="group" aria-label={ui('다운로드 형식')}>
-        {(['audio', ...layouts] as const).map((id) => {
-          const label = id === 'audio' ? ui('오디오') : format('{} 영상', term(layoutNames[id]))
-          const size = id !== 'audio' && movieSize(id, aspect)
+        {(['audio', ...movieChoices] as const).map((id) => {
+          const movie = id === 'audio' ? undefined : movieOptions[id]
+          const label = movie ? format('{} 영상', term(movie.name)) : ui('오디오')
+          const size = movie && movieSize(movie.layout, aspect)
           const dimensions = size ? size.width + ' × ' + size.height : 'WAV'
           return (
-            <label key={id} title={label}>
+            <label key={id} title={label + ' · ' + dimensions}>
               <input
                 type="checkbox"
                 checked={choices.includes(id)}
                 aria-label={label}
+                aria-description={dimensions}
                 onChange={(e) =>
                   setChoices(e.target.checked ? [...choices, id] : choices.filter((i) => i !== id))
                 }
               />
-              {id === 'audio' ? <AudioLines aria-hidden /> : <ViewIcon layout={id} />}
-              <small>{dimensions}</small>
+              {movie ? <ViewIcon layout={movie.layout} /> : <Volume2 aria-hidden />}
+              {movie?.table && <TableProperties aria-hidden />}
             </label>
           )
         })}

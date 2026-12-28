@@ -10,6 +10,8 @@ from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("STVORHY_URL", "http://127.0.0.1:1421")
 VIEWS = ("피치-볼륨", "스펙트로그램-파형", "통합")
+TABLE = " + 음향 분석(수치표)"
+MOVIES = (*VIEWS[:2], VIEWS[1] + TABLE, VIEWS[2], VIEWS[2] + TABLE)
 SIZES = [
     (1380, 910),
     (390, 844),

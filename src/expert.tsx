@@ -34,7 +34,7 @@ import {
   techniques,
   describe,
 } from './audio/core.ts'
-import { copyAnalysisWindow, type Acoustics } from './audio/acoustics.ts'
+import { acousticRows, analysisPart, type Acoustics } from './audio/acoustics.ts'
 import { Monitor, useCanvas, canvas2d, Zoom } from './graphs'
 import { guideColor, priorColor, voiceColor } from './charts/pitch.ts'
 import { SignalTracks, WaveScale } from './signals.tsx'
@@ -219,14 +219,6 @@ function Values({
   previous: boolean
   demo: boolean
 }) {
-  const v = (n?: number | null) => (n != null && Number.isFinite(n) ? n.toFixed(1) : '—')
-  const list = (key: string, fn: (a: Acoustics) => string) => (
-    <tr key={key}>
-      <th>{term(key)}</th>
-      <td>{a ? fn(a) : '—'}</td>
-      <td>{b ? fn(b) : '—'}</td>
-    </tr>
-  )
   return (
     <table className="values">
       <thead>
@@ -237,14 +229,13 @@ function Values({
         </tr>
       </thead>
       <tbody>
-        {list('기준 F0 · Hz', (x) => v(x.f0 || null))}
-        {list('HNR · dB', (x) => v(x.hnr))}
-        {list('CPP · dB', (x) => v(x.cpp))}
-        {list('CPPS · dB', (x) => v(x.cpps))}
-        {list('틸트 · dB/oct', (x) => v(x.tilt))}
-        {list('H1−H2 · dB', (x) => v(x.harmonics[0] - x.harmonics[1]))}
-        {[0, 1, 2, 3, 4].map((i) => list('F' + (i + 1) + ' · Hz', (x) => String(x.formants[i] ?? '—')))}
-        {[2, 3, 4].map((k, i) => list('F0/' + k + ' · dB', (x) => v(x.subs[i])))}
+        {acousticRows.map(([key, value]) => (
+          <tr key={key}>
+            <th>{term(key)}</th>
+            <td>{a ? value(a) : '—'}</td>
+            <td>{b ? value(b) : '—'}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   )
@@ -468,13 +459,7 @@ export function Expert({ s }: { s: Studio }) {
     // Live analysis needs a full 200 ms voice window and the selected FFT window.
     const time = s.liveOn && fb ? Math.max(b?.start ?? 0, fb.t - Math.max(0.1, cfg.n / (2 * SR))) : s.time
     const transfer: ArrayBuffer[] = []
-    const parts = [a, b].map((track) => {
-      const point = at(track?.frames, time)
-      if (!track || !point || point.level <= s.prefs.gate) return null
-      const wave = copyAnalysisWindow(track.samples, (point.t - track.start) * SR, cfg.n)
-      transfer.push(wave.buffer)
-      return { wave, hz: cfg.f0 || point.hz }
-    })
+    const parts = [a, b].map((track) => analysisPart(track, time, s.prefs.gate, cfg, transfer))
     const message = { parts, n: cfg.n, time, revision: revision.current }
     if (!ready.current) {
       pending.current = { message, transfer }

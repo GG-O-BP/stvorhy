@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // For GPLv3 builds see public/NOTICE.txt and MPL 2.0 section 3.3.
-import { SR } from './core.ts'
+import { at, SR, type Track } from './core.ts'
 import { spectrum } from './fft.ts'
 import { sameSamples } from './blocks.ts'
 import type { NganEngine } from '@wrinh/ngan'
@@ -20,6 +20,22 @@ export function copyAnalysisWindow(samples: Float32Array, mid: number, n: number
   if (end > 0 && start < samples.length)
     padded.set(samples.subarray(Math.max(0, start), end), Math.max(0, -start))
   return padded
+}
+
+// Both the lab and the exported table use the closest measured frame on
+// the song clock. A muted mixer channel still has its original analysis.
+export function analysisPart(
+  track: Track | undefined,
+  time: number,
+  gate: number,
+  cfg: { n: number; f0: number },
+  transfer: ArrayBuffer[],
+) {
+  const point = at(track?.frames, time)
+  if (!track || !point || point.level <= gate) return null
+  const wave = copyAnalysisWindow(track.samples, (point.t - track.start) * SR, cfg.n)
+  transfer.push(wave.buffer)
+  return { wave, hz: cfg.f0 || point.hz }
 }
 
 function regression(x: number[], y: number[]) {
@@ -98,6 +114,20 @@ export function acoustic(
   return { engine, bins, harmonics, subs, tilt: regression(x, y).slope, cpp, cpps, hnr, formants, f0 }
 }
 export type Acoustics = ReturnType<typeof acoustic>
+
+const decimal = (n?: number | null) => (n != null && Number.isFinite(n) ? n.toFixed(1) : '—')
+export const acousticRows: (readonly [string, (a: Acoustics) => string])[] = [
+  ['기준 F0 · Hz', (x) => decimal(x.f0 || null)],
+  ['HNR · dB', (x) => decimal(x.hnr)],
+  ['CPP · dB', (x) => decimal(x.cpp)],
+  ['CPPS · dB', (x) => decimal(x.cpps)],
+  ['틸트 · dB/oct', (x) => decimal(x.tilt)],
+  ['H1−H2 · dB', (x) => decimal(x.harmonics[0] - x.harmonics[1])],
+  ...[0, 1, 2, 3, 4].map(
+    (i) => ['F' + (i + 1) + ' · Hz', (x: Acoustics) => String(x.formants[i] ?? '—')] as const,
+  ),
+  ...[2, 3, 4].map((k, i) => ['F0/' + k + ' · dB', (x: Acoustics) => decimal(x.subs[i])] as const),
+]
 
 function voiceMetrics(part: Float32Array, ngan: Engine) {
   if ('analyzeFormants' in ngan) {
