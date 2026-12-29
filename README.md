@@ -6,40 +6,54 @@
 
 <p align="center">
   <strong>스토보리 · 개인 연습과 레슨을 위한 보컬 녹음·분석 앱</strong><br>
-  웹과 데스크톱, Android에서 반주에 맞춰 노래하고, 여러 녹음의 음정과 강약, 음색을 비교할 수 있습니다.
+  웹과 데스크톱, Android에서 반주에 맞춰 노래하고 녹음별로 음정과 강약, 음색을 비교하세요.
 </p>
 
 <p align="center">
-  <a href="#주요-기능">주요 기능</a> · <a href="#빠른-시작">빠른 시작</a> · <a href="docs/guide.ko.md">사용 안내서</a> · <a href="#빌드와-검증">빌드와 검증</a> · <a href="#라이선스">라이선스</a>
+  <a href="#네-가지-탭">연습 화면</a> · <a href="#녹음-후-내보내기">내보내기 영상</a> · <a href="#주요-기능">주요 기능</a> · <a href="#빠른-시작">빠른 시작</a> · <a href="docs/guide.ko.md">사용 안내서</a> · <a href="#빌드와-검증">빌드와 검증</a> · <a href="#라이선스">라이선스</a>
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img width="72%" src="docs/showcase/desktop.gif" alt="데스크톱에서 スキスキ星人을 재생하며 분석 그래프와 트랙 믹서를 여는 모습"></a>
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img width="22%" src="docs/showcase/android.gif" alt="Android 앱에서 スキスキ星人을 재생하며 그래프를 바꾸고 전체 화면으로 전환하는 모습"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img width="72%" src="docs/showcase/desktop.gif" alt="데스크톱에서 피치와 파형을 비교하고 성도 추정, 트랙 믹서, 내보내기 설정을 차례로 여는 모습"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img width="22%" src="docs/showcase/android.gif" alt="Android에서 탭을 바꾸고 통합 그래프를 전체 화면으로 확대한 뒤 마이크로 성도를 추정하는 모습"></a>
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4">Linux · Chrome (MP4)</a>　·　<a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4">Android 16 (MP4)</a>
+  <b>앱 시연 (MP4)</b><br>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4">Linux · Chrome</a> · <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4">Android 16 가상 기기</a>
 </p>
 
-시연곡은 すとぷり의 [「スキスキ星人」](https://www.youtube.com/watch?v=81f_GjSAT2w)입니다. ナユタン星人이 작사·작곡했습니다. [공개 미리듣기](https://music.apple.com/jp/album/スキスキ星人/1517740264?i=1517740836)에서 분리한 가이드와 합성 보컬을 비교하는 화면을 Linux의 Chrome과 Android 16 가상 기기에서 무음으로 촬영했습니다.
+## 네 가지 탭
 
-<details>
-<summary><b>스크린샷 보기</b></summary>
+세 그래프는 같은 녹음의 **6.31초**를 보여 줍니다. 피치선 위의 **−27 ct**와 **+0.4 dB**는 가이드보다 음정이 27센트 낮고 상대 음량이 0.4 dB 크다는 뜻입니다.
 
-[![スキスキ星人의 가이드와 합성 보컬을 나란히 분석하는 데스크톱 통합 보기](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
+| **피치-볼륨** · [Android](docs/showcase/android-pitch.png) | **스펙트로그램-파형** · [Android](docs/showcase/android-spectrum.png) |
+| :--- | :--- |
+| [![흰색 가이드와 연두색 보컬의 음정과 강약 차이를 보여 주는 피치선](docs/showcase/desktop-pitch.png)](docs/showcase/desktop-pitch.png) | [![위쪽 가이드와 아래쪽 내 보컬의 배음과 파형, 오른쪽의 음향 분석표](docs/showcase/desktop-spectrum.png)](docs/showcase/desktop-spectrum.png) |
+| 선의 높이로 음정을, 굵기로 강약을 읽습니다. | 파형으로 소리의 시작을, 색 띠로 배음을 비교합니다. |
+| **통합** · [Android](docs/showcase/android-combined.png) | **성도 추정** · [Android](docs/showcase/android-tract.png) |
+| [![한 재생선에 맞춰 위에서부터 피치선, 가이드와 내 보컬의 스펙트로그램과 파형을 배치한 화면](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png) | [![녹음 중 마이크 입력으로 추정한 성도 단면, 입술 정면과 성대 상면 모형](docs/showcase/desktop-tract.png)](docs/showcase/desktop-tract.png) |
+| 그래프를 누르면 피치와 파형을 같은 시점에서 볼 수 있습니다. | 마이크에 대고 모음을 바꾸며 혀와 입술, 성대 모형의 움직임을 봅니다. |
+
+휴대폰에서는 [꽉 찬 화면](docs/showcase/android-full.png)을 눌러 그래프를 더 크게 볼 수 있습니다.
+
+## 녹음 후 내보내기
+
+녹음을 멈추고 [내보내기](docs/showcase/desktop-download.png)에서 그래프와 화면 비율을 고르세요. 영상에는 [데스크톱](docs/showcase/desktop-mixer.png)이나 [Android](docs/showcase/android-mixer.png)의 트랙 믹서에서 조절한 음량이 그대로 반영됩니다.
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="합성 보컬이 가이드보다 높고 약하게 부른 구간을 보여 주는 Android 피치 그래프"></a>
-  <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Android에서 본 가이드와 보컬의 스펙트로그램과 파형"></a>
-  <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="Android에서 각 트랙의 음량과 반주 위치를 맞추는 믹서"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-combined.mp4"><img width="72%" src="docs/showcase/export-combined.gif" alt="가로형 통합 영상에서 피치와 파형, 음향 분석표, 주파수 스펙트럼과 배음 레벨이 함께 바뀌는 모습"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-pitch.mp4"><img width="23%" src="docs/showcase/export-pitch.gif" alt="세로형 피치-볼륨 영상에서 재생선이 움직이고 현재 발음이 하단 자막에 강조되는 모습"></a>
 </p>
 
-**데스크톱**　[피치와 음량](docs/showcase/desktop-pitch.png) · [스펙트로그램과 파형](docs/showcase/desktop-spectrum.png) · [통합 보기](docs/showcase/desktop-combined.png) · [트랙 믹서](docs/showcase/desktop-mixer.png) · [내보내기 설정](docs/showcase/desktop-download.png) · [영상 자막](docs/showcase/captions.png)
+<p align="center">
+  <b>전체 영상 (MP4 · 11.2초)</b><br>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-combined.mp4">통합 · 16:9</a> · <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-pitch.mp4">피치-볼륨 · 9:16</a>
+</p>
 
-**Android**　[피치와 음량](docs/showcase/android-pitch.png) · [스펙트로그램과 파형](docs/showcase/android-spectrum.png) · [통합 보기](docs/showcase/android-combined.png) · [트랙 믹서](docs/showcase/android-mixer.png) · [전체 화면](docs/showcase/android-full.png)
+같은 녹음을 두 가지 형식으로 내보냈습니다. **가로형**에는 음향 분석표와 주파수 스펙트럼, 배음 레벨을 넣었고 **세로형**에서는 피치선을 크게 표시했습니다. 두 영상 모두 [발음 자막](docs/showcase/captions.png)이 재생 위치를 따라갑니다.
 
-</details>
+> 공개용 영상은 모두 무음입니다. ‘내 보컬’은 가이드의 음정과 강약을 바꿔 가상 마이크로 녹음한 예시입니다. 실시간 성도 추정에는 합성 모음을 썼습니다. [시연 자료 안내](DISTRIBUTION.md#모델과-수업-자료)
 
 ## 주요 기능
 

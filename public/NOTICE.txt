@@ -32,9 +32,10 @@ without warranty. See the license texts for details.
 README demonstrations
 ---------------------
 The README shows graphs for “スキスキ星人” by すとぷり (lyrics and music
-by ナユタン星人) alongside a synthetic practice take. The videos are
-silent. The original recording, music video and student recordings are
-not included in these demonstrations. Rights in the song remain with
+by ナユタン星人). A virtual microphone recorded a version of the guide
+with changes in pitch and dynamics. The vocal tract demo uses synthetic
+vowels. All videos are silent. The demos exclude the original audio,
+music video and student recordings. Rights in the song remain with
 their owners.
 https://www.youtube.com/watch?v=81f_GjSAT2w
 See THIRD-PARTY.txt for the songs excerpted in the Japanese singing trainer.

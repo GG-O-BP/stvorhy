@@ -39,7 +39,7 @@ MPL의 2차 라이선스와의 호환을 막는 별도 선언을 적용하지 �
 
 ## 모델과 수업 자료
 
-- README의 [스크린샷과 무음 영상](docs/showcase/)은 すとぷり의 [「スキスキ星人」](https://www.youtube.com/watch?v=81f_GjSAT2w)을 분석한 그래프와 비교용 합성 보컬을 보여 줍니다. 작사·작곡은 ナユタン星人입니다. 원곡 음원, 뮤직비디오와 수강생 녹음은 시연 자료에 포함하지 않았습니다. 곡과 가사에 대한 권리는 각 권리자에게 있습니다.
+- README의 [스크린샷과 무음 영상](docs/showcase/)에는 곡 보관함에 저장한 すとぷり의 [「スキスキ星人」](https://www.youtube.com/watch?v=81f_GjSAT2w)을 사용했습니다. 작사·작곡은 ナユタン星人입니다. 가이드의 음정과 강약을 바꿔 가상 마이크로 녹음하고 성도 추정에는 합성 모음을 사용했습니다. 앱에서 내보낸 WebM 영상은 공개용으로 오디오 트랙을 제거한 뒤 MP4로 변환했습니다. 원곡 음원, 뮤직비디오와 수강생 녹음은 포함하지 않았습니다. 곡과 가사에 대한 권리는 각 권리자에게 있습니다.
 - 일본어 트레이너의 [연습곡 12곡](docs/next-tools.ko.md#스토푸리-오리지널-연습곡-12곡)은 すとぷり 그룹 오리지널에서 발음 연습용으로 짧게 인용했습니다. [작사자와 인용 출처](public/THIRD-PARTY.txt)를 표시합니다. 연습용 건반 패턴은 따로 만들었습니다. 외부 배포 전에는 각 가사 발췌와 독음·번역의 이용 조건을 별도로 확인하세요.
 - Tauri 앱에 포함한 [Neri Ultra v5](public/licenses/neri-ultra-v5.txt)는 비상업용 CC BY-NC-SA 4.0이며 원래 Apache 2.0 구성요소의 고지를 함께 보존합니다. [변환 도구](tools/separation-models.py)는 원본과 재구성한 가중치의 SHA-256을 검증합니다. 웹과 소스 ZIP에서 이 가중치를 제외합니다.
 - 선택 설치하는 [Stem Fission](https://github.com/facebookresearch/stem-fission)과 [가중치](https://huggingface.co/facebook/stem-fission)는 배포 파일에 포함하지 않습니다. 별도 배포하는 경우 원본 MIT 고지와 LICENSE_PupuM2D를 보존하세요.

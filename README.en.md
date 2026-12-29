@@ -10,36 +10,50 @@
 </p>
 
 <p align="center">
-  <a href="#features">Features</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.ko.md">User guide (KO)</a> · <a href="#build-and-test">Build and test</a> · <a href="#license">License</a>
+  <a href="#four-practice-tabs">Practice tabs</a> · <a href="#export-a-recording">Video exports</a> · <a href="#features">Features</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.ko.md">User guide (KO)</a> · <a href="#build-and-test">Build and test</a> · <a href="#license">License</a>
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img width="72%" src="docs/showcase/desktop.gif" alt="Playing スキスキ星人 on desktop and switching from the graphs to the track mixer"></a>
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img width="22%" src="docs/showcase/android.gif" alt="Playing スキスキ星人 in the Android app and switching to full screen"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4"><img width="72%" src="docs/showcase/desktop.gif" alt="Desktop demo comparing pitch and waveforms, monitoring the vocal tract and opening the mixer and export settings"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4"><img width="22%" src="docs/showcase/android.gif" alt="Android demo switching tabs, expanding the combined graph to full screen and monitoring the vocal tract"></a>
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4">Linux · Chrome (MP4)</a>　·　<a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4">Android 16 (MP4)</a>
+  <b>App demos (MP4)</b><br>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/desktop.mp4">Linux · Chrome</a> · <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/android.mp4">Android 16 emulator</a>
 </p>
 
-The demos use [“スキスキ星人” by すとぷり](https://www.youtube.com/watch?v=81f_GjSAT2w), written and composed by ナユタン星人. They compare a guide vocal isolated from the [public preview](https://music.apple.com/jp/album/スキスキ星人/1517740264?i=1517740836) with a synthetic take. Both silent videos show the Korean interface, recorded in Chrome on Linux and on an Android 16 emulator.
+## Four practice tabs
 
-<details>
-<summary><b>Screenshots</b></summary>
+The first three tabs show the same take at **6.31 seconds**. The numbers above the playhead show that the recorded voice is **27 cents lower** and **0.4 dB louder** than the guide.
 
-[![Combined desktop view of the guide and synthetic vocal for スキスキ星人](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png)
+| **Pitch and volume** · [Android](docs/showcase/android-pitch.png) | **Spectrogram and waveform** · [Android](docs/showcase/android-spectrum.png) |
+| :--- | :--- |
+| [![White guide and green vocal pitch lines with pitch and volume differences at the playhead](docs/showcase/desktop-pitch.png)](docs/showcase/desktop-pitch.png) | [![Guide above the recorded voice, with harmonics, waveforms and a table of acoustic measurements](docs/showcase/desktop-spectrum.png)](docs/showcase/desktop-spectrum.png) |
+| Line height shows pitch. Line thickness shows volume. | Compare when each voice comes in and how its harmonics change. |
+| **Combined view** · [Android](docs/showcase/android-combined.png) | **Vocal tract estimate** · [Android](docs/showcase/android-tract.png) |
+| [![One playhead across the pitch lines and both tracks’ spectrograms and waveforms](docs/showcase/desktop-combined.png)](docs/showcase/desktop-combined.png) | [![Estimated vocal tract in profile, lips from the front and vocal folds from above during recording](docs/showcase/desktop-tract.png)](docs/showcase/desktop-tract.png) |
+| Tap to compare pitch, harmonics and waveforms at one point in time. | Change vowels at the mic to see the tongue, lips and vocal folds move in the model. |
+
+On a phone, tap [Full screen](docs/showcase/android-full.png) to give the graphs more room.
+
+## Export a recording
+
+Stop recording, then open [Export](docs/showcase/desktop-download.png) to choose a graph and aspect ratio. The video uses the audio levels you set in the track mixer on [desktop](docs/showcase/desktop-mixer.png) or [Android](docs/showcase/android-mixer.png).
 
 <p align="center">
-  <a href="docs/showcase/android-pitch.png"><img width="32%" src="docs/showcase/android-pitch.png" alt="Android pitch graph showing the synthetic voice singing higher and more softly than the guide"></a>
-  <a href="docs/showcase/android-spectrum.png"><img width="32%" src="docs/showcase/android-spectrum.png" alt="Spectrograms and waveforms on Android"></a>
-  <a href="docs/showcase/android-mixer.png"><img width="32%" src="docs/showcase/android-mixer.png" alt="Android mixer with track levels and backing alignment"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-combined.mp4"><img width="72%" src="docs/showcase/export-combined.gif" alt="Landscape video with pitch, waveforms, acoustic measurements, frequency spectrum and harmonic levels"></a>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-pitch.mp4"><img width="23%" src="docs/showcase/export-pitch.gif" alt="Portrait video with pitch and volume graphs and the current syllable highlighted in the captions"></a>
 </p>
 
-**Desktop**　[Pitch and volume](docs/showcase/desktop-pitch.png) · [Spectrograms and waveforms](docs/showcase/desktop-spectrum.png) · [Combined view](docs/showcase/desktop-combined.png) · [Track mixer](docs/showcase/desktop-mixer.png) · [Export settings](docs/showcase/desktop-download.png) · [Video captions](docs/showcase/captions.png)
+<p align="center">
+  <b>Full videos (MP4 · 11.2 s)</b><br>
+  <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-combined.mp4">Combined · 16:9</a> · <a href="https://raw.githubusercontent.com/GG-O-BP/stvorhy/main/docs/showcase/export-pitch.mp4">Pitch and volume · 9:16</a>
+</p>
 
-**Android**　[Pitch and volume](docs/showcase/android-pitch.png) · [Spectrograms and waveforms](docs/showcase/android-spectrum.png) · [Combined view](docs/showcase/android-combined.png) · [Track mixer](docs/showcase/android-mixer.png) · [Full screen](docs/showcase/android-full.png)
+Both videos show the same take. The **landscape** version includes acoustic measurements, a frequency spectrum and harmonic levels. The **portrait** version gives the pitch lines more space. The [captions](docs/showcase/captions.png) highlight the current syllable.
 
-</details>
+> These demos are silent and show the Korean interface. A virtual mic recorded a copy of the guide with changes in pitch and dynamics. The live vocal tract demo uses synthetic vowels. [Demo credits](public/NOTICE.txt)
 
 ## Features
 
