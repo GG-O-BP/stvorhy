@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { localEngine } from '../tools/local-engine.mjs'
 
-// The optional Python packs are Linux-only. Use a local pipe stand-in to
+// Use a local pipe stand-in to
 // exercise binary handoff, origin checks and atomic rejection of partial output.
 test(
   'desktop model bridge streams complete output and discards failed stems',
@@ -22,6 +22,10 @@ test(
       process.env.STVORHY_ENGINES = root
       await mkdir(join(root, 'py/bin'), { recursive: true })
       await writeFile(join(root, 'py/bin/python'), '#!/bin/sh\ncat\n[ "$3" = sub ]\n', { mode: 0o700 })
+      await mkdir(join(root, 'fission/bin'), { recursive: true })
+      await writeFile(join(root, 'fission/bin/python'), '#!/bin/sh\n[ "$3" = local ] && cat\n', {
+        mode: 0o700,
+      })
       server.listen(0, '127.0.0.1')
       await once(server, 'listening')
       const addr = server.address()
@@ -39,6 +43,8 @@ test(
       assert.equal(result.headers.get('cache-control'), 'no-store')
       assert.equal(Number(result.headers.get('content-length')), pcm.length)
       assert.deepEqual(new Uint8Array(await result.arrayBuffer()), pcm)
+      assert.deepEqual(new Uint8Array(await (await send('fission')).arrayBuffer()), pcm)
+      assert.equal((await send('fission', 'null')).status, 403)
       const failed = await send('md')
       assert.equal(failed.status, 500)
       assert.equal((await failed.arrayBuffer()).byteLength, 0)

@@ -1,6 +1,8 @@
-"""Install optional CPU model packs for Linux. No input recordings required."""
+"""Install optional desktop models. No input recordings required."""
 
 import argparse
+import ctypes.util
+import sys
 import hashlib
 import json
 import os
@@ -18,6 +20,8 @@ parser.add_argument(
     type=Path,
     help="Private STVORHY_ENGINES directory outside public/ and dist/",
 )
+parser.add_argument("--fission-backend", default="auto",
+                    choices=["auto", "cpu", "cu128", "rocm7.2", "xpu"])
 parser.add_argument("names", choices=[*packs, "gt"], nargs="+")
 parser.add_argument(
     "--verify",
@@ -108,7 +112,32 @@ def environment(name, requirements="", upstream=()):
     return python
 
 
-if not args.verify:
+if not args.verify and names & {"fission-small", "fission-large"}:
+    from fission import SOURCE
+
+    py = root / "fission" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if not py.is_file():
+        run("uv", "venv", "--python", "3.12", root / "fission")
+    build = args.fission_backend
+    if build == "auto":
+        if ctypes.util.find_library("cuda") or os.name == "nt" and ctypes.util.find_library("nvcuda"):
+            build = "cu128"
+        elif Path("/dev/kfd").exists():
+            build = "rocm7.2"
+        elif ctypes.util.find_library("ze_intel_gpu"):
+            build = "xpu"
+        else:
+            build = "cpu"
+    pip = ("uv", "pip", "install", "--python", py)
+    if sys.platform == "darwin":
+        run(*pip, "torch==2.11.0", "torchaudio==2.11.0", "numpy==2.5.5")
+    else:
+        run(*pip, "--index", f"https://download.pytorch.org/whl/{build}",
+            f"torch==2.11.0+{build}", f"torchaudio==2.11.0+{build}", "numpy==2.5.5")
+    run(*pip, "--no-deps", "stem-fission @ " + SOURCE)
+    run(py, "-I", "-c", "from stem_fission import StemSeparator")
+
+if not args.verify and names - {"fission-small", "fission-large"}:
     # A small standard-library interpreter is also used for discovery.
     environment("py")
     if names & {"sub", "md", "gt"}:

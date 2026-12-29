@@ -115,7 +115,7 @@ for group in sorted(figures):
 output = args.output
 output.mkdir(parents=True, exist_ok=True)
 common = "launch.cmd launch.sh LICENSE DISTRIBUTION.md README.md README.ja.md README.en.md MODELS.md MODELS.sha256 vendor/yt-dlp"
-web = common + " dist tools/mrt.py tools/mrt/CMakeLists.txt tools/mrt/main.cpp tools/server.mjs tools/stage-watch.mjs tools/local-engine.mjs tools/local-engine.py tools/tract.py tools/youtube.mjs tools/byte-range.mjs"
+web = common + " dist tools/mrt.py tools/mrt/CMakeLists.txt tools/mrt/main.cpp tools/server.mjs tools/stage-watch.mjs tools/local-engine.mjs tools/local-engine.py tools/fission.py tools/install-engines.py tools/desktop-packs.json tools/tract.py tools/youtube.mjs tools/byte-range.mjs"
 source = (
     common
     + " .gitignore .node-version .prettierrc.json .prettierignore .taurignore Cargo.lock Cargo.toml index.html processing.html package.json package-lock.json public src src-tauri styles.css tests tools tsconfig.json vite.config.ts"

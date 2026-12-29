@@ -4,7 +4,7 @@
 
 ## 소리와 음정의 출처
 
-원곡을 불러올 때 기본값은 분리 후 RMVPE다. 데스크톱에서는 Neri Ultra v5(기본)와 Gaborformer 6-stem 중 하나를 선택하고, Android에서는 Neri Ultra v5를 사용한다. 두 모델은 비상업용이다.
+원곡을 불러올 때 기본값은 분리 후 RMVPE다. 보컬 분리는 Neri Ultra v5(기본, 비상업용)와 [Stem Fission v1-Small, v1-Large](../MODELS.md#stem-fission)를 지원한다. Stem Fission에서 별도 반주를 지정하면 보컬만 요청하고, 지정하지 않으면 드럼·베이스·기타 악기를 합쳐 반주도 만든다.
 
 [곡 불러오기](../src/dialogs.tsx)에서 피치 검출 방식 하나를 고른다. 원곡의 좌우 채널이 필요할 때 먼저 처리할 수 있도록 분리 전 결합을 첫 선택으로 뒀다. 녹음 조건에 따라 유리한 방식이 달라진다.
 
@@ -14,6 +14,7 @@
 | 분리 전 | MF-TFA B 단독 → 선택한 모델로 분리 | 10 ms |
 | 분리 후 | 선택한 모델로 분리 → 보컬만 [FCPE](../src/audio/fcpe.ts)로 분석 | 10 ms |
 | 분리 후 | 선택한 모델로 분리 → 보컬만 [RMVPE](../src/audio/rmvpe.ts)로 분석 | 10 ms |
+| 분리 후 | 선택한 모델로 분리 → 보컬만 SwiftF0와 파형·배음으로 분석 | 16 ms |
 | 원곡과 동일한 반주 | [반주 정렬·상쇄](../src/audio/refine.ts) → 남은 보컬만 SwiftF0로 분석 | 16 ms |
 | 분리 없이 | 무반주 원본 → SwiftF0와 파형·배음 보정 | 16 ms |
 

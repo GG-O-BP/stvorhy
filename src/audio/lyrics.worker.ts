@@ -127,7 +127,7 @@ type Block = {
   end: number
   duration: number
 }
-self.onmessage = async ({ data }: MessageEvent<Block>) => {
+export const recognizeBlock = async ({ data }: MessageEvent<Block>) => {
   try {
     const { samples, language, start, end, duration } = data
 
@@ -191,3 +191,5 @@ self.onmessage = async ({ data }: MessageEvent<Block>) => {
     })
   }
 }
+
+self.onmessage = recognizeBlock

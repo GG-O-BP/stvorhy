@@ -62,7 +62,7 @@ with sync_playwright() as pw:
         page.locator("#import-method").select_option(mode)
         page.locator("dialog input[type=file]").first.set_input_files(source)
         if mode == "solo":
-            page.get_by_text("가이드에 한글 발음 표시").click()
+            page.get_by_label("가이드에 한글 발음 표시").check()
             expect(button("일본어")).to_have_attribute("aria-pressed", "true")
         else:
             expect(page.get_by_text("가이드에 한글 발음 표시")).to_have_count(0)

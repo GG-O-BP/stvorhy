@@ -4,7 +4,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
-use stvorhy_separation::{Model, Separator};
+use stvorhy_separation::{SAMPLES, Separator, WEIGHT_BYTES};
 use tauri::{
     AppHandle,
     ipc::{InvokeBody, Request, Response},
@@ -14,7 +14,6 @@ struct Job {
     id: String,
     cancel: Arc<AtomicBool>,
     session: Mutex<Option<Separator>>,
-    model: Model,
 }
 static ACTIVE: Mutex<Option<Arc<Job>>> = Mutex::new(None);
 
@@ -28,10 +27,7 @@ pub fn cancel_on_navigation() {
 }
 
 fn weights(app: &AppHandle, job: &Job) -> Result<Vec<u8>, String> {
-    let name = match job.model {
-        Model::Neri => "neri",
-        Model::Gabor => "gabor",
-    };
+    let name = "neri";
     #[cfg(debug_assertions)]
     {
         let local = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -42,8 +38,8 @@ fn weights(app: &AppHandle, job: &Job) -> Result<Vec<u8>, String> {
             return std::fs::read(local).map_err(|e| e.to_string());
         }
     }
-    let mut bytes = Vec::with_capacity(job.model.bytes());
-    for i in 0..job.model.bytes().div_ceil(16 * 1024 * 1024) {
+    let mut bytes = Vec::with_capacity(WEIGHT_BYTES);
+    for i in 0..WEIGHT_BYTES.div_ceil(16 * 1024 * 1024) {
         if job.cancel.load(Ordering::Relaxed) {
             return Err("cancelled".into());
         }
@@ -80,7 +76,7 @@ pub async fn separate_vocals(app: AppHandle, request: Request<'_>) -> Result<Res
             }
             return Ok(Response::new(Vec::new()));
         }
-        if op == "neri" || op == "gabor" {
+        if op == "neri" {
             if active.is_some() {
                 return Err("busy".into());
             }
@@ -88,11 +84,6 @@ pub async fn separate_vocals(app: AppHandle, request: Request<'_>) -> Result<Res
                 id,
                 cancel: Arc::default(),
                 session: Mutex::new(None),
-                model: if op == "gabor" {
-                    Model::Gabor
-                } else {
-                    Model::Neri
-                },
             }));
             return Ok(Response::new(Vec::new()));
         }
@@ -105,7 +96,7 @@ pub async fn separate_vocals(app: AppHandle, request: Request<'_>) -> Result<Res
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("PCM".into());
     };
-    if bytes.len() != job.model.samples() * 8 {
+    if bytes.len() != SAMPLES * 8 {
         return Err("size".into());
     }
     let samples: Vec<f32> = bytes
@@ -119,7 +110,6 @@ pub async fn separate_vocals(app: AppHandle, request: Request<'_>) -> Result<Res
                 .map_or(4, |n| n.get().saturating_sub(1))
                 .clamp(1, 8);
             *guard = Some(Separator::new(
-                job.model,
                 weights(&app, &job)?,
                 threads,
                 true,

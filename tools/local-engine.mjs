@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const scripts = {
   list: 'py',
+  fission: 'fission',
   sub: 'py',
   md: 'py',
   qwen: 'qpy',
@@ -84,9 +85,12 @@ export function localEngine(req, res) {
   if (!root) return finish(kind === 'list' ? 200 : 404, '[]')
   if (kind === 'tract') return tract(req, res, root, finish)
   if (!(Number(req.headers['content-length']) <= 512 * 1024 * 1024)) return finish(413)
+  const fission = kind === 'fission'
+  const python = fission && process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'
+  const script = fission ? './fission.py' : './local-engine.py'
   const child = spawn(
-    join(root, scripts[kind], 'bin/python'),
-    ['-I', fileURLToPath(new URL('./local-engine.py', import.meta.url)), kind],
+    join(root, scripts[kind], python),
+    ['-I', fileURLToPath(new URL(script, import.meta.url)), fission ? 'local' : kind],
     { stdio: ['pipe', 'pipe', 'ignore'] },
   )
   const result = []

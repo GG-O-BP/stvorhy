@@ -1,4 +1,4 @@
-use super::{Model, Net, Result};
+use super::{Net, Result};
 use rayon::prelude::*;
 
 pub fn add(x: &mut [f32], y: &[f32]) {
@@ -65,14 +65,17 @@ fn matmul(x: &[f32], w: &[f32], k: usize, y: &mut [f32], transpose: bool) {
     }
 }
 
+pub(super) fn linear_cpu(a: &[f32], w: &[f32], k: usize, b: &mut [f32]) {
+    let n = w.len() / k;
+    b.par_chunks_mut(n * 128).enumerate().for_each(|(i, p)| {
+        let start = i * 128 * k;
+        matmul(&a[start..start + p.len() / n * k], w, k, p, true);
+    });
+}
+
 impl Net {
     pub fn linear(&mut self, x: &[f32], name: &str) -> Vec<f32> {
-        let (weight, bias) = if self.model == Model::Neri {
-            ("w", "b")
-        } else {
-            ("weight", "bias")
-        };
-        let key = format!("{name}.{weight}");
+        let key = format!("{name}.w");
         let k = self.index[&key][2];
         let w = self.get(&key);
         let n = w.len() / k;
@@ -88,12 +91,9 @@ impl Net {
             {
                 continue;
             }
-            b.par_chunks_mut(n * 128).enumerate().for_each(|(i, p)| {
-                let start = i * 128 * k;
-                matmul(&a[start..start + p.len() / n * k], &w, k, p, true);
-            });
+            linear_cpu(a, &w, k, b);
         }
-        let key = format!("{name}.{bias}");
+        let key = format!("{name}.b");
         if self.index.contains_key(&key) {
             let bias = self.get(&key);
             for row in y.chunks_exact_mut(n) {
@@ -103,22 +103,12 @@ impl Net {
         y
     }
 
-    // Blocks share a transformer layout. Neri stores its scaled queries in
-    // split-half order, while Gaborformer stores unscaled interleaved pairs.
+    // Neri stores scaled queries and uses split-half rotary pairs.
     pub fn block(&mut self, x: &mut [f32], t: usize, s: &str) -> Result<()> {
-        let neri = self.model == Model::Neri;
-        let d = if neri { 384 } else { 512 };
+        let d = 384;
         let local = s.starts_with("early.");
-        let pos = if neri {
-            self.get(&format!("pos.{t}"))
-        } else {
-            (0..t).map(|i| i as f32).collect()
-        };
-        let freq = if neri {
-            self.get(&format!("{s}.rope"))
-        } else {
-            vec![1.; 32]
-        };
+        let pos = self.get(&format!("pos.{t}"));
+        let freq = self.get(&format!("{s}.rope"));
         let angles: Vec<_> = pos
             .iter()
             .flat_map(|p| {
@@ -128,12 +118,7 @@ impl Net {
                 })
             })
             .collect();
-        let (n1, n2, out, fa, fb) = if neri {
-            ("n1", "n2", "out", "ffa", "ffb")
-        } else {
-            ("0.norm.gamma", "1.0.gamma", "0.to_out", "1.1", "1.4")
-        };
-        let eps = if neri { 1e-12 } else { 0. };
+        let eps = 1e-12;
         let limit = if cfg!(target_os = "android") {
             2048
         } else {
@@ -142,22 +127,10 @@ impl Net {
         for slab in x.chunks_mut((limit / t) * t * d) {
             self.check()?;
             let mut z = slab.to_vec();
-            norm(&mut z, &self.get(&format!("{s}.{n1}")), eps);
-            let (mut q, mut k, v) = if neri {
-                (
-                    self.linear(&z, &format!("{s}.q")),
-                    self.linear(&z, &format!("{s}.k")),
-                    self.linear(&z, &format!("{s}.v")),
-                )
-            } else {
-                let a = self.linear(&z, &format!("{s}.0.to_qkv"));
-                let split = |i| {
-                    a.chunks_exact(3 * d)
-                        .flat_map(|r| r[i * d..(i + 1) * d].iter().copied())
-                        .collect()
-                };
-                (split(0), split(1), split(2))
-            };
+            norm(&mut z, &self.get(&format!("{s}.n1")), eps);
+            let mut q = self.linear(&z, &format!("{s}.q"));
+            let mut k = self.linear(&z, &format!("{s}.k"));
+            let v = self.linear(&z, &format!("{s}.v"));
             let width = q.len() / (slab.len() / d);
             for values in [&mut q, &mut k] {
                 values
@@ -166,11 +139,7 @@ impl Net {
                     .for_each(|(j, row)| {
                         for head in row.chunks_exact_mut(64) {
                             for i in 0..32 {
-                                let (a, b) = if neri {
-                                    (i, i + 32)
-                                } else {
-                                    (i * 2, i * 2 + 1)
-                                };
+                                let (a, b) = (i, i + 32);
                                 let (sin, cos) = angles[(j % t) * 32 + i];
                                 (head[a], head[b]) =
                                     (head[a] * cos - head[b] * sin, head[a] * sin + head[b] * cos);
@@ -178,41 +147,29 @@ impl Net {
                         }
                     });
             }
-            let mut y = attention(&q, &k, &v, width, t, local, if neri { 1. } else { 0.125 });
-            if neri {
-                let gates = self.linear(&z, &format!("{s}.gate"));
-                for (head, g) in y.chunks_exact_mut(64).zip(gates) {
-                    let scale = sigmoid(g);
-                    head.iter_mut().for_each(|v| *v *= scale);
-                }
+            let mut y = attention(&q, &k, &v, width, t, local);
+            let gates = self.linear(&z, &format!("{s}.gate"));
+            for (head, g) in y.chunks_exact_mut(64).zip(gates) {
+                let scale = sigmoid(g);
+                head.iter_mut().for_each(|v| *v *= scale);
             }
-            add(slab, &self.linear(&y, &format!("{s}.{out}")));
+            add(slab, &self.linear(&y, &format!("{s}.out")));
             z.copy_from_slice(slab);
-            norm(&mut z, &self.get(&format!("{s}.{n2}")), eps);
-            let mut hidden = self.linear(&z, &format!("{s}.{fa}"));
+            norm(&mut z, &self.get(&format!("{s}.n2")), eps);
+            let mut hidden = self.linear(&z, &format!("{s}.ffa"));
             hidden.par_chunks_mut(8192).for_each(|row| {
                 for v in row {
                     *v *= 0.5 * (1. + libm::erff(*v * std::f32::consts::FRAC_1_SQRT_2))
                 }
             });
-            add(slab, &self.linear(&hidden, &format!("{s}.{fb}")));
-            if neri {
-                norm(slab, &self.get(&format!("{s}.n3")), eps)
-            }
+            add(slab, &self.linear(&hidden, &format!("{s}.ffb")));
+            norm(slab, &self.get(&format!("{s}.n3")), eps)
         }
         Ok(())
     }
 }
 
-fn attention(
-    q: &[f32],
-    k: &[f32],
-    v: &[f32],
-    width: usize,
-    t: usize,
-    local: bool,
-    scale: f32,
-) -> Vec<f32> {
+fn attention(q: &[f32], k: &[f32], v: &[f32], width: usize, t: usize, local: bool) -> Vec<f32> {
     let heads = width / 64;
     // A contiguous sequence for each head. Limit local attention to the
     // trained +/-32 frames, including at the ends of the signal.
@@ -254,7 +211,7 @@ fn attention(
                     let max = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
                     let mut sum = 0.;
                     for s in row.iter_mut() {
-                        *s = ((*s - max) * scale).exp();
+                        *s = (*s - max).exp();
                         sum += *s
                     }
                     for s in row {

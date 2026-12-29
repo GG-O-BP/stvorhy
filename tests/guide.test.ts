@@ -10,7 +10,7 @@ import {
   rawFeatures,
 } from '../src/audio/cfp.ts'
 import { decodeMelody, applyMelody } from '../src/audio/melody.ts'
-import { separateBlocks, neriSamples, separatorForDevice, mobileSeparation } from '../src/audio/separate.ts'
+import { separateBlocks, neriSamples, mobileSeparation } from '../src/audio/separate.ts'
 import { blockSources, sameSamples } from '../src/audio/blocks.ts'
 import { frame } from '../src/audio/dsp.ts'
 import { SR, step, pitchFromFrames } from '../src/audio/core.ts'
@@ -128,7 +128,7 @@ test('source pitch wins even over a silent stem or an instrumental tone, includi
   assert.equal(track.hz[4], 440)
 })
 
-test('desktop permits both models and mobile always selects Neri, including tablet desktop mode', () => {
+test('mobile separation detects the Android bridge and tablets in desktop mode', () => {
   for (const [userAgent, platform, maxTouchPoints, mobile] of [
     ['Linux desktop', 'Linux x86_64', 0, false],
     ['Android 16', 'Linux armv8l', 5, true],
@@ -136,8 +136,6 @@ test('desktop permits both models and mobile always selects Neri, including tabl
     ['Macintosh', 'MacIntel', 5, true],
   ] as const) {
     assert.equal(mobileSeparation({ userAgent, platform, maxTouchPoints } as Navigator), mobile)
-    assert.equal(separatorForDevice('gabor', mobile), mobile ? 'neri' : 'gabor')
-    assert.equal(separatorForDevice(undefined, mobile), 'neri')
   }
 })
 

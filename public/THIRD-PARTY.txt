@@ -47,10 +47,10 @@ https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4
 Stvorhy repacked the FP16 GGUF tensors for local Tauri inference.
 The adapted weights retain CC BY-NC-SA 4.0, see licenses/neri-ultra-v5.txt
 and licenses/Apache-2.0 for the original model components.
-Gaborformer 6-stem by Sevag Hanssian, 2026. Non-commercial weights, desktop only.
-https://huggingface.co/sevagh/gaborformer
-Stvorhy repacked the single-pass FP16 weights with the vocal output head only.
-See licenses/gaborformer-weights.txt and licenses/gaborformer-MIT.txt.
+Stem Fission v1-Small and v1-Large (optional external engines, MIT)
+https://github.com/facebookresearch/stem-fission
+https://huggingface.co/facebook/stem-fission
+Code and weights are installed separately. See the upstream LICENSE and LICENSE_PupuM2D.
 RMVPE by Dream-High (Apache-2.0), RVC weights (MIT), Scicom ONNX export.
 https://github.com/Dream-High/RMVPE
 https://huggingface.co/Scicom-intl/rmvpe-onnx/tree/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54

@@ -864,6 +864,14 @@ export const messages = {
     'RMVPEの時間軸を確認できません。',
   ],
   'RMVPE 검출값이 올바르지 않습니다.': ['Invalid RMVPE results.', 'RMVPEの検出値が不正です。'],
+  '보컬 분리 입력이 올바르지 않습니다.': [
+    'Invalid vocal separation input.',
+    'ボーカル分離の入力が不正です。',
+  ],
+  'Runpod · 분석 결과': ['Runpod · Invalid analysis result', 'Runpod · 解析結果が不正です'],
+  'Runpod · 분석 크기': ['Runpod · Invalid result size', 'Runpod · 解析結果のサイズが不正です'],
+  'Runpod · 시작 시간 초과': ['Runpod · Startup timed out', 'Runpod · 起動がタイムアウトしました'],
+  'Runpod · 시작 실패': ['Runpod · Startup failed', 'Runpod · 起動に失敗しました'],
   '보컬 분리 결과가 올바르지 않습니다.': ['Invalid vocal separation result.', 'ボーカル分離結果が不正です。'],
   '보컬 분리 입력 길이가 올바르지 않습니다.': [
     'Invalid input length for vocal separation.',

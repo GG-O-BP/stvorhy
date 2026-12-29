@@ -336,7 +336,9 @@ PY
 
 ### Android 백그라운드 처리
 
-브라우저에서 분리 흐름을 검사할 때는 먼저 `python3 tools/separation-models.py --mobile`과 `cargo build -p stvorhy-separation --example compare`를 실행합니다. [테스트용 브리지](native_separation.py)가 로컬 Rust 실행 파일로 PCM을 전달합니다. APK 검사는 Neri 가중치의 해시와 압축 여부, JNI 함수, 데스크톱 전용 모델의 제외 여부도 확인합니다.
+브라우저에서 분리 흐름을 검사할 때는 먼저 `python3 tools/separation-models.py`과 `cargo build -p stvorhy-separation --example compare`를 실행합니다. [테스트용 브리지](native_separation.py)가 로컬 Rust 실행 파일로 PCM을 전달합니다. APK 검사는 Neri 가중치의 해시와 압축 여부, JNI 함수도 확인합니다.
+
+`.venv-test/bin/python tests/fission_import.py`는 로컬 서버에서 데스크톱과 모바일의 키 저장·재사용·삭제, Runpod 선택, 요청 트랙, 분리 전 피치와 분리 후 SwiftF0, 발음 및 보관함 저장을 확인합니다. 외부 요청은 가로채고 모의 Pod에 합성 신호를 사용합니다. [로컬 Small 팩](../MODELS.md#stem-fission)을 설치한 환경에서 서버를 실행하고 `STVORHY_TEST_FISSION_LOCAL=1`을 붙이면 실제 분리와 SwiftF0를 검사합니다. [Pod 수명 주기 테스트](runpod.test.ts)는 npm test에 포함됩니다. `python3 tests/fission_host.py`로 장치 선택과 분리 전후 분석 순서를 검사할 수 있습니다.
 
 빌드한 웹 앱을 로컬에서 실행한 뒤 `STVORHY_URL=http://127.0.0.1:1421 .venv-test/bin/python tests/background.py`를 실행합니다. 일회용 브라우저 프로필에 Android 브리지와 화면 표시 상태를 모의합니다. 합성 WAV를 실제로 디코딩하고 분석해 IndexedDB에 저장합니다. 알림 취소와 재시도, 이전 작업의 늦은 취소, 저장 중 취소 차단, 완료된 곡의 1회 복원, 프로필 분리, 저장 창 대기와 서비스 시작 거부 시 화면 내 처리를 확인합니다. 모의 YouTube 응답은 오디오 뒤에 제목을 전달합니다. 한글과 이모지가 포함된 제목, 제목이 없을 때 영상 ID로 저장되는 경우를 검사합니다.
 
@@ -344,7 +346,7 @@ PY
 
 원곡과 별도 반주에 서로 다른 YouTube 응답을 주는 검사에는 일본어 예제와 합성 반주를 사용합니다. **분리 후 · FCPE**에서 분리 워커가 끝난 뒤 피치를 검출하는지, 정렬용 반주의 소유권이 워커로 넘어가는지, ZIPA와 RomajiASR이 종료된 뒤 별도 반주를 디코딩하는지 확인합니다. 저장된 피치와 한글 발음, 반주 길이, 정렬 기준도 대조합니다. `STVORHY_SERIAL=1`로 같은 검사를 실행하면 절전 모드의 단일 스레드 경로를 확인할 수 있습니다.
 
-같은 환경에서 `STVORHY_ORIGINAL=1 .venv-test/bin/python tests/background.py`를 실행하면 지연이 330 ms인 합성 반주와 일본어 예제를 섞어 검사합니다. 다섯 선택지에서 **원곡과 동일한 반주**를 켜면 **분리 후 · SwiftF0**로 고정되고 체크를 풀면 이전 선택이 복원되어야 합니다. 관련 없는 반주로 먼저 시도해 모델 호출과 저장 전에 중단하고 입력을 유지하는지 확인합니다. 올바른 반주로 재시도하면 분리 모델 요청과 안내 없이 반주 정렬, 상쇄, SwiftF0 피치 검출을 순서대로 진행해야 합니다. 선택과 실제 검출기, 보정값, 발음을 보관함에서 확인합니다. `tests/original-backing.test.ts`는 시간차와 클록 드리프트, 상쇄 정확도, 정렬 실패, 분리 프로세스 재시도와 반복 실패를 검사합니다.
+같은 환경에서 `STVORHY_ORIGINAL=1 .venv-test/bin/python tests/background.py`를 실행하면 지연이 330 ms인 합성 반주와 일본어 예제를 섞어 검사합니다. 여섯 선택지에서 **원곡과 동일한 반주**를 켜면 **분리 후 · SwiftF0**로 고정되고 체크를 풀면 이전 선택이 복원되어야 합니다. 관련 없는 반주로 먼저 시도해 모델 호출과 저장 전에 중단하고 입력을 유지하는지 확인합니다. 올바른 반주로 재시도하면 분리 모델 요청과 안내 없이 반주 정렬, 상쇄, SwiftF0 피치 검출을 순서대로 진행해야 합니다. 선택과 실제 검출기, 보정값, 발음을 보관함에서 확인합니다. `tests/original-backing.test.ts`는 시간차와 클록 드리프트, 상쇄 정확도, 정렬 실패, 분리 프로세스 재시도와 반복 실패를 검사합니다.
 
 Android 릴리스 빌드 직후 `tests/android_assets.py`는 APK에 들어간 대형 ONNX 모델의 4 MiB 조각을 검사하고 순서대로 이어 붙인 데이터의 해시를 `MODELS.sha256`과 대조합니다. 메모리 회귀 검사는 Java 힙 상한이 80 MiB인 일회용 AVD에서 일본어 음성 파일과 **가이드에 한글 발음 표시 → 일본어**를 선택해 실행합니다. 0.1.20에서는 RomajiASR을 불러올 때 `Rust.handleRequest`에서 `OutOfMemoryError`가 발생했습니다. 분석 전후 앱 프로세스 번호가 같고 보관된 곡에 한글 발음이 남는지 확인합니다.
 
@@ -801,7 +803,7 @@ STVORHY_LONG_MONITOR=120 .venv-test/bin/python tests/latency_bench.py 1 1426 142
 
 ### 모델과 실제 가창
 
-모델 비교에는 NumPy, SciPy, SoundFile이 필요합니다. MIR은 같은 이름의 wav와 pv가 쌍을 이루는 MIR-1K 평가 폴더입니다. 두 분리기의 전체 불러오기 시간과 SI-SDR을 측정합니다. `--cpu`를 붙이면 CPU로만 실행합니다.
+모델 비교에는 NumPy, SciPy, SoundFile이 필요합니다. MIR은 같은 이름의 wav와 pv가 쌍을 이루는 MIR-1K 평가 폴더입니다. Neri의 전체 불러오기 시간과 SI-SDR을 측정합니다. `--cpu`를 붙이면 CPU로만 실행합니다.
 
 ```bash
 python3 tools/separation-models.py

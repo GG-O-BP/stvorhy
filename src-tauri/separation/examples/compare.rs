@@ -8,27 +8,22 @@ use std::{
     sync::Arc,
     time::Instant,
 };
-use stvorhy_separation::{Model, Separator};
+use stvorhy_separation::{SAMPLES, Separator};
 fn main() {
     let mut args = std::env::args().skip(1);
     let name = args.next().unwrap();
     let dir = PathBuf::from(args.next().unwrap());
     let gpu = args.next().as_deref() != Some("cpu");
-    let model = match name.as_str() {
-        "neri" => Model::Neri,
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        "gabor" => Model::Gabor,
-        _ => panic!("Unknown model"),
-    };
+    assert_eq!(name, "neri");
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../weights")
         .join(&name)
         .join(format!("{name}.bin"));
-    let mut net = Separator::new(model, fs::read(path).unwrap(), 8, gpu, Arc::default()).unwrap();
+    let mut net = Separator::new(fs::read(path).unwrap(), 8, gpu, Arc::default()).unwrap();
     if dir.as_os_str() == "-" {
         let mut input = io::stdin().lock();
         let mut output = io::stdout().lock();
-        let mut samples = vec![0f32; 2 * model.samples()];
+        let mut samples = vec![0f32; 2 * SAMPLES];
         while !input.fill_buf().unwrap().is_empty() {
             input
                 .read_exact(bytemuck::cast_slice_mut(&mut samples))

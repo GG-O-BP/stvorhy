@@ -377,14 +377,13 @@ def verify_dual_import(page, bed):
     page.locator("#import-method").select_option("fcpe")
     quality = page.locator("#import-separator")
     expect(quality).to_be_visible()
-    expect(quality).to_be_disabled()
-    expect(quality.locator("option")).to_have_text(["Neri Ultra v5"])
+    expect(quality).to_be_enabled()
+    expect(quality.locator("option")).to_have_text(["Neri Ultra v5", "Stem Fission v1-Small", "Stem Fission v1-Large"])
     note = page.locator("#separator-note")
     expect(note).to_be_hidden()
     before = page.locator(".check").first.bounding_box()["y"]
     page.locator(".separator-info").tap()
     expect(note).to_be_visible()
-    expect(note).to_contain_text("Gaborformer 6-stem은 데스크톱에서만")
     expect(note).to_contain_text("비상업적")
     assert before == page.locator(".check").first.bounding_box()["y"]
     page.keyboard.press("Escape")
@@ -398,7 +397,7 @@ def verify_dual_import(page, bed):
     expect(original).not_to_be_checked()
     method = page.locator("#import-method")
     take = button("내 녹음 분석")
-    for choice in ("rmvpe", "mftfa", "split", "solo", "fcpe"):
+    for choice in ("rmvpe", "mftfa", "split", "solo", "swift", "fcpe"):
         method.select_option(choice)
         expect(page.locator(".import-order")).to_have_text("")
         original.check()
@@ -413,7 +412,7 @@ def verify_dual_import(page, bed):
         expect(method).to_be_enabled()
         expect(take).to_be_enabled()
         expect(method).to_have_value(choice)
-        expect(method.locator("option[value=swift]")).to_have_count(0)
+        expect(method.locator("option[value=swift]")).to_have_text("분리 후 · SwiftF0")
         if choice == "solo":
             expect(quality).to_have_count(0)
         else:

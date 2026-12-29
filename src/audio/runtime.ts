@@ -15,13 +15,17 @@ export function gpuAvailable() {
   const gpu = (
     globalThis.navigator as
       | (Navigator & {
-          gpu?: { requestAdapter(): Promise<{ info?: { isFallbackAdapter?: boolean } } | null> }
+          gpu?: {
+            requestAdapter(options: {
+              powerPreference: 'high-performance'
+            }): Promise<{ info?: { isFallbackAdapter?: boolean } } | null>
+          }
         })
       | undefined
   )?.gpu
   if (!gpu) return Promise.resolve(false)
   return (capability ??= gpu
-    .requestAdapter()
+    .requestAdapter({ powerPreference: 'high-performance' })
     .then((adapter) => !!adapter && !adapter.info?.isFallbackAdapter)
     .catch(() => false))
 }
@@ -52,6 +56,7 @@ async function webSession(
   const create = async (gpu: boolean) => {
     backend = gpu ? await import('onnxruntime-web/webgpu') : ort
     if (gpu) {
+      backend.env.webgpu.powerPreference = 'high-performance'
       backend.env.wasm.wasmPaths = ort.env.wasm.wasmPaths
       backend.env.wasm.numThreads = 1
       backend.env.wasm.proxy = false

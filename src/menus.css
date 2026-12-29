@@ -1184,14 +1184,37 @@ dialog .sheet .dialog-body .movie-aspects label:has(:checked) > b {
   position: relative;
   min-width: 0;
 }
-#root dialog .separator-field select {
-  padding-inline-end: 6rem;
+#root dialog .separator-field select[aria-describedby] {
+  padding-inline-end: 5rem;
 }
-.separator-field select:disabled {
-  appearance: none;
-  opacity: 1;
-  color: inherit;
-  -webkit-text-fill-color: currentColor;
+.fission-options {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.runpod-key {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.runpod-key label {
+  grid-column: 1 / -1;
+}
+dialog .runpod-key button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+}
+@media (max-width: 370px) {
+  .fission-options {
+    gap: 6px;
+  }
+  .fission-options .check {
+    gap: 5px;
+  }
 }
 dialog .separator-field .separator-info {
   position: absolute;
@@ -1204,9 +1227,6 @@ dialog .separator-field .separator-info {
   min-width: 44px;
   padding: 0 8px;
   border: none;
-}
-.separator-field select:disabled + .separator-info {
-  inset-inline-end: 0;
 }
 .separator-info svg {
   width: 19px;

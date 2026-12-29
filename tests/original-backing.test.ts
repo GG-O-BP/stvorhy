@@ -124,30 +124,6 @@ test('the canceller leaves exposed vocals intact when the reference drops to sil
   assert.ok(guide.subarray(start, 2 * SR - 4096).every((v, i) => Math.abs(v - vocal[start + i]) < 1e-5))
 })
 
-test('Gabor pads both edges and blends 50 percent overlap on separate transferred buffers', async () => {
-  const length = 352800
-  const left = Float32Array.from({ length: 275333 }, (_, i) => 0.4 * Math.sin(i * 0.09))
-  const right = left.map((v) => v * 0.5)
-  let calls = 0
-  const { guide, backing } = await separateBlocks(
-    left,
-    right,
-    async (block) => {
-      assert.equal(block.length, 2 * length)
-      const x = structuredClone(block, { transfer: [block.buffer] })
-      if (++calls === 1) assert.ok(x.subarray(0, length / 2).every((v) => v === 0))
-      if (calls === 3) assert.ok(x.subarray(left.length - length / 2, length).every((v) => v === 0))
-      return x.slice(0, length).map((v, i) => (v + x[i + length]) / 2)
-    },
-    () => {},
-    'gabor',
-  )
-  assert.equal(calls, 3)
-  assert.equal(guide.length, left.length)
-  assert.ok(guide.every((v, i) => Math.abs(v - 0.75 * left[i]) < 1e-6))
-  assert.ok(backing.every((v) => Math.abs(v) < 1e-6))
-})
-
 test('invalid output cannot enter the library', async () => {
   const x = Float32Array.of(1)
   for (const invalid of [x, new Float32Array(neriSamples).fill(NaN)])

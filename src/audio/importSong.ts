@@ -1,11 +1,13 @@
+import { separateFission } from './fission.ts'
 import { detector } from './provenance.ts'
 import { SR, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
 import { analyze, alignOriginal, captureReference, decode, mono, recognizeLyrics, type Status } from './io.ts'
-import { separatorForDevice, separatorNames, type Separator } from './separate.ts'
+import { efforts, separatorNames, type Separator } from './separate.ts'
 import { saveSong } from '../library.ts'
 
 export const pendingSong = 'stvorhy-pending-song'
 export type SongRequest = {
+  originalBacking?: boolean
   separator?: Separator
   data: ArrayBuffer | File
   title: string
@@ -19,7 +21,7 @@ export type SongRequest = {
 // Keep all passes together. In Android's service this also commits the library
 // entry, even when Chromium has frozen the Activity's JavaScript event loop.
 export async function importSong(
-  { data, title, bed, mode, language, gate, profile, separator }: SongRequest,
+  { data, title, bed, mode, language, gate, profile, originalBacking, separator = 'neri' }: SongRequest,
   signal: AbortSignal,
   progress: (status: Status) => void,
   commit = false,
@@ -32,8 +34,8 @@ export async function importSong(
   let offset = 0
   // The original backing is the separator in this mode. Finish cancellation
   // before starting any analysis worker. An alignment error ends the import.
-  if (mode === 'swift') {
-    if (!bed) throw Error('원곡과 동일한 반주 파일을 선택하세요.')
+  if (originalBacking) {
+    if (mode !== 'swift' || !bed) throw Error('원곡과 동일한 반주 파일을 선택하세요.')
     const mix = await mono(data, signal)
     progress({ stage: '반주 타이밍 자동 보정', progress: 0 })
     // decodeAudioData detaches its input. Keep compressed bytes for a second
@@ -46,27 +48,56 @@ export async function importSong(
     if (!language || aligned.timing.rate !== 1) prepared = aligned.supplied
     audio = { left: aligned.guide }
   } else audio = await decode(data, signal)
-  const result = await analyze(
-    audio.left,
-    audio.right,
-    mode === 'swift' ? { mode, separated: true, refined: true } : mode,
-    mode === 'solo' || mode === 'swift' ? -55 : gate,
-    signal,
-    progress,
-    (text) => {
-      warning = text
-    },
-    false,
-    serial,
-    separator,
-  )
+  let result: Awaited<ReturnType<typeof analyze>>
+  let lyrics: Song['lyrics']
+  const threshold = mode === 'solo' || mode === 'swift' ? -55 : gate
+  const remote = separator !== 'neri' && separator.runpod && mode !== 'solo' && !originalBacking
+  if (remote) {
+    const stage = separatorNames[separator.model]
+    progress({ stage, progress: 0 })
+    const tracks = await separateFission(
+      audio.left,
+      audio.right,
+      separator,
+      !bed,
+      signal,
+      (n) => progress({ stage, progress: n }),
+      { mode, gate: threshold, language },
+    )
+    const analysis = tracks.result
+    if (!analysis) throw Error('Runpod · 분석 결과')
+    result = {
+      guide: tracks.guide,
+      backing: tracks.backing,
+      frames: analysis.frames,
+      pitch: analysis.pitch,
+      engine: mode,
+    }
+    warning = analysis.warning ?? ''
+    lyrics = analysis.lyrics
+  } else {
+    result = await analyze(
+      audio.left,
+      audio.right,
+      originalBacking ? { mode: 'swift', separated: true, refined: true } : mode,
+      threshold,
+      signal,
+      progress,
+      (text) => {
+        warning = text
+      },
+      false,
+      serial,
+      separator,
+      !bed,
+    )
+  }
   const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
   // Only the alignment signature survives replacement. Give the scratch
   // track to the matching worker, unlike a backing still used by Studio.
   if (bed && result.backing) reference = await captureReference(result.backing, signal, progress, 'transfer')
-  let lyrics: Song['lyrics']
-  if (language) {
+  if (language && !remote) {
     try {
       lyrics = await recognizeLyrics(track.samples, language, signal, progress)
     } catch (e) {
@@ -86,9 +117,13 @@ export async function importSong(
     guide: {
       ...track,
       engine:
-        mode === 'swift' || mode === 'solo'
+        originalBacking || mode === 'solo'
           ? detector(result.engine)
-          : detector(result.engine) + ' · ' + separatorNames[separatorForDevice(separator)],
+          : detector(result.engine) +
+            ' · ' +
+            (separator === 'neri'
+              ? separatorNames.neri
+              : separatorNames[separator.model] + ' · ' + efforts[separator.effort]),
       selected: mode,
       fallback: fallback || undefined,
     },

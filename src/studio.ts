@@ -677,6 +677,7 @@ export class Studio {
     bed?: AudioSource,
     language?: LyricLanguage,
     separator?: Separator,
+    originalBacking = false,
   ) {
     const file = source instanceof File ? source : undefined
     await this.task(
@@ -795,6 +796,7 @@ export class Studio {
           bed: bedTrack,
           mode,
           separator,
+          originalBacking,
           language,
           gate: this.prefs.gate,
           profile: this.prefs.profile,
@@ -822,7 +824,12 @@ export class Studio {
         } else await this.keepSong(true)
       },
       file ? '파일 읽기' : mode === 'bed' ? 'YouTube 반주 가져오기' : 'YouTube 오디오 가져오기',
-      { downloading: !file || (!!bed && !(bed instanceof File)) },
+      {
+        downloading: !file || (!!bed && !(bed instanceof File)),
+        // Android's isolated processing WebView has no network access.
+        // The foreground owns both the Pod and its cancellation/cleanup.
+        foregroundOnly: typeof separator === 'object' && separator.runpod,
+      },
     )
   }
   async updateLyrics(

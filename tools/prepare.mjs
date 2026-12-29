@@ -57,4 +57,53 @@ generate(
     '\n',
 )
 
-if (process.env.TAURI_ENV_PLATFORM) prepareSeparators(process.env.TAURI_ENV_PLATFORM)
+if (process.env.TAURI_ENV_PLATFORM) prepareSeparators()
+
+// Package the same pitch, frame and lyrics code for the disposable CUDA host.
+// Only the selected graphs and vocabularies are downloaded, with pinned hashes.
+const { rolldown } = await import('rolldown')
+const { gzipSync } = await import('node:zlib')
+const { resolve } = await import('node:path')
+const root =
+  'https://raw.githubusercontent.com/GG-O-BP/stvorhy/9ed1d2c1a958ac5dcb089b676fc19789605af66b/public'
+const models = {}
+for (const [, sha, path] of readFileSync('MODELS.sha256', 'utf8').matchAll(
+  /^(\w+)  public(\/models\/\S+)$/gm,
+))
+  models[path] = { sha, url: root + path }
+const optional = enabled.filter((name) => ['game', 'zipa-ns', 'zipa-large', 'ko-stream'].includes(name))
+for (const name of optional)
+  for (const [file, sha] of Object.entries(packs[name].files))
+    models['/runtime/engines/' + name + '/' + file] = { sha, url: packs[name].url + file }
+const pod = await rolldown({
+  input: 'tools/pod-analysis.mjs',
+  platform: 'node',
+  external: ['onnxruntime-node'],
+  transform: { define: { __POD_MODELS__: JSON.stringify(models) } },
+  plugins: [
+    {
+      name: 'pod-inference',
+      resolveId(id) {
+        if (id === 'onnxruntime-web/wasm') return { id: 'onnxruntime-node', external: true }
+        if (id === './runtime.ts') return resolve('tools/pod-runtime.mjs')
+        if (id === './mix.ts' || id === './installed.generated.ts') return '\0' + id
+      },
+      load(id) {
+        if (id === '\0./mix.ts') return 'export function stretch(){throw Error("import only")}'
+        if (id === '\0./installed.generated.ts')
+          return 'export const installed = new Set(' + JSON.stringify(optional) + ')'
+      },
+    },
+  ],
+})
+const { output } = await pod.generate({
+  format: 'cjs',
+  intro: 'globalThis.self = globalThis;',
+  minify: true,
+  codeSplitting: false,
+})
+await pod.close()
+if (output.length !== 1 || output[0].type !== 'chunk') throw Error('Unexpected Pod bundle')
+const payload = gzipSync(output[0].code).toString('base64')
+if (payload.length > 125000) throw Error('Pod analysis bundle too large')
+generate('src/audio/pod.generated.ts', 'export default "' + payload + '"\n')

@@ -79,6 +79,7 @@ pub async fn desktop_engine(request: Request<'_>) -> Result<Response, String> {
     }
     let env = match name.as_str() {
         "list" | "sub" | "md" => "py",
+        "fission" => "fission",
         "qwen" | "qwen17" => "qpy",
         "kara" => "kara",
         "stars" => "starsenv",
@@ -87,6 +88,9 @@ pub async fn desktop_engine(request: Request<'_>) -> Result<Response, String> {
         _ => return Err("model".into()),
     };
     let Some(root) = std::env::var_os("STVORHY_ENGINES") else {
+        if name == "fission" {
+            return Err("STVORHY_ENGINES".into());
+        }
         return Ok(Response::new(b"[]".to_vec()));
     };
     let input = match request.body() {
@@ -105,19 +109,23 @@ pub async fn desktop_engine(request: Request<'_>) -> Result<Response, String> {
             .await
             .map_err(|_| "timeout".to_string())?;
         }
+        let (script, action) = if name == "fission" {
+            (include_str!("../../tools/fission.py"), "local")
+        } else {
+            (include_str!("../../tools/local-engine.py"), name.as_str())
+        };
+        let python = if cfg!(windows) && name == "fission" {
+            "Scripts/python.exe"
+        } else {
+            "bin/python"
+        };
         for retry in [false, true] {
-            let mut command =
-                Command::new(std::path::Path::new(&root).join(env).join("bin/python"));
+            let mut command = Command::new(std::path::Path::new(&root).join(env).join(python));
             if retry {
                 command.env("STVORHY_CPU", "1");
             }
             let mut child = command
-                .args([
-                    "-I",
-                    "-c",
-                    include_str!("../../tools/local-engine.py"),
-                    &name,
-                ])
+                .args(["-I", "-c", script, action])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())

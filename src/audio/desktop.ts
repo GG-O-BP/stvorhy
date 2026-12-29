@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-type Task = 'list' | 'qwen' | 'qwen17' | 'sub' | 'md' | 'kara' | 'stars' | 'tract'
+type Task = 'fission' | 'list' | 'qwen' | 'qwen17' | 'sub' | 'md' | 'kara' | 'stars' | 'tract'
 const loopback = () =>
   typeof location !== 'undefined' &&
   location.protocol === 'http:' &&
@@ -73,7 +73,11 @@ export async function desktopJob<T>(
   signal.throwIfAborted()
   return JSON.parse(new TextDecoder().decode(out)) as T
 }
-export function desktopSeparation(model: 'neri' | 'gabor') {
+export function desktopFission(data: Blob, signal: AbortSignal) {
+  return request('fission', data, signal)
+}
+
+export function desktopSeparation() {
   const job = crypto.randomUUID()
   const call = (op: string, body: ArrayBuffer = new ArrayBuffer(0)) =>
     invoke<ArrayBuffer>('separate_vocals', body, { headers: { 'x-stvorhy-model': op, 'x-stvorhy-job': job } })
@@ -81,7 +85,7 @@ export function desktopSeparation(model: 'neri' | 'gabor') {
   let closed = false
   return {
     async run(input: Float32Array<ArrayBuffer>) {
-      await (opened ??= call(model))
+      await (opened ??= call('neri'))
       if (closed) throw Error('취소')
       return new Float32Array(await call('run', input.buffer))
     },

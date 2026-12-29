@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { separateBlocks } from '../src/audio/separate.ts'
 
 const [model, ...options] = process.argv.slice(2)
-if (!['neri', 'gabor'].includes(model)) throw Error('Unknown model')
+if (model !== 'neri') throw Error('Unknown model')
 const path = join(process.env.CARGO_TARGET_DIR || 'target', 'release', 'examples', 'compare')
 const child = spawn(path, [model, '-', ...options], { stdio: ['pipe', 'pipe', 'inherit'] })
 const exited = once(child, 'exit')
@@ -27,7 +27,7 @@ async function run(input) {
 try {
   const pcm = readFileSync(0)
   const mix = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 4)
-  const { guide } = await separateBlocks(mix, mix, run, () => {}, model)
+  const { guide } = await separateBlocks(mix, mix, run, () => {})
   process.stdout.write(Buffer.from(guide.buffer))
 } finally {
   child.stdin.end()

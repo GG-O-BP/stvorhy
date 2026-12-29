@@ -7,13 +7,13 @@ import { frame, sample16, refine, PitchState } from './dsp.ts'
 import { classifier, swift } from './models.ts'
 import { detectFcpe } from './fcpe.ts'
 import { detectRmvpe } from './rmvpe.ts'
-import { separate, separatorNames, separatorForDevice } from './separate.ts'
+import { separate, separatorNames } from './separate.ts'
 import { applyMelody, detectMelody } from './melody.ts'
 import { stretch } from './mix.ts'
 const send = (msg: object, transfer: ArrayBufferLike[] = []) =>
   self.postMessage(msg, { transfer: transfer as ArrayBuffer[] })
 
-self.onmessage = async ({ data }) => {
+export const analyzeBlock = async ({ data }: MessageEvent) => {
   let starting = data.threads > 1
   try {
     const { mode, right, gate, tempo, key } = data
@@ -35,9 +35,9 @@ self.onmessage = async ({ data }) => {
       backing: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
-    if (mode === 'swift' && (!data.separated || !data.refined))
+    if (data.refined && !data.separated)
       throw Error('반주를 정확히 맞출 수 없어 분석을 중단했습니다. 원곡과 반주 파일을 확인하세요.')
-    const after = mode === 'rmvpe' || mode === 'fcpe'
+    const after = mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift'
     const split = mode === 'split' || mode === 'mftfa' || after
     if ((mode === 'split' || mode === 'mftfa') && !data.separated) {
       // Keep both source channels intact until the entire pitch pass ends.
@@ -55,6 +55,12 @@ self.onmessage = async ({ data }) => {
         data.threads >= 3,
         mode === 'mftfa',
       )
+      if (data.pitchOnly) {
+        const buffers = [guide.buffer, pitch.hz.buffer, pitch.confidence.buffer]
+        if (right) buffers.push(right.buffer)
+        send({ done: true, left: guide, right, pitch }, buffers)
+        return
+      }
     }
     if (tempo) {
       const stage = '가이드 속도와 키 조정'
@@ -70,15 +76,11 @@ self.onmessage = async ({ data }) => {
     } else if (split) {
       const share = after ? 0.6 : 0.5
       if (!data.separated) {
-        const model = separatorForDevice(data.separator)
-        const stage = separatorNames[model]
+        const stage = separatorNames.neri
         send({ stage, progress: completed })
         starting = false
-        const stems = await separate(
-          guide,
-          right ?? guide,
-          (n) => send({ stage, progress: completed + n * share }),
-          model,
+        const stems = await separate(guide, right ?? guide, (n) =>
+          send({ stage, progress: completed + n * share }),
         )
         guide = stems.guide
         backing = stems.backing
@@ -108,7 +110,7 @@ self.onmessage = async ({ data }) => {
           send({ stage, progress: share + n * 0.3 }),
         )
       }
-      completed = 0.9
+      completed = mode === 'swift' ? (data.refined ? 0 : share) : 0.9
     } else if (right) {
       for (let i = 0; i < guide.length; i++) guide[i] = 0.5 * (guide[i] + right[i])
     }
@@ -118,7 +120,7 @@ self.onmessage = async ({ data }) => {
     const swiftGuide = mode === 'solo' || mode === 'swift'
     const swiftStage =
       mode === 'swift' ? '분리한 보컬 피치 검출 · SwiftF0' : '보컬 단독 · SwiftF0와 배음 분석'
-    if (swiftGuide && !pitch) send({ stage: swiftStage, progress: 0 })
+    if (swiftGuide && !pitch) send({ stage: swiftStage, progress: completed })
     const neural =
       !quick && !pitch
         ? await swift().catch((e) => {
@@ -206,3 +208,5 @@ self.onmessage = async ({ data }) => {
     send({ error: error instanceof Error ? error.message : String(error) })
   }
 }
+
+self.onmessage = analyzeBlock

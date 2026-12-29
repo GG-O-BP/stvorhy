@@ -1,7 +1,5 @@
 //! Local, fixed-checkpoint vocal inference. Input is planar stereo 44.1 kHz,
 //! output is the mean of the two vocal channels, with no change in timing.
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-mod gabor;
 mod gpu;
 mod layers;
 mod neri;
@@ -16,40 +14,13 @@ use std::{
     },
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Model {
-    Neri,
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    Gabor,
-}
-impl Model {
-    pub fn samples(self) -> usize {
-        match self {
-            Self::Neri => 338247,
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            Self::Gabor => 352800,
-        }
-    }
-    pub fn bytes(self) -> usize {
-        match self {
-            Self::Neri => 210351214,
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            Self::Gabor => 289824721,
-        }
-    }
-    fn checksum(self) -> &'static str {
-        match self {
-            Self::Neri => "e059a8652c291a32d9cf7d8bbc7f97a504ef65eb1b50ad548ea5c9342a2b8634",
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            Self::Gabor => "d1a03ac37fe923f75ea9f2f6605c6d5d7b5d2dca81ac829cbfb8957c3bd63ba0",
-        }
-    }
-}
+pub const SAMPLES: usize = 338247;
+pub const WEIGHT_BYTES: usize = 210351214;
+const CHECKSUM: &str = "e059a8652c291a32d9cf7d8bbc7f97a504ef65eb1b50ad548ea5c9342a2b8634";
 
 type Result<T> = std::result::Result<T, &'static str>;
 
 struct Net {
-    model: Model,
     weights: Vec<u8>,
     index: HashMap<String, [usize; 4]>,
     devices: gpu::Devices,
@@ -61,14 +32,13 @@ pub struct Separator {
 }
 impl Separator {
     pub fn new(
-        model: Model,
         weights: Vec<u8>,
         threads: usize,
         accelerate: bool,
         cancel: Arc<AtomicBool>,
     ) -> Result<Self> {
         let len = weights.len();
-        if len != model.bytes() || format!("{:x}", Sha256::digest(&weights)) != model.checksum() {
+        if len != WEIGHT_BYTES || format!("{:x}", Sha256::digest(&weights)) != CHECKSUM {
             return Err("Invalid separation weights");
         }
         // All tensor offsets and dimensions below are from the signed-off
@@ -82,10 +52,9 @@ impl Separator {
             .map_err(|_| "Worker pool")?;
         Ok(Self {
             net: Net {
-                model,
                 weights,
                 index,
-                devices: gpu::Devices::new(accelerate),
+                devices: workers.install(|| gpu::Devices::new(accelerate)),
                 cancel,
             },
             workers,
@@ -95,7 +64,7 @@ impl Separator {
         self.net.devices.name()
     }
     pub fn run(&mut self, pcm: &[f32]) -> Result<Vec<f32>> {
-        let n = self.net.model.samples();
+        let n = SAMPLES;
         if pcm.len() != 2 * n || !pcm.iter().all(|s| s.is_finite()) {
             return Err("Invalid PCM");
         }
@@ -103,11 +72,7 @@ impl Separator {
         if pcm.iter().all(|s| *s == 0.) {
             return Ok(vec![0.; n]);
         }
-        let y = self.workers.install(|| match self.net.model {
-            Model::Neri => self.net.neri(pcm),
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            Model::Gabor => self.net.gabor(pcm),
-        })?;
+        let y = self.workers.install(|| self.net.neri(pcm))?;
         self.net.check()?;
         if y.len() != n || !y.iter().all(|v| v.is_finite()) {
             return Err("Invalid vocal output");

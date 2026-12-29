@@ -71,15 +71,15 @@ Open the [local app](http://127.0.0.1:1421) to start in **Free practice**. For d
 
 ### Languages and storage
 
-Choose Korean, Japanese or English under **Settings → Display language**. Audio analysis runs on your device. Songs and recordings do not sync automatically. [Back up your work](docs/guide.ko.md#수업-시작하기) before clearing app or browser data.
+Choose Korean, Japanese or English under **Settings → Display language**. Audio analysis runs on your device by default. Songs and recordings do not sync automatically. [Back up your work](docs/guide.ko.md#수업-시작하기) before clearing app or browser data.
 
-On the web, select **Settings → Set up offline use** to practice without a connection. Downloading additional models and importing from YouTube require internet access. YouTube imports on desktop and the local web server also require Python 3.10 or later.
+On the web, select **Settings → Set up offline use** to practice without a connection. Runpod, model downloads and YouTube imports require internet access. YouTube imports on desktop and the local web server also require Python 3.10 or later.
 
 ## Build and test
 
 After installing the web dependencies, set up the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). The project uses Rust 1.100.1 and Tauri CLI 2.13.1.
 
-**Vocal separation** runs in the installed Tauri app. Desktop offers Neri Ultra v5 (default) and Gaborformer 6-stem. Android includes Neri only. Both models are for non-commercial use. The first build requires Python 3.10+ to [prepare the weights](tools/separation-models.py). Inference runs offline on the GPU or CPU.
+**Vocal separation** defaults to Neri Ultra v5 in the Tauri app, for non-commercial use. The first build requires Python 3.10+ to [prepare its weights](tools/separation-models.py). Install [Stem Fission v1-Small and v1-Large](MODELS.md#stem-fission) for offline desktop use. Selecting Runpod on desktop or mobile sends the mix and analysis settings to a paid GPU Pod in your account. The app deletes the Pod after retrieving the results.
 
 <details>
 <summary><b>Windows, Linux and Android builds</b></summary>

@@ -1,7 +1,9 @@
-import { separatorForDevice, type Separator } from './separate.ts'
+import { separatorNames, type Separator } from './separate.ts'
+import { separateFission } from './fission.ts'
 import { deviceLanes } from './capacity.ts'
 import { desktopJob, desktopModels, desktopSeparation } from './desktop.ts'
 import { dictionSequence } from './articulation.ts'
+import { lyricBlock } from './lyricBlock.ts'
 import { koreanCues } from './hangul.ts'
 import type { Signature, Match } from './match.ts'
 import { serviceJob, taskPorts, taskWorker, type TaskWorker } from './taskWorker.ts'
@@ -105,7 +107,7 @@ export async function analyze(
   left: Float32Array,
   right: Float32Array | undefined,
   mode:
-    | Exclude<GuideMethod, 'swift'>
+    | GuideMethod
     | { mode: 'swift'; separated: true; refined: true }
     | 'student'
     | {
@@ -122,55 +124,75 @@ export async function analyze(
   warn: (msg: string) => void,
   quick = false,
   serial = false,
-  selection: Separator = 'neri',
+  separator: Separator = 'neri',
+  includeBacking = true,
 ) {
   // ONNX Runtime selects its thread pool once per worker. Restrict parallelism
   // to the original-song models, separation and FCPE. RMVPE and the small classifiers
   // need their original reduction order, including at decision thresholds.
   let stems: Stems | undefined
-  const separator = separatorForDevice(selection)
   const threads = serial ? 1 : deviceLanes(left.byteLength + (right?.byteLength ?? 0))
   // Releasing an ORT session does not shrink the worker's WASM memory.
   // On Android, end the separation worker before loading the pitch model,
   // including when the service has requested single-threaded inference.
   const isolateSeparation = /Android/i.test(globalThis.navigator?.userAgent ?? '')
   if (
-    (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'mftfa') &&
+    (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift' || mode === 'mftfa') &&
     !taskPorts.has(signal)
   ) {
-    const separate = (threads: number) => {
-      const native =
-        androidSeparation(serial, () => progress({ stage: '분리 작업 복구 중', progress: 0 })) ??
-        (isTauri() && !isolateSeparation ? desktopSeparation(separator) : undefined)
-      if (!native) throw Error('보컬 분리는 설치된 앱에서 사용할 수 있습니다.')
-      return runWorker<Stems | Retry>(
-        taskWorker('analyze', signal),
-        signal,
-        progress,
-        (worker) =>
-          worker.postMessage(
-            { left, right, mode, threads, isolateSeparation, separator },
-            right ? [left.buffer, right.buffer] : [left.buffer],
-          ),
-        warn,
-        native,
-      ).finally(() => native?.close())
-    }
-    let result = await separate(threads)
-    signal.throwIfAborted()
-    if ('retry' in result) {
-      left = result.left
-      right = result.right
-      result = await separate(1)
+    const originalPitch = mode === 'split' || mode === 'mftfa'
+    let pitch: GuidePitch | undefined
+    if (separator === 'neri' || originalPitch) {
+      // A failed parallel melody pass returns the original PCM. Only start
+      // the whole-song engine once the pitch pass has succeeded.
+      type Melody = { left: Float32Array; right?: Float32Array; pitch: GuidePitch }
+      const firstPass = (threads: number) => {
+        const native =
+          separator === 'neri'
+            ? (androidSeparation(serial, () => progress({ stage: '분리 작업 복구 중', progress: 0 })) ??
+              (isTauri() && !isolateSeparation ? desktopSeparation() : undefined))
+            : undefined
+        if (!native && separator === 'neri') throw Error('보컬 분리는 설치된 앱에서 사용할 수 있습니다.')
+        return runWorker<Stems | Melody | Retry>(
+          taskWorker('analyze', signal),
+          signal,
+          progress,
+          (worker) =>
+            worker.postMessage(
+              { left, right, mode, threads, isolateSeparation, pitchOnly: !native },
+              right ? [left.buffer, right.buffer] : [left.buffer],
+            ),
+          warn,
+          native,
+        ).finally(() => native?.close())
+      }
+      let result = await firstPass(threads)
       signal.throwIfAborted()
+      if ('retry' in result) {
+        left = result.left
+        right = result.right
+        result = await firstPass(1)
+        signal.throwIfAborted()
+      }
+      if ('retry' in result) throw Error('분석 작업을 시작할 수 없습니다.')
+      if ('guide' in result) stems = result
+      else {
+        left = result.left
+        right = result.right
+        pitch = result.pitch
+      }
     }
-    if ('retry' in result) {
-      throw Error('분석 작업을 시작할 수 없습니다.')
-    } else {
-      stems = result
-      left = stems.guide
-      right = undefined
+    if (separator !== 'neri') {
+      const stage = separatorNames[separator.model]
+      const update = (n: number) => progress({ stage, progress: originalPitch ? 0.4 + n * 0.5 : n * 0.6 })
+      update(0)
+      const tracks = await separateFission(left, right, separator, includeBacking, signal, update)
+      stems = { ...tracks, pitch }
+      update(1)
     }
+    if (!stems) throw Error('분석 작업을 시작할 수 없습니다.')
+    left = stems.guide
+    right = undefined
   }
   const transfer = [left.buffer]
   if (right) transfer.push(right.buffer)
@@ -343,14 +365,8 @@ export async function recognizeLyrics(
             ? { stage: 'RomajiASR · 한글 발음과 시작 시각 맞추기', progress: 0.4 + 0.6 * ratio }
             : { stage: 'ZIPA · 일본어 소리의 시작 시각 찾기', progress: 0.4 * ratio },
       )
-      const end = Math.min(start + 12, duration)
-      const first = (start - 1) * SR,
-        last = Math.round((end + 1) * SR)
-      const samples = new Float32Array(last - first)
-      samples.set(guide.subarray(Math.max(0, first), last), Math.max(0, -first))
-      worker.postMessage({ samples, start, end, duration, language, anchors: anchors?.[start / 12] }, [
-        samples.buffer,
-      ])
+      const block = lyricBlock(guide, language, start, anchors)
+      worker.postMessage(block, [block.samples.buffer])
     })
   }
   const first = language === 'ja' ? await pass<{ blocks: Cue[][] }>() : undefined

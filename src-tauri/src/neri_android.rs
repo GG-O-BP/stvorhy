@@ -6,7 +6,7 @@ use jni::{
     sys::{jboolean, jint},
 };
 use std::sync::{Arc, Mutex};
-use stvorhy_separation::{Model, Separator};
+use stvorhy_separation::{SAMPLES, Separator, WEIGHT_BYTES};
 
 static SESSION: Mutex<Option<Separator>> = Mutex::new(None);
 
@@ -20,7 +20,7 @@ pub extern "system" fn Java_com_ggobp_stvorhy_SeparationService_loadNeri(
 ) -> jboolean {
     let load = || -> Option<()> {
         let size = env.get_direct_buffer_capacity(&weights).ok()?;
-        if size != Model::Neri.bytes() {
+        if size != WEIGHT_BYTES {
             return None;
         }
         let ptr = env.get_direct_buffer_address(&weights).ok()?;
@@ -30,7 +30,6 @@ pub extern "system" fn Java_com_ggobp_stvorhy_SeparationService_loadNeri(
         let mut slot = SESSION.lock().ok()?;
         *slot = Some(
             Separator::new(
-                Model::Neri,
                 bytes,
                 threads.clamp(1, 4) as usize,
                 gpu != 0,
@@ -51,7 +50,7 @@ pub extern "system" fn Java_com_ggobp_stvorhy_SeparationService_runNeri(
 ) -> jboolean {
     let run = || -> Option<()> {
         let size = env.get_direct_buffer_capacity(&audio).ok()?;
-        if size != Model::Neri.samples() * 8 {
+        if size != SAMPLES * 8 {
             return None;
         }
         let ptr = env.get_direct_buffer_address(&audio).ok()?;

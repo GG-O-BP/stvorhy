@@ -19,8 +19,7 @@ import {
 } from './i18n/index.ts'
 import {
   LocateFixed,
-  Hourglass,
-  Monitor,
+  Save,
   CircleDollarSign,
   Repeat2,
   Globe,
@@ -77,7 +76,6 @@ import {
   youtubeId,
   guideMethods,
   type ImportMode,
-  type LyricLanguage,
 } from './audio/core.ts'
 import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
@@ -92,7 +90,15 @@ import {
 } from './charts/layout.ts'
 import { ViewIcon } from './views.tsx'
 import type { Choice } from './charts/download.ts'
-import { mobileSeparation, separatorNames, type Separator } from './audio/separate.ts'
+import {
+  efforts,
+  mobileSeparation,
+  separatorNames,
+  type Effort,
+  type SeparationModel,
+} from './audio/separate.ts'
+import { readImportDefaults, saveImportDefaults, type ImportDefaults } from './importDefaults.ts'
+import { hasRunpodKey, saveRunpodKey } from './audio/runpodKey.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { comparison, corrected } from './coach/analysis.ts'
 const span = (n: number) => (n > 0 ? '+' + n : String(n))
@@ -130,8 +136,7 @@ function FilePick({ file, select, title }: { file?: File; select: (f?: File) => 
     </label>
   )
 }
-function useAudioInput() {
-  const [youtube, setYoutube] = useState(false)
+function useAudioInput(youtube: boolean, setYoutube: (value: boolean) => void) {
   const [url, setUrl] = useState('')
   const [file, setFile] = useState<File>()
   const videoId = youtube && youtubeId(url.trim())
@@ -186,34 +191,18 @@ function AudioPicker({
 }
 
 function SeparatorChoice({
-  mobile,
   value,
   onChange,
 }: {
-  mobile: boolean
-  value: Separator
-  onChange: (model: Separator) => void
+  value: SeparationModel
+  onChange: (model: SeparationModel) => void
 }) {
   const [open, setOpen] = useState(false)
-  const detail = mobile
-    ? toolText(
-        'Gaborformer 6-stem은 데스크톱에서만 사용할 수 있습니다.',
-        'Gaborformer 6-stem is available on desktop only.',
-        'Gaborformer 6-stemはデスクトップでのみ使用できます。',
-      )
-    : value === 'gabor'
-      ? toolText(
-          'Neri보다 분리에 시간이 더 걸립니다.',
-          'Separation takes longer than with Neri.',
-          'Neriより分離に時間がかかります。',
-        )
-      : ''
   const license = toolText(
     '비상업적 용도로만 사용하세요.',
     'Non-commercial use only.',
     '非商用利用に限ります。',
   )
-  const note = [detail, license].filter(Boolean).join(' ')
   return (
     <div className="import-mode separator-choice">
       <label htmlFor="import-separator">
@@ -222,68 +211,105 @@ function SeparatorChoice({
       <div className="separator-field">
         <select
           id="import-separator"
-          value={mobile ? 'neri' : value}
-          disabled={mobile}
-          aria-describedby="separator-note"
-          onChange={(e) => onChange(e.target.value === 'gabor' ? 'gabor' : 'neri')}
+          value={value}
+          aria-describedby={value === 'neri' ? 'separator-note' : undefined}
+          onChange={(e) => {
+            setOpen(false)
+            onChange(e.target.value as SeparationModel)
+          }}
         >
-          <option value="neri">{separatorNames.neri}</option>
-          {!mobile && <option value="gabor">{separatorNames.gabor}</option>}
+          {Object.entries(separatorNames).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
         </select>
-        <button
-          type="button"
-          className="separator-info"
-          aria-label={note}
-          title={open ? undefined : note}
-          aria-expanded={open}
-          aria-controls="separator-note"
-          onClick={(e) => {
-            e.currentTarget.focus({ preventScroll: true })
-            setOpen(!open)
-          }}
-          onBlur={() => setOpen(false)}
-          onKeyDown={(e) => {
-            if (open && e.key === 'Escape') {
-              e.preventDefault()
-              e.stopPropagation()
-              setOpen(false)
-            }
-          }}
-        >
-          {mobile ? <Monitor aria-hidden /> : detail && <Hourglass aria-hidden />}
-          <CircleDollarSign aria-hidden>
-            <path d="M4.9 4.9 19.1 19.1" />
-          </CircleDollarSign>
-        </button>
-        <small hidden={!open} id="separator-note">
-          {note}
-        </small>
+        {value === 'neri' && (
+          <>
+            <button
+              type="button"
+              className="separator-info"
+              aria-label={license}
+              title={open ? undefined : license}
+              aria-expanded={open}
+              aria-controls="separator-note"
+              onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true })
+                setOpen(!open)
+              }}
+              onBlur={() => setOpen(false)}
+              onKeyDown={(e) => {
+                if (open && e.key === 'Escape') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setOpen(false)
+                }
+              }}
+            >
+              <CircleDollarSign aria-hidden>
+                <path d="M4.9 4.9 19.1 19.1" />
+              </CircleDollarSign>
+            </button>
+            <small hidden={!open} id="separator-note">
+              {license}
+            </small>
+          </>
+        )}
       </div>
     </div>
   )
 }
 
 function Import({ s }: { s: Studio }) {
-  const song = useAudioInput()
-  const bed = useAudioInput()
-  const [choice, change] = useState<ImportMode>('rmvpe')
-  const [previous, remember] = useState<ImportMode>('rmvpe')
-  const chooseMode = (next: ImportMode) => {
-    if (choice !== 'student') remember(choice)
-    change(next)
+  const [options, setOptions] = useState(readImportDefaults)
+  const { choice, previous, dual, sameBacking, lyrics, language, model, effort, runpod } = options
+  function update(change: Partial<ImportDefaults>) {
+    const next = { ...options, ...change }
+    setOptions(next)
+    saveImportDefaults(next)
   }
-  const [dual, setDual] = useState(false)
-  const [sameBacking, setSameBacking] = useState(false)
-  // Keep the manual choice intact so either checkbox can release the lock.
+  const song = useAudioInput(options.youtube, (youtube) => update({ youtube }))
+  const bed = useAudioInput(options.bedYoutube, (bedYoutube) => update({ bedYoutube }))
+  const chooseMode = (next: ImportMode) => {
+    update({ choice: next, previous: choice === 'student' ? previous : choice })
+  }
+  // Persist the manual choice, even while identical backing forces SwiftF0.
   const locked = dual && sameBacking
   const mode = locked ? 'swift' : choice
-  const [lyrics, showLyrics] = useState(false)
-  const [language, select] = useState<LyricLanguage>('ja')
   const canAddBed = mode !== 'student' && mode !== 'bed'
   const withBed = canAddBed && dual
   const mobile = mobileSeparation()
-  const [separator, setSeparator] = useState<Separator>('neri')
-  const showSeparationInfo = mode !== 'solo' && !locked
+  const [saved, setSaved] = useState(false)
+  const [key, setKey] = useState('')
+  const [saving, setSaving] = useState(false)
+  const showSeparation = canAddBed && mode !== 'solo' && !locked
+  const fission = showSeparation && model !== 'neri'
+  const quality = effort ?? (model === 'v1-Large' ? 'highest' : 'medium')
+  const remote = fission && runpod
+  useEffect(() => {
+    if (!remote) return
+    let current = true
+    hasRunpodKey().then((exists) => {
+      if (current) setSaved(exists)
+    }, s.error)
+    return () => {
+      current = false
+    }
+  }, [remote, s])
+  async function storeKey(value: string) {
+    setSaving(true)
+    try {
+      await saveRunpodKey(value)
+      setSaved(!!value)
+      setKey('')
+      return true
+    } catch (e) {
+      s.error(e)
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
   return (
     <>
       <div className="dialog-body">
@@ -307,13 +333,11 @@ function Import({ s }: { s: Studio }) {
             onChange={(e) => chooseMode(e.target.value as ImportMode)}
           >
             <optgroup label={ui('가이드 음정 분석')}>
-              {Object.entries(guideMethods)
-                .filter(([key]) => key !== 'swift' || locked)
-                .map(([key, text]) => (
-                  <option value={key} key={key}>
-                    {term(text)}
-                  </option>
-                ))}
+              {Object.entries(guideMethods).map(([key, text]) => (
+                <option value={key} key={key}>
+                  {term(text)}
+                </option>
+              ))}
             </optgroup>
             <optgroup
               label={
@@ -390,16 +414,78 @@ function Import({ s }: { s: Studio }) {
                 )}
               </div>
             </div>
-            {showSeparationInfo && (
-              <SeparatorChoice mobile={mobile} value={separator} onChange={setSeparator} />
+            {showSeparation && <SeparatorChoice value={model} onChange={(model) => update({ model })} />}
+            {fission && (
+              <div className="fission-options">
+                <label htmlFor="import-effort">Effort</label>
+                <select
+                  id="import-effort"
+                  value={quality}
+                  onChange={(e) => update({ effort: e.target.value as Effort })}
+                >
+                  {Object.entries(efforts).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <label className="check">
+                  <input
+                    id="import-runpod"
+                    type="checkbox"
+                    checked={runpod}
+                    onChange={(e) => {
+                      update({ runpod: e.target.checked })
+                      if (e.target.checked)
+                        requestAnimationFrame(() =>
+                          document.getElementById('runpod-key')?.scrollIntoView({ block: 'nearest' }),
+                        )
+                    }}
+                  />
+                  Runpod
+                </label>
+                {runpod && (
+                  <div className="runpod-key">
+                    <label htmlFor="runpod-key">Runpod API key</label>
+                    <input
+                      id="runpod-key"
+                      type="password"
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      value={key}
+                      placeholder={saved ? '••••••••' : undefined}
+                      disabled={saving}
+                      onChange={(e) => setKey(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      aria-label={ui('저장')}
+                      disabled={saving || !key.trim()}
+                      onClick={() => storeKey(key.trim())}
+                    >
+                      <Save />
+                    </button>
+                    {saved && (
+                      <button
+                        type="button"
+                        aria-label={ui('삭제')}
+                        disabled={saving}
+                        onClick={() => storeKey('')}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
             <label className="check">
               <input
                 type="checkbox"
                 checked={dual}
                 onChange={(e) => {
-                  setDual(e.target.checked)
-                  if (!e.target.checked) setSameBacking(false)
+                  update({ dual: e.target.checked, sameBacking: false })
                 }}
               />
               {ui('별도 반주 파일 사용')}
@@ -411,17 +497,27 @@ function Import({ s }: { s: Studio }) {
                   <input
                     type="checkbox"
                     checked={sameBacking}
-                    onChange={(e) => setSameBacking(e.target.checked)}
+                    onChange={(e) => update({ sameBacking: e.target.checked })}
                   />
                   {ui('원곡과 동일한 반주')}
                 </label>
               </>
             )}
             <label className="check">
-              <input type="checkbox" checked={lyrics} onChange={(e) => showLyrics(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={lyrics}
+                onChange={(e) => update({ lyrics: e.target.checked })}
+              />
               {ui('가이드에 한글 발음 표시')}
             </label>
-            {lyrics && <LyricLanguagePicker language={language} select={select} />}
+            {lyrics && (
+              <LyricLanguagePicker
+                remote={remote}
+                language={language}
+                select={(language) => update({ language })}
+              />
+            )}
           </>
         )}
         {mode !== 'student' && (
@@ -440,17 +536,24 @@ function Import({ s }: { s: Studio }) {
           className="primary"
           title={ui('불러오기')}
           aria-label={ui('불러오기')}
-          disabled={!song.source || (withBed && !bed.source)}
-          onClick={() =>
-            song.source &&
-            s.load(
+          disabled={
+            !song.source ||
+            (withBed && !bed.source) ||
+            saving ||
+            (fission && mobile && !runpod) ||
+            (remote && !saved && !key.trim())
+          }
+          onClick={async () => {
+            if (!song.source || (remote && key.trim() && !(await storeKey(key.trim())))) return
+            await s.load(
               song.source,
               mode,
               withBed ? bed.source : undefined,
               canAddBed && lyrics ? language : undefined,
-              showSeparationInfo && canAddBed && !mobile ? separator : 'neri',
+              fission ? { model, effort: quality, runpod } : 'neri',
+              locked,
             )
-          }
+          }}
         >
           <ArrowRight />
         </button>

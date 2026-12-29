@@ -143,7 +143,7 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 ## 불러온 가이드의 피치
 
-**곡 불러오기**는 다섯 가지 검출 경로를 제공합니다. 새 가이드에 검출 방식과 음정·점수를 함께 저장합니다. 수강생 파일과 마이크, 녹음 재분석은 기존 SwiftF0 경로를 사용합니다. 비교 조건과 한계는 [가창 실험](docs/import-methods.md)에 있습니다.
+**곡 불러오기**는 여섯 가지 검출 경로를 제공합니다. 새 가이드에 검출 방식과 음정·점수를 함께 저장합니다. 수강생 파일과 마이크, 녹음 재분석은 기존 SwiftF0 경로를 사용합니다. 비교 조건과 한계는 [가창 실험](docs/import-methods.md)에 있습니다.
 
 ### 분리 전 · Mamba B + MF-TFA B
 
@@ -169,6 +169,10 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 연속된 구간의 16 kHz 입력이 양쪽 문맥까지 완전히 같고 추출할 위치와 길이도 같으면 앞서 계산한 RMVPE 음정과 점수를 재사용합니다.
 
+### 분리 후 · SwiftF0
+
+Neri 또는 Stem Fission으로 분리한 보컬에 SwiftF0와 파형·배음 보정을 적용합니다. 16 ms 간격으로 저장합니다. **원곡과 동일한 반주**를 고른 경우에만 분리 대신 정렬한 반주를 상쇄하고 결과에 보정 여부를 기록합니다.
+
 ### 분리 없이 · SwiftF0
 
 보컬과 반주를 분리하지 않습니다. 원본의 좌우 평균에 SwiftF0와 파형·배음 보정을 적용합니다. 마이크의 게이트 설정과 독립적으로 −55 dBFS에서 분석하며 16 ms 간격으로 저장합니다.
@@ -189,12 +193,33 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 ## 분리·재생
 
-Tauri의 **곡 불러오기 → 보컬 분리 모델**에서 데스크톱은 Neri Ultra v5(기본)와 Gaborformer 6-stem 중 하나를 선택합니다. Android에는 Neri만 들어갑니다. 피치 검출 시점과 관계없이 같은 모델을 사용하며, 설치한 보조 팩은 선택을 변경하지 않습니다. 두 가중치 모두 비상업용입니다.
+**곡 불러오기 → 보컬 분리 모델**에서 Neri Ultra v5(설치형 기본값), Stem Fission v1-Small, Stem Fission v1-Large 중 하나를 선택합니다. 분리 전에는 원곡을, 분리 후에는 분리한 보컬을 피치 검출기에 전달합니다.
 
 - [Neri Ultra v5](https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4)는 nvs-p-v5-f16.gguf의 16비트 가중치를 사용합니다. 44.1 kHz 스테레오 338,247샘플씩 처리합니다. FFT 크기는 2,048, 홉은 441샘플이며 768프레임을 사용합니다. 약 6%씩 겹치고 마지막 창은 곡 끝에 맞춥니다. [가중치 고지](public/licenses/neri-ultra-v5.txt)를 확인하세요.
-- [Gaborformer 6-stem](https://huggingface.co/sevagh/gaborformer/tree/615b26c7c63d60cc6fb3c1b5341d1a2665b1ba38)은 단일 패스 6스템 FP16 모델입니다. 공유 신경망과 독립적인 보컬 마스크만 사용합니다. 8초씩 분석하며 양끝을 패딩하고 4초씩 겹칩니다. 악기별 다섯 트랙은 생성하지 않습니다. [가중치 사용 조건](public/licenses/gaborformer-weights.txt)을 확인하세요.
 
-[네이티브 추론](src-tauri/separation/src/lib.rs)은 큰 행렬 곱에서 wgpu로 외장 GPU와 내장 GPU를 차례로 검사합니다. 실제 연산 검사를 통과한 장치 하나를 사용합니다. 장치가 실패하면 같은 계산을 다음 GPU, 마지막으로 CPU에서 수행합니다. 주파수 변환과 어텐션 등은 CPU에서 실행합니다. [분리 워커](src/audio/separate.ts)는 같은 음원의 양쪽 채널이 비트 단위로 일치하는 완전한 구간만 재사용하며, 실제 이웃에 맞춰 교차 페이드를 적용합니다.
+### Stem Fission
+
+[공식 코드](https://github.com/facebookresearch/stem-fission/tree/68b464ecb92f6d6b60747e52a46279b77e401db5)와 [가중치](https://huggingface.co/facebook/stem-fission/tree/ae009a93ae9a4eeecc05568b55ce9f13056ca335)를 사용합니다. **Effort**는 Medium, High, Highest를 지원합니다. 기본값은 Small에서 Medium, Large에서 Highest입니다. 별도 반주가 있으면 `vocals`만 요청합니다. Small은 여러 악기를 한 번에 추정하는 모델입니다. Large는 이때 보컬 전용 분리기만 불러옵니다. 별도 반주가 없으면 `drums`, `bass`, `other`를 더해 원곡 길이의 반주를 만듭니다.
+
+데스크톱 앱이나 로컬 웹 서버를 실행할 환경에서 Python 3.11 이상과 uv를 준비합니다. 아래 명령에서 필요한 팩만 남겨도 됩니다. 앱을 실행할 때도 같은 `STVORHY_ENGINES` 환경 변수를 설정하세요.
+
+```bash
+export STVORHY_ENGINES="$HOME/.local/share/stvorhy/engines"
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large --verify
+```
+
+설치 시 장치 드라이버에 맞춰 전용 Python 환경의 PyTorch 빌드를 고릅니다. 필요하면 `--fission-backend`에 `cu128`, `rocm7.2`, `xpu`, `cpu` 중 하나를 지정합니다. 실행 시 해당 빌드에서 보이는 GPU와 CPU의 연산 가능 여부와 처리 시간을 검사합니다. 로컬 실행은 설치된 파일만 읽습니다.
+
+**Runpod**는 처음에 꺼져 있습니다. 데스크톱과 모바일에서 사용자가 직접 선택한 상태가 다음 가져오기와 앱 재실행 후에도 유지됩니다. 파일이나 주소를 새로 지정하고 불러오기를 실행할 때만 Pod를 만듭니다. 별도 로컬 설치는 필요 없습니다. 키는 기기와 앱 또는 브라우저 출처별로 IndexedDB에 AES-GCM으로 암호화해 저장합니다. 내보낼 수 없는 CryptoKey도 같은 출처에 보관하므로 같은 앱을 사용할 수 있는 사람은 저장된 키로 작업을 실행할 수 있습니다. 곡 백업에는 포함되지 않습니다.
+
+[Pod 생성과 삭제](src/audio/runpod.ts)에는 사용자 키를 사용합니다. HTTPS 프록시에는 별도 일회용 토큰, 원곡의 44.1 kHz PCM과 분석 설정만 전달합니다. 파일명, 별도 반주, 프로필, 수강생 비교 트랙은 보내지 않습니다. [한 Pod](tools/fission.py)에서 PyTorch CUDA로 분리하고 [공유 분석 코드](tools/pod-analysis.mjs)와 ONNX Runtime의 CUDA 및 CPU 실행 공급자로 피치, 음색과 선택한 발음을 처리합니다. 앱 내장 모델은 지정한 리비전에서 받아 해시를 검사합니다. 별도 데스크톱 Python 팩은 사용하지 않습니다. 기기는 디코딩과 별도 반주 정렬용 특징 추출, 보관함 저장을 담당합니다.
+
+유료 GPU Pod의 기본 사양은 RTX 4090 한 대입니다. 성공, 실패와 취소 시 삭제를 요청하고 연결이 끊기면 유휴 종료와 프로세스 종료 시 자동 제거를 사용합니다. 작업은 60분 후 시간 초과로 처리하며, 생성할 때 65분 후 자동 정지도 설정합니다. 강제 종료나 연결 실패로 삭제를 확인하지 못하면 Runpod 콘솔에서 `stvorhy-`로 시작하는 Pod를 확인하세요.
+
+### Neri 실행 경로
+
+[네이티브 추론](src-tauri/separation/src/lib.rs)은 큰 행렬 곱에서 실제 스레드 풀의 CPU 실행 시간과 wgpu 장치별 전송·계산 시간을 비교합니다. 검증한 경로 중 빠른 순서로 사용하고 장치가 실패하면 같은 계산을 다음 장치에서 수행합니다. 주파수 변환과 어텐션 등은 CPU에서 실행합니다. [분리 워커](src/audio/separate.ts)는 같은 음원의 양쪽 채널이 비트 단위로 일치하는 완전한 구간만 재사용하며, 실제 이웃에 맞춰 교차 페이드를 적용합니다.
 
 Android는 이진 메시지를 지원하는 WebView에서 앱 전용 `:separation` 서비스로 한 번에 256 KiB 이하의 PCM을 보냅니다. 서비스는 APK의 압축하지 않은 Neri 가중치를 직접 읽습니다. 작업을 취소하거나 마치면 연결을 해제합니다. 프로세스가 중단되면 같은 PCM으로 해당 구간부터 CPU 한 스레드에서 한 번 재시도합니다. 반복 실패 시 부분 결과를 저장하지 않습니다.
 
@@ -270,7 +295,7 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 5. [ZIPA 배포본](https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/dfe87c97662606fa6db90ad06f627d4363314744)의 model.int8.onnx와 tokens.txt를 public/models/zipa.onnx와 zipa.txt로 복사합니다.
 6. [한국어 Zipformer 배포본](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4)의 encoder, decoder, joiner로 시작하는 *-epoch-99-avg-1.int8.onnx 세 파일과 tokens.txt를 public/models의 ko-encoder.onnx, ko-decoder.onnx, ko-joiner.onnx와 ko.txt로 복사합니다.
 7. [OhMyMelody](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)의 mamba_b.onnx와 mftfa_b.onnx를 public/models에 같은 이름으로 복사합니다.
-8. Python 3.10 이상에서 `python3 tools/separation-models.py`를 실행합니다. Android만 빌드할 때는 `--mobile`을 붙입니다. 원본 GGUF와 safetensors를 이미 보관하고 있다면 `--cache 디렉터리`로 지정합니다. 원본과 변환본의 해시를 검사한 후 `src-tauri/weights`에 저장합니다. Tauri 빌드는 이 단계를 자동으로 실행합니다.
+8. Python 3.10 이상에서 `python3 tools/separation-models.py`를 실행합니다. 원본 GGUF를 이미 보관하고 있다면 `--cache 디렉터리`로 지정합니다. 원본과 변환본의 해시를 검사한 후 `src-tauri/weights`에 저장합니다. Tauri 빌드는 이 단계를 자동으로 실행합니다.
 9. 원본 폴더에 [RMVPE ONNX](https://huggingface.co/Scicom-intl/rmvpe-onnx/resolve/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54/rmvpe.onnx)를 `rmvpe.onnx`로, [RomajiASR ONNX](https://github.com/Xiantaidu/RomajiASR/releases/download/v1.0.0/model_onnx.zip)를 `model_onnx.zip`으로 둡니다. 프로젝트 루트에서 Python 3.13, NumPy 2.5.5, ONNX 1.23.2로 `python tools/convert-import.py 원본폴더`를 실행합니다. 원본 해시를 확인한 뒤 큰 가중치에 채널별 INT8 양자화를 적용합니다. RomajiASR는 행렬 곱에 동적 양자화를 쓰고 최종 ArgMax 앞의 값을 반환합니다. 어휘표도 기호 번호순으로 저장합니다. 다른 폴더에서 비교하려면 `--dest 경로`를 추가합니다.
 10. [VocalSet 1.2](https://zenodo.org/records/1442513)의 `data_by_technique` 폴더를 준비하고 3번의 Python 환경에서 프로젝트 루트의 `python tools/train_timbre.py /경로/data_by_technique --output /경로/timbre.onnx`를 실행합니다. [파일 목록](tools/timbre-train.txt)의 가수 11명, 녹음 453개를 순서대로 읽어 원본 SHA-256 해시 목록의 해시를 확인합니다. 5.5 Hz, 약 ±50센트 변조와 스펙트럼 기울기 변화를 섞어 21회 학습합니다. 난수 시드는 372입니다. `--output`을 생략하면 앱의 보조 모델을 갱신합니다.
 
@@ -283,7 +308,8 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 
 | 작업 | 기본 경로와 제약 |
 | --- | --- |
-| Neri Ultra v5, Gaborformer 6-stem | Rust와 wgpu가 사용 가능한 외장·내장 GPU를 순서대로 시도합니다. 실패한 연산은 다음 장치나 CPU에서 반복합니다. Android에서는 별도 프로세스가 Neri만 실행합니다. |
+| Neri Ultra v5 | Rust와 wgpu로 CPU와 사용 가능한 GPU의 처리 시간을 비교합니다. Android에서는 별도 프로세스로 실행합니다. |
+| Stem Fission | 데스크톱의 로컬 PyTorch 환경을 사용합니다. Runpod를 선택하면 데스크톱과 모바일 모두 임시 GPU Pod에서 분리와 가이드 분석을 실행합니다. |
 | 음정, 음색, 비브라토, 박자, 구간, 한국어·일본어 가사와 음소 | 내장 ONNX 16종을 네이티브 세션에서 엽니다. 압축된 모델은 앱 리소스에서 직접 읽습니다. 한국어 디코더와 결합기는 한 구간의 토큰을 한 번에 계산합니다. |
 | 원곡 멜로디 | 4,000점 FFT를 RustFFT로 계산합니다. 앞뒤 여백과 20.48초 정규화 단위는 그대로 유지합니다. 여유가 있으면 최대 4개 블록을 병렬 처리합니다. |
 | 키와 속도 | Linux의 보컬 키 변환은 시스템 Rubber Band R3를 두 번 통과합니다. 지원되지 않으면 내장 R3를 사용합니다. 시간 변환과 반주에는 기존 Signalsmith와 자음 복원 처리를 유지합니다. |

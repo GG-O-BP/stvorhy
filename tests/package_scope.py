@@ -15,7 +15,7 @@ included = {
     "docs/quality/control.svg", "docs/practice/jp-steps/again.png",
     "docs/engine-followup-20261223.md", "docs/verified-20261223.csv",
     "docs/followup-performance-20261223.csv", "docs/followup-inference-20261223.csv",
-    "tools/stage-watch.mjs", "tools/tract.py", "LICENSE",
+    "tools/stage-watch.mjs", "tools/fission.py", "tools/install-engines.py", "tools/desktop-packs.json", "tools/tract.py", "LICENSE",
 }
 source_only = {"tests/AndroidOrt.java", "tests/android_ort.py"}
 private = {
@@ -25,7 +25,7 @@ private = {
     "docs/guide.png/hidden.txt", "docs/quality/diagram.svg/private.txt",
     "src-tauri/test.p12", "tests/.env.local", "src/user.key", "public/runtime/model.bin",
     ".dev/tract/install/weights/tract/tt2.pt",
-    "src-tauri/weights/neri/neri.bin", "dist/separation/gabor.0.bin",
+    "src-tauri/weights/neri/neri.bin", "dist/separation/neri.0.bin",
 }
 
 with TemporaryDirectory() as workspace:

@@ -5,12 +5,11 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc,
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wgpu::{util::DeviceExt, *};
 
 pub struct Devices {
-    adapters: Vec<Adapter>,
-    active: Option<Gpu>,
+    ranked: Vec<Gpu>,
 }
 
 impl Devices {
@@ -30,42 +29,59 @@ impl Devices {
                 && a.limits().max_storage_buffer_binding_size >= 32 * 1024 * 1024
                 && a.limits().max_storage_buffers_per_shader_stage >= 3
         });
-        adapters.sort_by_key(|adapter| {
-            let info = adapter.get_info();
-            let rank = match info.device_type {
-                DeviceType::DiscreteGpu => 3,
-                DeviceType::IntegratedGpu => 2,
-                _ => 1,
-            };
-            (rank, info.backend != Backend::Gl)
-        });
+        if adapters.is_empty() {
+            return Self { ranked: vec![] };
+        }
+        // Measure a projection on the actual worker pool. Staging and readback
+        // often cost more than the multiply on mobile and integrated GPUs.
+        let k = 384;
+        let x = vec![1.; 1536 * k];
+        let w = vec![0.5; k * k];
+        let mut y = vec![0.; 1536 * k];
+        let mut bench = |gpu: Option<&Gpu>| -> Option<Duration> {
+            let mut best = Duration::MAX;
+            for pass in 0..3 {
+                y.fill(0.);
+                let start = Instant::now();
+                match gpu {
+                    Some(gpu) => gpu.linear(&x, &w, k, &mut y)?,
+                    None => super::layers::linear_cpu(&x, &w, k, &mut y),
+                }
+                if pass > 0 {
+                    best = best.min(start.elapsed());
+                }
+                if !y.iter().all(|v| *v == 192.) {
+                    return None;
+                }
+            }
+            Some(best)
+        };
+        let cpu = bench(None).unwrap_or_default();
+        let mut devices: Vec<_> = adapters
+            .into_iter()
+            .filter_map(Gpu::open)
+            .filter_map(|gpu| {
+                let time = bench(Some(&gpu))?;
+                (time < cpu).then_some((time, gpu))
+            })
+            .collect();
+        devices.sort_by_key(|(time, _)| std::cmp::Reverse(*time));
         Self {
-            adapters,
-            active: None,
+            ranked: devices.into_iter().map(|(_, gpu)| gpu).collect(),
         }
     }
 
-    // Retry the very same operation on the next GPU, then let the caller
-    // compute it on CPU. No model substitution or partial song on failure.
     pub fn linear(&mut self, x: &[f32], w: &[f32], k: usize, y: &mut [f32]) -> bool {
-        loop {
-            if self.active.is_none() {
-                let Some(adapter) = self.adapters.pop() else {
-                    return false;
-                };
-                let Some(gpu) = Gpu::open(adapter) else {
-                    continue;
-                };
-                self.active = Some(gpu);
-            }
-            if self.active.as_ref().unwrap().linear(x, w, k, y).is_some() {
+        while let Some(gpu) = self.ranked.last() {
+            if gpu.linear(x, w, k, y).is_some() {
                 return true;
             }
-            self.active = None;
+            self.ranked.pop();
         }
+        false
     }
     pub fn name(&self) -> &str {
-        self.active.as_ref().map_or("CPU", |g| g.name.as_str())
+        self.ranked.last().map_or("CPU", |g| g.name.as_str())
     }
 }
 

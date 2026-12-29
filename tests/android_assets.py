@@ -208,7 +208,7 @@ def check(apk):
     subprocess.run(["zipalign", "-c", "-P", "16", "4", apk], check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
     with ZipFile(apk) as archive:
-        if any("gabor" in name.lower() for name in archive.namelist()):
+        if any(name.startswith("assets/separation/") or name.endswith(".pt") for name in archive.namelist()):
             raise SystemExit(f"{apk}: unexpected desktop weights")
         model = archive.getinfo("assets/neri.bin")
         if model.compress_type != ZIP_STORED:
@@ -242,7 +242,7 @@ def check(apk):
                 symbol = f"Java_com_ggobp_stvorhy_SeparationService_{method}"
                 if symbol.encode() not in binary:
                     raise SystemExit(f"{apk}: missing JNI method {method}")
-            if b"/separation/gabor." in binary or b"/separation/neri." in binary:
+            if b"/separation/neri." in binary:
                 raise SystemExit(f"{apk}: desktop weights in WebView assets")
             missing = expected_assets()
             # The cache can contain several builds. Only accept complete Brotli
