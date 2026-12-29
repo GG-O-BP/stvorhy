@@ -12,8 +12,12 @@ from pathlib import Path
 from urllib.parse import quote
 from urllib.request import urlretrieve
 
+from fission import SOURCE, VOCAL_MODELS
+
 here = Path(__file__).resolve().parent
 packs = json.loads((here / "desktop-packs.json").read_text())
+for name, (url, file, sha) in VOCAL_MODELS.items():
+    packs[name] = {"folder": "fission", "url": url, "files": {file: sha}}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument(
     "root",
@@ -112,13 +116,11 @@ def environment(name, requirements="", upstream=()):
     return python
 
 
-fission = {"fission-small", "fission-large", "fission-dereverb"}
-if "fission-dereverb" in names:
+fission = {"fission-small", "fission-large", *VOCAL_MODELS}
+if names.intersection(VOCAL_MODELS):
     names.add("fission-large")
 
 if not args.verify and names & fission:
-    from fission import SOURCE
-
     py = root / "fission" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not py.is_file():
         run("uv", "venv", "--python", "3.12", root / "fission")

@@ -137,7 +137,8 @@ export async function runpodFission(
   globalThis.addEventListener?.('pagehide', onLeave, { once: true })
   try {
     signal.throwIfAborted()
-    const request = async (path: string, body?: Blob) => {
+    const request = async (path: string, body?: Blob, retries = 12) => {
+      const deadline = Date.now() + 45_000
       // Replaying a chunk or the start command cannot enqueue another inference.
       for (let attempt = 0; ; attempt++) {
         signal.throwIfAborted()
@@ -150,16 +151,27 @@ export async function runpodFission(
             body,
           })
           if (response.ok) return await response.arrayBuffer()
-          if (response.status < 500 || attempt === 2)
+          // Newly routed proxies can return a series of 404s even after setup.
+          if (
+            (response.status < 500 && response.status !== 404) ||
+            attempt >= retries ||
+            Date.now() >= deadline
+          )
             throw Error('Runpod · ' + path.split('/')[1] + ' · HTTP ' + response.status)
         } catch (error) {
           signal.throwIfAborted()
-          if (attempt === 2 || !(error instanceof TypeError || error instanceof DOMException)) throw error
+          if (
+            attempt >= retries ||
+            Date.now() >= deadline ||
+            !(error instanceof TypeError || error instanceof DOMException)
+          )
+            throw error
         }
-        await pause(500 * (attempt + 1), signal)
+        await pause(Math.min(4000, 500 * (attempt + 1)), signal)
       }
     }
-    const status = async () => new TextDecoder().decode(await request('/status'))
+    const status = async (retries?: number) =>
+      new TextDecoder().decode(await request('/status', undefined, retries))
     // RUNNING can precede the image's Python service and its HTTPS route.
     const start = Date.now()
     while (true) {
@@ -172,7 +184,7 @@ export async function runpodFission(
       })
       if (!response.ok) throw Error('Runpod · Pod 상태 · HTTP ' + response.status)
       const pod = await response.json()
-      if (pod.status === 'RUNNING' && (await status().catch(() => '')) === 'setup') break
+      if (pod.status === 'RUNNING' && (await status(0).catch(() => '')) === 'setup') break
       if (!['PROVISIONING', 'STARTING', 'RUNNING'].includes(pod.status)) throw Error('Runpod · 시작 실패')
       await pause(4000, signal)
     }

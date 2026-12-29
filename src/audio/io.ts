@@ -104,6 +104,7 @@ type Stems = {
   backingVocals?: Float32Array
   guide: Float32Array
   wetGuide?: Float32Array
+  bgv?: Float32Array
   backing: Float32Array
   pitch?: GuidePitch
 }
@@ -123,6 +124,7 @@ export async function analyze(
         backingTempo?: number
         bed?: Float32Array
         wetGuide?: Float32Array
+        bgv?: Float32Array
         pitch?: GuidePitch
       },
   gate: number,
@@ -147,7 +149,8 @@ export async function analyze(
     (mode === 'split' || mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift' || mode === 'mftfa') &&
     !taskPorts.has(signal)
   ) {
-    const originalPitch = mode === 'split' || mode === 'mftfa'
+    const originalPitch =
+      (mode === 'split' || mode === 'mftfa') && (separator === 'neri' || separator.model !== 'v1-Large')
     let pitch: GuidePitch | undefined
     if (separator === 'neri' || originalPitch) {
       // A failed parallel melody pass returns the original PCM. Only start
@@ -204,11 +207,13 @@ export async function analyze(
   const transfer = [left.buffer]
   if (right) transfer.push(right.buffer)
   if (typeof mode === 'object' && 'wetGuide' in mode && mode.wetGuide) transfer.push(mode.wetGuide.buffer)
+  if (typeof mode === 'object' && 'bgv' in mode && mode.bgv) transfer.push(mode.bgv.buffer)
   if (stems?.pitch) transfer.push(stems.pitch.hz.buffer, stems.pitch.confidence.buffer)
   const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch } : mode
   const result = await runWorker<{
     guide: Float32Array
     wetGuide?: Float32Array
+    bgv?: Float32Array
     backing?: Float32Array
     backingVocals?: Float32Array
     engine?: string
@@ -224,6 +229,7 @@ export async function analyze(
   if (stems) {
     result.backing = stems.backing
     result.wetGuide = stems.wetGuide
+    result.bgv = stems.bgv
     result.backingVocals = stems.backingVocals
   }
   return result

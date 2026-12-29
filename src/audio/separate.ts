@@ -31,7 +31,8 @@ export type RunpodGPU = keyof typeof runpodGPUs
 export type Fission = {
   model: Exclude<SeparationModel, 'neri'>
   effort: Effort
-  dereverb?: Effort
+  bgv?: boolean
+  dereverb?: boolean
   runpod: boolean
   gpu: RunpodGPU
 }

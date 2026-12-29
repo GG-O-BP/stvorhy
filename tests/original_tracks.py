@@ -37,6 +37,11 @@ def check(browser, width):
         guide:{samples:raw(.03,.04)},wetGuide:raw(.05,.06),backing:raw(.07,.08),
         original:{guide:raw(.1,.2),wetGuide:raw(1.35,-.25),backing:raw(-.8,.7)}
       },'wet')
+      tx.objectStore('songs').put({...info,id:'bgv',name:'합창',hasBgv:true,mix:{guide:0,backing:0,bgv:0}})
+      tx.objectStore('tracks').put({
+        guide:{samples:raw(.03,.04)},bgv:raw(-.75,-.5),backing:raw(-.25,.5),
+        original:{guide:raw(.01,.02,.03),backing:raw(.75,-.25),bgv:raw(.5,.5,.125)}
+      },'bgv')
       tx.objectStore('songs').put({...info,id:'bed',name:'반주만',hasGuide:false})
       tx.objectStore('tracks').put({backing:raw(.003)},'bed')
       tx.objectStore('songs').put({...info,id:'solo',name:'독창',hasBacking:false})
@@ -47,10 +52,11 @@ def check(browser, width):
     page.reload()
     library.click()
     rows = page.locator(".saved-song")
-    expect(rows).to_have_count(4)
+    expect(rows).to_have_count(5)
     for title, guide, backing in [
         ("여름밤", [1.25, -0.7, 0.001], [-1.3, 0.4, 0.002]),
         ("울림", [0.1, 0.2], [-0.8, 0.7]),
+        ("합창", [0.01, 0.02, 0.03], [1.25, 0.25, 0.125]),
         ("반주만", None, [0.003]),
         ("독창", [0.004], None),
     ]:
@@ -59,7 +65,7 @@ def check(browser, width):
         for label, samples, name in [
             ("가이드 보컬 원본 다운로드", guide, "가이드"),
             ("리버브 포함 가이드 보컬 원본 다운로드", wet, "리버브 포함 가이드"),
-            ("반주 원본 다운로드", backing, "반주"),
+            ("백보컬 포함 반주 다운로드" if title == "합창" else "반주 원본 다운로드", backing, "반주"),
         ]:
             button = row.get_by_role("button", name=label, exact=True)
             if not samples:

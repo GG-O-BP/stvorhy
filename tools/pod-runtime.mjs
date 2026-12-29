@@ -4,9 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { InferenceSession } from 'onnxruntime-node'
 
 const models = __POD_MODELS__
-const download = globalThis.fetch
 const local = process.env.STVORHY_TEST_MODELS
-let cpuOnly = Boolean(local)
+let cpuOnly = Boolean(local) || process.env.STVORHY_POD_CPU === '1'
 export function usePodCpu() {
   cpuOnly = true
 }
@@ -16,7 +15,7 @@ async function load(path) {
   if (!entry) throw Error('Unknown model')
   const bytes = local
     ? await readFile(local + path)
-    : await download(entry.url, { signal: AbortSignal.timeout(120000) }).then(async (response) => {
+    : await fetch(entry.url, { signal: AbortSignal.timeout(120000) }).then(async (response) => {
         if (!response.ok) throw Error('Model download')
         return new Uint8Array(await response.arrayBuffer())
       })
@@ -24,8 +23,6 @@ async function load(path) {
   return bytes
 }
 
-// Text vocabularies in the recognition worker use the same pinned manifest.
-globalThis.fetch = async (path) => new Response(await load(path))
 export const packRoot = '/runtime/engines/'
 export const loadPack = (path) => session(packRoot + path + '.onnx')
 export async function session(path) {

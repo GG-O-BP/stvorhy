@@ -93,7 +93,7 @@ function checkIndex(data: ArchiveIndex) {
       r.notes.some((v) => !Number.isFinite(v.t) || typeof v.text !== 'string') ||
       (r.offset != null && !Number.isFinite(r.offset)) ||
       (r.mix &&
-        ![r.mix.guide, r.mix.student, r.mix.backing, r.mix.reverb ?? 0].every(
+        ![r.mix.guide, r.mix.student, r.mix.backing, r.mix.reverb ?? 0, r.mix.bgv ?? 0].every(
           (n) => Number.isFinite(n) && n >= 0 && n <= 4,
         ))
     )

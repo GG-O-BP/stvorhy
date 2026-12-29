@@ -163,6 +163,7 @@ export function validSong(s: Song) {
     (!s.student?.parts ||
       (s.student.parts.length <= 5 && s.student.parts.every((p) => p && !p.parts && track(p)))) &&
     track(s.guide) &&
+    (s.bgv == null || (s.bgv instanceof Float32Array && s.bgv.length === s.guide?.samples.length)) &&
     (s.wetGuide == null ||
       (s.wetGuide instanceof Float32Array && s.wetGuide.length === s.guide?.samples.length)) &&
     (!s.backing || s.backing instanceof Float32Array) &&
@@ -491,7 +492,7 @@ export function validateIndex(data: ArchiveIndex) {
       (x.backingKey !== undefined && !Number.isInteger(x.backingKey)) ||
       !(x.bpm >= 40 && x.bpm <= 220) ||
       !(x.count >= 0 && x.count <= 8) ||
-      ![x.mix.guide, x.mix.backing, x.mix.student, x.mix.reverb ?? 0].every(
+      ![x.mix.guide, x.mix.backing, x.mix.student, x.mix.reverb ?? 0, x.mix.bgv ?? 0].every(
         (v) => Number.isFinite(v) && v >= 0 && v <= 4,
       )
     )
@@ -869,9 +870,11 @@ export type PortableSong = { info: SongInfo; song: Song; original?: Original }
 function validOriginal(song: Song, original?: Original) {
   return (
     !original ||
-    ([original.guide, original.wetGuide, original.backing].every(
+    ([original.guide, original.wetGuide, original.bgv, original.backing].every(
       (v) => v == null || v instanceof Float32Array,
     ) &&
+      !!original.bgv === !!song.bgv &&
+      (!original.bgv || original.bgv.length === original.guide?.length) &&
       !!original.wetGuide === !!song.wetGuide &&
       (!original.wetGuide || original.wetGuide.length === original.guide?.length))
   )
@@ -897,8 +900,9 @@ export function validLibrary(library: PortableSong[]) {
       info.duration !== song.duration ||
       info.hasGuide !== !!song.guide ||
       !!info.hasReverb !== !!song.wetGuide ||
+      !!info.hasBgv !== !!song.bgv ||
       info.hasBacking !== !!song.backing ||
-      ![info.mix?.guide, info.mix?.backing, info.mix?.reverb ?? 0].every(
+      ![info.mix?.guide, info.mix?.backing, info.mix?.reverb ?? 0, info.mix?.bgv ?? 0].every(
         (x) => Number.isFinite(x) && x >= 0 && x <= 4,
       ) ||
       ![info.tempo, info.key, info.offset, info.updated].every(Number.isFinite) ||
@@ -951,6 +955,7 @@ export function insertSong({ info, song, original }: PortableSong, id: string, p
       updated: info.updated,
       hasGuide: info.hasGuide,
       hasReverb: info.hasReverb,
+      hasBgv: info.hasBgv,
       hasBacking: info.hasBacking,
     },
     song,

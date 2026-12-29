@@ -58,6 +58,7 @@ export class StageTransport {
     stem('backing', song.backing, offset)
     stem('guide', song.guide?.samples, song.guide?.start)
     stem('reverb', song.wetGuide, song.guide?.start)
+    stem('bgv', song.bgv, song.guide?.start)
     stem('student', song.student?.samples, song.student?.start)
     this.live = this.launch(start, anchor)
     this.prompt(start, anchor)

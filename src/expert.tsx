@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { type Studio } from './studio'
 import {
-  guideMethods,
+  guideMethodLabel,
   type Frame,
   SR,
   at,
@@ -144,7 +144,9 @@ function Evidence({ s, f, frames, name }: { s: Studio; f?: Frame; frames?: Frame
       </h3>
       {guidePitch?.method && (
         <small>
-          {guidePitch.refined ? ui('동일 반주 정제 후 · SwiftF0') : term(guideMethods[guidePitch.method])}
+          {guidePitch.refined
+            ? ui('동일 반주 정제 후 · SwiftF0')
+            : term(guideMethodLabel(guidePitch.method, guidePitch.afterSeparation))}
         </small>
       )}
       <p>{describe(f, s.shown, term)}</p>

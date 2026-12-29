@@ -15,7 +15,155 @@ SOURCE = (
 LIMIT = 512 * 1024 * 1024
 CHUNK = 4 * 1024 * 1024
 EFFORTS = ("medium", "high", "highest")
-DEREVERB = "dereverb-v1-Large"
+# One source of truth for the offline installer and the self-contained Pod.
+VOCAL_MODELS = {
+    "gabox": (
+        "https://huggingface.co/GaboxR67/Mel_Band_Roformer_Karaoke_Inst_HY/resolve/"
+        "170851d4d444943fc82eae30ca18d5f66ee89721/",
+        "Mel-RoFormer_Inst_Karaoke_HY_gabox_aufr33.ckpt",
+        "a1fb801f4de8a96eb7d9ff075683312201c08994f2ecc249a6a389171ab7545b",
+    ),
+    "deeffect": (
+        "https://huggingface.co/gilliaan/Stem-Separation-Models/resolve/"
+        "62fe7d8e363e7285d1d24aaaab87351ebc566bae/DeEffect/BandSplitRoformer/",
+        "gilliaan_bsroformer_deeffect_v1beta.ckpt",
+        "c18a1bcb951257166cef8ab2455cd15b53961836f29b5ddae632846ec6800b5e",
+    ),
+}
+
+
+def vocal_weights(name, weights):
+    import hashlib
+
+    import torch
+
+    base, file, digest = VOCAL_MODELS[name]
+    path = (weights or Path.cwd()) / file
+    if weights is None and not path.exists():
+        torch.hub.download_url_to_file(base + file, path, hash_prefix=digest, progress=False)
+    else:
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                raise ValueError(file)
+    return torch.load(path, map_location="cpu", weights_only=True)
+
+
+def roformer(state, device, mel):
+    """Stereo inference for the two pinned MSST checkpoints, using only PyTorch."""
+    import torch
+    import torch.nn.functional as F
+
+    # Each frequency bin has L/R real and imaginary components. The 60
+    # Slaney triangles overlap, while DeEffect uses 62 disjoint bands.
+    bands = 60 if mel else 62
+    widths = [state[f"band_split.to_features.{i}.0.gamma"].numel() // 4 for i in range(bands)]
+    index = None
+    if mel:
+        import torchaudio
+
+        bank = torchaudio.functional.melscale_fbanks(
+            1025, 0, 22050, bands, 44100, mel_scale="slaney"
+        ).T
+        bank[0, 0] = bank[-1, -1] = 1
+        if (bank > 0).sum(1).tolist() != widths:
+            raise ValueError("Gabox mel bands")
+        index = bank.nonzero()[:, 1].to(device)
+        counts = (bank > 0).sum(0).to(device)[:, None, None]
+    weights = {key: value.to(device) for key, value in state.items()}
+    stft = dict(n_fft=2048, hop_length=441 if mel else 512, normalized=mel,
+                window=torch.hann_window(2048, device=device))
+
+    def norm(x, key):
+        return F.normalize(x, dim=-1) * (x.size(-1) ** 0.5) * weights[key + ".gamma"]
+
+    def linear(x, key):
+        return F.linear(x, weights[key + ".weight"], weights.get(key + ".bias"))
+
+    def axis(x, prefix):
+        attn = prefix + ".layers.0.0."
+        ff = prefix + ".layers.0.1.net."
+        y = norm(x, attn + "norm")
+        q, k, v = linear(y, attn + "to_qkv").view(*x.shape[:2], 3, 8, 64).permute(2, 0, 3, 1, 4)
+        phase = torch.outer(torch.arange(x.size(1), device=device), weights[attn + "rotary_embed.freqs"])
+        cos, sin = phase.cos(), phase.sin()
+
+        def rotate(t):
+            a, b = t[..., ::2], t[..., 1::2]
+            return torch.stack((a * cos - b * sin, a * sin + b * cos), -1).flatten(-2)
+
+        values = F.scaled_dot_product_attention(rotate(q), rotate(k), v).transpose(1, 2)
+        gates = linear(y, attn + "to_gates").sigmoid().unsqueeze(-1)
+        x = x + linear((values * gates).flatten(-2), attn + "to_out.0")
+        x = x + linear(F.gelu(linear(norm(x, ff + "0"), ff + "1")), ff + "4")
+        return norm(x, prefix + ".norm") if mel else x
+
+    def predict(audio):
+        spectrum = torch.stft(audio, return_complex=True, **stft).permute(1, 0, 2)
+        selected = spectrum if index is None else spectrum.index_select(0, index)
+        features = torch.view_as_real(selected).permute(2, 0, 1, 3).flatten(1)
+        x = []
+        for i, band in enumerate(features.split([4 * w for w in widths], dim=1)):
+            key = f"band_split.to_features.{i}."
+            x.append(linear(norm(band, key + "0"), key + "1"))
+        x = torch.stack(x, 1)
+        for i in range(12):
+            x = axis(x.transpose(0, 1), f"layers.{i}.0")
+            x = axis(x.transpose(0, 1), f"layers.{i}.1")
+        if not mel:
+            x = norm(x, "final_norm")
+        masks = []
+        for i, band in enumerate(x.unbind(1)):
+            key = f"mask_estimators.0.to_freqs.{i}.0."
+            y = linear(linear(band, key + "0").tanh(), key + "2")
+            if mel:
+                y = linear(y.tanh(), key + "4")
+            masks.append(F.glu(y))
+        mask = torch.view_as_complex(torch.cat(masks, 1).view(x.size(0), -1, 2, 2)).permute(1, 2, 0)
+        if index is not None:
+            mask = torch.zeros_like(spectrum).index_add_(0, index, mask) / counts
+        output = spectrum * mask
+        output[0] = 0
+        return torch.istft(output.transpose(0, 1), length=audio.size(1), **stft)
+
+    return predict
+
+
+def vocal_pass(name, audio, device, weights):
+    import torch
+    import torch.nn.functional as F
+
+    # Keep only one network and one stereo window on the accelerator at a time.
+    mel = name == "gabox"
+    size = 485100 if mel else 882000
+    hop = size // 2
+    length = audio.size(1)
+    if weights is None:
+        print("Gabox Karaoke HY" if mel else "gilliaan DeEffect", device, length, flush=True)
+    with torch.inference_mode():
+        predict = roformer(vocal_weights(name, weights), device, mel)
+        result = torch.zeros_like(audio)
+        weight = torch.zeros(length)
+        ramp = torch.linspace(0, 1, size // 10)
+        for start in range(0, length, hop):
+            chunk = audio[:, start : start + size]
+            n = chunk.size(1)
+            pad = size - n
+            if pad:
+                chunk = F.pad(chunk, (0, pad), mode="reflect" if pad < n else "constant")
+            estimate = predict(chunk.to(device)).cpu()[:, :n]
+            window = torch.ones(n)
+            if start:
+                window[:len(ramp)] = ramp
+            if start + n < length:
+                window[-len(ramp):] = ramp.flip(0)
+            result[:, start : start + n] += estimate * window
+            weight[start : start + n] += window
+            if start + n == length:
+                break
+        result /= weight
+        if not torch.isfinite(result).all():
+            raise ValueError(name)
+        return result
 
 
 def probe(torch, device, dtype):
@@ -82,11 +230,10 @@ def parse(data, remote):
     if end < 0 or end + 1 >= len(data) or len(data) > LIMIT:
         raise ValueError("input")
     model, effort, tracks, channels, *analysis = data[:end].decode("ascii").split()
-    dereverb = None
-    if analysis and analysis[-1].startswith("dereverb="):
-        dereverb = analysis.pop().split("=", 1)[1]
-        if model != "v1-Large" or dereverb not in EFFORTS:
-            raise ValueError("dereverb")
+    fields = 2 if remote else 0
+    options, analysis = analysis[fields:], analysis[:fields]
+    if options and (model != "v1-Large" or options not in (["gabox"], ["deeffect"], ["gabox", "deeffect"])):
+        raise ValueError("vocal options")
     pcm = memoryview(data)[end + 1 :]
     if (
         model not in ("v1-Small", "v1-Large")
@@ -96,13 +243,13 @@ def parse(data, remote):
         or len(pcm) % (4 * int(channels))
     ):
         raise ValueError("options")
-    if len(analysis) != (3 if remote else 0):
+    if len(analysis) != fields:
         raise ValueError("analysis")
-    return model, effort, tracks, int(channels), pcm, analysis, dereverb
+    return model, effort, tracks, int(channels), pcm, analysis, options
 
 
 def separate(data, *, remote=False):
-    model, effort, tracks, channels, pcm, _, dereverb = parse(data, remote)
+    model, effort, tracks, channels, pcm, _, options = parse(data, remote)
     import torch
     from stem_fission import StemSeparator, models
 
@@ -120,45 +267,50 @@ def separate(data, *, remote=False):
     else:
         weights = Path(os.environ["STVORHY_ENGINES"]) / "weights" / "fission"
         # Never let torch.hub fall through to a download in offline mode.
-        for name in ([model, DEREVERB] if dereverb else [model]):
-            spec = models.MODELS[name]
-            required = [spec.encoder_weights] + [
-                file for names, file in spec.separator_weights.items() if not set(names).isdisjoint(stems)
-            ]
-            if not all((weights / file).is_file() for file in required):
-                raise FileNotFoundError(name)
+        spec = models.MODELS[model]
+        required = [spec.encoder_weights] + [
+            file for names, file in spec.separator_weights.items() if not set(names).isdisjoint(stems)
+        ]
+        required.extend(VOCAL_MODELS[name][1] for name in options)
+        if not all((weights / file).is_file() for file in required):
+            raise FileNotFoundError(model)
         devices = local_devices(torch)
 
-    def infer(device, dtype, name, quality, requested, audio):
+    def infer(device, dtype):
         separator = StemSeparator.from_pretrained(
-            name,
-            quality=quality,
-            stems=requested,
+            model,
+            quality=effort,
+            stems=stems,
             weights_dir=weights,
             device=device,
             dtype=dtype,
         )
         if remote:
-            print("Stem Fission", name, quality, requested, torch.cuda.get_device_name(0), flush=True)
-        parts = separator.separate(audio, 44100)
+            print("Stem Fission", model, effort, stems, torch.cuda.get_device_name(0), flush=True)
+        parts = separator.separate(wave, 44100)
         if any(not torch.isfinite(part).all() for part in parts.values()):
             raise RuntimeError("non-finite stems")
         return parts
 
     for index, (device, dtype) in enumerate(devices):
         try:
-            parts = infer(device, dtype, model, effort, stems, wave)
-            wet = parts["vocals"]
-            outputs = [wet.mean(dim=0)]
+            parts = infer(device, dtype)
+            lead = parts["vocals"]
+            outputs = []
             if tracks == "all":
                 outputs.append((parts["drums"] + parts["bass"] + parts["other"]).mean(dim=0))
             del parts
-            if dereverb:
-                # Release the first network before loading the second. Its input
-                # is the stereo vocal. Preserve that original for lossless export.
-                dry = infer(device, dtype, DEREVERB, dereverb, ["vocals"], wet)
-                outputs.append(outputs[0])
-                outputs[0] = dry["vocals"].mean(dim=0)
+            # Each model consumes stereo. Gabox predicts "other" (the karaoke
+            # bed), whereas DeEffect predicts the dry foreground vocal.
+            if "gabox" in options:
+                bgv = vocal_pass("gabox", lead, device, weights)
+                outputs.append(bgv.mean(dim=0))
+                lead = lead - bgv
+                del bgv
+            if "deeffect" in options:
+                outputs.append(lead.mean(dim=0))
+                lead = vocal_pass("deeffect", lead, device, weights)
+            outputs.insert(0, lead.mean(dim=0))
             break
         except (RuntimeError, MemoryError):
             if index + 1 == len(devices):
@@ -174,32 +326,36 @@ def separate(data, *, remote=False):
 
 
 def process_song(data):
-    _, _, tracks, channels, pcm, analysis, dereverb = parse(data, True)
-    mode, gate, language = analysis
-    if (
-        mode not in ("split", "mftfa", "rmvpe", "fcpe", "swift")
-        or not -160 <= float(gate) <= 0
-        or language not in ("-", "ja", "ko", "multi")
-    ):
+    model, _, tracks, channels, pcm, analysis, options = parse(data, True)
+    mode, gate = analysis
+    if mode not in ("split", "mftfa", "rmvpe", "fcpe", "swift") or not -160 <= float(gate) <= 0:
         raise ValueError("analysis")
 
     def run(phase, audio, input_channels):
-        subprocess.run(
-            ["node", "analysis.cjs", phase, mode, str(input_channels), gate, language], input=audio, check=True
-        )
+        command = ["node", "analysis.cjs", phase, mode, str(input_channels), gate]
+        try:
+            subprocess.run(command, input=audio, check=True)
+        except subprocess.CalledProcessError:
+            if phase == "after" and mode in ("swift", "split", "mftfa"):
+                raise
+            # Retry an unavailable CUDA provider in a clean process.
+            env = dict(os.environ, STVORHY_POD_CPU="1")
+            subprocess.run(command, input=audio, check=True, env=env)
 
-    if mode in ("split", "mftfa"):
+    melody = mode in ("split", "mftfa")
+    if melody and model == "v1-Small":
         run("before", pcm, channels)
     stems = separate(data, remote=True)
     import torch
 
     torch.cuda.empty_cache()
     # Plane 0 is the final mono guide (dry when dereverb was requested).
-    # Never feed the optional backing or the original wet vocal to either ASR pass.
     guide_bytes = len(pcm) // channels
-    if len(stems) != guide_bytes * (1 + (tracks == "all") + bool(dereverb)):
+    if len(stems) != guide_bytes * (1 + (tracks == "all") + len(options)):
         raise ValueError("stem layout")
     guide = memoryview(stems)[:guide_bytes]
+    if melody and model == "v1-Large":
+        run("melody", guide, 1)
     run("after", guide, 1)
     return stems + Path("analysis.gz").read_bytes()
 

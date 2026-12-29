@@ -286,7 +286,13 @@ export function SongLibrary({ s }: { s: Studio }) {
             'Download original guide vocal',
             'ガイドボーカルの原音をダウンロード',
           )
-        : tr('반주 원본 다운로드', 'Download original backing', '伴奏の原音をダウンロード')
+        : item.hasBgv
+          ? tr(
+              '백보컬 포함 반주 다운로드',
+              'Download backing with backing vocals',
+              'バックボーカル付き伴奏をダウンロード',
+            )
+          : tr('반주 원본 다운로드', 'Download original backing', '伴奏の原音をダウンロード')
     return (
       <button
         type="button"

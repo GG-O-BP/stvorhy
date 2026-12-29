@@ -1218,12 +1218,19 @@ dialog .sheet .dialog-body .movie-aspects label:has(:checked) > b {
   align-items: center;
   gap: 12px;
 }
-.dereverb-options {
+.vocal-options {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: inherit;
+}
+.vocal-options .check {
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.vocal-options .check span {
+  margin-inline-start: auto;
+  font-size: 0.88em;
+  font-weight: 500;
+  color: var(--sub);
 }
 #runpod-gpu {
   grid-column: 2 / -1;

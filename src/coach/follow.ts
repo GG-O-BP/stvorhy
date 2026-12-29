@@ -162,7 +162,7 @@ type Channel = {
   input: Float32Array
   output: Float32Array
   offset: number
-  key: 'guide' | 'backing' | 'reverb'
+  key: 'guide' | 'backing' | 'reverb' | 'bgv'
 }
 function bestStart(channels: Pick<Channel, 'input' | 'offset'>[], expected: number, preceding: number) {
   if (expected === preceding) return expected
@@ -312,6 +312,15 @@ export class Accompanist {
       output: samples,
       key: 'guide',
     })
+    if (source.bgv) {
+      this.song.bgv = new Float32Array(size)
+      this.channels.push({
+        input: source.bgv,
+        offset: Math.round(source.guide.start * SR),
+        output: this.song.bgv,
+        key: 'bgv',
+      })
+    }
     if (source.wetGuide) {
       this.song.wetGuide = new Float32Array(size)
       this.channels.push({
@@ -442,6 +451,7 @@ export class Accompanist {
     song.duration = count / SR
     song.guide!.samples = song.guide!.samples.slice(0, count)
     song.wetGuide = song.wetGuide?.slice(0, count)
+    song.bgv = song.bgv?.slice(0, count)
     // Downstream pitch editing assumes a constant frame period. Sample
     // the projected guide on the recording clock. A held cursor is silence,
     // never a sustained target or a string of interpolated notes.
@@ -498,7 +508,7 @@ export class Conductor {
   }
   path: number[]
   channels: {
-    key: 'guide' | 'backing' | 'student' | 'reverb'
+    key: 'guide' | 'backing' | 'student' | 'reverb' | 'bgv'
     input: Float32Array
     offset: number
     output: Float32Array
@@ -512,12 +522,12 @@ export class Conductor {
     this.end = range[1]
     this.passage = range[0]
     this.path = [range[0]]
-    for (const key of ['guide', 'reverb', 'backing', 'student'] as const) {
+    for (const key of ['guide', 'reverb', 'bgv', 'backing', 'student'] as const) {
       const content =
         key === 'backing'
           ? { samples: song.backing, start: offset }
-          : key === 'reverb'
-            ? { samples: song.wetGuide, start: song.guide?.start ?? 0 }
+          : key === 'reverb' || key === 'bgv'
+            ? { samples: key === 'reverb' ? song.wetGuide : song.bgv, start: song.guide?.start ?? 0 }
             : song[key]
       if (content?.samples)
         this.channels.push({

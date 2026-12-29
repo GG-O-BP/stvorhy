@@ -75,6 +75,8 @@ import {
   at,
   youtubeId,
   guideMethods,
+  guideMethodLabel,
+  type GuideMethod,
   type ImportMode,
 } from './audio/core.ts'
 import { SongLibrary } from './song-library.tsx'
@@ -287,7 +289,8 @@ function Import({ s }: { s: Studio }) {
   const showSeparation = canAddBed && mode !== 'solo' && !locked
   const fission = showSeparation && model !== 'neri'
   const quality = effort ?? (model === 'v1-Large' ? 'highest' : 'medium')
-  const dereverb = model === 'v1-Large' && options.dereverb ? options.dereverbEffort : undefined
+  const large = fission && model === 'v1-Large'
+  const melodyFirst = !large && (mode === 'split' || mode === 'mftfa')
   const remote = fission && runpod
   useEffect(() => {
     if (!remote) return
@@ -336,9 +339,9 @@ function Import({ s }: { s: Studio }) {
             onChange={(e) => chooseMode(e.target.value as ImportMode)}
           >
             <optgroup label={ui('가이드 음정 분석')}>
-              {Object.entries(guideMethods).map(([key, text]) => (
+              {Object.keys(guideMethods).map((key) => (
                 <option value={key} key={key}>
-                  {term(text)}
+                  {term(guideMethodLabel(key as GuideMethod, large))}
                 </option>
               ))}
             </optgroup>
@@ -396,7 +399,7 @@ function Import({ s }: { s: Studio }) {
                   )}
                 </span>
                 <ArrowRight aria-hidden="true" />
-                {(mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift') && (
+                {mode !== 'solo' && !melodyFirst && (
                   <>
                     <span title={ui('보컬 분리')}>
                       <Split aria-label={ui('보컬 분리')} />
@@ -407,7 +410,7 @@ function Import({ s }: { s: Studio }) {
                 <strong title={ui('피치 검출')}>
                   <ChartSpline aria-label={ui('피치 검출')} />
                 </strong>
-                {(mode === 'split' || mode === 'mftfa') && (
+                {melodyFirst && (
                   <>
                     <ArrowRight aria-hidden="true" />
                     <span title={ui('보컬 분리')}>
@@ -447,9 +450,19 @@ function Import({ s }: { s: Studio }) {
                   />
                   Runpod
                 </label>
-                {model === 'v1-Large' && (
-                  <div className="dereverb-options">
-                    <label className="check" title="Stem Fission Dereverb v1-Large">
+                {large && (
+                  <div className="vocal-options">
+                    <label className="check">
+                      <input
+                        id="import-bgv"
+                        type="checkbox"
+                        checked={options.bgv}
+                        onChange={(e) => update({ bgv: e.target.checked })}
+                      />
+                      {ui('백보컬 분리')}
+                      <span>Gabox Karaoke HY</span>
+                    </label>
+                    <label className="check">
                       <input
                         id="import-dereverb"
                         type="checkbox"
@@ -457,21 +470,8 @@ function Import({ s }: { s: Studio }) {
                         onChange={(e) => update({ dereverb: e.target.checked })}
                       />
                       {ui('리버브 분리')}
+                      <span>gilliaan DeEffect</span>
                     </label>
-                    {dereverb && (
-                      <select
-                        id="dereverb-effort"
-                        aria-label={ui('리버브 Effort')}
-                        value={dereverb}
-                        onChange={(e) => update({ dereverbEffort: e.target.value as Effort })}
-                      >
-                        {Object.entries(efforts).map(([id, name]) => (
-                          <option key={id} value={id}>
-                            {name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
                   </div>
                 )}
                 {runpod && (
@@ -594,7 +594,16 @@ function Import({ s }: { s: Studio }) {
               mode,
               withBed ? bed.source : undefined,
               canAddBed && lyrics ? language : undefined,
-              fission ? { model, effort: quality, dereverb, runpod, gpu } : 'neri',
+              fission
+                ? {
+                    model,
+                    effort: quality,
+                    bgv: large && options.bgv,
+                    dereverb: large && options.dereverb,
+                    runpod,
+                    gpu,
+                  }
+                : 'neri',
               locked,
             )
           }}
@@ -1143,12 +1152,13 @@ function MixerControls({ s, availableOnly = false }: { s: Studio; availableOnly?
       {(
         [
           ['guide', '가이드 보컬', s.song.guide],
+          ['bgv', '백보컬', s.song.bgv],
           ['reverb', '리버브', s.song.wetGuide],
           ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
           ['backing', '반주', s.song.backing],
         ] as const
       )
-        .filter(([id, , data]) => (id !== 'reverb' && !availableOnly && !s.hasAudio) || data)
+        .filter(([id, , data]) => (id !== 'reverb' && id !== 'bgv' && !availableOnly && !s.hasAudio) || data)
         .map(([id, name, data]) => (
           <div key={id} className="track-level" data-track={id} data-muted={!s.mix[id]}>
             <span>{term(name)}</span>
@@ -1564,6 +1574,7 @@ function TakeExport({ s }: { s: Studio }) {
   const tracks = [
     ['student', s.demo ? '예시 보컬' : '내 보컬'],
     ['guide', '가이드'],
+    ['bgv', '백보컬'],
     ['reverb', '리버브'],
     ['backing', '반주'],
   ] as const

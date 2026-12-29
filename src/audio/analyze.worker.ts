@@ -33,6 +33,7 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
     }
     let guide: Float32Array = data.left,
       wetGuide: Float32Array | undefined = data.wetGuide,
+      bgv: Float32Array | undefined = data.bgv,
       backing: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
@@ -40,18 +41,24 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
       throw Error('반주를 정확히 맞출 수 없어 분석을 중단했습니다. 원곡과 반주 파일을 확인하세요.')
     const after = mode === 'rmvpe' || mode === 'fcpe' || mode === 'swift'
     const split = mode === 'split' || mode === 'mftfa' || after
-    if ((mode === 'split' || mode === 'mftfa') && !data.separated) {
+    if ((mode === 'split' || mode === 'mftfa') && !pitch) {
       // Keep both source channels intact until the entire pitch pass ends.
-      const stage =
-        mode === 'mftfa' ? '원곡 보컬 피치 검출 · MF-TFA B' : '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
-      send({ stage, progress: 0 })
-      completed = 0.4
+      const stage = data.separated
+        ? mode === 'mftfa'
+          ? '분리한 보컬 피치 검출 · MF-TFA B'
+          : '분리한 보컬 피치 검출 · Mamba B + MF-TFA B'
+        : mode === 'mftfa'
+          ? '원곡 보컬 피치 검출 · MF-TFA B'
+          : '원곡 보컬 피치 검출 · Mamba B + MF-TFA B'
+      const start = data.separated ? 0.6 : 0
+      send({ stage, progress: start })
+      completed = data.separated ? 0.9 : 0.4
       pitch = await detectMelody(
         guide,
         right,
         (n) => {
           starting = false
-          send({ stage, progress: n * completed })
+          send({ stage, progress: start + n * (completed - start) })
         },
         data.threads >= 3,
         mode === 'mftfa',
@@ -66,7 +73,8 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
     if (tempo) {
       const stage = '가이드 속도와 키 조정'
       send({ progress: 0, stage })
-      const share = data.bed ? 0.3 : 0.5
+      const vocals = data.bed ? 0.3 : 0.5
+      const share = bgv ? vocals / 2 : vocals
       // Separate the residual before time/pitch processing. Work on the
       // transferred copy, keeping the library's original wet samples intact.
       const paired =
@@ -79,9 +87,11 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
         wetGuide = paired.target
         for (let i = 0; i < guide.length; i++) wetGuide[i] += guide[i]
       }
+      if (bgv)
+        bgv = await stretch(bgv, tempo, key, 'guide', (n) => send({ stage, progress: share * (1 + n) }))
       if (data.bed) {
         backing = await stretch(data.bed, data.backingTempo ?? tempo, data.backingKey, 'backing', (n) =>
-          send({ stage: '반주 속도와 키 조정', progress: share + 0.2 * n }),
+          send({ stage: '반주 속도와 키 조정', progress: vocals + 0.2 * n }),
         )
       }
       completed = 0.5
@@ -195,6 +205,7 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
       }
     const buffers = [guide.buffer]
     if (wetGuide) buffers.push(wetGuide.buffer)
+    if (bgv) buffers.push(bgv.buffer)
     if (backing) buffers.push(backing.buffer)
     if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
     send({ stage, progress: 1 })
@@ -203,6 +214,7 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
         done: true,
         guide,
         wetGuide,
+        bgv,
         backing,
         frames,
         pitch,

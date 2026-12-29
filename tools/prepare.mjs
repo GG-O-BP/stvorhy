@@ -59,8 +59,8 @@ generate(
 
 if (process.env.TAURI_ENV_PLATFORM) prepareSeparators()
 
-// Package the same pitch, frame and lyrics code for the disposable CUDA host.
-// Only the selected graphs and vocabularies are downloaded, with pinned hashes.
+// Package the same pitch and frame code for the disposable CUDA host.
+// Only the selected graphs are downloaded, with pinned hashes.
 const { rolldown } = await import('rolldown')
 const { gzipSync } = await import('node:zlib')
 const { resolve } = await import('node:path')
@@ -68,10 +68,10 @@ const root =
   'https://raw.githubusercontent.com/GG-O-BP/stvorhy/9ed1d2c1a958ac5dcb089b676fc19789605af66b/public'
 const models = {}
 for (const [, sha, path] of readFileSync('MODELS.sha256', 'utf8').matchAll(
-  /^(\w+)  public(\/models\/\S+)$/gm,
+  /^(\w+)  public(\/models\/(?:mamba_b|mftfa_b|fcpe|rmvpe|swift-f0|distortion|timbre|vibrato)\.onnx)$/gm,
 ))
   models[path] = { sha, url: root + path }
-const optional = enabled.filter((name) => ['game', 'zipa-ns', 'zipa-large', 'ko-stream'].includes(name))
+const optional = enabled.filter((name) => name === 'game')
 for (const name of optional)
   for (const [file, sha] of Object.entries(packs[name].files))
     models['/runtime/engines/' + name + '/' + file] = { sha, url: packs[name].url + file }

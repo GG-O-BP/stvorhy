@@ -62,20 +62,20 @@ export async function importSong(
       !bed,
       signal,
       (n) => progress({ stage, progress: n }),
-      { mode, gate: threshold, language },
+      { mode, gate: threshold },
     )
     const analysis = tracks.result
     if (!analysis) throw Error('Runpod · 분석 결과')
     result = {
       guide: tracks.guide,
       wetGuide: tracks.wetGuide,
+      bgv: tracks.bgv,
       backing: tracks.backing,
       frames: analysis.frames,
       pitch: analysis.pitch,
       engine: mode,
     }
     warning = analysis.warning ?? ''
-    lyrics = analysis.lyrics
   } else {
     result = await analyze(
       audio.left,
@@ -93,12 +93,21 @@ export async function importSong(
       !bed,
     )
   }
+  if (
+    !originalBacking &&
+    mode !== 'solo' &&
+    separator !== 'neri' &&
+    separator.model === 'v1-Large' &&
+    result.pitch
+  )
+    result.pitch.afterSeparation = true
   const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
   // Only the alignment signature survives replacement. Give the scratch
   // track to the matching worker, unlike a backing still used by Studio.
   if (bed && result.backing) reference = await captureReference(result.backing, signal, progress, 'transfer')
-  if (language && !remote) {
+  // Pronunciation always runs on this device, using the final guide.
+  if (language) {
     try {
       lyrics = await recognizeLyrics(track.samples, language, signal, progress)
     } catch (e) {
@@ -127,13 +136,13 @@ export async function importSong(
               : separatorNames[separator.model] +
                 ' · ' +
                 efforts[separator.effort] +
-                (separator.dereverb
-                  ? ' · Stem Fission Dereverb v1-Large · ' + efforts[separator.dereverb]
-                  : '')),
+                (separator.bgv ? ' · Gabox Karaoke HY' : '') +
+                (separator.dereverb ? ' · gilliaan DeEffect' : '')),
       selected: mode,
       fallback: fallback || undefined,
     },
     wetGuide: result.wetGuide,
+    bgv: result.bgv,
     backingVocals: bed ? undefined : result.backingVocals,
     lyrics,
     backing,
@@ -161,8 +170,9 @@ export async function importSong(
           bedName: song.bedName,
           hasGuide: true,
           hasReverb: !!song.wetGuide,
+          hasBgv: !!song.bgv,
           hasBacking: !!backing,
-          mix: { guide: backing ? 0 : 0.65, backing: 0.85 },
+          mix: { guide: backing ? 0 : 0.65, backing: 0.85, bgv: song.bgv ? 0.85 : undefined },
           offset,
           tempo: 1,
           key: 0,

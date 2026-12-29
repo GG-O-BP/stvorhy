@@ -1,6 +1,6 @@
 import { Command } from '../../Command.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SR, rms, guideMethods, type GuideMethod } from '../../audio/core.ts'
+import { SR, rms, guideMethodLabel, type GuideMethod } from '../../audio/core.ts'
 import { coverage } from '../next/preflight.ts'
 import { installed, modelVersions } from '../../audio/installed.generated.ts'
 import { assetKeys, readAsset, putAsset, read } from '../../history.ts'
@@ -627,8 +627,9 @@ export function Device(p: ToolProps) {
             v && (
               <div className="tool-line" key={i}>
                 <b>{i ? tr('내 녹음', 'Take', '録音') : tr('가이드', 'Guide', 'ガイド')}</b>
-                {guideMethods[(v.selected ?? v.pitch?.method) as GuideMethod] ?? '—'} →{' '}
-                {v.engine ?? v.pitch?.method ?? tr('이전 기록 · 미상', 'Legacy · unknown', '旧記録・不明')}
+                {guideMethodLabel((v.selected ?? v.pitch?.method) as GuideMethod, v.pitch?.afterSeparation) ??
+                  '—'}{' '}
+                → {v.engine ?? v.pitch?.method ?? tr('이전 기록 · 미상', 'Legacy · unknown', '旧記録・不明')}
                 <small>{v.fallback ?? ''}</small>
               </div>
             ),

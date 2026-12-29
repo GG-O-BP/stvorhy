@@ -75,6 +75,11 @@ export const guideMethods = {
   solo: '분리 없이 · SwiftF0',
 } as const
 export type GuideMethod = keyof typeof guideMethods
+export function guideMethodLabel(method: GuideMethod, separated = false) {
+  if (separated && method === 'split') return '분리 후 · Mamba B + MF-TFA B'
+  if (separated && method === 'mftfa') return '분리 후 · MF-TFA B'
+  return guideMethods[method]
+}
 export type ImportMode = GuideMethod | 'student' | 'bed'
 
 // Original guide timeline. Melody and RMVPE use 100 Hz. SwiftF0 uses 62.5 Hz. Exercises and
@@ -84,6 +89,7 @@ export type GuidePitch = {
   confidence: Float32Array
   solo: boolean
   refined?: boolean
+  afterSeparation?: boolean
   frameRate?: number
   method?: GuideMethod
 }
@@ -165,7 +171,7 @@ export const songFields = [
   '갈래',
 ] as const
 export type Catalog = Partial<Record<(typeof songFields)[number], string>>
-export type MixLevels = { guide: number; backing: number; student: number; reverb?: number }
+export type MixLevels = { guide: number; backing: number; student: number; reverb?: number; bgv?: number }
 export type Song = {
   catalog?: Catalog
   pulse?: import('../coach/meter.ts').Pulse
@@ -181,6 +187,9 @@ export type Song = {
   wetGuide?: Float32Array
   lyrics?: { language: LyricLanguage; cues: Cue[] }
   backing?: Float32Array
+  // Independent backing vocals follow the lead, even with a replacement bed.
+  bgv?: Float32Array
+  // Legacy arrangement tools use a chorus already included in backing.
   backingVocals?: Float32Array
   bedName?: string
   separated?: boolean

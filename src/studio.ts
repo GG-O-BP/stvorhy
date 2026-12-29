@@ -599,7 +599,12 @@ export class Studio {
     this.zoom =
       this.coach.book.sweep ?? (detail ? (window.innerWidth < 600 ? 4 : 8) : window.innerWidth < 600 ? 7 : 14)
     this.raw = undefined
-    this.mix = { guide: song.guide ? (song.student ? 0 : 0.65) : 0, backing: 0.85, student: 1 }
+    this.mix = {
+      guide: song.guide ? (song.student ? 0 : 0.65) : 0,
+      backing: 0.85,
+      student: 1,
+      bgv: song.bgv ? 0.85 : undefined,
+    }
     this.open(null)
   }
   async task(
@@ -738,6 +743,7 @@ export class Studio {
               ? {
                   guide: this.raw?.guide ?? this.song.guide.samples,
                   wetGuide: this.raw?.wetGuide ?? this.song.wetGuide,
+                  bgv: this.raw?.bgv ?? this.song.bgv,
                   backing,
                 }
               : undefined
@@ -822,7 +828,7 @@ export class Studio {
         this.offset = offset
         if (song.backing) {
           this.mix.guide = 0
-          if (!warning) this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')
+          if (!song.bgv && !warning) this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')
         }
         if (warning) this.notify(warning)
         if (library) {
@@ -1022,6 +1028,7 @@ export class Studio {
         const raw: Original = this.raw ?? {
           guide: guide?.samples,
           wetGuide: this.song.wetGuide,
+          bgv: this.song.bgv,
           backing: this.song.backing,
         }
         const rate = options.correction?.rate ?? raw.rate ?? 1
@@ -1040,6 +1047,7 @@ export class Studio {
           (!options.correction || sameRender(options.correction, this.backingSettings))
         let track = guide,
           wetGuide = this.song.wetGuide,
+          bgv = this.song.bgv,
           backing = this.song.backing
         if (!backingOnly && guide && raw.guide) {
           const pitch = guide.pitch ?? pitchFromFrames(guide.frames, this.tempo, this.key)
@@ -1053,6 +1061,7 @@ export class Studio {
               backingTempo,
               bed: guideOnly ? undefined : raw.backing,
               wetGuide: raw.wetGuide?.slice(),
+              bgv: raw.bgv?.slice(),
               pitch,
             },
             this.prefs.gate,
@@ -1061,6 +1070,7 @@ export class Studio {
             this.notify,
           )
           wetGuide = result.wetGuide
+          bgv = result.bgv
           track = {
             samples: result.guide,
             frames: result.frames,
@@ -1114,6 +1124,7 @@ export class Studio {
           },
           guide: track,
           wetGuide,
+          bgv,
           backing,
           duration: (track?.samples.length ?? backing!.length) / SR,
         }
@@ -1760,7 +1771,8 @@ export class Studio {
     }
     const add = (data: Float32Array | undefined, name: Mix, start = 0, volume = this.mix[name] ?? 0) => {
       if (!data) return
-      const prefix = name === 'backing' || (name === 'student' && this.coach.run?.punch) ? lead : 0
+      const prefix =
+        name === 'backing' || name === 'bgv' || (name === 'student' && this.coach.run?.punch) ? lead : 0
       const pos = this.start - prefix - start
       if (pos >= data.length / SR || start >= this.end) return
       const gain = ctx.createGain()
@@ -1828,12 +1840,17 @@ export class Studio {
       if (this.audition === 'student') add(this.song.student?.samples, 'student', this.song.student?.start, 1)
       if (this.audition === 'original') {
         addGuide(this.song.guide, 1, 1)
+        add(this.song.bgv, 'bgv', this.song.guide?.start, 1)
         add(this.song.backing, 'backing', 0, 1)
       }
-      if (this.audition === 'bed') add(this.song.backing, 'backing', this.offset, 1)
+      if (this.audition === 'bed') {
+        add(this.song.bgv, 'bgv', this.song.guide?.start)
+        add(this.song.backing, 'backing', this.offset, 1)
+      }
       return
     }
     addGuide(this.song.guide)
+    add(this.song.bgv, 'bgv', this.song.guide?.start)
     add(this.song.backing, 'backing', this.offset)
     if (this.coach.layer && !this.coach.run?.stage)
       add(this.coach.layer.samples, 'student', this.coach.layer.start, this.coach.layerGain)
@@ -2164,6 +2181,7 @@ export class Studio {
           duration: songDuration(song),
           hasGuide: !!song.guide,
           hasReverb: !!song.wetGuide,
+          hasBgv: !!song.bgv,
           hasBacking: !!song.backing,
           bedName: song.bedName,
           separated: song.separated,
@@ -2175,6 +2193,7 @@ export class Studio {
           mix: {
             guide: this.mix.guide,
             backing: this.mix.backing,
+            bgv: song.bgv ? (this.mix.bgv ?? 0) : undefined,
             reverb: song.wetGuide ? (this.mix.reverb ?? 0) : undefined,
           },
           offset: this.offset,

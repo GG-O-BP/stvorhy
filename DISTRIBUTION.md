@@ -43,6 +43,7 @@ MPL의 2차 라이선스와의 호환을 막는 별도 선언을 적용하지 �
 - 일본어 트레이너의 [연습곡 12곡](docs/next-tools.ko.md#스토푸리-오리지널-연습곡-12곡)은 すとぷり 그룹 오리지널에서 발음 연습용으로 짧게 인용했습니다. [작사자와 인용 출처](public/THIRD-PARTY.txt)를 표시합니다. 연습용 건반 패턴은 따로 만들었습니다. 외부 배포 전에는 각 가사 발췌와 독음·번역의 이용 조건을 별도로 확인하세요.
 - Tauri 앱에 포함한 [Neri Ultra v5](public/licenses/neri-ultra-v5.txt)는 비상업용 CC BY-NC-SA 4.0이며 원래 Apache 2.0 구성요소의 고지를 함께 보존합니다. [변환 도구](tools/separation-models.py)는 원본과 재구성한 가중치의 SHA-256을 검증합니다. 웹과 소스 ZIP에서 이 가중치를 제외합니다.
 - 선택 설치하는 [Stem Fission](https://github.com/facebookresearch/stem-fission)과 [가중치](https://huggingface.co/facebook/stem-fission)는 배포 파일에 포함하지 않습니다. 별도 배포하는 경우 원본 MIT 고지와 LICENSE_PupuM2D를 보존하세요.
+- [Gabox Karaoke HY](https://huggingface.co/GaboxR67/Mel_Band_Roformer_Karaoke_Inst_HY)와 [gilliaan DeEffect](https://huggingface.co/gilliaan/Stem-Separation-Models/tree/main/DeEffect/BandSplitRoformer) 가중치는 선택 설치하며 배포 파일에는 포함하지 않습니다.
 - [M0TET과 VESPA](docs/ensemble-models.md)의 선택형 비상업용 가중치는 포함하지 않습니다. 외부 모델을 추가할 때는 해당 가중치의 조건을 별도로 검토하세요.
 - CC BY 녹음은 출처와 변경 내역을 보존합니다. 프랑스어 낭독과 노래 발췌본은 각각 CC BY-SA 4.0과 3.0으로 유지합니다. 음원과 영상을 새롭게 결합할 때는 해당 개작 조건을 확인하세요. 미국 해군 교육 영상에 표시된 [미국 내 퍼블릭 도메인](https://commons.wikimedia.org/wiki/File:Vocal_Warm-Up_-_United_States_Navy_Band.webm)의 적용 범위는 배포 지역에 따라 확인하세요.
 

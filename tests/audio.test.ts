@@ -264,6 +264,24 @@ test('reverb is independently audible, shares the guide offset and sums back to 
   assert.deepEqual([...takeMix(song, { ...levels, guide: 1, reverb: 0 }, 0)], [0, ...guide.samples, 0])
 })
 
+test('independent backing vocals stay on the lead clock when the bed is moved or muted', () => {
+  const guide = { samples: Float32Array.of(0.125, 0.25), frames: [], start: 1 / SR }
+  const song = {
+    guide,
+    student: { samples: new Float32Array(4), frames: [], start: 0 },
+    wetGuide: Float32Array.of(0.25, 0.5),
+    bgv: Float32Array.of(-0.5, 0.25),
+    backing: Float32Array.of(0.75, 0.5),
+  }
+  const levels = { guide: 0, student: 0, backing: 0, bgv: 0.5 }
+  assert.deepEqual([...takeMix(song, levels, 3 / SR)], [0, -0.25, 0.125, 0])
+  assert.deepEqual([...takeMix(song, { ...levels, bgv: 0 }, 0)], [0, 0, 0, 0])
+  assert.deepEqual(
+    [...takeMix(song, { ...levels, guide: 1, reverb: 1, backing: 1 }, 0)],
+    [0.75, 0.5, 0.625, 0],
+  )
+})
+
 test('mix respects backing offset, avoids clipping, exports PCM', () => {
   const voice = tone(440),
     bed = tone(100, 0.4)

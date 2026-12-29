@@ -362,7 +362,8 @@ export const messages = {
   '반복 재생': ['Play loop', 'リピート再生'],
   '가이드 보컬': ['Guide vocals', 'ガイドボーカル'],
   '리버브 분리': ['Separate reverb', 'リバーブ分離'],
-  '리버브 Effort': ['Reverb effort', 'リバーブ Effort'],
+  '백보컬 분리': ['Separate backing vocals', 'バックボーカル分離'],
+  백보컬: ['Backing vocals', 'バックボーカル'],
   리버브: ['Reverb', 'リバーブ'],
   '리버브 포함 가이드': ['Guide with reverb', 'リバーブ付きガイド'],
   '리버브 길이가 가이드와 일치하지 않습니다.': [
@@ -686,6 +687,16 @@ export const messages = {
     'Analyzing separated vocals · SwiftF0',
     '分離したボーカルの音高検出 · SwiftF0',
   ],
+  '분리 후 · Mamba B + MF-TFA B': ['After separation · Mamba B + MF-TFA B', '分離後 · Mamba B + MF-TFA B'],
+  '분리 후 · MF-TFA B': ['After separation · MF-TFA B', '分離後 · MF-TFA B'],
+  '분리한 보컬 피치 검출 · Mamba B + MF-TFA B': [
+    'Detecting vocal pitch · Mamba B + MF-TFA B',
+    '分離したボーカルの音高検出 · Mamba B + MF-TFA B',
+  ],
+  '분리한 보컬 피치 검출 · MF-TFA B': [
+    'Detecting vocal pitch · MF-TFA B',
+    '分離したボーカルの音高検出 · MF-TFA B',
+  ],
   '분리 전 · MF-TFA B': ['Before separation · MF-TFA B', '分離前 · MF-TFA B'],
   '분리한 보컬 피치 검출 · FCPE': ['Detecting separated vocal pitch · FCPE', '分離後の音高検出 · FCPE'],
   '원곡 보컬 피치 검출 · MF-TFA B': [
@@ -877,10 +888,6 @@ export const messages = {
     'ボーカル分離の入力が不正です。',
   ],
   'Runpod · 분석 결과': ['Runpod · Invalid analysis result', 'Runpod · 解析結果が不正です'],
-  'Runpod에서 일본어 발음을 찾지 못했습니다. 분리한 보컬은 유지됩니다.': [
-    'Runpod detected no Japanese syllables. The separated vocals are still available.',
-    'Runpodで日本語の発音を検出できませんでした。分離したボーカルはそのまま使えます。',
-  ],
   'Runpod · 분석 크기': ['Runpod · Invalid result size', 'Runpod · 解析結果のサイズが不正です'],
   'Runpod · 시작 시간 초과': ['Runpod · Startup timed out', 'Runpod · 起動がタイムアウトしました'],
   'Runpod · 시작 실패': ['Runpod · Startup failed', 'Runpod · 起動に失敗しました'],

@@ -145,9 +145,9 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 **곡 불러오기**는 여섯 가지 검출 경로를 제공합니다. 새 가이드에 검출 방식과 음정·점수를 함께 저장합니다. 수강생 파일과 마이크, 녹음 재분석은 기존 SwiftF0 경로를 사용합니다. 비교 조건과 한계는 [가창 실험](docs/import-methods.md)에 있습니다.
 
-### 분리 전 · Mamba B + MF-TFA B
+### Mamba B + MF-TFA B
 
-[OhMyMelody 모델 두 개](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)로 먼저 피치를 구합니다. 검출이 끝나면 선택한 분리 모델에 원래 좌우 채널을 전달합니다.
+[OhMyMelody 모델 두 개](https://github.com/Fan2me/OhMyMelody/tree/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/models)로 피치를 구합니다. Neri와 Stem Fission v1-Small은 분리 전 원곡을, v1-Large는 선택한 분리를 모두 마친 메인보컬을 사용합니다.
 
 1. 좌우 평균을 44.1 kHz에서 8 kHz로 저역 통과 필터링해 변환합니다. [CFP 전처리](https://github.com/Fan2me/OhMyMelody/blob/73f2b95ec0b539b1be7e97c55e160cfa6085b6ca/packages/core/cfp.py)와 같은 768샘플 Blackman–Harris 창, 4,000점 DFT, 80샘플 홉을 사용합니다. 스펙트럼, 주파수 및 주기 특성을 최대 20.48초씩 채널별로 정규화합니다. 논리 프로세서가 6개 이상이고 병렬 분석이 가능할 때 첫 구간 뒤에 128프레임 이상 남으면 보조 워커가 다음 구간의 특성을 미리 계산합니다. 두 모델이 처리를 마친 입력 버퍼를 재사용합니다. 이때도 정규화 범위는 동일하며 보조 워커를 사용할 수 없으면 분석 워커가 직접 계산합니다.
 2. 입력은 `[1, 3, 360, 128]`이며 출력은 361개 클래스의 확률입니다. 두 모델 출력을 시점별로 산술평균합니다. 0번이 가장 높으면 비워 둡니다. 그 외에는 최고점 좌우 두 칸까지 로그 주파수 축에서 가중평균합니다. 1번은 C1, 226번은 440 Hz이며 한 칸은 20센트입니다. 검출 점수는 1에서 0번 확률을 뺀 값입니다.
@@ -155,9 +155,9 @@ SwiftF0 점수가 0.5 미만이면 원칙적으로 피치를 비웁니다. 배�
 
 같은 정규화 구간 안에서 128프레임 입력의 모든 비트가 일치하면 앞서 두 모델로 계산한 음정과 점수를 복사합니다. 무음도 최초 한 번은 추론하며, 서로 다른 음원 사이에 결과를 공유하지 않습니다.
 
-### 분리 전 · MF-TFA B
+### MF-TFA B
 
-같은 CFP 입력과 출력을 사용하고 MF-TFA B만 한 번 실행합니다. 이어서 보컬과 반주를 분리합니다.
+위와 같은 순서와 CFP 입력을 사용하고 MF-TFA B만 한 번 실행합니다.
 
 ### 분리 후 · FCPE
 
@@ -201,23 +201,28 @@ Neri 또는 Stem Fission으로 분리한 보컬에 SwiftF0와 파형·배음 보
 
 [공식 코드](https://github.com/facebookresearch/stem-fission/tree/68b464ecb92f6d6b60747e52a46279b77e401db5)와 [가중치](https://huggingface.co/facebook/stem-fission/tree/ae009a93ae9a4eeecc05568b55ce9f13056ca335)를 사용합니다. **Effort**는 Medium, High, Highest를 지원합니다. 기본값은 Small에서 Medium, Large에서 Highest입니다. 별도 반주가 있으면 `vocals`만 요청합니다. Small은 여러 악기를 한 번에 추정하는 모델입니다. Large는 이때 보컬 전용 분리기만 불러옵니다. 별도 반주가 없으면 `drums`, `bass`, `other`를 더해 원곡 길이의 반주를 만듭니다.
 
-**v1-Large → 리버브 분리**를 선택하면 첫 모델이 분리한 스테레오 보컬에 `dereverb-v1-Large`를 적용합니다. 두 번째 모델의 Effort는 독립적으로 설정하며 기본값은 Highest입니다. 원곡에서 피치를 검출하는 방식은 그대로 유지하고 분리 후 분석에는 잔향을 뺀 보컬을 사용합니다. 반주에는 잔향을 더하지 않습니다. Runpod에서는 두 모델과 분석을 같은 Pod에서 순서대로 실행합니다.
+**v1-Large**에서는 스테레오 보컬에 두 단계를 독립적으로 선택할 수 있습니다.
 
-데스크톱 앱이나 로컬 웹 서버를 실행할 환경에서 Python 3.11 이상과 uv를 준비합니다. 아래 명령에서 필요한 팩만 남겨도 됩니다. `fission-dereverb`를 설치하면 `fission-large`도 함께 설치합니다. 앱을 실행할 때도 같은 `STVORHY_ENGINES` 환경 변수를 설정하세요.
+1. **백보컬 분리**는 [Gabox Karaoke HY](https://huggingface.co/GaboxR67/Mel_Band_Roformer_Karaoke_Inst_HY)로 백보컬을 분리하고 원래 보컬에서 빼서 메인보컬을 구합니다.
+2. **리버브 분리**는 [gilliaan DeEffect](https://huggingface.co/gilliaan/Stem-Separation-Models/tree/main/DeEffect/BandSplitRoformer)로 잔향을 제거합니다. 백보컬 분리를 켰으면 메인보컬만 처리합니다.
+
+마지막 보컬에서 피치와 음색을 검출합니다. 발음 검출을 켜면 같은 보컬을 기기에서 분석합니다. 보관함의 반주 다운로드는 반주와 백보컬을 원래 음량으로 더하고 리버브는 제외합니다.
+
+데스크톱 앱이나 로컬 웹 서버를 실행할 환경에서 Python 3.11 이상과 uv를 준비합니다. 아래 명령에서 필요한 팩만 남겨도 됩니다. `gabox` 또는 `deeffect`를 설치하면 `fission-large`도 함께 설치합니다. 앱을 실행할 때도 같은 `STVORHY_ENGINES` 환경 변수를 설정하세요.
 
 ```bash
 export STVORHY_ENGINES="$HOME/.local/share/stvorhy/engines"
-python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large fission-dereverb
-python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large fission-dereverb --verify
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large gabox deeffect
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large gabox deeffect --verify
 ```
 
 설치 시 장치 드라이버에 맞춰 전용 Python 환경의 PyTorch 빌드를 고릅니다. 필요하면 `--fission-backend`에 `cu128`, `rocm7.2`, `xpu`, `cpu` 중 하나를 지정합니다. 실행 시 해당 빌드에서 보이는 GPU와 CPU의 연산 가능 여부와 처리 시간을 검사합니다. 로컬 실행은 설치된 파일만 읽습니다.
 
 **Runpod**는 처음에 꺼져 있습니다. 데스크톱과 모바일에서 사용자가 직접 선택한 상태가 다음 가져오기와 앱 재실행 후에도 유지됩니다. 파일이나 주소를 새로 지정하고 불러오기를 실행할 때만 Pod를 만듭니다. 별도 로컬 설치는 필요 없습니다. 키는 기기와 앱 또는 브라우저 출처별로 IndexedDB에 AES-GCM으로 암호화해 저장합니다. 내보낼 수 없는 CryptoKey도 같은 출처에 보관하므로 같은 앱을 사용할 수 있는 사람은 저장된 키로 작업을 실행할 수 있습니다. 곡 백업에는 포함되지 않습니다.
 
-[Pod 생성과 삭제](src/audio/runpod.ts)에는 사용자 키를 사용합니다. Pod가 준비되면 HTTPS 프록시에 별도 일회용 토큰으로 인증하고 압축된 분석 코드, 원곡의 44.1 kHz PCM과 분석 설정을 전달합니다. Pod는 생성 요청에 포함된 SHA-256 해시로 분석 코드를 검증합니다. 파일명, 별도 반주, 프로필, 수강생 비교 트랙은 보내지 않습니다. [한 Pod](tools/fission.py)에서 PyTorch CUDA로 분리하고 [공유 분석 코드](tools/pod-analysis.mjs)와 ONNX Runtime의 CUDA 및 CPU 실행 공급자로 피치, 음색과 선택한 발음을 처리합니다. 앱 내장 모델은 지정한 리비전에서 받아 해시를 검사합니다. 별도 데스크톱 Python 팩은 사용하지 않습니다. 기기는 디코딩과 별도 반주 정렬용 특징 추출, 보관함 저장을 담당합니다.
+[Pod 생성과 삭제](src/audio/runpod.ts)에는 사용자 키를 사용합니다. Pod가 준비되면 HTTPS 프록시에 별도 일회용 토큰으로 인증하고 압축된 분석 코드, 원곡의 44.1 kHz PCM과 분석 설정을 전달합니다. Pod는 생성 요청에 포함된 SHA-256 해시로 분석 코드를 검증합니다. 파일명, 별도 반주, 프로필, 수강생 비교 트랙은 보내지 않습니다. [한 Pod](tools/fission.py)에서 PyTorch CUDA로 분리하고 [공유 분석 코드](tools/pod-analysis.mjs)와 ONNX Runtime의 CUDA 및 CPU 실행 공급자로 피치와 음색을 처리합니다. 앱 내장 모델은 지정한 리비전에서 받아 해시를 검사합니다. 별도 데스크톱 Python 팩은 사용하지 않습니다. 기기는 디코딩과 별도 반주 정렬용 특징 추출, 보관함 저장을 담당합니다.
 
-일본어를 선택하면 분리 후 가이드 분석은 같은 Pod의 CPU에서 실행합니다. 피치·음색 분석과 ZIPA·RomajiASR을 함께 실행하는 프로세스에서 CUDA 세션을 열면 결과를 만든 뒤 종료 중에 실패할 수 있기 때문입니다. 보컬 분리와 리버브 분리, 분리 전 피치 검출은 기존 GPU 경로를 유지합니다. 두 발음 모델에는 리버브 분리를 켰을 때 잔향을 제거한 보컬을, 껐을 때 분리된 가이드 보컬을 전달합니다. 가져오기 중 발음을 검출하지 못하면 기기에서 재시도하지 않습니다.
+발음 검출은 모든 언어에서 기기에서만 실행합니다. Runpod를 사용하면 분리 결과를 받은 뒤 Pod 삭제를 요청하고 로컬 분석을 시작합니다. 일본어는 ZIPA로 발음 시점을 잡고 RomajiASR로 모라를 판독합니다. Pod에는 발음 모델이나 언어 설정을 전달하지 않습니다.
 
 유료 GPU Pod는 Secure Cloud에서 사용자가 선택한 GPU 한 대를 요청합니다. 기본값은 RTX 4090입니다. 재고 부족 응답을 받으면 같은 GPU로 5초마다 다시 요청합니다. 취소하면 대기를 중단합니다. 성공, 실패와 취소 시 삭제를 요청하고 연결이 끊기면 유휴 종료와 프로세스 종료 시 자동 제거를 사용합니다. 재고 대기 시간은 작업 제한 시간에서 제외합니다. Pod를 생성한 뒤 60분이 지나면 작업을 중단하며, 생성할 때 65분 후 자동 정지도 설정합니다. 강제 종료나 연결 실패로 삭제를 확인하지 못하면 Runpod 콘솔에서 `stvorhy-`로 시작하는 Pod를 확인하세요.
 
@@ -313,7 +318,7 @@ EMVD 평가 창의 왜곡 점수 0.5 기준 혼동행렬은 실제 클린 1,640�
 | 작업 | 기본 경로와 제약 |
 | --- | --- |
 | Neri Ultra v5 | Rust와 wgpu로 CPU와 사용 가능한 GPU의 처리 시간을 비교합니다. Android에서는 별도 프로세스로 실행합니다. |
-| Stem Fission | 데스크톱의 로컬 PyTorch 환경을 사용합니다. Runpod를 선택하면 데스크톱과 모바일 모두 임시 GPU Pod에서 분리와 가이드 분석을 실행합니다. |
+| Stem Fission | 데스크톱의 로컬 PyTorch 환경을 사용합니다. Runpod를 선택하면 데스크톱과 모바일 모두 임시 GPU Pod에서 분리와 피치·음색 분석을 실행합니다. |
 | 음정, 음색, 비브라토, 박자, 구간, 한국어·일본어 가사와 음소 | 내장 ONNX 16종을 네이티브 세션에서 엽니다. 압축된 모델은 앱 리소스에서 직접 읽습니다. 한국어 디코더와 결합기는 한 구간의 토큰을 한 번에 계산합니다. |
 | 원곡 멜로디 | 4,000점 FFT를 RustFFT로 계산합니다. 앞뒤 여백과 20.48초 정규화 단위는 그대로 유지합니다. 여유가 있으면 최대 4개 블록을 병렬 처리합니다. |
 | 키와 속도 | Linux의 보컬 키 변환은 시스템 Rubber Band R3를 두 번 통과합니다. 지원되지 않으면 내장 R3를 사용합니다. 시간 변환과 반주에는 기존 Signalsmith와 자음 복원 처리를 유지합니다. |

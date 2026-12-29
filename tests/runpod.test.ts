@@ -12,6 +12,9 @@ for (const scenario of [
   'success',
   'lost response',
   'lost chunk',
+  'proxy 404',
+  'proxy unavailable',
+  'proxy forbidden',
   'provisioning failure',
   'inference failure',
   'cancel create',
@@ -26,6 +29,12 @@ for (const scenario of [
     let deletes = 0
     let requests = 0
     let lost = false
+    let missing = 0
+    if (scenario.startsWith('proxy '))
+      t.mock.method(globalThis, 'setTimeout', (callback: () => void) => {
+        queueMicrotask(callback)
+        return 1
+      })
     let uploaded = 0
     let started = false
     const results = new Uint8Array(pcmSize + 4)
@@ -71,6 +80,14 @@ for (const scenario of [
       }
       if (path.startsWith('/input/')) {
         assert.equal(path, '/input/' + uploaded)
+        if (scenario === 'proxy forbidden') {
+          missing++
+          return new Response(null, { status: 403 })
+        }
+        if ((scenario === 'proxy 404' && missing < 5) || scenario === 'proxy unavailable') {
+          missing++
+          return new Response(null, { status: 404 })
+        }
         if (scenario === 'lost chunk' && !lost) {
           lost = true
           throw new TypeError('network')
@@ -89,9 +106,12 @@ for (const scenario of [
       return new Response(scenario === 'truncated' ? results.slice(1) : results)
     })
     const job = runpodFission(key, 'infer', btoa('analysis'), input, pcmSize, controller.signal, () => {})
-    if (['success', 'lost response', 'lost chunk', 'delete retry'].includes(scenario))
+    if (['success', 'lost response', 'lost chunk', 'proxy 404', 'delete retry'].includes(scenario))
       assert.deepEqual(await job, results.buffer)
     else await assert.rejects(job, scenario.startsWith('cancel') ? { name: 'AbortError' } : /Runpod/)
+    if (scenario === 'proxy 404') assert.equal(missing, 5)
+    if (scenario === 'proxy unavailable') assert.equal(missing, 13)
+    if (scenario === 'proxy forbidden') assert.equal(missing, 1)
     assert.equal(requests, scenario === 'lost response' ? 2 : 1)
     assert.equal(deletes, scenario === 'delete retry' ? 2 : 1)
   })

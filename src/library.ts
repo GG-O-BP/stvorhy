@@ -3,7 +3,12 @@ import { SR, type Song, type Track } from './audio/core.ts'
 // Library entries are reusable accompaniment and guides. A take, its notes
 // and the student's audio remain private to the independent lesson history.
 type Calibration = { rate?: number; cents?: number }
-export type Original = Calibration & { guide?: Float32Array; wetGuide?: Float32Array; backing?: Float32Array }
+export type Original = Calibration & {
+  guide?: Float32Array
+  wetGuide?: Float32Array
+  bgv?: Float32Array
+  backing?: Float32Array
+}
 export type SongInfo = Pick<
   Song,
   | 'catalog'
@@ -24,8 +29,9 @@ export type SongInfo = Pick<
   duration: number
   hasGuide: boolean
   hasReverb?: boolean
+  hasBgv?: boolean
   hasBacking: boolean
-  mix: { guide: number; backing: number; reverb?: number }
+  mix: { guide: number; backing: number; reverb?: number; bgv?: number }
   offset: number
   tempo: number
   key: number
@@ -35,10 +41,11 @@ export type SongInfo = Pick<
 type Audio = {
   guide?: Omit<Track, 'samples'> & { samples: Blob }
   wetGuide?: Blob
+  bgv?: Blob
   backingVocals?: Blob
   backing?: Blob
   reference?: Song['reference']
-  original?: Calibration & { guide?: Blob; wetGuide?: Blob; backing?: Blob }
+  original?: Calibration & { guide?: Blob; wetGuide?: Blob; bgv?: Blob; backing?: Blob }
 }
 
 // An independent database keeps the existing lesson schema usable across
@@ -84,7 +91,7 @@ const pcm = async (data: Blob) => new Float32Array(await data.arrayBuffer())
 
 export function saveSong(
   info: SongInfo,
-  audio?: Pick<Song, 'guide' | 'wetGuide' | 'backing' | 'reference' | 'backingVocals'>,
+  audio?: Pick<Song, 'guide' | 'wetGuide' | 'bgv' | 'backing' | 'reference' | 'backingVocals'>,
   original?: Original,
   insertOnly = false,
 ) {
@@ -96,10 +103,12 @@ export function saveSong(
       // Blob identity in the same structured clone, including on readback.
       const guide = audio.guide && { ...audio.guide, samples: blob(audio.guide.samples) }
       const wetGuide = audio.wetGuide && blob(audio.wetGuide)
+      const bgv = audio.bgv && blob(audio.bgv)
       const backing = audio.backing && blob(audio.backing)
       const data: Audio = {
         guide,
         wetGuide,
+        bgv,
         backing,
         backingVocals: audio.backingVocals && blob(audio.backingVocals),
         reference: audio.reference,
@@ -110,6 +119,7 @@ export function saveSong(
             original.guide === audio.guide?.samples ? guide?.samples : original.guide && blob(original.guide),
           wetGuide:
             original.wetGuide === audio.wetGuide ? wetGuide : original.wetGuide && blob(original.wetGuide),
+          bgv: original.bgv === audio.bgv ? bgv : original.bgv && blob(original.bgv),
           backing: original.backing === audio.backing ? backing : original.backing && blob(original.backing),
         },
       }
@@ -151,10 +161,30 @@ function savedAudio(item: SongInfo) {
   })
 }
 
+// The library exports original Float32 samples at unity gain. Sum in blocks
+// so a long song never needs three complete decoded arrays on a phone.
+async function karaokeBacking(bed: Blob, bgv: Blob) {
+  const common = Math.min(bed.size, bgv.size)
+  const parts: Blob[] = []
+  for (let i = 0; i < common; i += 1024 * 1024) {
+    const end = Math.min(i + 1024 * 1024, common)
+    const [a, b] = await Promise.all([pcm(bed.slice(i, end)), pcm(bgv.slice(i, end))])
+    for (let j = 0; j < a.length; j++) a[j] += b[j]
+    parts.push(blob(a))
+  }
+  parts.push((bed.size > bgv.size ? bed : bgv).slice(common))
+  return new Blob(parts)
+}
+
 export async function originalAudio(item: SongInfo, track: 'guide' | 'wetGuide' | 'backing') {
   const audio = await savedAudio(item)
   const samples = audio?.original?.[track] ?? (track === 'guide' ? audio?.guide?.samples : audio?.[track])
   if (!samples?.size) throw Error('저장한 곡의 오디오를 찾을 수 없습니다.')
+  if (track === 'backing' && item.hasBgv) {
+    const bgv = audio?.original?.bgv ?? audio?.bgv
+    if (!bgv?.size) throw Error('저장한 곡의 오디오를 찾을 수 없습니다.')
+    return karaokeBacking(samples, bgv)
+  }
   return samples
 }
 
@@ -168,6 +198,7 @@ export async function previewSong(item: SongInfo, guideRange?: [number, number])
     if (!clip.size) throw Error('가이드 구간을 확인하세요.')
     return pcm(clip)
   }
+  if (audio?.backing && audio.bgv) return pcm(await karaokeBacking(audio.backing, audio.bgv))
   const samples = audio?.backing ?? audio?.guide?.samples
   if (!samples) throw Error('미리 들을 곡을 다시 선택하세요.')
   return pcm(samples)
@@ -184,6 +215,8 @@ export async function readSong(id: string) {
     info.hasGuide !== !!audio.guide ||
     info.hasBacking !== !!audio.backing ||
     !!info.hasReverb !== !!audio.wetGuide ||
+    !!info.hasBgv !== !!audio.bgv ||
+    (audio.bgv && audio.bgv.size !== audio.guide?.samples.size) ||
     (audio.wetGuide && audio.wetGuide.size !== audio.guide?.samples.size)
   )
     throw Error('저장한 곡의 오디오를 찾을 수 없습니다.')
@@ -203,6 +236,7 @@ export async function readSong(id: string) {
     follow: info.follow,
     guide: audio.guide && { ...audio.guide, samples: await pcm(audio.guide.samples) },
     wetGuide: audio.wetGuide && (await pcm(audio.wetGuide)),
+    bgv: audio.bgv && (await pcm(audio.bgv)),
     backing: audio.backing && (await pcm(audio.backing)),
     backingVocals: audio.backingVocals && (await pcm(audio.backingVocals)),
   }
@@ -217,6 +251,7 @@ export async function readSong(id: string) {
       audio.original.wetGuide === audio.wetGuide
         ? song.wetGuide
         : audio.original.wetGuide && (await pcm(audio.original.wetGuide)),
+    bgv: audio.original.bgv === audio.bgv ? song.bgv : audio.original.bgv && (await pcm(audio.original.bgv)),
     backing:
       audio.original.backing === audio.backing
         ? song.backing
