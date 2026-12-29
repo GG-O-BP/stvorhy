@@ -201,12 +201,14 @@ Neri 또는 Stem Fission으로 분리한 보컬에 SwiftF0와 파형·배음 보
 
 [공식 코드](https://github.com/facebookresearch/stem-fission/tree/68b464ecb92f6d6b60747e52a46279b77e401db5)와 [가중치](https://huggingface.co/facebook/stem-fission/tree/ae009a93ae9a4eeecc05568b55ce9f13056ca335)를 사용합니다. **Effort**는 Medium, High, Highest를 지원합니다. 기본값은 Small에서 Medium, Large에서 Highest입니다. 별도 반주가 있으면 `vocals`만 요청합니다. Small은 여러 악기를 한 번에 추정하는 모델입니다. Large는 이때 보컬 전용 분리기만 불러옵니다. 별도 반주가 없으면 `drums`, `bass`, `other`를 더해 원곡 길이의 반주를 만듭니다.
 
-데스크톱 앱이나 로컬 웹 서버를 실행할 환경에서 Python 3.11 이상과 uv를 준비합니다. 아래 명령에서 필요한 팩만 남겨도 됩니다. 앱을 실행할 때도 같은 `STVORHY_ENGINES` 환경 변수를 설정하세요.
+**v1-Large → 리버브 분리**를 선택하면 첫 모델이 분리한 스테레오 보컬에 `dereverb-v1-Large`를 적용합니다. 두 번째 모델의 Effort는 독립적으로 설정하며 기본값은 Highest입니다. 원곡에서 피치를 검출하는 방식은 그대로 유지하고 분리 후 분석에는 잔향을 뺀 보컬을 사용합니다. 반주에는 잔향을 더하지 않습니다. Runpod에서는 두 모델과 분석을 같은 Pod에서 순서대로 실행합니다.
+
+데스크톱 앱이나 로컬 웹 서버를 실행할 환경에서 Python 3.11 이상과 uv를 준비합니다. 아래 명령에서 필요한 팩만 남겨도 됩니다. `fission-dereverb`를 설치하면 `fission-large`도 함께 설치합니다. 앱을 실행할 때도 같은 `STVORHY_ENGINES` 환경 변수를 설정하세요.
 
 ```bash
 export STVORHY_ENGINES="$HOME/.local/share/stvorhy/engines"
-python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large
-python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large --verify
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large fission-dereverb
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large fission-dereverb --verify
 ```
 
 설치 시 장치 드라이버에 맞춰 전용 Python 환경의 PyTorch 빌드를 고릅니다. 필요하면 `--fission-backend`에 `cu128`, `rocm7.2`, `xpu`, `cpu` 중 하나를 지정합니다. 실행 시 해당 빌드에서 보이는 GPU와 CPU의 연산 가능 여부와 처리 시간을 검사합니다. 로컬 실행은 설치된 파일만 읽습니다.

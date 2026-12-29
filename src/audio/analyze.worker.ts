@@ -32,6 +32,7 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
       return
     }
     let guide: Float32Array = data.left,
+      wetGuide: Float32Array | undefined = data.wetGuide,
       backing: Float32Array | undefined,
       pitch: GuidePitch | undefined = data.pitch
     let completed = 0
@@ -66,7 +67,18 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
       const stage = '가이드 속도와 키 조정'
       send({ progress: 0, stage })
       const share = data.bed ? 0.3 : 0.5
-      guide = await stretch(guide, tempo, key, 'guide', (n) => send({ stage, progress: share * n }))
+      // Separate the residual before time/pitch processing. Work on the
+      // transferred copy, keeping the library's original wet samples intact.
+      const paired =
+        wetGuide && (tempo !== 1 || key !== 0)
+          ? { samples: wetGuide, target: new Float32Array(Math.round(guide.length / tempo)) }
+          : undefined
+      if (paired) for (let i = 0; i < guide.length; i++) paired.samples[i] -= guide[i]
+      guide = await stretch(guide, tempo, key, 'guide', (n) => send({ stage, progress: share * n }), paired)
+      if (paired) {
+        wetGuide = paired.target
+        for (let i = 0; i < guide.length; i++) wetGuide[i] += guide[i]
+      }
       if (data.bed) {
         backing = await stretch(data.bed, data.backingTempo ?? tempo, data.backingKey, 'backing', (n) =>
           send({ stage: '반주 속도와 키 조정', progress: share + 0.2 * n }),
@@ -182,6 +194,7 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
         refined: data.refined || undefined,
       }
     const buffers = [guide.buffer]
+    if (wetGuide) buffers.push(wetGuide.buffer)
     if (backing) buffers.push(backing.buffer)
     if (pitch) buffers.push(pitch.hz.buffer, pitch.confidence.buffer)
     send({ stage, progress: 1 })
@@ -189,6 +202,7 @@ export const analyzeBlock = async ({ data }: MessageEvent) => {
       {
         done: true,
         guide,
+        wetGuide,
         backing,
         frames,
         pitch,

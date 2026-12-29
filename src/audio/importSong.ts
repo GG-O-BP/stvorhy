@@ -68,6 +68,7 @@ export async function importSong(
     if (!analysis) throw Error('Runpod · 분석 결과')
     result = {
       guide: tracks.guide,
+      wetGuide: tracks.wetGuide,
       backing: tracks.backing,
       frames: analysis.frames,
       pitch: analysis.pitch,
@@ -123,10 +124,16 @@ export async function importSong(
             ' · ' +
             (separator === 'neri'
               ? separatorNames.neri
-              : separatorNames[separator.model] + ' · ' + efforts[separator.effort]),
+              : separatorNames[separator.model] +
+                ' · ' +
+                efforts[separator.effort] +
+                (separator.dereverb
+                  ? ' · Stem Fission Dereverb v1-Large · ' + efforts[separator.dereverb]
+                  : '')),
       selected: mode,
       fallback: fallback || undefined,
     },
+    wetGuide: result.wetGuide,
     backingVocals: bed ? undefined : result.backingVocals,
     lyrics,
     backing,
@@ -153,6 +160,7 @@ export async function importSong(
           separated: song.separated,
           bedName: song.bedName,
           hasGuide: true,
+          hasReverb: !!song.wetGuide,
           hasBacking: !!backing,
           mix: { guide: backing ? 0 : 0.65, backing: 0.85 },
           offset,

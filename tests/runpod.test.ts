@@ -126,13 +126,15 @@ for (const scenario of ['stock returns', 'cancel wait', 'account error', 'server
       if (scenario === 'account error') return Response.json({ detail: 'balance' }, { status: 400 })
       if (scenario === 'server error')
         return Response.json({ detail: 'failed to create pod' }, { status: 500 })
-      if (requests.size < 3)
+      if (requests.size < 4)
         return Response.json(
           {
             detail:
               requests.size === 1
                 ? 'This machine does not have the resources to deploy your pod. Please try a different machine'
-                : 'No instances available',
+                : requests.size === 2
+                  ? 'No instances available'
+                  : 'There are no longer any instances available with the requested specifications. Please refresh and try again.',
           },
           { status: 400 },
         )
@@ -151,10 +153,10 @@ for (const scenario of ['stock returns', 'cancel wait', 'account error', 'server
     )
     if (scenario.endsWith('error')) await assert.rejects(job, /Pod 생성.*HTTP/)
     else await assert.rejects(job, { name: 'AbortError' })
-    assert.equal(requests.size, scenario === 'stock returns' ? 3 : 1)
+    assert.equal(requests.size, scenario === 'stock returns' ? 4 : 1)
     assert.deepEqual(
       delays,
-      scenario === 'stock returns' ? [5000, 5000] : scenario === 'cancel wait' ? [5000] : [],
+      scenario === 'stock returns' ? [5000, 5000, 5000] : scenario === 'cancel wait' ? [5000] : [],
     )
     assert.equal(deleted, scenario === 'stock returns' ? 1 : 0)
   })

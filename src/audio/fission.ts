@@ -54,23 +54,29 @@ async function readAnalysis(bytes: Uint8Array, length: number, { mode, language 
 export async function separateFission(
   left: Float32Array,
   right: Float32Array | undefined,
-  { model, effort, runpod, gpu }: Fission,
+  { model, effort, runpod, gpu, dereverb }: Fission,
   includeBacking: boolean,
   signal: AbortSignal,
   progress: (fraction: number) => void,
   analysis?: Analysis,
 ) {
   signal.throwIfAborted()
-  if (!left.length || (right && right.length !== left.length) || runpod !== !!analysis)
+  if (
+    !left.length ||
+    (right && right.length !== left.length) ||
+    runpod !== !!analysis ||
+    (dereverb && model !== 'v1-Large')
+  )
     throw Error('보컬 분리 입력이 올바르지 않습니다.')
   // The replacement backing, file names and library profile stay on the device.
   const options = [model, effort, includeBacking ? 'all' : 'vocals', right ? 2 : 1]
   if (analysis) options.push(analysis.mode, analysis.gate, analysis.language ?? '-')
+  if (dereverb) options.push('dereverb=' + dereverb)
   const pcm = [left] as Float32Array<ArrayBuffer>[]
   if (right) pcm.push(right as Float32Array<ArrayBuffer>)
   const input = new Blob([options.join(' ') + '\n', ...pcm])
   if (input.size > 512 * 1024 * 1024) throw Error('Stem Fission · PCM')
-  const size = left.byteLength * (includeBacking ? 2 : 1)
+  const size = left.byteLength * (1 + Number(includeBacking) + Number(!!dereverb))
   const data = runpod
     ? await runpodFission(
         await readRunpodKey(),
@@ -88,12 +94,19 @@ export async function separateFission(
     throw Error('보컬 분리 결과가 올바르지 않습니다.')
   const result = analysis && (await readAnalysis(new Uint8Array(data, size), left.length, analysis))
   const guide = new Float32Array(data, 0, left.length)
+  const wetGuide = dereverb ? new Float32Array(data, size - left.byteLength, left.length).slice() : undefined
   if (includeBacking) {
     left.set(new Float32Array(data, left.byteLength, left.length))
   } else {
     // Scratch reference for local alignment only. Keep the supplied bed encoded.
-    for (let i = 0; i < left.length; i++) left[i] = (right ? 0.5 * (left[i] + right[i]) : left[i]) - guide[i]
+    const vocal = wetGuide ?? guide
+    for (let i = 0; i < left.length; i++) left[i] = (right ? 0.5 * (left[i] + right[i]) : left[i]) - vocal[i]
   }
   // The analysis worker must be able to take ownership of just the guide.
-  return { guide: data.byteLength === left.byteLength ? guide : guide.slice(), backing: left, result }
+  return {
+    guide: data.byteLength === left.byteLength ? guide : guide.slice(),
+    wetGuide,
+    backing: left,
+    result,
+  }
 }

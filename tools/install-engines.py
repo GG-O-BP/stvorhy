@@ -112,7 +112,11 @@ def environment(name, requirements="", upstream=()):
     return python
 
 
-if not args.verify and names & {"fission-small", "fission-large"}:
+fission = {"fission-small", "fission-large", "fission-dereverb"}
+if "fission-dereverb" in names:
+    names.add("fission-large")
+
+if not args.verify and names & fission:
     from fission import SOURCE
 
     py = root / "fission" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -137,7 +141,7 @@ if not args.verify and names & {"fission-small", "fission-large"}:
     run(*pip, "--no-deps", "stem-fission @ " + SOURCE)
     run(py, "-I", "-c", "from stem_fission import StemSeparator")
 
-if not args.verify and names - {"fission-small", "fission-large"}:
+if not args.verify and names - fission:
     # A small standard-library interpreter is also used for discovery.
     environment("py")
     if names & {"sub", "md", "gt"}:

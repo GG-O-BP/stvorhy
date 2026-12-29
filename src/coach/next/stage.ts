@@ -1,4 +1,4 @@
-import { SR, clamp, type Song, type Segment, type Track } from '../../audio/core.ts'
+import { SR, clamp, type Song, type Segment, type Track, type MixLevels } from '../../audio/core.ts'
 import { audioClock, barPositions } from '../score.ts'
 import { transposeProgression } from '../tools/music.ts'
 import type { Book } from '../book.ts'
@@ -24,7 +24,7 @@ export type Launched = {
   index: number
   cue: string
   transition?: number
-  mix: { guide: number; student: number; backing: number }
+  mix: MixLevels
   plan: StagePlan
   role: StageRole
   safe: boolean

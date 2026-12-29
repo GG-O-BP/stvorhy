@@ -1,10 +1,19 @@
-import { SR, clamp, type Song } from './core.ts'
+import { SR, clamp, type Song, type MixLevels } from './core.ts'
+
+// Stem Fission defines reverb as the residual. Keep the original wet PCM
+// intact and derive only the requested interval directly in the playback buffer.
+export function copyStem(target: Float32Array, samples: Float32Array, from: number, dry?: Float32Array) {
+  if (!dry) target.set(samples.subarray(from, from + target.length))
+  else for (let i = 0; i < target.length; i++) target[i] = samples[from + i] - dry[from + i]
+}
+export type PairedStem = { samples: Float32Array; target: Float32Array }
 export async function stretch(
   x: Float32Array,
   tempo: number,
   semitones: number,
   track: 'guide' | 'backing' = 'guide',
   progress?: (fraction: number) => void,
+  paired?: PairedStem,
 ) {
   // The backing combines practice speed with a 70–130% file correction.
   const valid =
@@ -12,12 +21,15 @@ export async function stretch(
       ? tempo >= 0.35 && tempo <= 1.5 * 1.3 && Math.abs(semitones) <= 12.5
       : tempo >= 0.5 && tempo <= 1.5 && Math.abs(semitones) <= 12
   if (!valid) throw Error('재생 속도와 키를 확인하세요.')
+  if (paired && (paired.samples.length !== x.length || paired.target.length !== Math.round(x.length / tempo)))
+    throw Error('리버브 길이가 가이드와 일치하지 않습니다.')
   if (tempo === 1 && semitones === 0) {
+    if (paired) paired.target.set(paired.samples)
     progress?.(1)
     return x
   }
   const { renderTrack } = await import('./stretch.ts')
-  return renderTrack(x, tempo, semitones, track === 'guide', progress)
+  return renderTrack(x, tempo, semitones, track === 'guide', progress, paired)
 }
 
 export function mix(
@@ -26,7 +38,7 @@ export function mix(
   start: number,
   voiceGain: number,
   bedGain: number,
-  guide?: { samples: Float32Array; start: number; gain: number },
+  guide?: { samples: Float32Array; start: number; gain: number; wetGuide?: Float32Array; reverb?: number },
 ) {
   const result = new Float32Array(input.length)
   let peak = 1
@@ -35,13 +47,17 @@ export function mix(
   const bedFrom = Math.max(0, -offset)
   const bedEnd = bed && bedGain ? bed.length - offset : 0
   const guideFrom = Math.max(0, -guideOffset)
-  const guideEnd = guide?.gain ? guide.samples.length - guideOffset : 0
+  const guideEnd = guide?.gain || (guide?.wetGuide && guide.reverb) ? guide.samples.length - guideOffset : 0
   for (let i = 0; i < input.length; i++) {
     let sample = input[i] * voiceGain
     if (bed && i >= bedFrom && i < bedEnd) sample += bed[i + offset] * bedGain
     // Keep the original Float32 rounding between the two additions.
-    if (guide && i >= guideFrom && i < guideEnd)
-      sample = Math.fround(sample) + guide.samples[i + guideOffset] * guide.gain
+    if (guide && i >= guideFrom && i < guideEnd) {
+      const j = i + guideOffset
+      const dry = guide.samples[j]
+      sample = Math.fround(sample) + dry * guide.gain
+      if (guide.wetGuide && guide.reverb) sample += (guide.wetGuide[j] - dry) * guide.reverb
+    }
     result[i] = sample
     peak = Math.max(peak, Math.abs(result[i]))
   }
@@ -51,8 +67,8 @@ export function mix(
 // Align both sources to the take in song time, as in Studio.schedule.
 // A positive mixer offset delays the backing.
 export function takeMix(
-  { student, guide, backing }: Pick<Song, 'student' | 'guide' | 'backing'>,
-  levels: Record<'student' | 'guide' | 'backing', number>,
+  { student, guide, wetGuide, backing }: Pick<Song, 'student' | 'guide' | 'wetGuide' | 'backing'>,
+  levels: MixLevels,
   offset: number,
 ) {
   if (!student?.samples.length) throw Error('내보낼 녹음이 없습니다.')
@@ -62,7 +78,13 @@ export function takeMix(
     student.start - offset,
     levels.student,
     levels.backing,
-    guide && { samples: guide.samples, start: student.start - guide.start, gain: levels.guide },
+    guide && {
+      samples: guide.samples,
+      start: student.start - guide.start,
+      gain: levels.guide,
+      wetGuide,
+      reverb: levels.reverb,
+    },
   )
 }
 

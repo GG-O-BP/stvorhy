@@ -14,6 +14,8 @@ SOURCE = (
 )
 LIMIT = 512 * 1024 * 1024
 CHUNK = 4 * 1024 * 1024
+EFFORTS = ("medium", "high", "highest")
+DEREVERB = "dereverb-v1-Large"
 
 
 def probe(torch, device, dtype):
@@ -80,10 +82,15 @@ def parse(data, remote):
     if end < 0 or end + 1 >= len(data) or len(data) > LIMIT:
         raise ValueError("input")
     model, effort, tracks, channels, *analysis = data[:end].decode("ascii").split()
+    dereverb = None
+    if analysis and analysis[-1].startswith("dereverb="):
+        dereverb = analysis.pop().split("=", 1)[1]
+        if model != "v1-Large" or dereverb not in EFFORTS:
+            raise ValueError("dereverb")
     pcm = memoryview(data)[end + 1 :]
     if (
         model not in ("v1-Small", "v1-Large")
-        or effort not in ("medium", "high", "highest")
+        or effort not in EFFORTS
         or tracks not in ("vocals", "all")
         or channels not in ("1", "2")
         or len(pcm) % (4 * int(channels))
@@ -91,11 +98,11 @@ def parse(data, remote):
         raise ValueError("options")
     if len(analysis) != (3 if remote else 0):
         raise ValueError("analysis")
-    return model, effort, tracks, int(channels), pcm, analysis
+    return model, effort, tracks, int(channels), pcm, analysis, dereverb
 
 
 def separate(data, *, remote=False):
-    model, effort, tracks, channels, pcm, _ = parse(data, remote)
+    model, effort, tracks, channels, pcm, _, dereverb = parse(data, remote)
     import torch
     from stem_fission import StemSeparator, models
 
@@ -113,33 +120,45 @@ def separate(data, *, remote=False):
     else:
         weights = Path(os.environ["STVORHY_ENGINES"]) / "weights" / "fission"
         # Never let torch.hub fall through to a download in offline mode.
-        spec = models.MODELS[model]
-        required = [spec.encoder_weights] + [
-            file for names, file in spec.separator_weights.items() if not set(names).isdisjoint(stems)
-        ]
-        if not all((weights / file).is_file() for file in required):
-            raise FileNotFoundError(model)
+        for name in ([model, DEREVERB] if dereverb else [model]):
+            spec = models.MODELS[name]
+            required = [spec.encoder_weights] + [
+                file for names, file in spec.separator_weights.items() if not set(names).isdisjoint(stems)
+            ]
+            if not all((weights / file).is_file() for file in required):
+                raise FileNotFoundError(name)
         devices = local_devices(torch)
 
-    def infer(device, dtype):
+    def infer(device, dtype, name, quality, requested, audio):
         separator = StemSeparator.from_pretrained(
-            model,
-            quality=effort,
-            stems=stems,
+            name,
+            quality=quality,
+            stems=requested,
             weights_dir=weights,
             device=device,
             dtype=dtype,
         )
         if remote:
-            print("Stem Fission", model, effort, tracks, torch.cuda.get_device_name(0), flush=True)
-        parts = separator.separate(wave, 44100)
+            print("Stem Fission", name, quality, requested, torch.cuda.get_device_name(0), flush=True)
+        parts = separator.separate(audio, 44100)
         if any(not torch.isfinite(part).all() for part in parts.values()):
             raise RuntimeError("non-finite stems")
         return parts
 
     for index, (device, dtype) in enumerate(devices):
         try:
-            parts = infer(device, dtype)
+            parts = infer(device, dtype, model, effort, stems, wave)
+            wet = parts["vocals"]
+            outputs = [wet.mean(dim=0)]
+            if tracks == "all":
+                outputs.append((parts["drums"] + parts["bass"] + parts["other"]).mean(dim=0))
+            del parts
+            if dereverb:
+                # Release the first network before loading the second. Its input
+                # is the stereo vocal. Preserve that original for lossless export.
+                dry = infer(device, dtype, DEREVERB, dereverb, ["vocals"], wet)
+                outputs.append(outputs[0])
+                outputs[0] = dry["vocals"].mean(dim=0)
             break
         except (RuntimeError, MemoryError):
             if index + 1 == len(devices):
@@ -148,17 +167,14 @@ def separate(data, *, remote=False):
             import gc
 
             gc.collect()
-    outputs = [parts["vocals"]]
-    if tracks == "all":
-        outputs.append(parts["drums"] + parts["bass"] + parts["other"])
-    result = torch.stack([part.mean(dim=0) for part in outputs])
+    result = torch.stack(outputs)
     if result.shape != (len(outputs), wave.shape[1]) or not torch.isfinite(result).all():
         raise ValueError("output")
     return result.numpy().tobytes()
 
 
 def process_song(data):
-    _, _, _, channels, pcm, analysis = parse(data, True)
+    _, _, _, channels, pcm, analysis, _ = parse(data, True)
     mode, gate, language = analysis
     if (
         mode not in ("split", "mftfa", "rmvpe", "fcpe", "swift")

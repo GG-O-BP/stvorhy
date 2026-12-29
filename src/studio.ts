@@ -35,6 +35,7 @@ import {
   SR,
   type Segment,
   type Song,
+  type MixLevels,
   type Track,
   type Example,
   type LyricLanguage,
@@ -57,7 +58,7 @@ import { captureBuffer, finishCapture, growCapture, LiveAnalysis } from './audio
 import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { Processing, waitUntilVisible } from './audio/processing.ts'
 import { watchAudioPorts } from './audio/routes.ts'
-import { mix, wave } from './audio/mix.ts'
+import { copyStem, mix, wave } from './audio/mix.ts'
 import { compactPitchQuery, type View } from './charts/layout.ts'
 import { openRange } from './charts/pitchRange.ts'
 import type { PitchBands } from './charts/pitch.ts'
@@ -90,7 +91,7 @@ export type Modal =
   | null
 type Audition = 'filter' | 'model' | 'reference' | 'student' | 'original' | 'bed'
 type Mode = 'play' | 'listen' | 'record'
-type Mix = 'guide' | 'backing' | 'student'
+type Mix = keyof MixLevels
 function preference<T>(name: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(name) ?? 'null') ?? fallback
@@ -194,7 +195,7 @@ export class Studio {
   focus = this.prefs.pitchFocus && matchMedia(compactPitchQuery).matches
   timingHint = this.prefs.latency ? '저장한 보정값입니다. 현재 연결에서 다시 확인하세요.' : ''
   private refreshPorts?: () => Promise<void>
-  mix: Record<Mix, number> = { guide: 0, backing: 0.85, student: 1 }
+  mix: MixLevels = { guide: 0, backing: 0.85, student: 1 }
   comparison?: Track
   loop?: Segment
   activeLoop = false
@@ -733,7 +734,13 @@ export class Studio {
             // A correction for the previous file does not belong to a new backing.
             this.backingKey = this.key
             this.baseBackingKey = this.baseKey
-            this.raw = adjusted ? { guide: this.raw?.guide ?? this.song.guide.samples, backing } : undefined
+            this.raw = adjusted
+              ? {
+                  guide: this.raw?.guide ?? this.song.guide.samples,
+                  wetGuide: this.raw?.wetGuide ?? this.song.wetGuide,
+                  backing,
+                }
+              : undefined
             this.offset = 0
           } else
             this.reset({
@@ -773,6 +780,7 @@ export class Studio {
           this.current = undefined
           this.time = 0
           this.mix.guide = 0
+          if (this.song.wetGuide) this.mix.reverb = 0
           this.comparison = undefined
           this.viewStart = undefined
           this.activeLoop = false
@@ -1011,7 +1019,11 @@ export class Studio {
     }
     await this.task(
       async (signal) => {
-        const raw: Original = this.raw ?? { guide: guide?.samples, backing: this.song.backing }
+        const raw: Original = this.raw ?? {
+          guide: guide?.samples,
+          wetGuide: this.song.wetGuide,
+          backing: this.song.backing,
+        }
         const rate = options.correction?.rate ?? raw.rate ?? 1
         const cents = options.correction?.cents ?? raw.cents ?? 0
         const backingTempo = tempo * rate
@@ -1027,6 +1039,7 @@ export class Studio {
           key !== this.key &&
           (!options.correction || sameRender(options.correction, this.backingSettings))
         let track = guide,
+          wetGuide = this.song.wetGuide,
           backing = this.song.backing
         if (!backingOnly && guide && raw.guide) {
           const pitch = guide.pitch ?? pitchFromFrames(guide.frames, this.tempo, this.key)
@@ -1039,6 +1052,7 @@ export class Studio {
               backingKey: pitchShift,
               backingTempo,
               bed: guideOnly ? undefined : raw.backing,
+              wetGuide: raw.wetGuide?.slice(),
               pitch,
             },
             this.prefs.gate,
@@ -1046,6 +1060,7 @@ export class Studio {
             this.progress,
             this.notify,
           )
+          wetGuide = result.wetGuide
           track = {
             samples: result.guide,
             frames: result.frames,
@@ -1098,6 +1113,7 @@ export class Studio {
             })),
           },
           guide: track,
+          wetGuide,
           backing,
           duration: (track?.samples.length ?? backing!.length) / SR,
         }
@@ -1146,7 +1162,7 @@ export class Studio {
     if (play) void this.begin('play')
   }
   gain(id: Mix, n: number) {
-    if (this.coach.run?.follow?.silent && (id === 'backing' || id === 'guide')) return
+    if (this.coach.run?.follow?.silent && id !== 'student') return
     this.mix[id] = n
     const gain = this.gains[id]
     if (gain) gain.gain.setTargetAtTime(n, gain.context.currentTime, 0.01)
@@ -1736,13 +1752,13 @@ export class Studio {
     if (this.coach.run?.follow || this.conducting) {
       for (const { key } of (this.conducting ?? this.coach.run!.follow!).channels) {
         const gain = ctx.createGain()
-        gain.gain.value = this.conducting?.replay && key === 'guide' ? 1 : this.mix[key]
+        gain.gain.value = this.conducting?.replay && key === 'guide' ? 1 : (this.mix[key] ?? 0)
         gain.connect(ctx.destination)
         this.gains[key] = gain
       }
       return
     }
-    const add = (data: Float32Array | undefined, name: Mix, start = 0, volume = this.mix[name]) => {
+    const add = (data: Float32Array | undefined, name: Mix, start = 0, volume = this.mix[name] ?? 0) => {
       if (!data) return
       const prefix = name === 'backing' || (name === 'student' && this.coach.run?.punch) ? lead : 0
       const pos = this.start - prefix - start
@@ -1761,7 +1777,12 @@ export class Studio {
       if (old && old.from === from && old.buffer.length === to - from) s.buffer = old.buffer
       else {
         s.buffer = ctx.createBuffer(1, to - from, SR)
-        s.buffer.getChannelData(0).set(data.subarray(from, to))
+        copyStem(
+          s.buffer.getChannelData(0),
+          data,
+          from,
+          name === 'reverb' ? this.song.guide?.samples : undefined,
+        )
       }
       this.scheduled.set(data, { from, buffer: s.buffer })
       s.connect(gain)
@@ -1769,6 +1790,11 @@ export class Studio {
       s.start(when)
       if (Number.isFinite(this.end)) s.stop(this.anchor + this.end - this.start)
       this.sources.push(s)
+    }
+    const addGuide = (track: Track | undefined, volume?: number, reverb?: number) => {
+      add(track?.samples, 'guide', track?.start, volume)
+      if (track && track === this.song.guide && (this.audition || !this.coach.run?.silentGuide))
+        add(this.song.wetGuide, 'reverb', track.start, reverb)
     }
     const punch = this.coach.run?.punch
     if (punch && lead && this.mode === 'record') {
@@ -1796,18 +1822,18 @@ export class Studio {
             this.end = Math.min(this.end, after?.t ?? Infinity, f.t + 0.85)
           }
         }
-        add(demo?.samples, 'guide', demo?.start, 1)
+        addGuide(demo, 1)
       }
-      if (this.audition === 'reference') add(track?.samples, 'guide', track?.start, 1)
+      if (this.audition === 'reference') addGuide(track, 1)
       if (this.audition === 'student') add(this.song.student?.samples, 'student', this.song.student?.start, 1)
       if (this.audition === 'original') {
-        add(this.song.guide?.samples, 'guide', this.song.guide?.start, 1)
+        addGuide(this.song.guide, 1, 1)
         add(this.song.backing, 'backing', 0, 1)
       }
       if (this.audition === 'bed') add(this.song.backing, 'backing', this.offset, 1)
       return
     }
-    add(this.song.guide?.samples, 'guide', this.song.guide?.start)
+    addGuide(this.song.guide)
     add(this.song.backing, 'backing', this.offset)
     if (this.coach.layer && !this.coach.run?.stage)
       add(this.coach.layer.samples, 'student', this.coach.layer.start, this.coach.layerGain)
@@ -1855,9 +1881,8 @@ export class Studio {
         if (to <= from) continue
         const src = ctx.createBufferSource()
         src.buffer = ctx.createBuffer(1, to - from, SR)
-        src.buffer
-          .getChannelData(0)
-          .set(this.conducting ? output.subarray(0, to - from) : output.subarray(from, to))
+        const dry = key === 'reverb' ? stream.channels.find((c) => c.key === 'guide')?.output : undefined
+        copyStem(src.buffer.getChannelData(0), output, this.conducting ? 0 : from, dry)
         src.connect(this.gains[key]!)
         const when = this.anchor + from / SR,
           skipped = Math.max(0, ctx.currentTime - when)
@@ -2138,6 +2163,7 @@ export class Studio {
           kind: song.kind,
           duration: songDuration(song),
           hasGuide: !!song.guide,
+          hasReverb: !!song.wetGuide,
           hasBacking: !!song.backing,
           bedName: song.bedName,
           separated: song.separated,
@@ -2146,7 +2172,11 @@ export class Studio {
           pulse: song.pulse,
           groove: song.groove,
           follow: song.follow,
-          mix: { guide: this.mix.guide, backing: this.mix.backing },
+          mix: {
+            guide: this.mix.guide,
+            backing: this.mix.backing,
+            reverb: song.wetGuide ? (this.mix.reverb ?? 0) : undefined,
+          },
           offset: this.offset,
           tempo: this.tempo,
           key: this.key,

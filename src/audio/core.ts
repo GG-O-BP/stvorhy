@@ -165,6 +165,7 @@ export const songFields = [
   '갈래',
 ] as const
 export type Catalog = Partial<Record<(typeof songFields)[number], string>>
+export type MixLevels = { guide: number; backing: number; student: number; reverb?: number }
 export type Song = {
   catalog?: Catalog
   pulse?: import('../coach/meter.ts').Pulse
@@ -176,6 +177,8 @@ export type Song = {
   kind: string
   duration: number
   guide?: Track
+  // Before dereverberation, on the exact same sample grid as guide.samples.
+  wetGuide?: Float32Array
   lyrics?: { language: LyricLanguage; cues: Cue[] }
   backing?: Float32Array
   backingVocals?: Float32Array

@@ -1,4 +1,5 @@
 import { SR, type Song, type Segment } from '../../audio/core.ts'
+import { copyStem } from '../../audio/mix.ts'
 import type { PrivateCues } from '../../audio/stageSound.ts'
 import { barJump, type Launched, type StageAction } from './stage.ts'
 type Mix = keyof Launched['mix']
@@ -48,14 +49,15 @@ export class StageTransport {
         last = Math.min(data.length, Math.round((range[1] - off) * SR))
       if (last <= first) return
       const buffer = ctx.createBuffer(1, last - first, SR)
-      buffer.getChannelData(0).set(data.subarray(first, last))
+      copyStem(buffer.getChannelData(0), data, first, key === 'reverb' ? song.guide?.samples : undefined)
       const gain = (gains[key] = ctx.createGain())
-      gain.gain.value = levels[key]
+      gain.gain.value = levels[key] ?? 0
       gain.connect(ctx.destination)
       this.buffers.push({ buffer, start: off + first / SR, gain })
     }
     stem('backing', song.backing, offset)
     stem('guide', song.guide?.samples, song.guide?.start)
+    stem('reverb', song.wetGuide, song.guide?.start)
     stem('student', song.student?.samples, song.student?.start)
     this.live = this.launch(start, anchor)
     this.prompt(start, anchor)

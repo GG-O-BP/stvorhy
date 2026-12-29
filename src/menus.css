@@ -487,6 +487,14 @@ textarea::placeholder {
 dialog .sheet .dialog-body .song-audio {
   gap: 6px;
 }
+.song-downloads {
+  display: flex;
+  gap: 6px;
+}
+dialog .sheet .dialog-body .download-track .wet-guide-icon {
+  width: 26px;
+  height: 20px;
+}
 dialog .sheet .dialog-body .song-audio .download-track {
   display: inline-flex;
   align-items: center;
@@ -1209,6 +1217,13 @@ dialog .sheet .dialog-body .movie-aspects label:has(:checked) > b {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
+}
+.dereverb-options {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: inherit;
 }
 #runpod-gpu {
   grid-column: 2 / -1;

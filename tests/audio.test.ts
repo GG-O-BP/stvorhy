@@ -5,7 +5,7 @@ import { frame, refine, PitchState, sample16 } from '../src/audio/dsp.ts'
 import { captureBuffer, finishCapture, growCapture, takePitchBatch } from '../src/audio/live.ts'
 import { spectrum, transform } from '../src/audio/fft.ts'
 import { acoustic, copyAnalysisWindow } from '../src/audio/acoustics.ts'
-import { wave, stretch, mix, takeMix } from '../src/audio/mix.ts'
+import { wave, stretch, mix, takeMix, copyStem } from '../src/audio/mix.ts'
 import { createNgan } from '@wrinh/ngan'
 import { createPraatWasm } from 'praat-wasm'
 import { score } from '../src/history.ts'
@@ -248,6 +248,20 @@ test('take export uses the current mixer and trims guide and backing to the exac
   near(loud[0] / loud[1], 0.75 / 0.875, 1e-6)
   assert.equal(student.samples[0], 0.5)
   assert.throws(() => takeMix({ guide }, gains, 0))
+})
+
+test('reverb is independently audible, shares the guide offset and sums back to the wet guide', () => {
+  const guide = { start: 2 / SR, samples: Float32Array.of(0.125, 0.25, 0.5), frames: [] }
+  const wetGuide = Float32Array.of(0.25, 0.1875, 0.75)
+  const student = { start: 1 / SR, samples: new Float32Array(5), frames: [] }
+  const song = { guide, wetGuide, student }
+  const levels = { student: 0, backing: 0, guide: 0, reverb: 1 }
+  const tail = new Float32Array(2)
+  copyStem(tail, wetGuide, 1, guide.samples)
+  assert.deepEqual([...tail], [-0.0625, 0.25])
+  assert.deepEqual([...takeMix(song, levels, -1)], [0, 0.125, ...tail, 0])
+  assert.deepEqual([...takeMix(song, { ...levels, guide: 1 }, 1)], [0, ...wetGuide, 0])
+  assert.deepEqual([...takeMix(song, { ...levels, guide: 1, reverb: 0 }, 0)], [0, ...guide.samples, 0])
 })
 
 test('mix respects backing offset, avoids clipping, exports PCM', () => {

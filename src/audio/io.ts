@@ -100,7 +100,13 @@ export type Status = {
   serviceReported?: boolean
   downloads?: (Download & { name: string })[]
 }
-type Stems = { backingVocals?: Float32Array; guide: Float32Array; backing: Float32Array; pitch?: GuidePitch }
+type Stems = {
+  backingVocals?: Float32Array
+  guide: Float32Array
+  wetGuide?: Float32Array
+  backing: Float32Array
+  pitch?: GuidePitch
+}
 type Retry = { retry: true; left: Float32Array; right?: Float32Array }
 
 export async function analyze(
@@ -116,6 +122,7 @@ export async function analyze(
         backingKey: number
         backingTempo?: number
         bed?: Float32Array
+        wetGuide?: Float32Array
         pitch?: GuidePitch
       },
   gate: number,
@@ -196,10 +203,12 @@ export async function analyze(
   }
   const transfer = [left.buffer]
   if (right) transfer.push(right.buffer)
+  if (typeof mode === 'object' && 'wetGuide' in mode && mode.wetGuide) transfer.push(mode.wetGuide.buffer)
   if (stems?.pitch) transfer.push(stems.pitch.hz.buffer, stems.pitch.confidence.buffer)
   const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch } : mode
   const result = await runWorker<{
     guide: Float32Array
+    wetGuide?: Float32Array
     backing?: Float32Array
     backingVocals?: Float32Array
     engine?: string
@@ -214,6 +223,7 @@ export async function analyze(
   )
   if (stems) {
     result.backing = stems.backing
+    result.wetGuide = stems.wetGuide
     result.backingVocals = stems.backingVocals
   }
   return result

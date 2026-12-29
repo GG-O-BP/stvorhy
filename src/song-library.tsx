@@ -6,7 +6,7 @@ import { shiftText, songTitle } from './i18n/display.ts'
 import { ui, term, profileName, locale } from './i18n/index.ts'
 import { ClipPlayer } from './ClipPlayer.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Download, MicVocal, Music2, Save, Trash2, Users } from 'lucide-react'
+import { Download, MicVocal, Mic, Music2, Save, Trash2, Users } from 'lucide-react'
 import { noteName, seconds, songFields, type Catalog } from './audio/core.ts'
 import { aims, chooseSong, type Choice } from './coach/repertoire.ts'
 import { originalWave, wave } from './audio/mix.ts'
@@ -271,12 +271,22 @@ export function SongLibrary({ s }: { s: Studio }) {
       />
     )
   const fileBusy = busy || saving || s.liveOn
-  function downloadTrack(item: SongInfo, track: 'guide' | 'backing') {
-    const guide = track === 'guide'
-    const Icon = guide ? MicVocal : Music2
-    const label = guide
-      ? tr('가이드 보컬 원본 다운로드', 'Download original guide vocal', 'ガイドボーカルの原音をダウンロード')
-      : tr('반주 원본 다운로드', 'Download original backing', '伴奏の原音をダウンロード')
+  function downloadTrack(item: SongInfo, track: 'guide' | 'wetGuide' | 'backing') {
+    const wet = track === 'wetGuide'
+    const Icon = track === 'guide' ? MicVocal : wet ? Mic : Music2
+    const label = wet
+      ? tr(
+          '리버브 포함 가이드 보컬 원본 다운로드',
+          'Download original guide vocal with reverb',
+          'リバーブ付きガイドボーカルの原音をダウンロード',
+        )
+      : track === 'guide'
+        ? tr(
+            '가이드 보컬 원본 다운로드',
+            'Download original guide vocal',
+            'ガイドボーカルの原音をダウンロード',
+          )
+        : tr('반주 원본 다운로드', 'Download original backing', '伴奏の原音をダウンロード')
     return (
       <button
         type="button"
@@ -289,7 +299,8 @@ export function SongLibrary({ s }: { s: Studio }) {
           try {
             const samples = await originalAudio(item, track)
             if (profile !== s.prefs.profile || s.modal !== 'library') return
-            const name = songTitle(item) + ' · ' + (guide ? ui('가이드') : ui('반주')) + '.wav'
+            const part = wet ? ui('리버브 포함 가이드') : track === 'guide' ? ui('가이드') : ui('반주')
+            const name = songTitle(item) + ' · ' + part + '.wav'
             await saveFile(name, originalWave(samples), 'audio/wav')
           } catch (error) {
             s.error(error)
@@ -298,7 +309,22 @@ export function SongLibrary({ s }: { s: Studio }) {
           }
         }}
       >
-        <Icon aria-hidden="true" />
+        {wet ? (
+          <svg
+            className="wet-guide-icon"
+            viewBox="0 0 32 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <Icon x="0" y="0" width="23" height="24" />
+            <path d="M22 8q3 4 0 8m4-11q6 7 0 14" />
+          </svg>
+        ) : (
+          <Icon aria-hidden="true" />
+        )}
         <Download aria-hidden="true" />
       </button>
     )
@@ -555,8 +581,11 @@ export function SongLibrary({ s }: { s: Studio }) {
                       ? ui('반주 전체 미리 듣기')
                       : ui('가이드 전체 미리 듣기')}
                 </button>
-                {item.hasGuide && downloadTrack(item, 'guide')}
-                {item.hasBacking && downloadTrack(item, 'backing')}
+                <div className="song-downloads">
+                  {item.hasGuide && downloadTrack(item, 'guide')}
+                  {item.hasReverb && downloadTrack(item, 'wetGuide')}
+                  {item.hasBacking && downloadTrack(item, 'backing')}
+                </div>
               </div>
               {preview === item.id && <Preview key={item.id + item.updated} item={item} />}
 

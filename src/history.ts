@@ -1,4 +1,4 @@
-import { type Song, type Segment } from './audio/core.ts'
+import { type Song, type Segment, type MixLevels } from './audio/core.ts'
 export interface Note {
   marked?: boolean
   t: number
@@ -59,7 +59,7 @@ export interface Summary {
   taskId?: string
   edits?: import('./coach/analysis.ts').Edit[]
   offset?: number
-  mix?: Record<'guide' | 'backing' | 'student', number>
+  mix?: MixLevels
 }
 export interface Entry {
   song: Song

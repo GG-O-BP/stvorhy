@@ -65,7 +65,7 @@ async function createPod(
         if ([400, 409, 503].includes(response.status)) {
           const message = await response.text()
           if (
-            /no (?:available )?instances|does not have the resources to deploy|insufficient (?:gpu )?(?:capacity|resources)|out of stock|no (?:available )?(?:gpus?|capacity|machines?) (?:available|found)|NO_CAPACITY/i.test(
+            /no (?:longer any |available )?instances|does not have the resources to deploy|insufficient (?:gpu )?(?:capacity|resources)|out of stock|no (?:available )?(?:gpus?|capacity|machines?) (?:available|found)|NO_CAPACITY/i.test(
               message,
             )
           )

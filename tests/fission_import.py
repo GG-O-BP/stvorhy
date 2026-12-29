@@ -25,7 +25,7 @@ def tone(name, hz):
     return {"name": name + ".wav", "mimeType": "audio/wav", "buffer": raw.getvalue()}
 
 
-def check(browser, mobile, local=False):
+def check(browser, mobile, local=False, with_reverb=False):
     config = (
         dict(
             viewport={"width": 390, "height": 844},
@@ -45,7 +45,7 @@ def check(browser, mobile, local=False):
     token = ""
     digest = ""
     mode = "swift" if mobile or local else "split"
-    model = "v1-Large" if mobile else "v1-Small"
+    model = "v1-Large" if with_reverb else "v1-Small"
     body = b""
     output = b""
 
@@ -89,7 +89,10 @@ def check(browser, mobile, local=False):
         if path == "/run/" + str(len(body)):
             header, mix = body.split(b"\n", 1)
             choice = "vocals" if mobile else "all"
-            assert header.decode().split() == [model, "high", choice, "1", mode, "-55", "ja"], header
+            options = [model, "high", choice, "1", mode, "-55", "ja"]
+            if with_reverb:
+                options.append("dereverb=medium")
+            assert header.decode().split() == options, header
             assert len(mix) == 4 * n
             frames = [
                 {
@@ -110,9 +113,12 @@ def check(browser, mobile, local=False):
                 "pitch": {"method": mode, "hz": [220] * count, "confidence": [0.95] * count, "solo": False},
                 "lyrics": {"language": "ja", "cues": [{"text": "가", "t": 0.25}]},
             }
-            output = array("f", [0.02] * n + ([] if mobile else [0.07] * n)).tobytes() + gzip.compress(
-                json.dumps(result).encode()
-            )
+            samples = array("f", [0.02] * n)
+            if not mobile:
+                samples.extend([0.07] * n)
+            if with_reverb:
+                samples.extend([0.04] * n)
+            output = samples.tobytes() + gzip.compress(json.dumps(result).encode())
             return route.fulfill(status=202)
         assert path == "/output/0"
         return route.fulfill(body=output, content_type="application/octet-stream")
@@ -124,6 +130,8 @@ def check(browser, mobile, local=False):
     method = page.locator("#import-method")
     separator = page.locator("#import-separator")
     effort = page.locator("#import-effort")
+    dereverb = page.locator("#import-dereverb")
+    dereverb_effort = page.locator("#dereverb-effort")
     gpu = page.locator("#runpod-gpu")
 
     def show():
@@ -134,12 +142,28 @@ def check(browser, mobile, local=False):
         expect(method).to_have_value(mode)
         expect(separator).to_have_value(model)
         expect(effort).to_have_value("high")
+        if with_reverb:
+            expect(dereverb).to_be_checked()
+            expect(dereverb_effort).to_have_value("medium")
+        else:
+            expect(dereverb).to_have_count(0)
+            expect(dereverb_effort).to_have_count(0)
         expect(box).to_be_checked(checked=use_pod)
         if use_pod:
             expect(gpu).to_have_value("NVIDIA A40")
         expect(page.locator("input[type=file]").first).to_have_value("")
 
     show()
+    expect(dereverb).to_have_count(0)
+    separator.select_option("v1-Large")
+    expect(dereverb).not_to_be_checked()
+    expect(dereverb_effort).to_have_count(0)
+    dereverb.check()
+    expect(dereverb_effort).to_have_value("highest")
+    dereverb_effort.select_option("medium")
+    separator.select_option("v1-Small")
+    expect(dereverb).to_have_count(0)
+    expect(dereverb_effort).to_have_count(0)
     separator.select_option(model)
     method.select_option(mode)
     effort.select_option("high")
@@ -174,23 +198,42 @@ def check(browser, mobile, local=False):
         assert events[0] == "POST" and events[-1] == "DELETE" and events.count("POST") == 1, events
         assert not models, models
         assert page.evaluate(
-            """async ({mobile, mode, model, n}) => {
+            """async ({mobile, withReverb, mode, model, n}) => {
             const get = r => new Promise(resolve => r.onsuccess = () => resolve(r.result))
             const db = await get(indexedDB.open('stvorhy-library'))
             const [info] = await get(db.transaction('songs').objectStore('songs').getAll())
             const tracks = await get(db.transaction('tracks').objectStore('tracks').get(info.id))
             db.close()
             const first = new Float32Array(await tracks.backing.arrayBuffer())[0]
+            const wet = tracks.wetGuide && new Float32Array(await tracks.wetGuide.arrayBuffer())
             return info.separated === !mobile && tracks.guide.engine.includes(model + ' · High') &&
+              !!info.hasReverb === withReverb && !!wet === withReverb &&
+              (!withReverb || (wet.length === n && Math.abs(wet[0] - 0.04) < 0.001 &&
+                tracks.guide.engine.includes('Dereverb v1-Large · Medium'))) &&
               tracks.guide.pitch.method === mode && tracks.guide.pitch.hz[0] === 220 &&
               info.lyrics.cues[0].text === '가' && tracks.backing.size === n*4 &&
               (mobile ? info.bedName === 'bed.wav' && tracks.reference.samples === n && Math.abs(first) < 0.001
                       : Math.abs(first - 0.07) < 0.001)
         }""",
-            dict(mobile=mobile, mode=mode, model=model, n=n),
+            dict(mobile=mobile, withReverb=with_reverb, mode=mode, model=model, n=n),
         )
     else:
         assert "/api/engines" in models
+    page.get_by_title("트랙 믹서").click()
+    level = page.locator(".track-level[data-track=reverb] input")
+    expect(level).to_have_count(1 if with_reverb else 0)
+    if with_reverb:
+        expect(level).to_have_value("0")
+        level.fill("0.43")
+    page.get_by_title("닫기", exact=True).click()
+    if with_reverb:
+        page.reload()
+        page.get_by_role("button", name="곡 보관함", exact=True).click()
+        expect(page.locator(".saved-song .download-track")).to_have_count(3)
+        page.locator(".saved-song").get_by_role("button", name="열기", exact=True).click()
+        page.get_by_title("트랙 믹서").click()
+        expect(level).to_have_value("0.43")
+        page.get_by_title("닫기", exact=True).click()
     restored(not local)
     expect(page.get_by_label("별도 반주 파일 사용")).to_be_checked(checked=mobile)
     expect(page.get_by_label("가이드에 한글 발음 표시")).to_be_checked(checked=not local)
@@ -233,7 +276,7 @@ def check(browser, mobile, local=False):
     }""")
     assert not errors, errors
     page.close()
-    print("OK", "mobile" if mobile else "desktop", "local" if local else "mock Pod", flush=True)
+    print("OK", "mobile" if mobile else "desktop", "local" if local else "mock Pod", model, flush=True)
 
 
 with sync_playwright() as pw:
@@ -244,5 +287,6 @@ with sync_playwright() as pw:
         check(browser, False, True)
     else:
         check(browser, False)
-        check(browser, True)
+        check(browser, False, with_reverb=True)
+        check(browser, True, with_reverb=True)
     browser.close()

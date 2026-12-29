@@ -16,6 +16,8 @@ export type ImportDefaults = {
   previous: Exclude<ImportMode, 'student'>
   model: SeparationModel
   effort?: Effort
+  dereverb: boolean
+  dereverbEffort: Effort
   runpod: boolean
   gpu: RunpodGPU
   dual: boolean
@@ -39,13 +41,18 @@ export function readImportDefaults(): ImportDefaults {
   } catch {
     // The picker still works when storage is blocked or corrupt.
   }
-  const { choice, previous, model, effort, language, gpu } = saved
+  const { choice, previous, model, effort, dereverbEffort, language, gpu } = saved
   const dual = saved.dual === true
   return {
     choice: choice === 'student' ? choice : method(choice),
     previous: method(previous),
     model: typeof model === 'string' && Object.hasOwn(separatorNames, model) ? model : 'neri',
     effort: typeof effort === 'string' && Object.hasOwn(efforts, effort) ? effort : undefined,
+    dereverb: saved.dereverb === true,
+    dereverbEffort:
+      typeof dereverbEffort === 'string' && Object.hasOwn(efforts, dereverbEffort)
+        ? dereverbEffort
+        : 'highest',
     runpod: saved.runpod === true,
     gpu: typeof gpu === 'string' && Object.hasOwn(runpodGPUs, gpu) ? gpu : 'NVIDIA GeForce RTX 4090',
     dual,

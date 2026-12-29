@@ -50,14 +50,27 @@ class Host(unittest.TestCase):
         with self.assertRaises(ValueError):
             fission.parse(b"v1-Small fast all 2\n" + bytes(16), False)
 
+    def test_dereverb_is_large_only_and_has_independent_effort(self):
+        for remote in (False, True):
+            for quality in ("medium", "high", "highest"):
+                header = "v1-Large medium vocals 2" + (" swift -55 -" if remote else "")
+                request = (header + " dereverb=" + quality + "\n").encode() + bytes(16)
+                *_, analysis, effort = fission.parse(request, remote)
+                self.assertEqual(effort, quality)
+                self.assertEqual(analysis, ["swift", "-55", "-"] if remote else [])
+                with self.assertRaises(ValueError):
+                    fission.parse(request.replace(b"Large", b"Small"), remote)
+                with self.assertRaises(ValueError):
+                    fission.parse(request.replace(b"dereverb=", b"dereverb=bad"), remote)
+
     def test_one_process_per_phase(self):
         mix, vocals, backing = bytes(range(32)), bytes(16), bytes([20]) * 16
         with patch.dict(sys.modules, torch=SimpleNamespace(cuda=SimpleNamespace(empty_cache=lambda: None))):
             for mode in ("mftfa", "split", "swift", "rmvpe", "fcpe"):
                 for tracks in ("vocals", "all"):
                     stages = []
-                    stems = vocals + (backing if tracks == "all" else b"")
-                    data = f"v1-Large highest {tracks} 2 {mode} -55 ja\n".encode() + mix
+                    stems = vocals + (backing if tracks == "all" else b"") + bytes([13]) * 16
+                    data = f"v1-Large highest {tracks} 2 {mode} -55 ja dereverb=high\n".encode() + mix
 
                     def separate(audio, remote):
                         stages.append("separate")

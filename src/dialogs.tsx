@@ -287,6 +287,7 @@ function Import({ s }: { s: Studio }) {
   const showSeparation = canAddBed && mode !== 'solo' && !locked
   const fission = showSeparation && model !== 'neri'
   const quality = effort ?? (model === 'v1-Large' ? 'highest' : 'medium')
+  const dereverb = model === 'v1-Large' && options.dereverb ? options.dereverbEffort : undefined
   const remote = fission && runpod
   useEffect(() => {
     if (!remote) return
@@ -446,6 +447,33 @@ function Import({ s }: { s: Studio }) {
                   />
                   Runpod
                 </label>
+                {model === 'v1-Large' && (
+                  <div className="dereverb-options">
+                    <label className="check" title="Stem Fission Dereverb v1-Large">
+                      <input
+                        id="import-dereverb"
+                        type="checkbox"
+                        checked={options.dereverb}
+                        onChange={(e) => update({ dereverb: e.target.checked })}
+                      />
+                      {ui('리버브 분리')}
+                    </label>
+                    {dereverb && (
+                      <select
+                        id="dereverb-effort"
+                        aria-label={ui('리버브 Effort')}
+                        value={dereverb}
+                        onChange={(e) => update({ dereverbEffort: e.target.value as Effort })}
+                      >
+                        {Object.entries(efforts).map(([id, name]) => (
+                          <option key={id} value={id}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
                 {runpod && (
                   <>
                     <label htmlFor="runpod-gpu">GPU</label>
@@ -566,7 +594,7 @@ function Import({ s }: { s: Studio }) {
               mode,
               withBed ? bed.source : undefined,
               canAddBed && lyrics ? language : undefined,
-              fission ? { model, effort: quality, runpod, gpu } : 'neri',
+              fission ? { model, effort: quality, dereverb, runpod, gpu } : 'neri',
               locked,
             )
           }}
@@ -1115,25 +1143,26 @@ function MixerControls({ s, availableOnly = false }: { s: Studio; availableOnly?
       {(
         [
           ['guide', '가이드 보컬', s.song.guide],
+          ['reverb', '리버브', s.song.wetGuide],
           ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
           ['backing', '반주', s.song.backing],
         ] as const
       )
-        .filter(([, , data]) => (!availableOnly && !s.hasAudio) || data)
+        .filter(([id, , data]) => (id !== 'reverb' && !availableOnly && !s.hasAudio) || data)
         .map(([id, name, data]) => (
           <div key={id} className="track-level" data-track={id} data-muted={!s.mix[id]}>
             <span>{term(name)}</span>
             <input
               disabled={!data}
               aria-label={term(name) + ' ' + ui('음량')}
-              value={data ? s.mix[id] : 0}
+              value={data ? (s.mix[id] ?? 0) : 0}
               onChange={(e) => s.gain(id, +e.target.value)}
               min={0}
               max={1.5}
               step={0.01}
               type="range"
             />
-            <output>{data ? Math.round(s.mix[id] * 100) + '%' : ui('없음')}</output>
+            <output>{data ? Math.round((s.mix[id] ?? 0) * 100) + '%' : ui('없음')}</output>
             <button
               className="mini"
               title={s.mix[id] ? ui('음소거') : ui('켜기')}
@@ -1535,9 +1564,10 @@ function TakeExport({ s }: { s: Studio }) {
   const tracks = [
     ['student', s.demo ? '예시 보컬' : '내 보컬'],
     ['guide', '가이드'],
+    ['reverb', '리버브'],
     ['backing', '반주'],
   ] as const
-  const active = tracks.filter(([id]) => s.song[id])
+  const active = tracks.filter(([id]) => (id === 'reverb' ? s.song.wetGuide : s.song[id]))
   const download = () =>
     s.task(async (signal) => {
       const { downloadTake } = await import('./charts/download.ts')
@@ -1553,7 +1583,9 @@ function TakeExport({ s }: { s: Studio }) {
         <summary>
           <span>{ui('트랙 믹서')}</span>{' '}
           <span>
-            {active.map(([id, name]) => term(name) + ' ' + Math.round(s.mix[id] * 100) + '%').join(' · ')}
+            {active
+              .map(([id, name]) => term(name) + ' ' + Math.round((s.mix[id] ?? 0) * 100) + '%')
+              .join(' · ')}
           </span>
         </summary>
         <MixerControls s={s} availableOnly />

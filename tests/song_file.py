@@ -29,6 +29,7 @@ SEED = DB + """
     song.student.originalFrames = song.student.frames.slice(4,10)
     song.student.diction = [{phones:'a',vowel:.41,evidence:.8}]
     song.backing = new Float32Array(song.guide.samples.length).fill(.05)
+    song.wetGuide = new Float32Array(song.guide.samples.length).fill(.15)
     song.backingVocals = new Float32Array([.125,.25])
     song.reference = {samples:882, leadingZeros:0, onsets:new Float32Array(1), chroma:new Float32Array(12),
                       attack:new Float32Array([3]), tuning:1, concentration:.6}
@@ -57,11 +58,13 @@ SEED = DB + """
     const original = {id:'practice',name:song.name,uid:song.uid,kind:song.kind,duration:song.duration,
         profile,updated:Date.now(),hasGuide:true,hasBacking:true,mix:{guide:.6,backing:.7},offset:0,tempo:1,key:0}
     const info = {...original,id:'saved',name:'새 곡명',lyrics:song.lyrics,tempo:.75,key:2,backingKey:-1,offset:.16,
-                  catalog:{가수:'연습용'},separated:true}
+                  catalog:{가수:'연습용'},separated:true,hasReverb:true,mix:{guide:.6,backing:.7,reverb:.45}}
     songs.add(info)
     const samples = new Blob([song.guide.samples])
-    tracks.add({guide:{...song.guide,samples},backing:new Blob([song.backing]),reference:song.reference,
-                backingVocals:new Blob([song.backingVocals]),original:{guide:samples,backing:new Blob([song.student.samples]),rate:.99,cents:-3}},'saved')
+    tracks.add({guide:{...song.guide,samples},wetGuide:new Blob([song.wetGuide]),
+                backing:new Blob([song.backing]),reference:song.reference,backingVocals:new Blob([song.backingVocals]),
+                original:{guide:samples,wetGuide:new Blob([song.wetGuide.map(x=>2*x)]),
+                backing:new Blob([song.student.samples]),rate:.99,cents:-3}},'saved')
     songs.add({...original,id:'only',uid:'backing',name:'반주만',hasGuide:false})
     tracks.add({backing:new Blob([song.backing])},'only')
     await new Promise((ok,fail)=>{t.oncomplete=ok;t.onabort=fail})
@@ -92,8 +95,8 @@ VERIFY = DB + """
            b.entries[0].source===info.uid && b.comments[0].take===take.id &&
            b.journal[0].take===rows.find(r=>r.alias==='두 번째').id,
         audio:await Promise.all([tracks.guide.samples,tracks.backing,tracks.backingVocals,tracks.original.backing,
-             song.guide.samples,song.student.samples].map(hash)),
-        stored:[info.key,info.backingKey,info.tempo,info.offset,info.mix,info.lyrics,info.catalog,tracks.original.rate,
+             tracks.wetGuide,tracks.original.wetGuide,song.guide.samples,song.wetGuide,song.student.samples].map(hash)),
+        stored:[info.key,info.backingKey,info.tempo,info.offset,info.mix,info.hasReverb,info.lyrics,info.catalog,tracks.original.rate,
             tracks.original.cents,tracks.guide.engine,tracks.guide.pitch,tracks.guide.frames,tracks.reference,
             song.student.originalFrames,song.student.diction,take.edits,take.notes,take.goal,take.folder,take.offset,
             await clip.text(),b.comments[0].text,b.journal[0].note,b.entries[0].text]

@@ -158,7 +158,12 @@ const hop = 1024,
   overlap = 512,
   radius = 320
 const fade = Float32Array.from({ length: overlap }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / overlap))
-type Channel = { input: Float32Array; output: Float32Array; offset: number; key: 'guide' | 'backing' }
+type Channel = {
+  input: Float32Array
+  output: Float32Array
+  offset: number
+  key: 'guide' | 'backing' | 'reverb'
+}
 function bestStart(channels: Pick<Channel, 'input' | 'offset'>[], expected: number, preceding: number) {
   if (expected === preceding) return expected
   let best = expected,
@@ -307,6 +312,15 @@ export class Accompanist {
       output: samples,
       key: 'guide',
     })
+    if (source.wetGuide) {
+      this.song.wetGuide = new Float32Array(size)
+      this.channels.push({
+        input: source.wetGuide,
+        offset: Math.round(source.guide.start * SR),
+        output: this.song.wetGuide,
+        key: 'reverb',
+      })
+    }
     if (source.backing) {
       this.song.backing = new Float32Array(size)
       this.channels.push({
@@ -427,6 +441,7 @@ export class Accompanist {
     const count = Math.round(song.duration * SR)
     song.duration = count / SR
     song.guide!.samples = song.guide!.samples.slice(0, count)
+    song.wetGuide = song.wetGuide?.slice(0, count)
     // Downstream pitch editing assumes a constant frame period. Sample
     // the projected guide on the recording clock. A held cursor is silence,
     // never a sustained target or a string of interpolated notes.
@@ -483,7 +498,7 @@ export class Conductor {
   }
   path: number[]
   channels: {
-    key: 'guide' | 'backing' | 'student'
+    key: 'guide' | 'backing' | 'student' | 'reverb'
     input: Float32Array
     offset: number
     output: Float32Array
@@ -497,8 +512,13 @@ export class Conductor {
     this.end = range[1]
     this.passage = range[0]
     this.path = [range[0]]
-    for (const key of ['guide', 'backing', 'student'] as const) {
-      const content = key === 'backing' ? { samples: song.backing, start: offset } : song[key]
+    for (const key of ['guide', 'reverb', 'backing', 'student'] as const) {
+      const content =
+        key === 'backing'
+          ? { samples: song.backing, start: offset }
+          : key === 'reverb'
+            ? { samples: song.wetGuide, start: song.guide?.start ?? 0 }
+            : song[key]
       if (content?.samples)
         this.channels.push({
           key,
@@ -537,7 +557,7 @@ export class Conductor {
           const sample = c.input[start - c.offset + j] ?? 0
           const x = j < overlap ? fade[j] : 1
           c.output[this.head - from + j] =
-            ((this.replay && c.key === 'guide' ? this.level : 1) *
+            ((this.replay && (c.key === 'guide' || c.key === 'reverb') ? this.level : 1) *
               (sample * x + (c.input[prior - c.offset + j] ?? 0) * (1 - x)) *
               clamp(((this.end - this.passage) * SR) / this.rate - j, 0, 180)) /
             180

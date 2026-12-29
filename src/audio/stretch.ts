@@ -1,6 +1,7 @@
 import { createSignalsmithStretch, type SignalsmithStretchStreamProcessor } from 'signalsmith-stretch-js'
 import { SR } from './core.ts'
 import { restoreDetails } from './consonants.ts'
+import type { PairedStem } from './mix.ts'
 
 async function render(
   samples: Float32Array,
@@ -8,12 +9,14 @@ async function render(
   key: number,
   vocal: boolean,
   progress?: (fraction: number) => void,
+  paired?: PairedStem,
 ) {
   const target = new Float32Array(Math.round(samples.length / tempo))
   if (!samples.length) return target
   const pitch = vocal ? 1 : 2 ** (key / 12),
     timeRatio = pitch / tempo
-  const read = transposer(samples, pitch)
+  const readers = [transposer(samples, pitch)]
+  if (paired) readers.push(transposer(paired.samples, pitch))
   const engine = await createSignalsmithStretch()
   const stages: SignalsmithStretchStreamProcessor[] = []
   try {
@@ -26,7 +29,7 @@ async function render(
     let delay = 0
     for (const ratio of ratios) {
       const stage = await engine.createStreamProcessor({
-        channels: 1,
+        channels: readers.length,
         sampleRate: SR,
         maxBlockSize: 8192,
         timeRatio: ratio,
@@ -42,11 +45,15 @@ async function render(
     const frames = Math.round(samples.length / pitch)
     let start = -Math.round(delay)
     for (let i = 0; start < target.length; i += block) {
-      let input = i < frames ? read(i, Math.min(block, frames - i)) : padding
-      for (const stage of stages) [input] = stage.process([input])
+      let channels = readers.map((read) => (i < frames ? read(i, Math.min(block, frames - i)) : padding))
+      for (const stage of stages) channels = stage.process(channels)
+      const [input, reverb] = channels
       const from = Math.max(0, -start),
         end = Math.min(input.length, target.length - start)
-      if (end > from) target.set(input.subarray(from, end), start + from)
+      if (end > from) {
+        target.set(input.subarray(from, end), start + from)
+        if (paired) paired.target.set(reverb.subarray(from, end), start + from)
+      }
       start += input.length
       if (i % (32 * block) === 0) progress?.(Math.max(0, Math.min(1, start / target.length)))
     }
@@ -95,6 +102,7 @@ export async function renderTrack(
   key: number,
   vocal: boolean,
   progress?: (fraction: number) => void,
+  paired?: PairedStem,
 ) {
   const split = vocal ? 0.75 : 0.95
   let done = 0
@@ -103,17 +111,24 @@ export async function renderTrack(
   if (vocal && key && samples.length > SR / 4) {
     try {
       const { rubber } = await import('./rubber.ts')
-      target = await rubber(samples, tempo, key, report)
+      target = await rubber(samples, tempo, key, report, paired)
     } catch (error) {
       console.warn(error)
     }
   }
-  target ??= await render(samples, tempo, key, vocal, report)
-  restoreDetails(samples, target, tempo, vocal, (n) => progress?.(split + n * (1 - split)))
+  target ??= await render(samples, tempo, key, vocal, report, paired)
+  // Both stems share one time map, latency compensation and peak scale.
+  const stems = [{ samples, target }]
+  if (paired) stems.push(paired)
   let peak = 1
-  for (const sample of target) peak = Math.max(peak, Math.abs(sample))
+  for (const [i, stem] of stems.entries()) {
+    restoreDetails(stem.samples, stem.target, tempo, vocal, (n) =>
+      progress?.(split + ((i + n) / stems.length) * (1 - split)),
+    )
+    for (const sample of stem.target) peak = Math.max(peak, Math.abs(sample))
+  }
   if (!Number.isFinite(peak)) throw Error('배속 변환 결과가 올바르지 않습니다.')
-  if (peak > 1) for (let i = 0; i < target.length; i++) target[i] /= peak
+  if (peak > 1) for (const { target } of stems) for (let i = 0; i < target.length; i++) target[i] /= peak
   progress?.(1)
   return target
 }

@@ -29,6 +29,28 @@ test('unity is bit exact, silence stays silent and invalid parameters fail befor
   }
 })
 
+test('dry voice and reverb share the same sample clock and pitch ratio', async () => {
+  const tone = (hz: number) =>
+    Float32Array.from({ length: 2 * SR + 133 }, (_, i) => 0.25 * Math.sin((2 * Math.PI * hz * i) / SR))
+  for (const [speed, key] of [
+    [1, 0],
+    [0.8, 0],
+    [1, 3],
+    [1.2, -2],
+  ]) {
+    const paired = { samples: tone(330), target: new Float32Array(Math.round((2 * SR + 133) / speed)) }
+    const dry = await stretch(tone(220), speed, key, 'guide', undefined, paired)
+    assert.equal(dry.length, paired.target.length)
+    for (const [i, samples] of [dry, paired.target].entries()) {
+      const expected = (i ? 330 : 220) * 2 ** (key / 12)
+      for (const t of [0.2, 0.5, 0.8]) {
+        const hz = frame(samples, SR, Math.round(samples.length * t), 0, -60).hz
+        assert.ok(Math.abs(1200 * Math.log2(hz / expected)) < 5, [speed, key, hz, expected].join(' '))
+      }
+    }
+  }
+})
+
 test('speed and transposition stay independent for both tracks, including two-pass extremes', async () => {
   const source = Float32Array.from(
     { length: 3 * SR + 137 },

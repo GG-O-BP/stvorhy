@@ -47,7 +47,7 @@ https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4
 Stvorhy repacked the FP16 GGUF tensors for local Tauri inference.
 The adapted weights retain CC BY-NC-SA 4.0, see licenses/neri-ultra-v5.txt
 and licenses/Apache-2.0 for the original model components.
-Stem Fission v1-Small and v1-Large (optional external engines, MIT)
+Stem Fission v1-Small, v1-Large and dereverb-v1-Large (optional external engines, MIT)
 https://github.com/facebookresearch/stem-fission
 https://huggingface.co/facebook/stem-fission
 Code and weights are installed separately. See the upstream LICENSE and LICENSE_PupuM2D.

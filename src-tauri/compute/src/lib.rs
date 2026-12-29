@@ -52,6 +52,8 @@ enum Request {
         tempo: f64,
         key: f64,
         frames: u32,
+        #[serde(default)]
+        paired: bool,
     },
     #[cfg(target_os = "linux")]
     Process {
@@ -143,10 +145,11 @@ pub fn compute(
             tempo,
             key: semitones,
             frames,
+            paired,
         } => {
             let session = slot(&key("rubber".into()), true)?;
             *session.lock().map_err(|_| "session")? = Some(Engine::Rubber(rubber::Stretch::new(
-                tempo, semitones, frames,
+                tempo, semitones, frames, paired,
             )?));
         }
         #[cfg(target_os = "linux")]

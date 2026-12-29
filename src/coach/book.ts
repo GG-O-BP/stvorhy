@@ -1,5 +1,5 @@
 import { differences } from './criteria.ts'
-import type { Segment, Song } from '../audio/core.ts'
+import type { Segment, Song, MixLevels } from '../audio/core.ts'
 import type { Summary } from '../history.ts'
 import type { Original } from '../library.ts'
 
@@ -22,7 +22,7 @@ export type Setting = {
   key: number
   backingKey?: number
   offset: number
-  mix: Record<'guide' | 'backing' | 'student', number>
+  mix: MixLevels
   count: number
   bpm: number
 }
