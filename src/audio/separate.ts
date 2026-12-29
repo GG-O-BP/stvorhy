@@ -8,7 +8,32 @@ export const separatorNames = {
 export type SeparationModel = keyof typeof separatorNames
 export const efforts = { medium: 'Medium', high: 'High', highest: 'Highest' } as const
 export type Effort = keyof typeof efforts
-export type Fission = { model: Exclude<SeparationModel, 'neri'>; effort: Effort; runpod: boolean }
+// Exact Secure Cloud catalog IDs. Keep a selected GPU available even at zero stock.
+export const runpodGPUs = {
+  'NVIDIA GeForce RTX 4090': 'RTX 4090',
+  'NVIDIA GeForce RTX 5090': 'RTX 5090',
+  'NVIDIA GeForce RTX 3090': 'RTX 3090',
+  'NVIDIA RTX A5000': 'RTX A5000',
+  'NVIDIA RTX A6000': 'RTX A6000',
+  'NVIDIA RTX 6000 Ada Generation': 'RTX 6000 Ada',
+  'NVIDIA RTX PRO 6000 Blackwell Server Edition': 'RTX PRO 6000 Blackwell',
+  'NVIDIA A40': 'A40',
+  'NVIDIA L4': 'L4',
+  'NVIDIA L40S': 'L40S',
+  'NVIDIA A100 80GB PCIe': 'A100 PCIe',
+  'NVIDIA A100-SXM4-80GB': 'A100 SXM',
+  'NVIDIA H100 80GB HBM3': 'H100 SXM',
+  'NVIDIA H100 NVL': 'H100 NVL',
+  'NVIDIA H200': 'H200',
+  'NVIDIA B200': 'B200',
+} as const
+export type RunpodGPU = keyof typeof runpodGPUs
+export type Fission = {
+  model: Exclude<SeparationModel, 'neri'>
+  effort: Effort
+  runpod: boolean
+  gpu: RunpodGPU
+}
 export type Separator = 'neri' | Fission
 export const neriSamples = 767 * 441
 

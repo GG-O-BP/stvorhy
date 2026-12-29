@@ -130,6 +130,8 @@ def separate(data, *, remote=False):
             device=device,
             dtype=dtype,
         )
+        if remote:
+            print("Stem Fission", model, effort, tracks, torch.cuda.get_device_name(0), flush=True)
         parts = separator.separate(wave, 44100)
         if any(not torch.isfinite(part).all() for part in parts.values()):
             raise RuntimeError("non-finite stems")
@@ -180,9 +182,7 @@ def process_song(data):
     return stems + Path("analysis.gz").read_bytes()
 
 
-def install(program):
-    import base64
-    import gzip
+def install():
     import site
     import tempfile
 
@@ -191,20 +191,21 @@ def install(program):
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA")
     os.chdir(tempfile.mkdtemp())
-    Path("analysis.cjs").write_bytes(gzip.decompress(base64.b64decode(program)))
     Path("package.json").write_text('{"private":true}')
 
     # The image provides torch. PCM bypasses the optional TorchCodec decoder.
-    pip = [sys.executable, "-m", "pip", "install", "--no-deps", "--no-cache-dir"]
+    # The CUDA image uses an externally managed Python. Keep the Pod's extra
+    # packages in a private directory without modifying the image's torch.
+    deps = str(Path.cwd() / "packages")
+    pip = [sys.executable, "-m", "pip", "install", "--target", deps, "--no-deps", "--no-cache-dir"]
     subprocess.run(
         pip + ["--index-url", "https://download.pytorch.org/whl/cu128", "torchaudio==2.11.0+cu128"],
         check=True,
     )
-    subprocess.run(pip + [SOURCE], check=True)
-    subprocess.run(
-        [sys.executable, "-m", "pip", "install", "--no-cache-dir", "nodejs-wheel==24.14.1", "numpy>=1.26"],
-        check=True,
-    )
+    subprocess.run(pip + [SOURCE, "nodejs-wheel==24.14.1", "nodejs-wheel-binaries==24.14.1"], check=True)
+    sys.path.insert(0, deps)
+    os.environ["PYTHONPATH"] = deps
+    os.environ["PATH"] = deps + "/bin:" + os.environ["PATH"]
     subprocess.run(
         ["npm", "install", "--no-audit", "--no-fund", "--ignore-scripts", "onnxruntime-node@1.24.3"],
         check=True,
@@ -224,7 +225,9 @@ def install(program):
     os.environ["LD_LIBRARY_PATH"] = ":".join([*libs, os.environ.get("LD_LIBRARY_PATH", "")])
 
 
-def serve(token, infer, port=8000):
+def serve(token, infer, port=8000, analysis_hash=None):
+    import gzip
+    from hashlib import sha256
     from hmac import compare_digest
     from http.server import BaseHTTPRequestHandler, HTTPServer
     from threading import Thread
@@ -233,7 +236,7 @@ def serve(token, infer, port=8000):
     # A single request handler serializes writes. Inference runs separately
     # so the HTTPS proxy never has to hold a long-running request open.
     data = bytearray()
-    state = "ready"
+    state = "setup" if analysis_hash else "ready"
     result = None
     started = None
     last = monotonic()
@@ -244,6 +247,8 @@ def serve(token, infer, port=8000):
             result = infer(data)
             state = "done"
         except Exception:
+            import traceback
+            traceback.print_exc()
             state = "error"
         finally:
             data.clear()
@@ -278,6 +283,17 @@ def serve(token, infer, port=8000):
             if self.command == "POST":
                 if self.path == started:
                     return self.reply(202)
+                if self.path == "/analysis" and analysis_hash and state in ("setup", "ready"):
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < size <= 256 * 1024:
+                        return self.reply(413)
+                    bundle = self.rfile.read(size)
+                    # Pin executable content to the original create request.
+                    if not compare_digest(sha256(bundle).hexdigest(), analysis_hash):
+                        return self.reply(400)
+                    Path("analysis.cjs").write_bytes(gzip.decompress(bundle))
+                    state = "ready"
+                    return self.reply(204)
                 if state != "ready":
                     return self.reply(409)
                 if self.path.startswith("/input/"):
@@ -310,6 +326,7 @@ def serve(token, infer, port=8000):
         server.timeout = 2
         Handler.timeout = 60
         # Runpod terminates the Pod on process exit, including lost clients.
+        print("Stvorhy listening on 0.0.0.0:%d" % port, flush=True)
         while monotonic() - last < (60 if state in ("done", "error") else 300):
             server.handle_request()
 
@@ -320,8 +337,8 @@ if __name__ == "__main__":
 
         signal.alarm(3600)
         token = os.environ.pop("STVORHY_TOKEN")
-        install(sys.argv[2])
-        serve(token, process_song)
+        install()
+        serve(token, process_song, analysis_hash=sys.argv[2])
     elif sys.argv[1:] == ["local"]:
         out = sys.stdout.buffer
         sys.stdout = sys.stderr

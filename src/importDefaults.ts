@@ -1,5 +1,12 @@
 import { guideMethods, type ImportMode, type LyricLanguage } from './audio/core.ts'
-import { efforts, separatorNames, type Effort, type SeparationModel } from './audio/separate.ts'
+import {
+  efforts,
+  separatorNames,
+  runpodGPUs,
+  type RunpodGPU,
+  type Effort,
+  type SeparationModel,
+} from './audio/separate.ts'
 
 // Keep this device's import choices outside song and profile backups. Never
 // store a file, URL, title, key, or an implicit switch to a paid provider.
@@ -10,6 +17,7 @@ export type ImportDefaults = {
   model: SeparationModel
   effort?: Effort
   runpod: boolean
+  gpu: RunpodGPU
   dual: boolean
   sameBacking: boolean
   lyrics: boolean
@@ -31,7 +39,7 @@ export function readImportDefaults(): ImportDefaults {
   } catch {
     // The picker still works when storage is blocked or corrupt.
   }
-  const { choice, previous, model, effort, language } = saved
+  const { choice, previous, model, effort, language, gpu } = saved
   const dual = saved.dual === true
   return {
     choice: choice === 'student' ? choice : method(choice),
@@ -39,6 +47,7 @@ export function readImportDefaults(): ImportDefaults {
     model: typeof model === 'string' && Object.hasOwn(separatorNames, model) ? model : 'neri',
     effort: typeof effort === 'string' && Object.hasOwn(efforts, effort) ? effort : undefined,
     runpod: saved.runpod === true,
+    gpu: typeof gpu === 'string' && Object.hasOwn(runpodGPUs, gpu) ? gpu : 'NVIDIA GeForce RTX 4090',
     dual,
     sameBacking: dual && choice !== 'student' && choice !== 'bed' && saved.sameBacking === true,
     lyrics: saved.lyrics === true,

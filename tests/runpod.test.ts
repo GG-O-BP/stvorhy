@@ -39,7 +39,8 @@ for (const scenario of [
           const body = JSON.parse(String(options.body))
           assert.ok(!String(options.body).includes(key))
           assert.equal(body.restarts.terminateOnExit, true)
-          assert.deepEqual(body.cmd, ['infer', 'pod', 'analysis'])
+          assert.deepEqual(body.cmd.slice(0, 2), ['infer', 'pod'])
+          assert.match(body.cmd[2], /^[a-f0-9]{64}$/)
           assert.ok(Date.parse(body.stopAt) > Date.now())
           token = body.env.STVORHY_TOKEN
           const id = headers.get('Idempotency-Key')!
@@ -63,7 +64,11 @@ for (const scenario of [
       assert.ok(url.startsWith(proxy) && token && token !== key)
       const path = url.slice(proxy.length)
       if (path === '/status')
-        return new Response(!started ? 'ready' : scenario === 'inference failure' ? 'error' : 'done:12')
+        return new Response(!started ? 'setup' : scenario === 'inference failure' ? 'error' : 'done:12')
+      if (path === '/analysis') {
+        assert.equal(await (options.body as Blob).text(), 'analysis')
+        return new Response()
+      }
       if (path.startsWith('/input/')) {
         assert.equal(path, '/input/' + uploaded)
         if (scenario === 'lost chunk' && !lost) {
@@ -83,11 +88,74 @@ for (const scenario of [
       assert.equal(deletes, 0)
       return new Response(scenario === 'truncated' ? results.slice(1) : results)
     })
-    const job = runpodFission(key, 'infer', 'analysis', input, pcmSize, controller.signal, () => {})
+    const job = runpodFission(key, 'infer', btoa('analysis'), input, pcmSize, controller.signal, () => {})
     if (['success', 'lost response', 'lost chunk', 'delete retry'].includes(scenario))
       assert.deepEqual(await job, results.buffer)
     else await assert.rejects(job, scenario.startsWith('cancel') ? { name: 'AbortError' } : /Runpod/)
     assert.equal(requests, scenario === 'lost response' ? 2 : 1)
     assert.equal(deletes, scenario === 'delete retry' ? 2 : 1)
+  })
+}
+
+for (const scenario of ['stock returns', 'cancel wait', 'account error', 'server error']) {
+  test('Runpod GPU placement · ' + scenario, async (t) => {
+    const controller = new AbortController()
+    const requests = new Set<string>()
+    const delays: number[] = []
+    let deleted = 0
+    t.mock.method(globalThis, 'setTimeout', (callback: () => void, ms: number) => {
+      delays.push(ms)
+      queueMicrotask(() => {
+        if (scenario === 'cancel wait') controller.abort()
+        else callback()
+      })
+      return 1
+    })
+    t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+      if (url === api + '/placed' && options.method === 'DELETE') {
+        deleted++
+        return new Response(null, { status: 204 })
+      }
+      assert.equal(url, api)
+      assert.equal(options.method, 'POST')
+      const gpu = JSON.parse(String(options.body)).gpu
+      assert.deepEqual(gpu, { id: 'NVIDIA L40S', count: 1, minCudaVersion: '12.8' })
+      const id = new Headers(options.headers).get('Idempotency-Key')!
+      assert.ok(id && !requests.has(id))
+      requests.add(id)
+      if (scenario === 'account error') return Response.json({ detail: 'balance' }, { status: 400 })
+      if (scenario === 'server error')
+        return Response.json({ detail: 'failed to create pod' }, { status: 500 })
+      if (requests.size < 3)
+        return Response.json(
+          {
+            detail:
+              requests.size === 1
+                ? 'This machine does not have the resources to deploy your pod. Please try a different machine'
+                : 'No instances available',
+          },
+          { status: 400 },
+        )
+      controller.abort()
+      return Response.json({ id: 'placed' })
+    })
+    const job = runpodFission(
+      key,
+      'infer',
+      btoa('analysis'),
+      input,
+      pcmSize,
+      controller.signal,
+      () => {},
+      'NVIDIA L40S',
+    )
+    if (scenario.endsWith('error')) await assert.rejects(job, /Pod 생성.*HTTP/)
+    else await assert.rejects(job, { name: 'AbortError' })
+    assert.equal(requests.size, scenario === 'stock returns' ? 3 : 1)
+    assert.deepEqual(
+      delays,
+      scenario === 'stock returns' ? [5000, 5000] : scenario === 'cancel wait' ? [5000] : [],
+    )
+    assert.equal(deleted, scenario === 'stock returns' ? 1 : 0)
   })
 }

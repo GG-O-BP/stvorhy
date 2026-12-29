@@ -66,23 +66,39 @@ export function takeMix(
   )
 }
 
-function header(v: DataView, length: number) {
-  if (length > (0xffffffff - 36) / 2) throw RangeError('WAV')
+function header(v: DataView, length: number, floating = false) {
+  const stride = floating ? 4 : 2
+  const data = floating ? 50 : 36
+  if (!Number.isInteger(length) || length > (0xffffffff - data) / stride) throw RangeError('WAV')
   const word = (i: number, s: string) => {
     for (let j = 0; j < s.length; j++) v.setUint8(i + j, s.charCodeAt(j))
   }
   word(0, 'RIFF')
-  v.setUint32(4, 36 + 2 * length, true)
+  v.setUint32(4, data + stride * length, true)
   word(8, 'WAVEfmt ')
-  v.setUint32(16, 16, true)
-  v.setUint16(20, 1, true)
+  v.setUint32(16, floating ? 18 : 16, true)
+  v.setUint16(20, floating ? 3 : 1, true)
   v.setUint16(22, 1, true)
   v.setUint32(24, SR, true)
-  v.setUint32(28, 2 * SR, true)
-  v.setUint16(32, 2, true)
-  v.setUint16(34, 16, true)
-  word(36, 'data')
-  v.setUint32(40, 2 * length, true)
+  v.setUint32(28, stride * SR, true)
+  v.setUint16(32, stride, true)
+  v.setUint16(34, stride * 8, true)
+  if (floating) {
+    v.setUint16(36, 0, true)
+    word(38, 'fact')
+    v.setUint32(42, 4, true)
+    v.setUint32(46, length, true)
+  }
+  word(data, 'data')
+  v.setUint32(data + 4, stride * length, true)
+}
+
+// Library PCM is already mono Float32. Preserve every sample, including
+// peaks above unity, without allocating another song-sized buffer on mobile.
+export function originalWave(samples: Blob) {
+  const prefix = new ArrayBuffer(58)
+  header(new DataView(prefix), samples.size / 4, true)
+  return new Blob([prefix, samples], { type: 'audio/wav' })
 }
 
 function encode(v: DataView, start: number, samples: Float32Array) {

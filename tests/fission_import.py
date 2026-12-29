@@ -2,6 +2,7 @@
 
 from array import array
 import gzip
+import hashlib
 import io
 import json
 import math
@@ -42,13 +43,14 @@ def check(browser, mobile, local=False):
     page.on("console", lambda msg: print(msg.text[:150], flush=True) if msg.type == "error" else None)
     key = "mock-account-credential"
     token = ""
+    digest = ""
     mode = "swift" if mobile or local else "split"
     model = "v1-Large" if mobile else "v1-Small"
     body = b""
     output = b""
 
     def intercept(route):
-        nonlocal body, output, token
+        nonlocal body, output, token, digest
         req = route.request
         parsed = urlsplit(req.url)
         path = parsed.path
@@ -64,7 +66,9 @@ def check(browser, mobile, local=False):
                 assert key not in req.post_data
                 config = req.post_data_json
                 token = config["env"]["STVORHY_TOKEN"]
-                assert config["cmd"][1] == "pod" and len(config["cmd"][2]) > 10000
+                assert config["cmd"][1] == "pod" and len(req.post_data) < 32000
+                assert config["gpu"]["id"] == "NVIDIA A40"
+                digest = config["cmd"][2]
                 return route.fulfill(json={"id": "testpod"})
             assert path == "/v2/pods/testpod"
             if req.method == "GET":
@@ -74,7 +78,11 @@ def check(browser, mobile, local=False):
         assert token and req.headers["authorization"] == "Bearer " + token
         events.append(path)
         if path == "/status":
-            return route.fulfill(body="done:" + str(len(output)) if output else "ready")
+            return route.fulfill(body="done:" + str(len(output)) if output else "setup")
+        if path == "/analysis":
+            assert hashlib.sha256(req.post_data_buffer).hexdigest() == digest
+            assert b"onnxruntime-node" in gzip.decompress(req.post_data_buffer)
+            return route.fulfill(status=204)
         if path == "/input/" + str(len(body)):
             body += req.post_data_buffer
             return route.fulfill(status=204)
@@ -116,6 +124,7 @@ def check(browser, mobile, local=False):
     method = page.locator("#import-method")
     separator = page.locator("#import-separator")
     effort = page.locator("#import-effort")
+    gpu = page.locator("#runpod-gpu")
 
     def show():
         page.get_by_role("button", name="곡 불러오기", exact=True).first.click()
@@ -126,6 +135,8 @@ def check(browser, mobile, local=False):
         expect(separator).to_have_value(model)
         expect(effort).to_have_value("high")
         expect(box).to_be_checked(checked=use_pod)
+        if use_pod:
+            expect(gpu).to_have_value("NVIDIA A40")
         expect(page.locator("input[type=file]").first).to_have_value("")
 
     show()
@@ -134,6 +145,8 @@ def check(browser, mobile, local=False):
     effort.select_option("high")
     expect(box).not_to_be_checked()
     box.check()
+    expect(gpu).to_have_value("NVIDIA GeForce RTX 4090")
+    gpu.select_option("NVIDIA A40")
     password = page.locator("#runpod-key")
     password.fill(key)
     page.locator(".runpod-key button").first.click()

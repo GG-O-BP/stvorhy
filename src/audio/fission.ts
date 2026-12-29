@@ -54,7 +54,7 @@ async function readAnalysis(bytes: Uint8Array, length: number, { mode, language 
 export async function separateFission(
   left: Float32Array,
   right: Float32Array | undefined,
-  { model, effort, runpod }: Fission,
+  { model, effort, runpod, gpu }: Fission,
   includeBacking: boolean,
   signal: AbortSignal,
   progress: (fraction: number) => void,
@@ -80,6 +80,7 @@ export async function separateFission(
         size,
         signal,
         progress,
+        gpu,
       )
     : await desktopFission(input, signal)
   signal.throwIfAborted()

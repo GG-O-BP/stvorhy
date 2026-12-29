@@ -27,7 +27,8 @@ async function createPod(
   apiKey: string,
   token: string,
   script: string,
-  program: string,
+  digest: string,
+  gpu: string,
   signal: AbortSignal,
 ) {
   const idempotency = crypto.randomUUID()
@@ -35,11 +36,11 @@ async function createPod(
     name: 'stvorhy-' + idempotency,
     image: 'pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime',
     cloud: 'SECURE',
-    gpu: { id: 'NVIDIA GeForce RTX 4090', count: 1, minCudaVersion: '12.8' },
+    gpu: { id: gpu, count: 1, minCudaVersion: '12.8' },
     disk: 30,
     ports: ['8000/http'],
     entrypoint: ['python', '-I', '-c'],
-    cmd: [script, 'pod', program],
+    cmd: [script, 'pod', digest],
     env: { STVORHY_TOKEN: token },
     restarts: { policy: 'NEVER', terminateOnExit: true },
     stopAt: new Date(Date.now() + 65 * minute).toISOString(),
@@ -61,8 +62,16 @@ async function createPod(
         body,
       })
       if (!response.ok) {
-        if (response.status >= 500 && !attempt) continue
-        throw Error('Runpod · HTTP ' + response.status)
+        if ([400, 409, 503].includes(response.status)) {
+          const message = await response.text()
+          if (
+            /no (?:available )?instances|does not have the resources to deploy|insufficient (?:gpu )?(?:capacity|resources)|out of stock|no (?:available )?(?:gpus?|capacity|machines?) (?:available|found)|NO_CAPACITY/i.test(
+              message,
+            )
+          )
+            return undefined
+        }
+        throw Error('Runpod · Pod 생성 · ' + gpu + ' · HTTP ' + response.status)
       }
       const { id } = await response.json()
       if (typeof id !== 'string' || !/^[a-z0-9-]+$/i.test(id)) throw Error('Runpod · Pod ID')
@@ -104,10 +113,23 @@ export async function runpodFission(
   outputSize: number,
   cancel: AbortSignal,
   progress: (fraction: number) => void,
+  gpu = 'NVIDIA GeForce RTX 4090',
 ) {
-  const signal = AbortSignal.any([cancel, AbortSignal.timeout(60 * minute)])
   const token = crypto.randomUUID() + crypto.randomUUID()
-  const id = await createPod(apiKey, token, script, program, signal)
+  // Keep the container command small. Upload the compiled analysis worker
+  // only to the authenticated Pod, with its SHA-256 pinned at creation.
+  const bundle = Uint8Array.from(atob(program), (s) => s.charCodeAt(0))
+  const hash = await crypto.subtle.digest('SHA-256', bundle)
+  const digest = Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, '0')).join('')
+  // A definitive capacity refusal creates no Pod. Issue a fresh placement
+  // every five seconds, preserving the model and never changing the price tier.
+  let id: string | undefined
+  while (!id) {
+    cancel.throwIfAborted()
+    id = await createPod(apiKey, token, script, digest, gpu, cancel)
+    if (!id) await pause(5000, cancel)
+  }
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(60 * minute)])
   const url = pods + '/' + id
   const proxy = 'https://' + id + '-8000.proxy.runpod.net'
   const cleanup = () => terminate(url, apiKey)
@@ -128,7 +150,8 @@ export async function runpodFission(
             body,
           })
           if (response.ok) return await response.arrayBuffer()
-          if (response.status < 500 || attempt === 2) throw Error('Runpod · HTTP ' + response.status)
+          if (response.status < 500 || attempt === 2)
+            throw Error('Runpod · ' + path.split('/')[1] + ' · HTTP ' + response.status)
         } catch (error) {
           signal.throwIfAborted()
           if (attempt === 2 || !(error instanceof TypeError || error instanceof DOMException)) throw error
@@ -147,12 +170,13 @@ export async function runpodFission(
         headers: { Authorization: 'Bearer ' + apiKey },
         signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
       })
-      if (!response.ok) throw Error('Runpod · HTTP ' + response.status)
+      if (!response.ok) throw Error('Runpod · Pod 상태 · HTTP ' + response.status)
       const pod = await response.json()
-      if (pod.status === 'RUNNING' && (await status().catch(() => '')) === 'ready') break
+      if (pod.status === 'RUNNING' && (await status().catch(() => '')) === 'setup') break
       if (!['PROVISIONING', 'STARTING', 'RUNNING'].includes(pod.status)) throw Error('Runpod · 시작 실패')
       await pause(4000, signal)
     }
+    await request('/analysis', new Blob([bundle]))
     for (let offset = 0; offset < input.size; offset += chunk) {
       const block = input.slice(offset, offset + chunk)
       await request('/input/' + offset, block)

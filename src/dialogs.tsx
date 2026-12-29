@@ -92,6 +92,8 @@ import { ViewIcon } from './views.tsx'
 import type { Choice } from './charts/download.ts'
 import {
   efforts,
+  runpodGPUs,
+  type RunpodGPU,
   mobileSeparation,
   separatorNames,
   type Effort,
@@ -262,7 +264,7 @@ function SeparatorChoice({
 
 function Import({ s }: { s: Studio }) {
   const [options, setOptions] = useState(readImportDefaults)
-  const { choice, previous, dual, sameBacking, lyrics, language, model, effort, runpod } = options
+  const { choice, previous, dual, sameBacking, lyrics, language, model, effort, runpod, gpu } = options
   function update(change: Partial<ImportDefaults>) {
     const next = { ...options, ...change }
     setOptions(next)
@@ -445,38 +447,52 @@ function Import({ s }: { s: Studio }) {
                   Runpod
                 </label>
                 {runpod && (
-                  <div className="runpod-key">
-                    <label htmlFor="runpod-key">Runpod API key</label>
-                    <input
-                      id="runpod-key"
-                      type="password"
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      value={key}
-                      placeholder={saved ? '••••••••' : undefined}
-                      disabled={saving}
-                      onChange={(e) => setKey(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      aria-label={ui('저장')}
-                      disabled={saving || !key.trim()}
-                      onClick={() => storeKey(key.trim())}
+                  <>
+                    <label htmlFor="runpod-gpu">GPU</label>
+                    <select
+                      id="runpod-gpu"
+                      value={gpu}
+                      onChange={(e) => update({ gpu: e.target.value as RunpodGPU })}
                     >
-                      <Save />
-                    </button>
-                    {saved && (
+                      {Object.entries(runpodGPUs).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="runpod-key">
+                      <label htmlFor="runpod-key">Runpod API key</label>
+                      <input
+                        id="runpod-key"
+                        type="password"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={key}
+                        placeholder={saved ? '••••••••' : undefined}
+                        disabled={saving}
+                        onChange={(e) => setKey(e.target.value)}
+                      />
                       <button
                         type="button"
-                        aria-label={ui('삭제')}
-                        disabled={saving}
-                        onClick={() => storeKey('')}
+                        aria-label={ui('저장')}
+                        disabled={saving || !key.trim()}
+                        onClick={() => storeKey(key.trim())}
                       >
-                        <Trash2 />
+                        <Save />
                       </button>
-                    )}
-                  </div>
+                      {saved && (
+                        <button
+                          type="button"
+                          aria-label={ui('삭제')}
+                          disabled={saving}
+                          onClick={() => storeKey('')}
+                        >
+                          <Trash2 />
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -550,7 +566,7 @@ function Import({ s }: { s: Studio }) {
               mode,
               withBed ? bed.source : undefined,
               canAddBed && lyrics ? language : undefined,
-              fission ? { model, effort: quality, runpod } : 'neri',
+              fission ? { model, effort: quality, runpod, gpu } : 'neri',
               locked,
             )
           }}

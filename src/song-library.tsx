@@ -6,11 +6,12 @@ import { shiftText, songTitle } from './i18n/display.ts'
 import { ui, term, profileName, locale } from './i18n/index.ts'
 import { ClipPlayer } from './ClipPlayer.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Music2, Save, Trash2, Users } from 'lucide-react'
+import { Download, MicVocal, Music2, Save, Trash2, Users } from 'lucide-react'
 import { noteName, seconds, songFields, type Catalog } from './audio/core.ts'
 import { aims, chooseSong, type Choice } from './coach/repertoire.ts'
-import { wave } from './audio/mix.ts'
-import { previewSong, songGuide, songList, type SongInfo } from './library.ts'
+import { originalWave, wave } from './audio/mix.ts'
+import { saveFile } from './audio/io.ts'
+import { originalAudio, previewSong, songGuide, songList, type SongInfo } from './library.ts'
 import type { Studio } from './studio.ts'
 
 function Preview({ item, range }: { item: SongInfo; range?: [number, number] }) {
@@ -270,6 +271,38 @@ export function SongLibrary({ s }: { s: Studio }) {
       />
     )
   const fileBusy = busy || saving || s.liveOn
+  function downloadTrack(item: SongInfo, track: 'guide' | 'backing') {
+    const guide = track === 'guide'
+    const Icon = guide ? MicVocal : Music2
+    const label = guide
+      ? tr('가이드 보컬 원본 다운로드', 'Download original guide vocal', 'ガイドボーカルの原音をダウンロード')
+      : tr('반주 원본 다운로드', 'Download original backing', '伴奏の原音をダウンロード')
+    return (
+      <button
+        type="button"
+        className="mini download-track"
+        title={label}
+        aria-label={label}
+        disabled={fileBusy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            const samples = await originalAudio(item, track)
+            if (profile !== s.prefs.profile || s.modal !== 'library') return
+            const name = songTitle(item) + ' · ' + (guide ? ui('가이드') : ui('반주')) + '.wav'
+            await saveFile(name, originalWave(samples), 'audio/wav')
+          } catch (error) {
+            s.error(error)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <Icon aria-hidden="true" />
+        <Download aria-hidden="true" />
+      </button>
+    )
+  }
   const save = (button: HTMLButtonElement, songs: SongInfo[]) => {
     trigger.current = button.id
     audition('')
@@ -507,20 +540,24 @@ export function SongLibrary({ s }: { s: Studio }) {
                 </div>
               )}
               {recommendation(item)}
-              <button
-                className="mini"
-                aria-pressed={preview === item.id}
-                onClick={() => {
-                  s.stop()
-                  audition(preview === item.id ? '' : item.id)
-                }}
-              >
-                {preview === item.id
-                  ? ui('미리 듣기 닫기')
-                  : item.hasBacking
-                    ? ui('반주 전체 미리 듣기')
-                    : ui('가이드 전체 미리 듣기')}
-              </button>
+              <div className="row song-audio">
+                <button
+                  className="mini"
+                  aria-pressed={preview === item.id}
+                  onClick={() => {
+                    s.stop()
+                    audition(preview === item.id ? '' : item.id)
+                  }}
+                >
+                  {preview === item.id
+                    ? ui('미리 듣기 닫기')
+                    : item.hasBacking
+                      ? ui('반주 전체 미리 듣기')
+                      : ui('가이드 전체 미리 듣기')}
+                </button>
+                {item.hasGuide && downloadTrack(item, 'guide')}
+                {item.hasBacking && downloadTrack(item, 'backing')}
+              </div>
               {preview === item.id && <Preview key={item.id + item.updated} item={item} />}
 
               {editing === item.id ? (

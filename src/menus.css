@@ -484,6 +484,23 @@ textarea::placeholder {
   margin-left: auto;
   color: var(--alert);
 }
+dialog .sheet .dialog-body .song-audio {
+  gap: 6px;
+}
+dialog .sheet .dialog-body .song-audio .download-track {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  min-height: 44px;
+  padding-inline: 6px;
+  gap: 3px;
+}
+dialog .sheet .dialog-body .download-track svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+}
 dialog .sheet .dialog-body .song-file-actions {
   gap: 4px;
   flex-wrap: nowrap;
@@ -1192,6 +1209,10 @@ dialog .sheet .dialog-body .movie-aspects label:has(:checked) > b {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
+}
+#runpod-gpu {
+  grid-column: 2 / -1;
+  min-width: 0;
 }
 .runpod-key {
   grid-column: 1 / -1;
