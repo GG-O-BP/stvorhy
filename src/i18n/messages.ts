@@ -568,10 +568,10 @@ export const messages = {
       '細い黄緑の線はリアルタイムの推定音高です。推定の補正が済むと線が太くなります。≈は倍音の間隔からの推定で、音高が不明瞭な所は空白になります。',
     ],
   '그래프 선택': ['Choosing a chart', 'グラフを選ぶ'],
-  '위쪽 아이콘은 왼쪽부터 피치-볼륨, 스펙트로그램-파형, 통합, 성도 추정입니다. 옆얼굴을 고르고 마이크를 켜면 목소리로 추정한 혀와 입술 모양을 볼 수 있어요. 모서리 네 개가 있는 버튼으로 꽉 찬 화면을 여세요.':
+  '위쪽 아이콘은 왼쪽부터 피치-볼륨, 스펙트로그램-파형, 통합, 성도 추정입니다. 옆얼굴을 고르고 마이크를 켜면 성도 단면과 성대를 위에서 본 모형이 목소리에 맞춰 움직여요. 모서리 네 개가 있는 버튼으로 꽉 찬 화면을 여세요.':
     [
-      'The tabs show pitch and volume, spectrogram and waveform, a combined view, and a vocal tract estimate. Select the face and turn on the mic to see estimated tongue and lip shapes. Use the four corners to fill the screen.',
-      '上のアイコンは左から音程と音量、スペクトログラムと波形、統合表示、声道の推定です。横顔を選びマイクをオンにすると、音声から推定した舌と唇の形が見られます。四隅のボタンで全画面にできます。',
+      'The tabs show pitch and volume, spectrogram and waveform, a combined view, and a vocal tract estimate. Select the face and turn on the mic to see a model of the vocal tract in profile and the vocal folds from above. Use the four corners to fill the screen.',
+      '上のアイコンは左から音程と音量、スペクトログラムと波形、統合表示、声道の推定です。横顔を選びマイクをオンにすると、声道の断面と上から見た声帯の模型が声に合わせて動きます。四隅のボタンで全画面にできます。',
     ],
   '파형에서 짧게 튀는 소리를 찾고 드래그해 구간을 지정하세요. dB는 작은 소리도 크게 보여 주고 ±1은 표본의 원래 진폭을 보여 줍니다. 확대하면 표본을 잇는 선까지 볼 수 있습니다.':
     [

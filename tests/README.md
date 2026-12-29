@@ -50,11 +50,38 @@ cargo test -p stvorhy-compute offline_two_pass -- --ignored
 
 ```sh
 STVORHY_SHOTS=.dev/tract-shots .venv-test/bin/python tests/tract.py
+STVORHY_SHOTS=.dev/personal-shots .venv-test/bin/python tests/tract_personal.py
 ```
 
 [원본 모델 설치](../MODELS.md#실시간-성도-추정) 후 `STVORHY_ENGINES`를 설정한 서버에서는 `.venv-test/bin/python tests/tract.py --direct`로 원본 모델의 응답이 실제 화면에 반영되는지 확인합니다. `npm test`에는 음량·음높이에 따른 모음 대조와 마이크 입력 선별 검사가 포함됩니다.
 
 Linux에서는 같은 환경 변수를 지정하고 `cargo test -p stvorhy --locked --lib engine::tract_windows -- --ignored`를 실행하면 Tauri의 입력 크기 검사와 두 합성음의 연속 추론을 확인할 수 있습니다.
+
+측면과 상면의 동기화는 성문이 열린 시점과 닫힌 시점, 연구개와 후두의 터치 확대, 진동 정지·한 단계 이동 및 동작 줄이기 설정에서 확인합니다. `tests/tract.test.ts`에서는 성문을 400단계에 걸쳐 적분해 최소·최대 면적 비와 진폭 10%를 넘는 시간 비율을 대조합니다.
+
+개인화 검사는 합성 마이크로 14단계 등록, 도중 취소와 마이크 해제, 새로 고침 후 복원, 다른 수강생과의 분리, 윤곽 겹치기와 삭제, 레슨 녹음 구간 선택 및 원본 보존을 확인합니다. 반복되는 합성 모음은 기능 검사용입니다. 개인 보정의 인체 정확도는 측정하지 않습니다.
+
+### 기기 내 성도 모델 재현
+
+Node와 로컬 성도 팩의 Python이 필요합니다. 루트에서 `npm run prepare:audio`를 실행한 뒤 아래의 첫 검사만 실행해도 같은 음높이의 아·이·우에서 후두 높이, 연구개 모양, 비강 쪽 열림, 성문 틈을 하나씩 바꿔 확인할 수 있습니다.
+
+```sh
+PY="$STVORHY_ENGINES/tract/bin/python"
+"$PY" -I tests/tract_inversion.py
+"$PY" -I tests/tract_inversion.py --sustained  # 650~750 ms의 11개 구간 비교
+```
+
+전체 재현에는 JD3 합성음 24,576개와 별도 학습 시간이 필요합니다. 첫 24개 묶음은 검증용입니다. 같은 발성의 다른 구간과 변형본도 학습에서 제외합니다.
+
+```sh
+D="$(mktemp -d)"
+OPENBLAS_NUM_THREADS=1 "$PY" -I tools/tract_samples.py "$D/samples" --workers 6
+OPENBLAS_NUM_THREADS=1 "$PY" -I tools/tract_fit.py "$D/samples" "$D/acoustics.json"
+sha256sum src/tract/acoustics.json "$D/acoustics.json"
+"$PY" -I tests/tract_inversion.py --held-out "$D/samples"
+```
+
+학습 결과는 임시 폴더에 저장됩니다. 마지막 검사는 배포하는 `src/tract/acoustics.json`과 합성기의 기본주파수를 사용합니다. 다른 라이브러리 버전과 연산 환경에서는 해시가 달라질 수 있습니다. [검증 기록](../docs/tract-research.ko.md#합성음-검증)을 참고하세요.
 
 ## 앱 연결과 사용법 확인
 

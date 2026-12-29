@@ -1,3 +1,4 @@
 src/audio/pffft.generated.ts
 src/audio/installed.generated.ts
 src/tract/atlas.json
+src/tract/acoustics.json

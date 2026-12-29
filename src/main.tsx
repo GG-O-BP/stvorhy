@@ -1002,7 +1002,7 @@ function App() {
           <div className="wrap">
             {!s.focus && (s.layout !== 'tract' || !s.free || s.mode === 'record' || !!s.current) && heading}
             {s.layout === 'tract' ? (
-              <tract.Content>{({ Tract }) => <Tract s={s} />}</tract.Content>
+              <tract.Content>{({ Tract }) => <Tract key={s.prefs.profile} s={s} />}</tract.Content>
             ) : s.focus || s.layout === 'combined' ? (
               <Analysis s={s} />
             ) : s.layout === 'spectrum' ? (

@@ -235,3 +235,337 @@
     --key: 38px;
   }
 }
+
+.tract-figure[data-detail='throat'] .tract-section {
+  mask-image: linear-gradient(90deg, transparent, black 14%, black 83%, transparent);
+}
+.tract-nasal,
+.tract-passage {
+  animation: tract-passage 1.2s linear infinite;
+}
+@keyframes tract-passage {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tract-nasal,
+  .tract-passage {
+    animation: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  circle.tract-target:hover {
+    stroke: #b1dfd9;
+    stroke-width: 2;
+  }
+  .tract-section:has(path.tract-target:hover) :is(.tract-velum, .tract-larynx, .tract-pharynx),
+  .tract-section:has(rect.tract-target:hover) .tract-tongue {
+    filter: brightness(1.14);
+  }
+}
+
+/* The previous contour follows the studio's violet convention. */
+.tract-past {
+  pointer-events: none;
+  fill: none;
+  stroke: #debfff;
+  opacity: 0.87;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 6 5;
+  filter: drop-shadow(0 1px 1px #290a3d);
+}
+.studio .tract-controls .tract-personal[data-ready='true'] {
+  color: var(--fly);
+}
+.studio .tract-controls .tract-compare[aria-pressed='true'] {
+  color: var(--past);
+}
+.studio .tract-controls button {
+  min-width: 36px;
+}
+@container (max-width: 350px) {
+  .studio .tract-controls button {
+    width: 40px;
+    min-width: 36px;
+  }
+}
+#root .studio dialog.voice-setup {
+  inset: 0;
+  margin: auto;
+  border: 1px solid #3e4947;
+  color: var(--chalk);
+  background: #14191a;
+  width: min(392px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  box-shadow: 0 24px 100px #0009;
+}
+.voice-box {
+  padding: 18px 20px 22px;
+  text-align: left;
+  line-height: 1.4;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.voice-heading,
+.voice-options button,
+.voice-divider,
+.voice-actions,
+.voice-pick,
+.voice-intro > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.voice-heading {
+  padding-bottom: 15px;
+  border-bottom: 1px solid #333d3d;
+  margin-bottom: 16px;
+}
+.voice-heading > svg {
+  color: var(--fly);
+  width: 34px;
+  height: 34px;
+}
+.voice-heading div,
+.voice-options button span {
+  flex: 1;
+  min-width: 0;
+}
+.voice-heading h2 {
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.voice-box small {
+  color: var(--ash);
+  font-size: 13px;
+  display: block;
+  font-weight: 460;
+}
+.voice-heading small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 3px;
+}
+.voice-box .voice-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+#root .studio .voice-box :is(button, select) {
+  min-height: 46px;
+  border-radius: 12px;
+  color: var(--chalk);
+  background: #232b2b;
+  border: 1px solid #313d3c;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 650;
+  min-width: 0;
+  text-align: start;
+  white-space: normal;
+}
+#root .studio .voice-heading button {
+  padding: 8px;
+  border: 0;
+  background: none;
+  min-width: 42px;
+  justify-content: center;
+}
+#root .studio .voice-box :is(button, select):enabled:hover {
+  border-color: var(--fly);
+}
+#root .studio .voice-box button:disabled {
+  opacity: 0.46;
+}
+#root .studio .voice-box :is(button, select):focus-visible {
+  outline: 2px solid var(--fly);
+  outline-offset: 1px;
+}
+#root .studio .voice-box button.voice-primary {
+  background: var(--fly);
+  color: #122009;
+  justify-content: center;
+  min-height: 50px;
+  font-size: 16px;
+}
+#root .studio .voice-box button.voice-delete {
+  color: #ff968c;
+}
+.voice-box button[aria-pressed='true'] svg {
+  color: var(--fly);
+}
+.voice-box svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.voice-actions button:last-child,
+.voice-pick select {
+  flex: 1;
+}
+.voice-options select {
+  text-overflow: ellipsis;
+  width: 100%;
+}
+.voice-options label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.voice-options input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--past);
+}
+.voice-divider {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #333d3d;
+  font-weight: 650;
+  color: var(--past);
+}
+.voice-intro,
+.voice-stage {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 6px 0 12px;
+}
+.voice-intro > div {
+  color: var(--fly);
+  justify-content: center;
+  gap: 14px;
+  margin: 3px 0 12px;
+}
+.voice-intro > div > span,
+.voice-intro > div > svg:nth-child(odd),
+.voice-intro > svg {
+  width: 46px;
+  height: 46px;
+  color: var(--fly);
+  font-size: 32px;
+  font-weight: 640;
+}
+.voice-intro > div > svg:nth-child(even) {
+  color: #7f928c;
+  width: 18px;
+}
+.voice-intro strong {
+  font-size: 17px;
+}
+.voice-stage strong {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.voice-steps {
+  display: flex;
+  gap: 4px;
+}
+.voice-steps i {
+  flex: 1;
+  height: 4px;
+  border-radius: 3px;
+  background: #384441;
+}
+.voice-steps i[data-current='true'] {
+  background: #819470;
+}
+.voice-steps i[data-filled='true'] {
+  background: var(--fly);
+}
+.voice-ring {
+  position: relative;
+  width: 136px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin: 3px 0;
+  color: var(--fly);
+}
+.voice-ring b {
+  font-size: 43px;
+  font-weight: 630;
+}
+.voice-ring svg {
+  width: 48px;
+  height: 48px;
+}
+.voice-ring svg:first-child {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.voice-ring circle:first-child {
+  stroke: #2f3835;
+}
+.voice-ring circle + circle {
+  stroke: var(--fly);
+}
+.voice-box p[role='alert'] {
+  color: #ffae98;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+@media (max-height: 500px) {
+  .voice-box {
+    padding: 12px 16px;
+  }
+  .voice-box:has(.voice-stage) .voice-heading {
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+  .voice-heading h2 {
+    font-size: 16px;
+  }
+  .voice-stage {
+    grid-template-columns: 82px 1fr;
+    gap: 0;
+    padding: 0;
+    align-items: center;
+  }
+  .voice-ring {
+    grid-row: 1/4;
+    grid-column: 1;
+    width: 78px;
+    margin: 0;
+  }
+  .voice-ring b {
+    font-size: 25px;
+  }
+  .voice-ring svg {
+    width: 32px;
+    height: 32px;
+  }
+  .voice-stage strong {
+    font-size: 16px;
+  }
+}
+
+.voice-box svg.voice-trail {
+  width: 168px;
+  height: 32px;
+  stroke: var(--fly);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@media (max-height: 500px) {
+  .voice-box svg.voice-trail {
+    display: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { SR, clamp, type Frame } from '../audio/core.ts'
 import { transform } from '../audio/fft.ts'
+import { invert, resting } from './inversion.ts'
 import atlas from './atlas.json' with { type: 'json' }
 
 // JD3 coordinates in cm. Upper wall, lower wall, tongue, epiglottis,
@@ -82,8 +83,10 @@ export function analyze(samples: Float32Array, end: number, pitch?: number) {
   const harmonics = partials(bins, pitch)
   if (!harmonics) return
   const scores = new Float32Array(poses.length).fill(-Infinity)
+  const spectrum = envelope(bins, filters[0])
+  if (!spectrum) return
   for (const filter of filters) {
-    const input = envelope(bins, filter)
+    const input = filter === filters[0] ? spectrum : envelope(bins, filter)
     if (!input) return
     for (let i = 0; i < poses.length; i++) {
       for (const spectrum of poses[i].spectra) {
@@ -107,7 +110,19 @@ export function analyze(samples: Float32Array, end: number, pitch?: number) {
   }
   // Strength controls display emphasis only, never a score of the singer.
   const strength = (clamp((peak - 0.52) / 0.38, 0, 1) * harmonics) / (1 + 0.28 * mismatch)
-  return { shape: points, strength }
+  if (!pitch) return { shape: points, spectrum, strength, motion: resting }
+  const fit = invert(samples, end, pitch)
+  if (!fit || fit.trust < 0.18) return
+  // Retain the broad vowel prior for the oral front. Do not transfer the
+  // atlas's closed velic port or vowel-dependent larynx height back in.
+  const shape = fit.shape.map((v, i) => {
+    const k = i >> 1
+    const lip = k >= 106 || (k >= 28 && k <= 33) || (k >= 54 && k <= 61)
+    const tip = k >= 78 && k <= 98
+    const w = lip ? 0.38 : tip ? 0.24 : 0
+    return v * (1 - w) + points[i] * w
+  })
+  return { shape, spectrum, strength: strength * Math.sqrt(fit.trust), motion: fit.motion }
 }
 
 export function estimate(samples: Float32Array, end: number) {
@@ -121,15 +136,17 @@ export function changed(from: Float32Array, to: Float32Array) {
   return (
     Math.abs(opening(from) - opening(to)) > 0.35 ||
     Math.abs(dorsum(from) - dorsum(to)) > 0.4 ||
-    Math.abs(from[188] - to[188]) > 0.55
+    Math.abs(from[188] - to[188]) > 0.55 ||
+    Math.abs(from[1] - to[1]) > 0.5 ||
+    Math.abs(from[19] - to[19]) > 0.25
   )
 }
 
 // JD3 centimetres. Bound a late or conflicting model correction by the
-// displacement of the tongue, jaw and lips. Move the entire pose together.
+// displacement of the velum, pharynx, tongue, jaw and lips.
 export function combine(anchor: Float32Array, direct: Float32Array) {
   let deviation = Math.abs(opening(anchor) - opening(direct)) / 0.23
-  for (let i = 68; i < anchor.length; i += 2) {
+  for (let i = 0; i < anchor.length; i += 2) {
     const distance = Math.hypot(anchor[i] - direct[i], anchor[i + 1] - direct[i + 1])
     deviation = Math.max(deviation, distance / 0.45)
   }

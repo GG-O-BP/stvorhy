@@ -1,14 +1,26 @@
+import type { Observation } from './personal.ts'
+import { resting, type Motion } from './inversion.ts'
+import { advance } from './phonation.ts'
 import { SR } from '../audio/core.ts'
 import { desktopModels, desktopTract } from '../audio/desktop.ts'
 import type { Studio } from '../studio.ts'
 import { analyze, reference, voiced, blend, changed, combine } from './estimate.ts'
 
-export type Display = {
-  shape: Float32Array
+export type Display = Observation & {
   strength: number
-  engine: 'reference' | 'atlas' | 'tensortract2'
+  phase: number
+  engine: 'reference' | 'ensemble' | 'tensortract2'
 }
-export const inactive: Display = { shape: reference, strength: 0, engine: 'reference' }
+export const inactive: Display = {
+  shape: reference,
+  spectrum: new Float32Array(32),
+  at: 0,
+  level: -120,
+  strength: 0,
+  motion: resting,
+  phase: 0,
+  engine: 'reference',
+}
 
 export const uncertain: Display = { ...inactive }
 // A view subscribes to existing transport ticks. The monitor can roll its
@@ -18,6 +30,8 @@ export function watchTract(s: Studio, render: (frame: Display) => void) {
   const { signal } = controller
   let enabled = false,
     busy = false
+  let motion = resting,
+    phase = 0
   let emphasis = 0,
     onset: number | undefined,
     last = 0,
@@ -33,6 +47,8 @@ export function watchTract(s: Studio, render: (frame: Display) => void) {
 
   function reset(display: Display) {
     previous = reference
+    motion = resting
+    phase = 0
     onset = undefined
     emphasis = 0
     last = 0
@@ -96,7 +112,30 @@ export function watchTract(s: Studio, render: (frame: Display) => void) {
     const mix = previous === reference || dt <= 0 ? 1 : 1 - Math.exp(-dt / 0.065)
     previous = mix === 1 ? next : blend(previous, next, mix)
     emphasis += (target - emphasis) * mix
-    render({ shape: previous, strength: emphasis, engine: correction ? 'tensortract2' : 'atlas' })
+    const m = measurement.motion
+    const smooth = (key: keyof Motion) => motion[key] + mix * (m[key] - motion[key])
+    motion = {
+      port: smooth('port'),
+      gap: smooth('gap'),
+      duty: smooth('duty'),
+      area: smooth('area'),
+      rest: smooth('rest'),
+      pitch: smooth('pitch'),
+      folds: smooth('folds'),
+      velum: smooth('velum'),
+      throat: smooth('throat'),
+    }
+    phase = advance(phase, motion.pitch, dt)
+    render({
+      shape: previous,
+      spectrum: measurement.spectrum,
+      at: now,
+      level: s.student!.level,
+      motion,
+      phase,
+      strength: emphasis,
+      engine: correction ? 'tensortract2' : 'ensemble',
+    })
   }
   update()
   const unsubscribe = s.subscribe(update)

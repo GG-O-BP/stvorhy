@@ -6,6 +6,9 @@ import {
   LockKeyhole,
   Mic,
   MicOff,
+  Pause,
+  Play,
+  StepForward,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -14,6 +17,7 @@ import { Expand } from '../graphs.tsx'
 import type { Studio } from '../studio.ts'
 import { Section, type Detail } from './Section.tsx'
 import { inactive, uncertain, watchTract } from './live.ts'
+import { usePersonal } from './PersonalPanel.tsx'
 import './tract.css'
 
 export function Tract({ s }: { s: Studio }) {
@@ -22,6 +26,16 @@ export function Tract({ s }: { s: Studio }) {
   const [zoom, setZoom] = useState<Detail>(null)
   const [inspect, setInspect] = useState(false)
   const [frame, setFrame] = useState(inactive)
+  const [still, setStill] = useState<number | null>(() =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : null,
+  )
+  useLayoutEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setStill(reduce.matches ? 0 : null)
+    update()
+    reduce.addEventListener('change', update)
+    return () => reduce.removeEventListener('change', update)
+  }, [s.liveOn])
   useLayoutEffect(() => {
     const element = box.current!
     const measure = () => setPortrait(element.clientWidth < element.clientHeight * 1.1)
@@ -31,6 +45,7 @@ export function Tract({ s }: { s: Studio }) {
     return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => watchTract(s, setFrame), [s, s.live, s.anchor])
+  const personal = usePersonal(s, frame)
   const active = s.liveOn && frame.engine !== 'reference'
   const blocked = s.microphoneDenied && !s.liveOn
   const state = active
@@ -45,12 +60,12 @@ export function Tract({ s }: { s: Studio }) {
   const source =
     frame.engine === 'tensortract2'
       ? 'TensorTract2 · VocalTractLab'
-      : tr('모음 대조', 'Vowel matching', '母音照合')
+      : tr('성도 윤곽과 성문 추정', 'Tract and glottis estimates', '声道輪郭・声門推定')
   const status = active
     ? tr(
-        '목소리로 추정한 혀와 입술 모양',
-        'Tongue and lip shapes estimated from your voice',
-        '音声から推定した舌と唇の形',
+        '소리로 추정한 성도와 성대 모형 · 느린 진동 · 근육 긴장은 측정할 수 없음',
+        'Estimated vocal tract and slow vocal fold model · muscle tension is not measured',
+        '声道・声帯の推定モデル・低速振動・筋緊張は測定できません',
       ) +
       ' · ' +
       source +
@@ -75,12 +90,18 @@ export function Tract({ s }: { s: Studio }) {
       ref={box}
       className="tract"
       data-state={state}
+      data-calibrated={personal.calibrated}
+      data-compare={personal.comparing}
       data-engine={active ? frame.engine : 'reference'}
       style={{ '--strength': strength } as CSSProperties}
     >
       <div className="tract-figure" role="group" aria-label={status} data-detail={zoom}>
         <Section
-          shape={active ? frame.shape : inactive.shape}
+          shape={active ? personal.live.shape : inactive.shape}
+          prior={personal.prior}
+          motion={active ? personal.live.motion : inactive.motion}
+          phase={still ?? frame.phase}
+          inspect={inspect}
           zoom={zoom}
           portrait={portrait}
           select={setZoom}
@@ -97,6 +118,7 @@ export function Tract({ s }: { s: Studio }) {
         >
           {blocked ? <LockKeyhole /> : <EqualApproximately />}
         </button>
+        {!inspect && personal.controls}
         {inspect && !blocked && (
           <div className="tract-signal" aria-hidden="true">
             {s.liveOn ? <Mic /> : <MicOff />}
@@ -114,6 +136,28 @@ export function Tract({ s }: { s: Studio }) {
             </svg>
           </div>
         )}
+        {active && !inspect && (!zoom || zoom === 'throat' || zoom === 'folds') && (
+          <>
+            <button
+              aria-label={
+                still === null
+                  ? tr('성대 진동만 정지', 'Pause fold cycle only', '声帯振動のみ停止')
+                  : tr('느린 성대 진동 재개', 'Resume slow fold cycle', '声帯の低速振動を再開')
+              }
+              onClick={() => setStill(still === null ? frame.phase : null)}
+            >
+              {still === null ? <Pause /> : <Play />}
+            </button>
+            {still !== null && (
+              <button
+                aria-label={tr('성대 진동 한 단계', 'Advance fold cycle', '声帯振動を一段階進める')}
+                onClick={() => setStill((still + 1 / 12) % 1)}
+              >
+                <StepForward />
+              </button>
+            )}
+          </>
+        )}
         <button
           title={magnify}
           aria-label={magnify}
@@ -124,6 +168,7 @@ export function Tract({ s }: { s: Studio }) {
         </button>
         <Expand s={s} />
       </div>
+      {personal.panel}
     </section>
   )
 }

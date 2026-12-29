@@ -1,4 +1,4 @@
-Stvorhy — open source and model acknowledgments (2026-12-26)
+Stvorhy — open source and model acknowledgments (2026-12-29)
 See NOTICE.txt for the Stvorhy license and combined GPLv3 builds.
 See MODELS.md, Cargo.lock, package-lock.json and the Android Gradle project in the accompanying source tree.
 License texts are in licenses/. The app runs the audio models locally. No contributor endorses this app.
@@ -11,8 +11,10 @@ dynamic positional alignment, https://arxiv.org/abs/2611.00732.
 
 Live vocal tract estimates
 src/tract/atlas.json contains synthetic spectral references and projected
-contours produced by tools/tract.py. The optional Linux engine uses the same
-models locally. Model weights and Python packages are installed separately.
+contours produced by tools/tract.py. The small ensemble in src/tract/acoustics.json
+is trained locally on synthetic JD3 pairs with tools/tract_samples.py and
+tools/tract_fit.py. The optional Linux engine uses separately installed
+TensorTract2 and WavLM weights. See docs/tract-research.ko.md.
 TensorTract2 0.0.4 by Altavo GmbH, https://github.com/Altavo/tensortract2
 Apache License 2.0 with Commons Clause License Condition v1.0.
 See licenses/tensortract2.txt for the full terms including the Commons Clause.

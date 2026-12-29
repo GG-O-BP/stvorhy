@@ -1328,7 +1328,15 @@ export class Studio {
     this.live!.capture(finish - base, t + this.start, this.prefs.gate, shortPacket)
     this.accompaniment?.capture(pcm, end - delay, rate, this.anchor)
   }
-  async begin(mode: Mode, band?: Band) {
+  // Enrollment uses the same device, sample clock and rolling monitor as
+  // practice, with an empty guide and no click, reporting or take storage.
+  private tractMonitor = false
+  async begin(mode: Mode, band?: Band, enroll = false) {
+    if (
+      enroll &&
+      (mode !== 'listen' || this.mode || this.waiting || this.stage || this.coach.run || this.coach.recital)
+    )
+      return
     const lead = mode === 'record' && !this.coach.run?.groupPart ? this.armedLead : undefined
     this.armedLead = undefined
     if (
@@ -1385,13 +1393,15 @@ export class Studio {
         this.stop()
         return
       }
-      if (mode !== 'play') this.monitorReport = undefined
+      if (mode !== 'play' && !enroll) this.monitorReport = undefined
       if (mode === 'listen') {
         const { song, current, captured, time, comparison, loop, activeLoop, viewStart, link, role } = this
         const { comparisonName, referenceId } = this.coach
-        const report = !this.hasAudio && !this.coach.humming && !this.coach.holdMeter
-        this.song = { ...song }
+        const report = !enroll && !this.hasAudio && !this.coach.humming && !this.coach.holdMeter
+        this.tractMonitor = enroll
+        this.song = enroll ? emptyPractice() : { ...song }
         this.endMonitor = () => {
+          this.tractMonitor = false
           const voice = this.song.student
           if (voice && voice !== song.student) {
             if (report && voice.frames.length) this.monitorReport = voice.frames.slice(-22500)
@@ -1708,6 +1718,7 @@ export class Studio {
     }
     if (lead || early) this.nextClick = this.anchor - (count * 60) / this.prefs.bpm
     if (this.liveOn) this.live!.start(this.song.student!, this.anchor)
+    if (this.tractMonitor) return
     if (this.conducting) {
       this.end = Math.min(this.conducting.end, this.end)
       const { rate, replay } = this.conducting
@@ -1878,6 +1889,7 @@ export class Studio {
       if (
         this.nextClick < this.anchor - 0.001 ||
         (this.prefs.metronome &&
+          !this.tractMonitor &&
           !this.coach.run?.layerLoop &&
           !this.conducting &&
           !this.coach.recital &&

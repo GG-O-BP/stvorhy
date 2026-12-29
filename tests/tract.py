@@ -155,6 +155,59 @@ def monitor():
         )
 
 
+def anatomy():
+    with demo(390, 844, mic_source=vowels, has_touch=True) as app:
+        p = app.p
+        p.locator("#view-tract").tap()
+        panel = p.locator(".tract")
+        opening = panel.locator(".tract-glottis")
+        expect(opening).to_be_visible()
+        rest = opening.get_attribute("d")
+        for name, detail in (("성대 상면 확대", "folds"), ("연구개와 인두, 후두 확대", "throat")):
+            app.button(name).press("Enter")
+            expect(panel.locator(".tract-figure")).to_have_attribute("data-detail", detail)
+            app.button(name).press("Space")
+            expect(opening).to_be_visible()
+        p.locator(".monitor-key").tap()
+        expect(panel).to_have_attribute("data-state", "live", timeout=12000)
+        expect(panel.locator(".tract-velum")).to_be_visible()
+        expect(panel.locator(".tract-larynx")).to_be_visible()
+        for selector in (".tract-velum", ".tract-larynx"):
+            part = panel.locator(selector).bounding_box()
+            p.touchscreen.tap(part["x"] + part["width"] / 2, part["y"] + part["height"] / 2)
+            expect(panel.locator(".tract-figure")).to_have_attribute("data-detail", "throat")
+            app.button("성도 전체 보기").tap()
+        expect(opening).not_to_have_attribute("d", rest)
+        p.wait_for_function("""() => {
+            const p=document.querySelector('.tract-glottis')
+            return p && p.getBBox().width>18
+        }""")
+        app.shot("tract-open")
+        p.wait_for_function("""() => {
+            const p=document.querySelector('.tract-glottis')
+            return p && p.getBBox().width<16
+        }""")
+        app.shot("tract-contact")
+        app.button("성대 상면 확대").tap()
+        app.button("성대 진동만 정지").tap()
+        check_layout(p)
+        app.button("성대 진동 한 단계").tap()
+        app.shot("tract-step")
+        app.button("느린 성대 진동 재개").tap()
+        app.button("성도 전체 보기").tap()
+        p.locator(".monitor-key").tap()
+        expect(opening).to_have_attribute("d", rest)
+        p.emulate_media(reduced_motion="reduce")
+        p.locator(".monitor-key").tap()
+        expect(app.button("성대 진동 한 단계")).to_be_visible(timeout=10000)
+        assert p.locator(".tract-passage").evaluate(
+            "p=>getComputedStyle(p).animationName === 'none'"
+        )
+        p.locator(".monitor-key").tap()
+        assert not app.takes()
+        print("Side and superior views, slow cycle, step, reduce motion and reset OK")
+
+
 def recording():
     with demo(
         390, 844, has_touch=True, reduced_motion="reduce", mic_source=vowels
@@ -273,6 +326,7 @@ if __name__ == "__main__":
         direct()
     else:
         monitor()
+        anatomy()
         recording()
         denial()
         fixed_controls()
