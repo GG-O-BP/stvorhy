@@ -6,6 +6,11 @@ import { InferenceSession } from 'onnxruntime-node'
 const models = __POD_MODELS__
 const download = globalThis.fetch
 const local = process.env.STVORHY_TEST_MODELS
+let cpuOnly = Boolean(local)
+export function usePodCpu() {
+  cpuOnly = true
+}
+
 async function load(path) {
   const entry = models[path]
   if (!entry) throw Error('Unknown model')
@@ -25,7 +30,7 @@ export const packRoot = '/runtime/engines/'
 export const loadPack = (path) => session(packRoot + path + '.onnx')
 export async function session(path) {
   return InferenceSession.create(await load(path), {
-    executionProviders: local ? ['cpu'] : ['cuda', 'cpu'],
+    executionProviders: cpuOnly ? ['cpu'] : ['cuda', 'cpu'],
     intraOpNumThreads: 4,
     logSeverityLevel: 3,
   })

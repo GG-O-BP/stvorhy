@@ -2,6 +2,7 @@
 // phase so CUDA arenas from the melody models are released before separation.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
+import { usePodCpu } from './pod-runtime.mjs'
 import { analyzeBlock } from '../src/audio/analyze.worker.ts'
 import { recognizeBlock } from '../src/audio/lyrics.worker.ts'
 import { lyricBlock } from '../src/audio/lyricBlock.ts'
@@ -29,8 +30,12 @@ async function lyrics(guide, language) {
   }
   const first = language === 'ja' ? await pass() : undefined
   const { cues } = await pass(first?.blocks)
+  if (first) console.info('Japanese CPU: ZIPA blocks', first.blocks.length, 'RomajiASR cues', cues.length)
   if (cues.length) return { language, cues }
-  warning = '가이드에서 발음을 찾지 못했습니다. 발음 설정에서 직접 입력할 수 있어요.'
+  warning =
+    language === 'ja'
+      ? 'Runpod에서 일본어 발음을 찾지 못했습니다. 분리한 보컬은 유지됩니다.'
+      : '가이드에서 발음을 찾지 못했습니다. 발음 설정에서 직접 입력할 수 있어요.'
 }
 
 async function main() {
@@ -46,6 +51,10 @@ async function main() {
     writeFileSync('pitch.json', JSON.stringify(pitch, arrays))
     return
   }
+  // A CUDA session in this process can abort Node on shutdown, even after
+  // both CPU recognizers finish. Keep the entire Japanese guide pass on the
+  // Pod CPU. Stem Fission and pre-separation pitch still run on the GPU.
+  if (language === 'ja') usePodCpu()
   const prior =
     mode === 'split' || mode === 'mftfa' ? JSON.parse(readFileSync('pitch.json', 'utf8')) : undefined
   if (prior) {

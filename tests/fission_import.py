@@ -25,7 +25,7 @@ def tone(name, hz):
     return {"name": name + ".wav", "mimeType": "audio/wav", "buffer": raw.getvalue()}
 
 
-def check(browser, mobile, local=False, with_reverb=False):
+def check(browser, mobile, local=False, with_reverb=False, empty=False):
     config = (
         dict(
             viewport={"width": 390, "height": 844},
@@ -113,6 +113,9 @@ def check(browser, mobile, local=False, with_reverb=False):
                 "pitch": {"method": mode, "hz": [220] * count, "confidence": [0.95] * count, "solo": False},
                 "lyrics": {"language": "ja", "cues": [{"text": "가", "t": 0.25}]},
             }
+            if empty:
+                del result["lyrics"]
+                result["warning"] = "Runpod에서 일본어 발음을 찾지 못했습니다. 분리한 보컬은 유지됩니다."
             samples = array("f", [0.02] * n)
             if not mobile:
                 samples.extend([0.07] * n)
@@ -198,7 +201,7 @@ def check(browser, mobile, local=False, with_reverb=False):
         assert events[0] == "POST" and events[-1] == "DELETE" and events.count("POST") == 1, events
         assert not models, models
         assert page.evaluate(
-            """async ({mobile, withReverb, mode, model, n}) => {
+            """async ({mobile, withReverb, mode, model, n, empty}) => {
             const get = r => new Promise(resolve => r.onsuccess = () => resolve(r.result))
             const db = await get(indexedDB.open('stvorhy-library'))
             const [info] = await get(db.transaction('songs').objectStore('songs').getAll())
@@ -211,11 +214,12 @@ def check(browser, mobile, local=False, with_reverb=False):
               (!withReverb || (wet.length === n && Math.abs(wet[0] - 0.04) < 0.001 &&
                 tracks.guide.engine.includes('Dereverb v1-Large · Medium'))) &&
               tracks.guide.pitch.method === mode && tracks.guide.pitch.hz[0] === 220 &&
-              info.lyrics.cues[0].text === '가' && tracks.backing.size === n*4 &&
+              (empty ? !info.lyrics && tracks.guide.fallback.includes('Runpod')
+                     : info.lyrics.cues[0].text === '가') && tracks.backing.size === n*4 &&
               (mobile ? info.bedName === 'bed.wav' && tracks.reference.samples === n && Math.abs(first) < 0.001
                       : Math.abs(first - 0.07) < 0.001)
         }""",
-            dict(mobile=mobile, withReverb=with_reverb, mode=mode, model=model, n=n),
+            dict(mobile=mobile, withReverb=with_reverb, mode=mode, model=model, n=n, empty=empty),
         )
     else:
         assert "/api/engines" in models
@@ -289,4 +293,5 @@ with sync_playwright() as pw:
         check(browser, False)
         check(browser, False, with_reverb=True)
         check(browser, True, with_reverb=True)
+        check(browser, True, empty=True)
     browser.close()

@@ -338,7 +338,9 @@ PY
 
 브라우저에서 분리 흐름을 검사할 때는 먼저 `python3 tools/separation-models.py`과 `cargo build -p stvorhy-separation --example compare`를 실행합니다. [테스트용 브리지](native_separation.py)가 로컬 Rust 실행 파일로 PCM을 전달합니다. APK 검사는 Neri 가중치의 해시와 압축 여부, JNI 함수도 확인합니다.
 
-`.venv-test/bin/python tests/fission_import.py`는 로컬 서버에서 데스크톱과 모바일의 키 저장·재사용·삭제, Runpod와 GPU 선택, 분석 코드 전송과 해시, 요청 트랙, 분리 전 피치와 분리 후 SwiftF0, 발음 및 보관함 저장을 확인합니다. Large의 독립적인 리버브 Effort, 별도 반주 사용 여부에 따른 결과 구성, 저장한 곡을 다시 열었을 때의 리버브 음량도 검사합니다. 외부 요청은 가로채고 모의 Pod에 합성 신호를 사용합니다. [로컬 Small 팩](../MODELS.md#stem-fission)을 설치한 환경에서 서버를 실행하고 `STVORHY_TEST_FISSION_LOCAL=1`을 붙이면 실제 분리와 SwiftF0를 검사합니다. [Pod 수명 주기 테스트](runpod.test.ts)는 npm test에 포함됩니다. `python3 tests/fission_host.py`로 장치 선택과 분리 전후 분석 순서를 검사할 수 있습니다.
+`.venv-test/bin/python tests/fission_import.py`는 로컬 서버에서 데스크톱과 모바일의 키 저장·재사용·삭제, Runpod와 GPU 선택, 분석 코드 전송과 해시, 요청 트랙, 분리 전 피치와 분리 후 SwiftF0, 발음 및 보관함 저장을 확인합니다. Large의 독립적인 리버브 Effort, 별도 반주 사용 여부에 따른 결과 구성, 저장한 곡을 다시 열었을 때의 리버브 음량도 검사합니다. 외부 요청은 가로채고 모의 Pod에 합성 신호를 사용합니다. [로컬 Small 팩](../MODELS.md#stem-fission)을 설치한 환경에서 서버를 실행하고 `STVORHY_TEST_FISSION_LOCAL=1`을 붙이면 실제 분리와 SwiftF0를 검사합니다. 발음이 비어 있는 모의 응답에서도 기기 모델을 불러오지 않고 안내와 가이드를 저장하는지 검사합니다.
+
+`npm test`에는 [Pod 수명 주기 테스트](runpod.test.ts)와 [분석 코드 테스트](pod-analysis.test.ts)가 포함됩니다. 후자는 실제 배포용 분석 코드에 모의 ONNX 출력을 입력해 일본어 분석의 CPU 사용, 두 단계의 12초 구간 처리, 빈 결과 안내와 발음 비활성화 시 GPU 설정을 검사합니다. `python3 tests/fission_host.py`는 장치 선택과 분리 전후 분석 순서, 리버브 설정과 반주 유무에 따라 올바른 모노 가이드를 전달하는지 검사합니다.
 
 빌드한 웹 앱을 로컬에서 실행한 뒤 `STVORHY_URL=http://127.0.0.1:1421 .venv-test/bin/python tests/background.py`를 실행합니다. 일회용 브라우저 프로필에 Android 브리지와 화면 표시 상태를 모의합니다. 합성 WAV를 실제로 디코딩하고 분석해 IndexedDB에 저장합니다. 알림 취소와 재시도, 이전 작업의 늦은 취소, 저장 중 취소 차단, 완료된 곡의 1회 복원, 프로필 분리, 저장 창 대기와 서비스 시작 거부 시 화면 내 처리를 확인합니다. 모의 YouTube 응답은 오디오 뒤에 제목을 전달합니다. 한글과 이모지가 포함된 제목, 제목이 없을 때 영상 ID로 저장되는 경우를 검사합니다.
 

@@ -1,5 +1,6 @@
 """No GPU, weights, account or network access needed for the host contracts."""
 
+from itertools import product
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -64,13 +65,18 @@ class Host(unittest.TestCase):
                     fission.parse(request.replace(b"dereverb=", b"dereverb=bad"), remote)
 
     def test_one_process_per_phase(self):
-        mix, vocals, backing = bytes(range(32)), bytes(16), bytes([20]) * 16
+        wet, dry, backing = (bytes([i]) * 16 for i in (13, 7, 20))
+        modes = ("mftfa", "split", "swift", "rmvpe", "fcpe")
+        cases = product(modes, ("vocals", "all"), (1, 2), (False, True))
         with patch.dict(sys.modules, torch=SimpleNamespace(cuda=SimpleNamespace(empty_cache=lambda: None))):
-            for mode in ("mftfa", "split", "swift", "rmvpe", "fcpe"):
-                for tracks in ("vocals", "all"):
+            for mode, tracks, channels, dereverb in cases:
+                with self.subTest(mode=mode, tracks=tracks, channels=channels, dereverb=dereverb):
                     stages = []
-                    stems = vocals + (backing if tracks == "all" else b"") + bytes([13]) * 16
-                    data = f"v1-Large highest {tracks} 2 {mode} -55 ja dereverb=high\n".encode() + mix
+                    mix = bytes(range(16 * channels))
+                    guide = dry if dereverb else wet
+                    stems = guide + (backing if tracks == "all" else b"") + (wet if dereverb else b"")
+                    header = f"v1-Large highest {tracks} {channels} {mode} -55 ja"
+                    data = (header + (" dereverb=high" if dereverb else "") + "\n").encode() + mix
 
                     def separate(audio, remote):
                         stages.append("separate")
@@ -80,8 +86,9 @@ class Host(unittest.TestCase):
 
                     def analyze(cmd, input, check):
                         stages.append(cmd[2])
-                        self.assertEqual(cmd[3:], [mode, "2", "-55", "ja"])
-                        self.assertEqual(bytes(input), mix if cmd[2] == "before" else vocals)
+                        before = cmd[2] == "before"
+                        self.assertEqual(cmd[3:], [mode, str(channels) if before else "1", "-55", "ja"])
+                        self.assertEqual(bytes(input), mix if before else guide)
 
                     with (
                         patch.object(fission, "separate", separate),
@@ -91,6 +98,17 @@ class Host(unittest.TestCase):
                         self.assertEqual(fission.process_song(data), stems + b"analysis")
                     before = ["before"] if mode in ("mftfa", "split") else []
                     self.assertEqual(stages, before + ["separate", "after"])
+
+    def test_incomplete_dereverb_output_never_reaches_asr(self):
+        data = b"v1-Large highest vocals 2 swift -55 ja dereverb=high\n" + bytes(32)
+        with (
+            patch.dict(sys.modules, torch=SimpleNamespace(cuda=SimpleNamespace(empty_cache=lambda: None))),
+            patch.object(fission, "separate", return_value=bytes(16)),
+            patch.object(fission.subprocess, "run") as run,
+            self.assertRaisesRegex(ValueError, "stem layout"),
+        ):
+            fission.process_song(data)
+        run.assert_not_called()
 
 
 if __name__ == "__main__":

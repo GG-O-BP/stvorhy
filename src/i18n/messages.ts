@@ -877,6 +877,10 @@ export const messages = {
     'ボーカル分離の入力が不正です。',
   ],
   'Runpod · 분석 결과': ['Runpod · Invalid analysis result', 'Runpod · 解析結果が不正です'],
+  'Runpod에서 일본어 발음을 찾지 못했습니다. 분리한 보컬은 유지됩니다.': [
+    'Runpod detected no Japanese syllables. The separated vocals are still available.',
+    'Runpodで日本語の発音を検出できませんでした。分離したボーカルはそのまま使えます。',
+  ],
   'Runpod · 분석 크기': ['Runpod · Invalid result size', 'Runpod · 解析結果のサイズが不正です'],
   'Runpod · 시작 시간 초과': ['Runpod · Startup timed out', 'Runpod · 起動がタイムアウトしました'],
   'Runpod · 시작 실패': ['Runpod · Startup failed', 'Runpod · 起動に失敗しました'],

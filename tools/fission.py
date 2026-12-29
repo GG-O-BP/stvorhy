@@ -174,7 +174,7 @@ def separate(data, *, remote=False):
 
 
 def process_song(data):
-    _, _, _, channels, pcm, analysis, _ = parse(data, True)
+    _, _, tracks, channels, pcm, analysis, dereverb = parse(data, True)
     mode, gate, language = analysis
     if (
         mode not in ("split", "mftfa", "rmvpe", "fcpe", "swift")
@@ -183,18 +183,24 @@ def process_song(data):
     ):
         raise ValueError("analysis")
 
-    def run(phase, audio):
+    def run(phase, audio, input_channels):
         subprocess.run(
-            ["node", "analysis.cjs", phase, mode, str(channels), gate, language], input=audio, check=True
+            ["node", "analysis.cjs", phase, mode, str(input_channels), gate, language], input=audio, check=True
         )
 
     if mode in ("split", "mftfa"):
-        run("before", pcm)
+        run("before", pcm, channels)
     stems = separate(data, remote=True)
     import torch
 
     torch.cuda.empty_cache()
-    run("after", memoryview(stems)[: len(pcm) // channels])
+    # Plane 0 is the final mono guide (dry when dereverb was requested).
+    # Never feed the optional backing or the original wet vocal to either ASR pass.
+    guide_bytes = len(pcm) // channels
+    if len(stems) != guide_bytes * (1 + (tracks == "all") + bool(dereverb)):
+        raise ValueError("stem layout")
+    guide = memoryview(stems)[:guide_bytes]
+    run("after", guide, 1)
     return stems + Path("analysis.gz").read_bytes()
 
 
