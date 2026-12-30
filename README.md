@@ -125,10 +125,11 @@ npm run audit:references
 
 ## About Stvorhy
 
-> 🍓 **Bug report**　My voice jumps an octave every time I talk about my fave.<br>
-> **Developer**　Reproduced on my own vocal cords. Working as intended. (〃ω〃) `wontfix`
+The [screenshot of “スキスキ星人”](docs/showcase/desktop-pitch.png) probably gave me away. I’m a fan of すとぷり (Strawberry Prince).
 
-I’m a fan of すとぷり (Strawberry Prince), and the group’s name inspired me to call this app **Stvorhy** (스토보리, すとぼり). Stvorhy is an independent project with no affiliation with the group.
+I took just a little inspiration from their name. Stvorhy (스토보리) is written すとぼり in Japanese, so that’s… three characters out of four.
+
+Stvorhy is an independent project with no affiliation with Strawberry Prince.
 
 ## License
 
