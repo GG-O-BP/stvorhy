@@ -125,7 +125,10 @@ npm run audit:references
 
 ## About Stvorhy
 
-Stvorhy’s creator is a fan of すとぷり (Strawberry Prince) and drew inspiration from the group’s name when choosing “Stvorhy” (스토보리, すとぼり). The project has no affiliation with the group.
+> 🍓 **Bug report**　My voice jumps an octave every time I talk about my fave.<br>
+> **Developer**　Reproduced on my own vocal cords. Working as intended. (〃ω〃) `wontfix`
+
+I’m a fan of すとぷり (Strawberry Prince), and the group’s name inspired me to call this app **Stvorhy** (스토보리, すとぼり). Stvorhy is an independent project with no affiliation with the group.
 
 ## License
 
