@@ -125,7 +125,7 @@ npm run audit:references
 
 ## About Stvorhy
 
-Stvorhy (스토보리, すとぼり) is an independent fan project named after the group すとぷり (Strawberry Prince).
+Stvorhy’s creator is a fan of すとぷり (Strawberry Prince) and drew inspiration from the group’s name when choosing “Stvorhy” (스토보리, すとぼり). The project has no affiliation with the group.
 
 ## License
 
