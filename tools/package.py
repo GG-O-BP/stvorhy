@@ -77,9 +77,9 @@ def web_markdown(file, data):
     if content == data:
         return data
     label, note = {
-        "README.en.md": ("Offline tutorial in Korean", "Development files and tests are in `Stvorhy-Source.zip`."),
+        "README.md": ("Offline tutorial in Korean", "Development files and tests are in `Stvorhy-Source.zip`."),
         "README.ja.md": ("オフラインガイド（韓国語）", "開発用ファイルとテストは `Stvorhy-Source.zip` にあります。"),
-    }.get(file.name, ("오프라인 사용 안내서", "개발 파일과 검사 코드는 `Stvorhy-Source.zip`에 있습니다."))
+    }.get(file.as_posix(), ("오프라인 사용 안내서", "개발 파일과 검사 코드는 `Stvorhy-Source.zip`에 있습니다."))
     start = f"[{label}]({posixpath.relpath(guide_name, parent)}) · " if guide else ""
     return f"> {start}{note}\n\n{content}"
 
@@ -92,7 +92,7 @@ engine-followup-20261223.md verified-20261223.csv followup-performance-20261223.
 versions-20261223.csv sources-20261223.csv inference-20261223.csv weights-20261223.csv performance-20261223.csv
 expert.png guide.ko.md guide.png import-methods.md next-tools.ko.md next-verification.ko.md
 character-voice.ko.md character-focus.ko.md live-performance-20261224.ko.md
-practice-tools.ko.md technique-check.ko.md technique-results.csv twang-check-20261221.md
+practice-tools.ko.md technique-check.ko.md technique-results.csv tract-research.ko.md twang-check-20261221.md
 twang-live-20261221.csv twang-results-20261221.csv
 """.split()
 figures = {"coach", "quality", "showcase"}
@@ -114,7 +114,7 @@ for group in sorted(figures):
     )
 output = args.output
 output.mkdir(parents=True, exist_ok=True)
-common = "launch.cmd launch.sh LICENSE DISTRIBUTION.md README.md README.ja.md README.en.md MODELS.md MODELS.sha256 vendor/yt-dlp"
+common = "launch.cmd launch.sh LICENSE DISTRIBUTION.md README.md README.ko.md README.ja.md MODELS.md MODELS.sha256 vendor/yt-dlp"
 web = common + " dist tools/mrt.py tools/mrt/CMakeLists.txt tools/mrt/main.cpp tools/server.mjs tools/stage-watch.mjs tools/local-engine.mjs tools/local-engine.py tools/fission.py tools/install-engines.py tools/desktop-packs.json tools/tract.py tools/youtube.mjs tools/byte-range.mjs"
 source = (
     common

@@ -580,7 +580,7 @@ python tests/android_assets.py src-tauri/gen/android/app/build/outputs/apk/*/rel
 
 ### Android 릴리스의 YouTube 첫 불러오기
 
-처음 YouTube를 사용할 때 앱이 Python 실행 환경을 압축 해제합니다. 이때 Commons Compress가 리플렉션으로 호출하는 ZIP 클래스 생성자가 R8 최적화 후에도 남아 있는지 검사합니다. [Android 릴리스 빌드](../README.md#빌드와-검증)를 마치고 Android SDK의 `dexdump`가 있는 폴더를 PATH에 추가하세요. 아래 검사는 네트워크나 기기 없이 실행됩니다.
+처음 YouTube를 사용할 때 앱이 Python 실행 환경을 압축 해제합니다. 이때 Commons Compress가 리플렉션으로 호출하는 ZIP 클래스 생성자가 R8 최적화 후에도 남아 있는지 검사합니다. [Android 릴리스 빌드](../README.ko.md#빌드와-검증)를 마치고 Android SDK의 `dexdump`가 있는 폴더를 PATH에 추가하세요. 아래 검사는 네트워크나 기기 없이 실행됩니다.
 
 ```sh
 out=src-tauri/gen/android/app/build/outputs
