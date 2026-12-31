@@ -9,7 +9,8 @@ from zipfile import ZipFile
 script = Path(__file__).resolve().parents[1] / "tools/package.py"
 included = {
     "docs/next-tools.ko.md", "docs/next-verification.ko.md",
-    "docs/practice-tools.ko.md", "docs/guide.ko.md", "docs/tract-research.ko.md",
+    "docs/guide.md", "docs/guide.ko.md", "docs/guide.ja.md", "docs/song-file.ko.md",
+    "docs/practice-tools.ko.md", "docs/tract-research.ko.md",
     "docs/character-voice.ko.md", "docs/character-focus.ko.md", "docs/live-performance-20261224.ko.md",
     "docs/coach/graphs/graph.png", "docs/showcase/example.mp4",
     "docs/quality/control.svg", "docs/practice/jp-steps/again.png",
@@ -86,13 +87,14 @@ with TemporaryDirectory() as workspace:
         "[회원](https://example.org/tests/check.py) [위](#앞으로)"
     )
     (root / "docs/next-tools.ko.md").write_text(prose)
-    readmes = {
-        "README.md": ("Tests", "Offline tutorial in Korean"),
-        "README.ko.md": ("테스트", "오프라인 사용 안내서"),
-        "README.ja.md": ("テスト", "オフラインガイド（韓国語）"),
+    languages = {
+        "md": ("Tests", "Offline tutorial in Korean"),
+        "ko.md": ("테스트", "오프라인 사용 안내서"),
+        "ja.md": ("テスト", "オフラインガイド（韓国語）"),
     }
-    for name, (title, _) in readmes.items():
-        (root / name).write_text(f"[{title}](tests/README.md)")
+    for suffix, (title, _) in languages.items():
+        (root / f"README.{suffix}").write_text(f"[{title}](tests/README.md)")
+        (root / f"docs/guide.{suffix}").write_text(f"[{title}](../tests/README.md)")
     (root / "dist").mkdir(exist_ok=True)
     (root / "dist/NOTICE.txt").write_text("terms")
     run(
@@ -106,10 +108,12 @@ with TemporaryDirectory() as workspace:
         assert "[사용](guide.ko.md)" in page and "[위](#앞으로)" in page
         assert "[회원](https://example.org/tests/check.py)" in page
         assert "입력 `src/main.tsx` `tests/check.py`" in page
-        for name, (_, label) in readmes.items():
-            assert f"[{label}]({safe_name})" in z.read(f"Stvorhy/{name}").decode()
+        for suffix, (_, label) in languages.items():
+            assert f"[{label}]({safe_name})" in z.read(f"Stvorhy/README.{suffix}").decode()
+            assert f"[{label}](../{safe_name})" in z.read(f"Stvorhy/docs/guide.{suffix}").decode()
     with ZipFile(root / "links/Stvorhy-Source.zip") as z:
         assert z.read("Stvorhy/docs/next-tools.ko.md").decode() == prose
-        for name in readmes:
-            assert z.read(f"Stvorhy/{name}") == (root / name).read_bytes()
+        for suffix in languages:
+            for name in (f"README.{suffix}", f"docs/guide.{suffix}"):
+                assert z.read(f"Stvorhy/{name}") == (root / name).read_bytes()
     print("Working Web links, relocated notices, editable Source OK")

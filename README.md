@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#four-practice-tabs">Practice tabs</a> · <a href="#export-a-recording">Video exports</a> · <a href="#features">Features</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.ko.md">User guide (KO)</a> · <a href="#build-and-test">Build and test</a> · <a href="#license">License</a>
+  <a href="#four-practice-tabs">Practice tabs</a> · <a href="#export-a-recording">Video exports</a> · <a href="#features">Features</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.md">User guide</a> · <a href="#build-and-test">Build and test</a> · <a href="#license">License</a>
 </p>
 
 <p align="center">
@@ -60,12 +60,12 @@ Both videos show the same take. The **landscape** version includes acoustic meas
 | Task | What you can do |
 | --- | --- |
 | Warm up | Check your range on the keyboard and practice scales, sustained notes and vibrato. [Live piano backing](MODELS.md#자유-연습의-실시간-반주) can follow your voice. |
-| [Vocal tract estimate](MODELS.md#실시간-성도-추정) | Sing different vowels into the mic and tap to zoom in on the model of the vocal tract, lips or vocal folds. Set a [voice baseline](docs/guide.ko.md#그래프-보기) for each student to compare the current outline with an earlier one. [Methods and limitations](docs/tract-research.ko.md) |
+| [Vocal tract estimate](MODELS.md#실시간-성도-추정) | Sing different vowels into the mic and tap to zoom in on the model of the vocal tract, lips or vocal folds. Set a [voice baseline](docs/guide.md#vocal-tract-and-voice-baseline) for each student to compare the current outline with an earlier one. [Methods and limitations](docs/tract-research.ko.md) |
 | Rehearse a song | Separate the vocals from a mix or [align a backing track with the guide](docs/backing-sync.md). Change the key or tempo and loop a section. |
 | Record and analyze | Compare your pitch and dynamics with the guide vocal as you sing. Switch between takes and compare waveforms, harmonics and vocal tone. |
 | Practice expression | Work on pronunciation and rhythm with the [Japanese singing trainer](docs/next-tools.ko.md). In [character voice exercises](docs/character-voice.ko.md), use [Character focus](docs/character-focus.ko.md) to carry a voice from spoken dialogue into a song. |
-| Teach and review | Keep recordings, assignments and feedback for each student. Share keyboard input and demonstrations in [group lessons](docs/guide.ko.md#그룹-수업과-가곡-연습). |
-| Move songs between devices | Export one song or a student's entire [song library](docs/guide.ko.md#다른-기기로-곡-옮기기) as a lossless `.stvs` archive. It includes guide vocals, backing tracks, pronunciation cues and analysis results. You can also include lesson history. |
+| Teach and review | Keep recordings, assignments and feedback for each student. Share keyboard input and demonstrations in [group lessons](docs/guide.md#group-lessons-and-art-songs). |
+| Move songs between devices | Export one song or a student's entire [song library](docs/guide.md#moving-songs-between-devices) as a lossless `.stvs` archive. It includes guide vocals, backing tracks, pronunciation cues and analysis results. You can also include lesson history. |
 | Export | Save audio as WAV, analysis data as CSV and graphs as videos with optional captions. |
 
 ## Quick start
@@ -87,7 +87,7 @@ Open the [local app](http://127.0.0.1:1421) to start in **Free practice**. For d
 
 ### Languages and storage
 
-Choose Korean, Japanese or English under **Settings → Display language**. Audio analysis runs on your device by default. Songs and recordings do not sync automatically. [Back up your work](docs/guide.ko.md#수업-시작하기) before clearing app or browser data.
+Choose Korean, Japanese or English under **Settings → Display language**. Audio analysis runs on your device by default. Songs and recordings do not sync automatically. [Back up your work](docs/guide.md#lessons-and-backups) before clearing app or browser data.
 
 On the web, select **Settings → Set up offline use** to practice without a connection. Runpod, model downloads and YouTube imports require internet access. YouTube imports on desktop and the local web server also require Python 3.10 or later.
 

@@ -76,10 +76,12 @@ def web_markdown(file, data):
     content = re.sub(r"(?<!!)\[([^\]\n]+)\]\(([^)\s]+)\)", local_link, data)
     if content == data:
         return data
-    label, note = {
-        "README.md": ("Offline tutorial in Korean", "Development files and tests are in `Stvorhy-Source.zip`."),
-        "README.ja.md": ("オフラインガイド（韓国語）", "開発用ファイルとテストは `Stvorhy-Source.zip` にあります。"),
-    }.get(file.as_posix(), ("오프라인 사용 안내서", "개발 파일과 검사 코드는 `Stvorhy-Source.zip`에 있습니다."))
+    if file.as_posix() in {"README.md", "docs/guide.md"}:
+        label, note = "Offline tutorial in Korean", "Development files and tests are in `Stvorhy-Source.zip`."
+    elif file.as_posix() in {"README.ja.md", "docs/guide.ja.md"}:
+        label, note = "オフラインガイド（韓国語）", "開発用ファイルとテストは `Stvorhy-Source.zip` にあります。"
+    else:
+        label, note = "오프라인 사용 안내서", "개발 파일과 검사 코드는 `Stvorhy-Source.zip`에 있습니다."
     start = f"[{label}]({posixpath.relpath(guide_name, parent)}) · " if guide else ""
     return f"> {start}{note}\n\n{content}"
 
@@ -90,9 +92,9 @@ guides = """
 android.png backing-sync.md desktop.png engine-upgrade-20261221.md engine-upgrade-20261223.md ensemble-models.md
 engine-followup-20261223.md verified-20261223.csv followup-performance-20261223.csv followup-inference-20261223.csv
 versions-20261223.csv sources-20261223.csv inference-20261223.csv weights-20261223.csv performance-20261223.csv
-expert.png guide.ko.md guide.png import-methods.md next-tools.ko.md next-verification.ko.md
+expert.png guide.md guide.ko.md guide.ja.md guide.png import-methods.md next-tools.ko.md next-verification.ko.md
 character-voice.ko.md character-focus.ko.md live-performance-20261224.ko.md
-practice-tools.ko.md technique-check.ko.md technique-results.csv tract-research.ko.md twang-check-20261221.md
+practice-tools.ko.md song-file.ko.md technique-check.ko.md technique-results.csv tract-research.ko.md twang-check-20261221.md
 twang-live-20261221.csv twang-results-20261221.csv
 """.split()
 figures = {"coach", "quality", "showcase"}
