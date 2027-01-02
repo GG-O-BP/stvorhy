@@ -51,8 +51,22 @@ def check(browser, mobile, local=False, with_reverb=False, bgv=False, no_lyrics=
     chosen_gpu = "NVIDIA GeForce RTX 5090" if duet and mobile else "NVIDIA A40"
     body = b""
     output = b""
-    inspect_progress = mobile and duet and not local
-    setup_seen = analysis_seen = False
+    inspect_progress = duet and not local
+    setup_seen = False
+    pitch_model = "SwiftF0" if mobile else "Mamba B + MF-TFA B"
+    analysis_steps = [
+        ("weights:1048576:3618005671", "분리 모델 다운로드", "Runpod"),
+        ("separate:31:122", "보컬 분리", "Stem Fission v1-Large"),
+    ]
+    if bgv:
+        analysis_steps.append(("bgv:4:12", "백보컬 분리", "Gabox Karaoke HY"))
+    if with_reverb:
+        analysis_steps.append(("dereverb:5:8", "리버브 분리", "gilliaan DeEffect"))
+    analysis_steps += [
+        ("duet:7:11", "듀엣 분리", "UNMIXX"),
+        ("pitch", "피치 검출", pitch_model),
+        ("pitchB", "피치 검출 B", pitch_model),
+    ]
 
     def intercept(route):
         nonlocal body, output, token, digest
@@ -95,14 +109,16 @@ def check(browser, mobile, local=False, with_reverb=False, bgv=False, no_lyrics=
             # Hold each phase until the browser has actually rendered its meter.
             if inspect_progress and not setup_seen:
                 return route.fulfill(body="install:cuda")
-            if inspect_progress and output and not analysis_seen:
-                return route.fulfill(body="running:separate:31:122")
+            if inspect_progress and output and analysis_steps:
+                return route.fulfill(body="running:" + analysis_steps[0][0])
             return route.fulfill(body="done:" + str(len(output)) if output else "setup")
         if path == "/analysis":
             assert hashlib.sha256(req.post_data_buffer).hexdigest() == digest
             assert b"onnxruntime-node" in gzip.decompress(req.post_data_buffer)
             return route.fulfill(status=204)
         if path == "/input/" + str(len(body)):
+            if inspect_progress:
+                expect(page.locator(".pod-model")).to_have_text("Runpod")
             body += req.post_data_buffer
             return route.fulfill(status=204)
         if path == "/run/" + str(len(body)):
@@ -157,6 +173,8 @@ def check(browser, mobile, local=False, with_reverb=False, bgv=False, no_lyrics=
             output = samples.tobytes() + analysis
             return route.fulfill(status=202)
         assert path == "/output/0"
+        if inspect_progress:
+            expect(page.locator(".pod-model")).to_have_text("Runpod")
         return route.fulfill(body=output, content_type="application/octet-stream")
 
     page.route("**/*", intercept)
@@ -253,18 +271,25 @@ def check(browser, mobile, local=False, with_reverb=False, bgv=False, no_lyrics=
     submit.click()
     if inspect_progress:
         panel = page.locator(".pod-progress")
+        heading = panel.locator(".pod-model")
         current = panel.locator('[aria-current="step"]')
         bar = panel.get_by_role("progressbar")
         expect(current).to_have_text("GPU 준비")
         expect(bar).to_have_attribute("aria-label", "GPU 연결 확인")
         expect(bar).to_have_attribute("aria-valuetext", "2 / 7 단계 완료")
+        expect(heading).to_have_text("Runpod")
         assert not body
         setup_seen = True
         expect(current).to_have_text("분석")
-        expect(bar).to_have_attribute("aria-valuetext", "31 / 122 구간")
-        expect(panel.locator(".pod-reading")).to_contain_text("25%")
-        assert panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-        analysis_seen = True
+        while analysis_steps:
+            phase, label, engine = analysis_steps[0]
+            expect(bar).to_have_attribute("aria-label", label)
+            expect(heading).to_have_text(engine)
+            if phase.startswith("separate:"):
+                expect(bar).to_have_attribute("aria-valuetext", "31 / 122 구간")
+                expect(panel.locator(".pod-reading")).to_contain_text("25%")
+            assert panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            analysis_steps.pop(0)
     expect(page.locator(".now .saved")).to_be_visible(timeout=600000 if local else 60000)
     if not local:
         assert events[0] == "POST" and events[-1] == "DELETE" and events.count("POST") == 1, events

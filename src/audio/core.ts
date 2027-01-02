@@ -66,18 +66,24 @@ export type Frame = {
   ai?: AI
   vibrato?: number
 }
+export const pitchModelNames = {
+  split: 'Mamba B + MF-TFA B',
+  rmvpe: 'RMVPE',
+  fcpe: 'FCPE',
+  swift: 'SwiftF0',
+  mftfa: 'MF-TFA B',
+} as const
 export const guideMethods = {
-  split: '분리 전 · Mamba B + MF-TFA B',
-  rmvpe: '분리 후 · RMVPE',
-  fcpe: '분리 후 · FCPE',
-  swift: '분리 후 · SwiftF0',
-  mftfa: '분리 전 · MF-TFA B',
-  solo: '분리 없이 · SwiftF0',
+  split: `분리 전 · ${pitchModelNames.split}`,
+  rmvpe: `분리 후 · ${pitchModelNames.rmvpe}`,
+  fcpe: `분리 후 · ${pitchModelNames.fcpe}`,
+  swift: `분리 후 · ${pitchModelNames.swift}`,
+  mftfa: `분리 전 · ${pitchModelNames.mftfa}`,
+  solo: `분리 없이 · ${pitchModelNames.swift}`,
 } as const
 export type GuideMethod = keyof typeof guideMethods
 export function guideMethodLabel(method: GuideMethod, separated = false) {
-  if (separated && method === 'split') return '분리 후 · Mamba B + MF-TFA B'
-  if (separated && method === 'mftfa') return '분리 후 · MF-TFA B'
+  if (separated && (method === 'split' || method === 'mftfa')) return `분리 후 · ${pitchModelNames[method]}`
   return guideMethods[method]
 }
 export type ImportMode = GuideMethod | 'student' | 'bed'

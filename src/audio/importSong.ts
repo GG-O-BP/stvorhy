@@ -1,6 +1,6 @@
 import { separateFission } from './fission.ts'
 import { detector } from './provenance.ts'
-import { SR, leadSamples, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
+import { SR, leadSamples, pitchModelNames, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
 import {
   analyze,
   alignOriginal,
@@ -11,7 +11,8 @@ import {
   recognizeLyrics,
   type Status,
 } from './io.ts'
-import { efforts, separatorNames, type Separator } from './separate.ts'
+import type { PodMeter } from './runpod.ts'
+import { efforts, separatorNames, vocalModelNames, type Separator } from './separate.ts'
 import { saveSong, saveSongBackground, videoStorageWarning, type SongBackground } from '../library.ts'
 
 export const pendingSong = 'stvorhy-pending-song'
@@ -83,17 +84,22 @@ export async function importSong(
   const threshold = mode === 'solo' || mode === 'swift' ? -55 : gate
   const remote = separator !== 'neri' && separator.runpod && mode !== 'solo' && !originalBacking
   if (remote) {
-    const stage = separatorNames[separator.model]
-    progress({ stage, progress: 0, pod: { step: 'prepare', label: '음원 준비' } })
-    const tracks = await separateFission(
-      audio.left,
-      audio.right,
-      separator,
-      !bed,
-      signal,
-      (fraction, pod) => progress({ stage, progress: fraction, pod }),
-      { mode, gate: threshold },
-    )
+    const headings = {
+      weights: 'Runpod',
+      separate: separatorNames[separator.model],
+      ...vocalModelNames,
+      pitch: pitchModelNames[mode],
+      pitchB: pitchModelNames[mode],
+    }
+    const update = (fraction: number, pod: PodMeter) => {
+      const stage = pod.step === 'analyze' ? headings[pod.phase] : 'Runpod'
+      progress({ stage, progress: fraction, pod })
+    }
+    update(0, { step: 'prepare', label: '음원 준비' })
+    const tracks = await separateFission(audio.left, audio.right, separator, !bed, signal, update, {
+      mode,
+      gate: threshold,
+    })
     const analysis = tracks.result
     if (!analysis) throw Error('Runpod · 분석 결과')
     result = {
@@ -190,9 +196,9 @@ export async function importSong(
               : separatorNames[separator.model] +
                 ' · ' +
                 efforts[separator.effort] +
-                (separator.bgv ? ' · Gabox Karaoke HY' : '') +
-                (separator.dereverb ? ' · gilliaan DeEffect' : '') +
-                (duet ? ' · UNMIXX' : '')),
+                (separator.bgv ? ' · ' + vocalModelNames.bgv : '') +
+                (separator.dereverb ? ' · ' + vocalModelNames.dereverb : '') +
+                (duet ? ' · ' + vocalModelNames.duet : '')),
       selected: mode,
       fallback: firstWarning || undefined,
     },

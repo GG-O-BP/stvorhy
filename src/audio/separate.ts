@@ -5,6 +5,11 @@ export const separatorNames = {
   'v1-Small': 'Stem Fission v1-Small',
   'v1-Large': 'Stem Fission v1-Large',
 } as const
+export const vocalModelNames = {
+  bgv: 'Gabox Karaoke HY',
+  dereverb: 'gilliaan DeEffect',
+  duet: 'UNMIXX',
+} as const
 export type SeparationModel = keyof typeof separatorNames
 export const efforts = { medium: 'Medium', high: 'High', highest: 'Highest' } as const
 export type Effort = keyof typeof efforts

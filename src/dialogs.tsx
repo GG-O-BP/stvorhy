@@ -102,6 +102,7 @@ import {
   type RunpodGPU,
   mobileSeparation,
   separatorNames,
+  vocalModelNames,
   type Effort,
   type SeparationModel,
 } from './audio/separate.ts'
@@ -611,7 +612,7 @@ function Import({ s }: { s: Studio }) {
                       <i className="lead-key lead-b" aria-hidden="true">
                         B
                       </i>
-                      <span>UNMIXX</span>
+                      <span>{vocalModelNames.duet}</span>
                     </label>
                     <label className="check">
                       <input
@@ -621,7 +622,7 @@ function Import({ s }: { s: Studio }) {
                         onChange={(e) => update({ bgv: e.target.checked })}
                       />
                       {ui('백보컬 분리')}
-                      <span>Gabox Karaoke HY</span>
+                      <span>{vocalModelNames.bgv}</span>
                     </label>
                     <label className="check">
                       <input
@@ -631,7 +632,7 @@ function Import({ s }: { s: Studio }) {
                         onChange={(e) => update({ dereverb: e.target.checked })}
                       />
                       {ui('리버브 분리')}
-                      <span>gilliaan DeEffect</span>
+                      <span>{vocalModelNames.dereverb}</span>
                     </label>
                   </div>
                 )}

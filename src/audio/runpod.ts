@@ -14,13 +14,12 @@ const pods = 'https://api.runpod.io/v2/pods'
 const chunk = 4 * 1024 * 1024
 const minute = 60_000
 export type PodMeter = {
-  step: 'prepare' | 'upload' | 'analyze' | 'download'
   label: string
   done?: number
   total?: number
   unit?: 'bytes' | 'windows' | 'steps'
   wait?: { gpu: string; deadline: number }
-}
+} & ({ step: 'prepare' | 'upload' | 'download' } | { step: 'analyze'; phase: keyof typeof analyzing })
 
 // Completed setup operations, not a time estimate. Image pull and
 // extraction can overlap, so both belong to starting the container.
@@ -47,15 +46,16 @@ const analyzing = {
   pitchB: '피치 검출 B',
 }
 
-function analysisMeter(state: string): PodMeter | undefined {
+function analysisMeter(state: string) {
   if (!state.startsWith('running:')) return
-  const phase = workerPhase(state)
-  if (!phase || !Object.hasOwn(analyzing, phase)) return
-  const label = analyzing[phase as keyof typeof analyzing]
+  const key = workerPhase(state)
+  if (!key || !Object.hasOwn(analyzing, key)) return
+  const phase = key as keyof typeof analyzing
+  const meter = { step: 'analyze', phase, label: analyzing[phase] } as const
   const [, , done, total] = state.split(':').map(Number)
-  if (!(total > 0 && done >= 0 && done <= total)) return { step: 'analyze', label }
+  if (!(total > 0 && done >= 0 && done <= total)) return meter
   const unit = phase === 'weights' ? 'bytes' : 'windows'
-  return { step: 'analyze', label, done, total, unit }
+  return { ...meter, done, total, unit } as const
 }
 
 const network = {
@@ -384,13 +384,14 @@ export async function runpodFission(
   ]
   let overall = 0
   let previous: PodMeter | undefined
-  function show(meter: PodMeter, operation: string = meter.step) {
+  function show(meter: PodMeter) {
     if (
       cancel.aborted ||
       (previous?.label === meter.label && previous.done === meter.done && previous.total === meter.total)
     )
       return
     previous = meter
+    const operation = meter.step === 'analyze' ? meter.phase : meter.step
     const fraction = meter.total ? (meter.done ?? 0) / meter.total : 0
     overall = Math.max(overall, (operations.indexOf(operation) + fraction) / operations.length)
     progress(overall, meter)
@@ -692,7 +693,7 @@ export async function runpodFission(
       (done) => show({ step: 'upload', label: '음원 전송', done, total: input.size, unit: 'bytes' }),
     )
     phase = 'separate'
-    show({ step: 'analyze', label: '분리 모델 준비' }, 'weights')
+    show({ step: 'analyze', phase: 'weights', label: '분리 모델 준비' })
     await request('/run/' + input.size, new Blob())
     while (true) {
       const state = await status()
@@ -707,8 +708,8 @@ export async function runpodFission(
       if (state !== 'running') {
         const meter = analysisMeter(state)
         if (!meter) throw new PodError(workerIssue(state) ?? { phase, reason: 'failed' })
-        phase = workerPhase(state)!
-        show(meter, phase)
+        phase = meter.phase
+        show(meter)
       }
       await pause(1500, signal)
     }
