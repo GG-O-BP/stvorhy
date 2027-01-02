@@ -3,6 +3,7 @@ import {
   Ear,
   AudioLines,
   FileMusic,
+  Film,
   Captions,
   Library,
   FolderOpen,
@@ -34,6 +35,7 @@ export const prepareDialogs = menus.prepare
 const titles: Record<NonNullable<Modal>, string> = {
   coach: '연습과 레슨',
   import: '곡 불러오기',
+  background: '피치 그래프 배경',
   lyrics: '가이드 한글 발음',
   records: '레슨 기록',
   library: '곡 보관함',
@@ -52,6 +54,7 @@ const titles: Record<NonNullable<Modal>, string> = {
 const symbols = {
   coach: AudioLines,
   import: FileMusic,
+  background: Film,
   lyrics: Captions,
   records: Library,
   library: FolderOpen,

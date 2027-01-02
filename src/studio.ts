@@ -68,12 +68,12 @@ import {
   readSong,
   removeSong,
   saveSong,
-  saveSongVideo,
+  saveSongBackground,
   songDuration,
   videoStorageWarning,
   type Original,
   type SongInfo,
-  type SongVideo,
+  type SongBackground,
 } from './library.ts'
 import { list, read, putAsset, persist, annotate, remove, type Note, type Summary } from './history.ts'
 
@@ -85,6 +85,7 @@ export const savedTakeNotice = '레슨 기록에 저장했습니다.'
 export type Modal =
   | 'coach'
   | 'import'
+  | 'background'
   | 'lyrics'
   | 'library'
   | 'training'
@@ -174,9 +175,17 @@ export class Studio {
   modal: Modal = null
   parentMenu: Modal = null
   song = emptyPractice()
-  sourceVideo?: SongVideo
-  showVideo = false
-  videoOpacity = 32
+  pitchBackground?: SongBackground
+  showBackground = false
+  backgroundOpacity = 32
+  get visibleBackground() {
+    if (
+      this.showBackground &&
+      !this.conditions?.speech &&
+      (this.layout === 'pitch' || this.layout === 'combined')
+    )
+      return this.pitchBackground
+  }
   raw?: Original
   // Recalled PCM already contains these corrections. Keep them tied to that buffer.
   private recordedBacking = new WeakMap<
@@ -345,6 +354,7 @@ export class Studio {
     }
   }
   open = (m: Modal) => {
+    if (m === 'background') this.toast = ''
     if (m === 'shape' && this.modal !== 'shape') {
       if (
         this.liveOn ||
@@ -624,8 +634,8 @@ export class Studio {
     this.baseTempo = 1
     song.uid ??= crypto.randomUUID()
     this.song = song
-    this.sourceVideo = undefined
-    this.showVideo = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.pitchBackground = undefined
+    this.showBackground = !matchMedia('(prefers-reduced-motion: reduce)').matches
     this.library = undefined
     this.showLyrics = true
     this.pitchA = this.pitchB = this.pitchVoice = true
@@ -659,7 +669,11 @@ export class Studio {
     let failed = false
     this.stage = { stage, progress: 0 }
     // Keep file inputs and export choices on retry or cancellation.
-    const form = this.modal === 'import' || this.modal === 'export' || this.modal === 'mixer'
+    const form =
+      this.modal === 'import' ||
+      this.modal === 'background' ||
+      this.modal === 'export' ||
+      this.modal === 'mixer'
     if (form) this.emit()
     else this.open(null)
     try {
@@ -714,6 +728,39 @@ export class Studio {
     )
     this.stage = status
     this.emit()
+  }
+  async setPitchBackground(source?: AudioSource) {
+    const library = this.library
+    if (library?.state !== 'saved' || this.liveOn) return
+    this.toast = ''
+    await this.task(
+      async (signal) => {
+        let background: SongBackground | undefined
+        if (source) {
+          let file: File
+          if (source instanceof File) file = source
+          else {
+            const { data } = await readYoutube(
+              source.videoId,
+              signal,
+              ({ stage, percent }) => this.progress({ stage, progress: percent / 100 }),
+              true,
+            )
+            file = new File([data], 'background.mp4', { type: 'video/mp4' })
+          }
+          signal.throwIfAborted()
+          background = await (await import('./audio/background.ts')).prepareBackground(file, signal)
+        }
+        signal.throwIfAborted()
+        if (this.library !== library) return
+        this.progress({ stage: '곡 보관함에 저장 중', progress: 0 })
+        if (!(await saveSongBackground(library.id, background))) throw Error('배경을 저장하지 못했습니다.')
+        this.pitchBackground = background
+        this.showBackground = !!background
+      },
+      '피치 그래프 배경',
+      { foregroundOnly: true },
+    )
   }
   async load(
     source: AudioSource,
@@ -877,7 +924,7 @@ export class Studio {
         ) ?? importSong(request, signal, this.progress))
         signal.throwIfAborted()
         this.reset(song)
-        this.sourceVideo = video
+        this.pitchBackground = video
         this.offset = offset
         if (song.backing && !song.duet) {
           this.mix.guide = 0
@@ -1690,7 +1737,7 @@ export class Studio {
         !this.coach.run?.check &&
         !androidApp &&
         !band &&
-        !this.sourceVideo &&
+        (!this.pitchBackground || this.pitchBackground.image) &&
         !constrainedCapture()
       )
         recordMovies(this)
@@ -2249,7 +2296,7 @@ export class Studio {
     else this.emit()
     try {
       const song = this.song
-      const video = previous?.state !== 'saved' ? this.sourceVideo : undefined
+      const video = previous?.state !== 'saved' ? this.pitchBackground : undefined
       await saveSong(
         {
           id: entry.id,
@@ -2287,7 +2334,7 @@ export class Studio {
         audio || previous?.state !== 'saved' ? song : undefined,
         this.raw,
       )
-      const videoFailed = video && !(await saveSongVideo(entry.id, video))
+      const videoFailed = video && !(await saveSongBackground(entry.id, video))
       if (this.library === entry) {
         this.library = { id: entry.id, state: 'saved' }
         if (videoFailed) this.notify(videoStorageWarning)
@@ -2306,7 +2353,8 @@ export class Studio {
         const { info, song, original, video } = await readSong(id, true)
         if (signal.aborted || info.profile !== this.prefs.profile) return
         this.reset(song)
-        this.sourceVideo = video
+        this.pitchBackground = video
+        if (video?.image) this.showBackground = true
         this.library = { id, state: 'saved' }
         this.raw = original
         Object.assign(this.mix, info.mix)

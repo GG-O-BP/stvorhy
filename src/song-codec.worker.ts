@@ -3,10 +3,11 @@ import { makeCodec, type Codec, type Job } from './song-codec.ts'
 
 let codec: Codec | undefined
 let native = nativeWorker
-self.onmessage = async ({ data }: MessageEvent<Job>) => {
+self.onmessage = async ({ data }: MessageEvent<Job & { portable: boolean }>) => {
   try {
     if (
       native &&
+      !data.portable &&
       (data.bytes.length >= 1024 || (!data.pack && data.size >= 1024)) &&
       (data.pack || data.encoding !== 'raw')
     ) {

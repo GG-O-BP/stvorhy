@@ -31,6 +31,7 @@ const reasons = {
   signal: '프로세스 강제 종료',
   network: '네트워크 연결 실패',
   timeout: '응답 시간 초과',
+  capacity: '2분 동안 배정 가능한 GPU가 없었습니다.',
   tls: '인증서 확인 실패',
   permission: '접근 거부',
   version: '호환 버전 없음',

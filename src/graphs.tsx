@@ -2,7 +2,6 @@ import { listenHere, signal } from './lessonAudio.ts'
 import { Instrument } from './PracticeField.tsx'
 import { tr as trainerText } from './coach/tools/catalog.ts'
 import { PitchTools, BandHandle, visibleBands, useCompactPitch } from './PitchTools.tsx'
-import { PitchVideo } from './PitchVideo.tsx'
 import { ui, term, format, locale } from './i18n/index.ts'
 import { contour, inside } from './coach/acoustics.ts'
 import { PulseBar } from './coach/Pulse.tsx'
@@ -384,7 +383,7 @@ export function PitchCanvas({
 }) {
   const showGuide = (s.layout !== 'pitch' && !s.song.duet) || s.pitchGuide
   const showVoice = s.layout !== 'pitch' || s.pitchVoice
-  const video = s.showVideo && s.song.guide && !s.conditions?.speech && s.sourceVideo
+  const video = s.visibleBackground
   const labels = useRef<((boxes: CueBox[]) => void) | null>(null)
   const withWords = !!(showGuide && s.showLyrics && s.song.lyrics?.cues.length)
   // The layout effect supplies the new boxes. Do not render the old set
@@ -517,16 +516,6 @@ export function PitchCanvas({
   )
   return (
     <>
-      {video && metrics && (
-        <PitchVideo
-          s={s}
-          source={video}
-          left={left}
-          right={right}
-          height={metrics.cut}
-          opacity={(s.videoOpacity / 100) * (s.liveOn ? 0.72 : 1)}
-        />
-      )}
       <canvas
         aria-label={
           ui('음정과 볼륨 시간 그래프') +

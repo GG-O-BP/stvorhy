@@ -43,6 +43,37 @@ test('DPA preserves signed zero, subnormals, non-finite payloads, extremes and e
   }
 })
 
+test('v1 fixed-width partitions still decode and v2 predicts smooth PCM without quantizing it', async () => {
+  // A ramp encoded by the original STVS 1 WASM, with second differences.
+  const bytes = Uint8Array.from(
+    Buffer.from('fg4CqKqqqqqqqqpAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBA', 'base64'),
+  )
+  const legacy = await codec({ pack: false, encoding: 'dpa', size: 4096, bytes })
+  assert.deepEqual(
+    new Float32Array(legacy.bytes.buffer),
+    Float32Array.from({ length: 1024 }, (_, i) => i / 1024),
+  )
+  const input = new Uint8Array(signalData(1048576).buffer)
+  const packed = await codec({ pack: true, pcm: true, bytes: input })
+  assert.equal(packed.encoding, 'dpa')
+  assert.equal(packed.bytes[0], 255)
+  assert.ok(packed.bytes.length < input.length * 0.65)
+  assert.deepEqual((await codec({ pack: false, ...packed, size: input.length })).bytes, input)
+})
+
+test('partial partitions, unaligned tails and abrupt exponent changes round-trip', async () => {
+  for (const n of [1, 5, 23, 31, 32, 33, 64, 69, 255, 256, 257, 517, 1023]) {
+    const data = signalData(8192 + n)
+    const bits = new Uint32Array(data.buffer)
+    for (let i = 0; i < 4096; i += 67) {
+      bits.set([0x80000000, 0x00800000, 0x7f7fffff, 0xffffffff, 1, 0, 0x7f800000], i)
+    }
+    const bytes = new Uint8Array(data.buffer)
+    const packed = await codec({ pack: true, pcm: true, bytes })
+    assert.deepEqual((await codec({ pack: false, ...packed, size: bytes.length })).bytes, bytes)
+  }
+})
+
 test('per-block selection for integer PCM, repetitive data, metadata and incompressible bytes', async () => {
   const integer = new Uint8Array(signalData(blockSize / 4, true).buffer)
   const silent = new Uint8Array(blockSize)
@@ -77,6 +108,9 @@ test('bounded decoder rejects malformed dimensions and modes without growing its
     [255, 0, 1],
     [50, 30, 1],
     [42, 128, 1],
+    [127, 0, 32, 0, 0, 0, 0],
+    [127, 0, 63],
+    [255, 0, 0, 0, 0, 0, 0, 255, 0, 0],
   ]) {
     await assert.rejects(codec({ pack: false, encoding: 'dpa', size: 4096, bytes: new Uint8Array(bytes) }))
   }
@@ -119,6 +153,10 @@ test('file chunks span 4 MiB, deduplicate snapshots and verify the index and pay
   assert.equal(index.type, 'text/plain')
   await assert.rejects(inspectSongFile(blob.slice(0, -1)))
   const raw = new Uint8Array(await blob.arrayBuffer())
+  assert.equal(raw[4], 2)
+  raw[4] = 3
+  await assert.rejects(inspectSongFile(new Blob([raw])))
+  raw[4] = 2
   raw[42] ^= 1
   await assert.rejects(inspectSongFile(new Blob([raw])))
   raw[42] ^= 1
@@ -127,4 +165,34 @@ test('file chunks span 4 MiB, deduplicate snapshots and verify the index and pay
   await assert.rejects(broken.reader(signal, codec)(0))
   await assert.rejects(writeSongFile(['예시'], 1, rows(), AbortSignal.abort(), codec))
   await assert.rejects(file.reader(AbortSignal.abort(), codec)(1))
+})
+
+test('same-batch duplicates and reordered completions preserve video bytes and metadata', async () => {
+  const first = new Uint8Array(blockSize).fill(23)
+  const last = new Uint8Array(10231).fill(88)
+  const movie = new Blob([first, first, last], { type: 'video/mp4' })
+  async function* rows() {
+    yield { video: { file: movie, start: 0.5 } }
+    yield { marker: 1 }
+  }
+  let jobs = 0
+  const delayed: Codec = async (job) => {
+    if (job.pack && job.bytes.length === blockSize) {
+      jobs++
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    return codec(job)
+  }
+  const packed = await writeSongFile(['movie'], 0, rows(), signal, delayed)
+  assert.equal(jobs, 1)
+  const read = async (file: Blob) => {
+    const info = await inspectSongFile(file)
+    const row = (await info.reader(signal, codec)(0)) as { video: { file: Blob; start: number } }
+    assert.equal(row.video.start, 0.5)
+    assert.equal(row.video.file.type, movie.type)
+    assert.deepEqual(await row.video.file.arrayBuffer(), await movie.arrayBuffer())
+  }
+  await read(packed)
+  // Raw + Zstd blocks have the same directory and body layout in v1.
+  await read(new Blob([packed.slice(0, 4), Uint8Array.of(1), packed.slice(5)]))
 })

@@ -3,9 +3,9 @@ import { SR, type Song, type Track } from './audio/core.ts'
 // Library entries are reusable accompaniment and guides. A take, its notes
 // and the student's audio remain private to the independent lesson history.
 type Calibration = { rate?: number; cents?: number }
-// The original movie belongs only to this device's library. Keep it out of
-// Song so recording snapshots, lesson transfers and exports never copy it.
-export type SongVideo = { file: Blob; start: number }
+// Kept outside Song so recording snapshots and lesson transfers don't
+// copy the background. The song-file exporter can include it explicitly.
+export type SongBackground = { file: Blob; start: number; image?: true }
 export const videoStorageWarning = '곡은 저장했지만 배경 영상은 저장하지 못했습니다.'
 export type Original = Calibration & {
   guide?: Float32Array
@@ -93,6 +93,18 @@ export async function songList(profile: string) {
   return items.sort((a, b) => b.updated - a.updated)
 }
 
+export function countBackgrounds(items: SongInfo[]) {
+  const selected = new Set(items.map((x) => x.id))
+  return transact('readonly', (_, tracks) => {
+    // PCM lives under string keys. Only read the compound attachment keys.
+    const keys = tracks.getAllKeys(IDBKeyRange.lowerBound([]))
+    return () =>
+      keys.result.filter(
+        (k) => Array.isArray(k) && k[1] === 'video' && typeof k[0] === 'string' && selected.has(k[0]),
+      ).length
+  })
+}
+
 const blob = (samples: Float32Array) => new Blob([samples as Float32Array<ArrayBuffer>])
 const pcm = async (data: Blob) => new Float32Array(await data.arrayBuffer())
 
@@ -100,7 +112,7 @@ export function saveSong(
   info: SongInfo,
   audio?: Pick<Song, 'guide' | 'duet' | 'wetGuide' | 'bgv' | 'backing' | 'reference' | 'backingVocals'>,
   original?: Original,
-  insertOnly = false,
+  restore?: { video?: SongBackground },
 ) {
   return transact('readwrite', (songs, tracks) => {
     // Keep large PCM buffers out of the list. Editing cues, names or the
@@ -133,8 +145,9 @@ export function saveSong(
           backing: original.backing === audio.backing ? backing : original.backing && blob(original.backing),
         },
       }
-      if (insertOnly) {
+      if (restore) {
         tracks.add(data, info.id)
+        if (restore.video) tracks.add(restore.video, [info.id, 'video'])
         songs.add(info)
       } else {
         tracks.put(data, info.id)
@@ -220,12 +233,14 @@ export async function previewSong(item: SongInfo, guideRange?: [number, number])
 }
 // Commit separately so a large movie cannot roll back the audio. A mixer
 // edit or a new render can replace the PCM without rewriting the video.
-export function saveSongVideo(id: string, video: SongVideo) {
+// Keep the existing key for compatibility with previously imported movies.
+export function saveSongBackground(id: string, video?: SongBackground) {
   return transact('readwrite', (songs, tracks) => {
     const entry = songs.getKey(id)
     entry.onsuccess = () => {
-      if (entry.result != null) tracks.put(video, [id, 'video'])
-      else songs.transaction.abort()
+      if (entry.result == null) songs.transaction.abort()
+      else if (video) tracks.put(video, [id, 'video'])
+      else tracks.delete([id, 'video'])
     }
     return () => true
   }).catch(() => false)
@@ -237,7 +252,7 @@ export async function readSong(id: string, includeVideo = false) {
       data = tracks.get(id),
       movie = includeVideo ? tracks.get([id, 'video']) : undefined
     return () =>
-      [entry.result as SongInfo, data.result as Audio, movie?.result as SongVideo | undefined] as const
+      [entry.result as SongInfo, data.result as Audio, movie?.result as SongBackground | undefined] as const
   })
   if (
     !info ||

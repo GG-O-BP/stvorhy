@@ -26,6 +26,7 @@ export type ImportDefaults = {
   lyrics: boolean
   language: LyricLanguage
   youtube: boolean
+  youtubeVideo: boolean
   bedYoutube: boolean
 }
 
@@ -59,6 +60,7 @@ export function readImportDefaults(): ImportDefaults {
     lyrics: saved.lyrics === true,
     language: language === 'multi' ? language : 'ja',
     youtube: saved.youtube === true,
+    youtubeVideo: saved.youtubeVideo !== false,
     bedYoutube: saved.bedYoutube === true,
   }
 }

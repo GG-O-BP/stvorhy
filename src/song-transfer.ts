@@ -14,7 +14,7 @@ import {
   type PortableSong,
 } from './coach/transfer.ts'
 import { list, read, readAsset, restoreEntries, undoRestore, type Summary } from './history.ts'
-import { readSong, removeSong, type SongInfo } from './library.ts'
+import { readSong, removeSong, type SongInfo, type SongBackground } from './library.ts'
 import { withSongCodec } from './song-worker.ts'
 import type { Codec } from './song-codec.ts'
 import { writeSongFile, type SongFile } from './song-file.ts'
@@ -109,10 +109,23 @@ function checkTake(song: Song, source?: string) {
   if (!validSong(song) || !song.student || (song.uid && song.uid !== source)) invalid()
 }
 
+function checkBackground(media?: SongBackground) {
+  if (media === undefined) return
+  if (
+    !media ||
+    !(media.file instanceof Blob) ||
+    !media.file.size ||
+    !Number.isFinite(media.start) ||
+    (media.image !== undefined && media.image !== true)
+  )
+    invalid()
+  return { file: media.file, start: media.start, image: media.image }
+}
+
 export async function exportSongs(
   c: Session,
   items: SongInfo[],
-  lessons: boolean,
+  { lessons, backgrounds }: { lessons: boolean; backgrounds: boolean },
   signal: AbortSignal,
   progress: Progress,
 ) {
@@ -138,7 +151,8 @@ export async function exportSongs(
     let done = 0
     for (const item of items) {
       current()
-      const value = await readSong(item.id)
+      const value = await readSong(item.id, backgrounds)
+      checkBackground(value.video)
       if (value.info.profile !== profile || value.info.updated !== item.updated || !validLibrary([value]))
         invalid()
       value.info.profile = ''
@@ -344,14 +358,14 @@ async function restoreSongs(
     assets: string[] = []
   try {
     for (const name of file.names) {
-      const item = (await row(songs.length)) as PortableSong
+      const item = (await row(songs.length)) as PortableSong & { video?: SongBackground }
       if (!validLibrary([item]) || item.song.name !== name) invalid()
       const source = item.song.uid!
       if (!sources.has(source)) sources.set(source, crypto.randomUUID())
       item.song.uid = sources.get(source)!
       const id = crypto.randomUUID()
       current()
-      await insertSong(item, id, profile)
+      await insertSong(item, id, profile, checkBackground(item.video))
       songs.push(id)
       progress(songs.length, total)
     }

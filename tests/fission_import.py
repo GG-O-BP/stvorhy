@@ -492,7 +492,7 @@ def failure_history(browser, width=390, height=844, lang="ko", mount_error=False
         is_mobile=width < 500, has_touch=width < 500,
     )
     page.set_default_timeout(10000)
-    errors, deleted = [], []
+    errors, deleted, restarts = [], [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     key = "mock-account-credential"
     token = ""
@@ -507,22 +507,22 @@ def failure_history(browser, width=390, height=844, lang="ko", mount_error=False
             return route.continue_()
         if parsed.hostname == "api.runpod.io":
             assert req.headers["authorization"] == "Bearer " + key
-            if parsed.path.startswith("/v2/catalog/gpus/"):
-                assert deleted == ["fake-pod-0"] and "cloud=COMMUNITY" in parsed.query
-                return route.fulfill(json={"cudaVersions": [
-                    {"version": "13.2", "available": True},
-                    {"version": "13.0", "available": True},
-                ]})
+            if parsed.path.endswith("/action"):
+                assert parsed.path == "/v2/pods/fake-pod-0/action"
+                assert req.method == "POST" and req.post_data_json == {"action": "restart"}
+                assert not deleted and not restarts
+                restarts.append(current)
+                return route.fulfill(status=204)
             if req.method == "POST":
+                assert parsed.path == "/v2/pods"
                 settings = req.post_data_json
-                if deleted:
-                    assert settings["cloud"] == "COMMUNITY"
-                    assert settings["gpu"] == {
-                        "id": "NVIDIA GeForce RTX 4090", "count": 1, "allowedCudaVersions": ["13.0"],
-                    }
+                assert settings["cloud"] == "COMMUNITY"
+                assert settings["gpu"] == {
+                    "id": "NVIDIA GeForce RTX 4090", "count": 1, "minCudaVersion": "12.8",
+                }
                 token = req.post_data_json["env"]["STVORHY_TOKEN"]
                 current = "fake-pod-" + str(len(deleted))
-                return route.fulfill(json={"id": current, "cudaVersion": "13.2" if not deleted else "13.0"})
+                return route.fulfill(json={"id": current, "cudaVersion": "13.2"})
             if parsed.path.endswith("/logs"):
                 if mount_error and not deleted:
                     def event(line):
@@ -540,7 +540,7 @@ def failure_history(browser, width=390, height=844, lang="ko", mount_error=False
             if req.method == "DELETE":
                 deleted.append(current)
                 return route.fulfill(status=204)
-            return route.fulfill(json={"status": "RUNNING"})
+            return route.fulfill(json={"status": "RUNNING", "actions": ["restart"]})
         assert parsed.hostname == current + "-8000.proxy.runpod.net"
         assert req.headers["authorization"] == "Bearer " + token
         assert parsed.path == "/status", "No upload before successful installation"
@@ -566,8 +566,12 @@ def failure_history(browser, width=390, height=844, lang="ko", mount_error=False
     page.locator("input[type=file]").first.set_input_files(tone("private-track", 220))
     history = page.locator(".pod-failures")
     expect(history).to_have_count(0)
-    # The first host fails before upload. One user action must replace it,
-    # then stop on an incompatible package without creating another Pod.
+    # Restart the original container once. Another paid allocation must
+    # require an explicit second import, preserving the selected input.
+    page.locator(".import-action .primary").click()
+    expect(history.locator("li [data-cleanup=deleted]")).to_have_count(1)
+    expect(page.locator(".loading")).to_have_count(0)
+    assert deleted == restarts == ["fake-pod-0"]
     page.locator(".import-action .primary").click()
     expect(history.locator("summary")).to_contain_text("torchaudio")
     expect(history.locator("li [data-cleanup=deleted]")).to_have_count(2)

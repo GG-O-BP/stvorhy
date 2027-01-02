@@ -229,6 +229,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     first = "https://youtu.be/_1234567890?si=abc"
     second = "https://youtu.be/_9876543210?si=def"
     p.get_by_label("곡 YouTube 주소").fill(first)
+    p.get_by_label("피치 그래프에 원곡 영상 표시").uncheck()
     p.get_by_label("별도 반주 파일 사용").check()
     bed.get_by_text("YouTube").click()
     p.get_by_label("반주 YouTube 주소").fill(second)

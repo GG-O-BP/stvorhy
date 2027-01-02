@@ -12,7 +12,7 @@ import {
   type Status,
 } from './io.ts'
 import { efforts, separatorNames, type Separator } from './separate.ts'
-import { saveSong, saveSongVideo, videoStorageWarning, type SongVideo } from '../library.ts'
+import { saveSong, saveSongBackground, videoStorageWarning, type SongBackground } from '../library.ts'
 
 export const pendingSong = 'stvorhy-pending-song'
 export type SongRequest = {
@@ -51,7 +51,7 @@ export async function importSong(
   serial = false,
 ) {
   if (originalBacking && (mode !== 'swift' || !bed)) throw Error('원곡과 동일한 반주 파일을 선택하세요.')
-  let audio: { left: Float32Array; right?: Float32Array; video?: SongVideo } = await decode(
+  let audio: { left: Float32Array; right?: Float32Array; video?: SongBackground } = await decode(
     data,
     signal,
     includeVideo,
@@ -243,7 +243,7 @@ export async function importSong(
         song,
       )
       library = { id, state: 'saved' }
-      if (video && !(await saveSongVideo(id, video))) warning ||= videoStorageWarning
+      if (video && !(await saveSongBackground(id, video))) warning ||= videoStorageWarning
       try {
         localStorage.setItem(pendingSong, JSON.stringify(id))
       } catch {

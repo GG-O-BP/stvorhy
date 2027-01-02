@@ -1,7 +1,6 @@
 import {
   isCudaVersion,
   podIssueText,
-  recentPodFailures,
   savePodFailure,
   workerIssue,
   workerPhase,
@@ -9,7 +8,7 @@ import {
   type PodIssue,
   type PodPhase,
 } from './podFailures.ts'
-import type { Fission, RunpodGPU } from './separate.ts'
+import { runpodGPUs, type Fission, type RunpodGPU } from './separate.ts'
 
 const pods = 'https://api.runpod.io/v2/pods'
 const chunk = 4 * 1024 * 1024
@@ -20,6 +19,7 @@ export type PodMeter = {
   done?: number
   total?: number
   unit?: 'bytes' | 'windows' | 'steps'
+  wait?: { gpu: string; deadline: number }
 }
 
 // Completed setup operations, not a time estimate. Image pull and
@@ -67,11 +67,9 @@ const network = {
 
 class PodError extends Error {
   issue: PodIssue
-  readonly replaceable: boolean
-  constructor(issue: PodIssue, replaceable = false) {
+  constructor(issue: PodIssue) {
     super('Runpod · ' + podIssueText(issue))
     this.issue = issue
-    this.replaceable = replaceable
   }
 }
 
@@ -91,8 +89,11 @@ async function observeBoot(
   signal: AbortSignal,
   report: (issue: BootEvent, fatal?: boolean) => void,
   onPull: (timestamp: unknown) => void,
+  liveOnly: boolean,
 ) {
-  const response = await fetch(url + '/logs?tail=40', {
+  // After an in-place restart the previous container's failure is still
+  // in this Pod's history. Only follow new events from then on.
+  const response = await fetch(url + (liveOnly ? '/logs?tail=0' : '/logs?tail=40'), {
     ...network,
     headers: { Authorization: 'Bearer ' + key, Accept: 'text/event-stream' },
     signal,
@@ -204,77 +205,6 @@ function pause(ms: number, signal?: AbortSignal) {
   })
 }
 
-// Only remember the allocation of failed Pods for this session. RAM/vCPU
-// counts can tell us that stock changed, but don't identify a machine.
-const failedAllocations = new Map<string, string>()
-function allocation(ram: number, cores: number) {
-  if (Number.isSafeInteger(ram) && ram > 0 && Number.isSafeInteger(cores) && cores > 0)
-    return ram + '/' + cores
-}
-
-// Runpod has no per-machine exclusion. Prefer other compatible driver
-// versions in stock, keeping the user's GPU and cloud unchanged.
-async function alternativeCudaVersions(
-  apiKey: string,
-  gpu: RunpodGPU,
-  cloud: string,
-  signal: AbortSignal,
-  waitForAlternative: boolean,
-) {
-  const cutoff = Date.now() - 30 * minute
-  const recent = recentPodFailures().filter((f) => f.gpu === gpu && f.cloud === cloud && f.time > cutoff)
-  // Older clients recorded a stuck container as an image timeout or an
-  // early exit when the user stopped it. Keep that evidence across upgrades.
-  const failures = recent.filter(
-    (f) =>
-      f.phase === 'cuda' ||
-      f.reason === 'runtime' ||
-      ((f.phase === 'boot' || f.phase === 'image') && ['timeout', 'exited', 'gone'].includes(f.reason)),
-  )
-  const last = failures[0]
-  if (!last?.hostCuda) return
-  const failed = new Set(failures.map((f) => f.hostCuda))
-  const url = new URL('https://api.runpod.io/v2/catalog/gpus/' + encodeURIComponent(gpu))
-  url.search = new URLSearchParams({
-    include: 'AVAILABILITY',
-    product: 'POD',
-    cloud,
-    minCudaVersion: '12.8',
-  }).toString()
-  const response = await fetch(url.href, {
-    ...network,
-    headers: { Authorization: 'Bearer ' + apiKey },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
-  })
-  if (!response.ok) return waitForAlternative && transient(response.status) ? [] : undefined
-  const { cudaVersions, minRam, minVcpuCount } = await response.json()
-  const versions: string[] = []
-  let hasAlternative = false
-  for (const { version, available } of cudaVersions) {
-    if (!isCudaVersion(version)) continue
-    const [major, minor] = version.split('.').map(Number)
-    if (major < 12 || (major === 12 && minor < 8)) continue
-    if (!failed.has(version)) hasAlternative = true
-    if (available === true) versions.push(version)
-  }
-  const untried = versions.filter((v) => !failed.has(v))
-  if (untried.length) return untried
-  // A failure is not proof that the CUDA version is bad. When stock is
-  // limited to one version, changed catalog minima can reveal another host.
-  const current = allocation(minRam, minVcpuCount)
-  if (waitForAlternative && current && versions.length === 1) {
-    const previous = failures.filter((f) => f.hostCuda === versions[0])
-    if (previous.every((f) => failedAllocations.has(f.id) && failedAllocations.get(f.id) !== current))
-      return versions
-  }
-  // A freshly released, broken machine may be the *only* stock. An empty
-  // selection means wait without renting it again. Re-read until another
-  // compatible host is free or the failure record expires.
-  if (waitForAlternative && hasAlternative) return []
-  const others = versions.filter((v) => v !== last.hostCuda)
-  return others.length ? others : undefined
-}
-
 async function createPod(
   apiKey: string,
   token: string,
@@ -283,7 +213,6 @@ async function createPod(
   gpu: string,
   cloud: 'SECURE' | 'COMMUNITY',
   signal: AbortSignal,
-  allowedCudaVersions?: string[],
   model?: Fission['model'],
 ) {
   const idempotency = crypto.randomUUID()
@@ -291,11 +220,8 @@ async function createPod(
     name: 'stvorhy-' + idempotency,
     image: 'pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime',
     cloud,
-    gpu: {
-      id: gpu,
-      count: 1,
-      ...(allowedCudaVersions ? { allowedCudaVersions } : { minCudaVersion: '12.8' }),
-    },
+    // The image sets the compatibility floor. Prior failures never filter hosts.
+    gpu: { id: gpu, count: 1, minCudaVersion: '12.8' },
     disk: 30,
     ports: ['8000/http'],
     // Keep multiline Python out of the provider's command quoting and size limit.
@@ -343,13 +269,12 @@ async function createPod(
         }
         throw new PodError({ phase: 'create', reason: 'failed', http: response.status })
       }
-      const { id, cudaVersion, gpu: selected } = await response.json()
+      const { id, cudaVersion } = await response.json()
       if (typeof id !== 'string' || !/^[a-z0-9-]{1,80}$/i.test(id))
         throw new PodError({ phase: 'create', reason: 'data' })
       return {
         id,
         hostCuda: isCudaVersion(cudaVersion) ? cudaVersion : undefined,
-        capacity: allocation(selected?.memory, selected?.vcpuCount),
       }
     } catch (error) {
       if (
@@ -363,7 +288,6 @@ async function createPod(
 }
 
 // Tolerate a brief control-plane outage and a new ID not yet visible to GET.
-// Only a confirmed host failure before the upload may replace a billed Pod.
 async function inspectPod(url: string, apiKey: string, signal: AbortSignal, phase: PodPhase) {
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted()
@@ -388,23 +312,32 @@ async function inspectPod(url: string, apiKey: string, signal: AbortSignal, phas
   }
 }
 
-function hostFailure({ phase, reason }: PodIssue) {
-  // CUDA failures are terminal worker reports after the same Pod's recovery probes.
-  if (phase === 'cuda')
-    return [
-      'uvm',
-      'uvmreboot',
-      'uvmreset',
-      'incompatible',
-      'driver',
-      'device',
-      'initializing',
-      'cuda',
-      'vram',
-    ].includes(reason)
-  if (phase === 'boot' || phase === 'image')
-    return ['runtime', 'timeout', 'exited', 'gone', 'disk', 'memory'].includes(reason)
-  return false
+// The provider can restart this container on the already allocated GPU.
+// Only do this during setup, before the worker can receive any inputs.
+function recoverable(issue: PodIssue) {
+  if (issue.phase === 'boot' || issue.phase === 'image')
+    return issue.reason === 'runtime' || issue.reason === 'timeout'
+  return (
+    issue.phase === 'cuda' &&
+    ['uvm', 'incompatible', 'driver', 'device', 'initializing', 'cuda'].includes(issue.reason)
+  )
+}
+
+async function restartContainer(url: string, apiKey: string, signal: AbortSignal) {
+  try {
+    const response = await fetch(url + '/action', {
+      ...network,
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'restart' }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+    })
+    return response.ok
+  } catch {
+    signal.throwIfAborted()
+    // An ambiguous reply must never replay this non-idempotent action.
+    return false
+  }
 }
 
 async function terminate(url: string, apiKey: string) {
@@ -473,71 +406,22 @@ export async function runpodFission(
   const bundle = Uint8Array.from(atob(program), (s) => s.charCodeAt(0))
   const hash = await crypto.subtle.digest('SHA-256', bundle)
   const digest = Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, '0')).join('')
-  const retries = plan?.unmixx && cloud === 'COMMUNITY' ? 4 : 0
-  for (let attempt = 0; ; attempt++) {
-    cancel.throwIfAborted()
-    try {
-      return await runOnPod(
-        apiKey,
-        gpu,
-        cloud,
-        plan,
-        { compressed, digest, bundle },
-        input,
-        outputSize,
-        cancel,
-        show,
-      )
-    } catch (error) {
-      cancel.throwIfAborted()
-      // runOnPod awaits DELETE in finally. Cleanup failures deliberately do
-      // not carry a retryable PodError, so two paid Pods can never overlap.
-      if (attempt >= retries || !(error instanceof PodError) || !error.replaceable) throw error
-      prepare('GPU 서버 다시 배정')
-    }
-  }
-}
-
-async function runOnPod(
-  apiKey: string,
-  gpu: RunpodGPU,
-  cloud: 'SECURE' | 'COMMUNITY',
-  plan: Pick<Fission, 'model' | 'bgv' | 'dereverb' | 'unmixx'> | undefined,
-  { compressed, digest, bundle }: { compressed: string; digest: string; bundle: Uint8Array<ArrayBuffer> },
-  input: Blob,
-  outputSize: number,
-  cancel: AbortSignal,
-  show: (meter: PodMeter, operation?: string) => void,
-) {
   const token = crypto.randomUUID() + crypto.randomUUID()
-  const prepare = (label: string) => show({ step: 'prepare', label })
-  // A definitive capacity refusal creates no Pod. Issue a fresh placement
-  // every five seconds, preserving the model and never changing the price tier.
+  // A capacity refusal creates no Pod. Retry only that definitive refusal.
+  // A create in flight (including its idempotent replay) must finish so we
+  // can always identify and clean up a Pod even after cancellation.
   let created: Awaited<ReturnType<typeof createPod>>
   try {
-    // Some Pod-only keys can't read the catalog. Keep regular placement available.
-    const wait = cloud === 'COMMUNITY' && !!plan?.unmixx
-    let alternatives: string[] | undefined
-    while (!created) {
+    const deadline = Date.now() + 2 * minute
+    for (;;) {
       cancel.throwIfAborted()
-      const next = await alternativeCudaVersions(apiKey, gpu, cloud, cancel, wait).catch(() => alternatives)
-      if (wait || next) alternatives = next
-      if (alternatives?.length !== 0)
-        created = await createPod(
-          apiKey,
-          token,
-          compressed,
-          digest,
-          gpu,
-          cloud,
-          cancel,
-          alternatives,
-          plan?.model,
-        )
-      if (!created) {
-        prepare('GPU 배정 대기')
-        await pause(5000, cancel)
-      }
+      if (Date.now() >= deadline) throw new PodError({ phase: 'create', reason: 'capacity' })
+      created = await createPod(apiKey, token, compressed, digest, gpu, cloud, cancel, plan?.model)
+      if (created) break
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) throw new PodError({ phase: 'create', reason: 'capacity' })
+      show({ step: 'prepare', label: 'GPU 배정 대기', wait: { gpu: runpodGPUs[gpu], deadline } })
+      await pause(Math.min(5000, remaining), cancel)
     }
   } catch (error) {
     cancel.throwIfAborted()
@@ -554,71 +438,142 @@ async function runOnPod(
   const cleanup = () => (deletion ??= terminate(url, apiKey))
   let failure: PodFailure | undefined
   let phase: PodPhase = 'boot'
-  let preparingPod = true
   let hostCuda = created.hostCuda
-  let capacity = created.capacity
-  let evidence: PodIssue | undefined
-  const bootOrder = Object.keys(preparing)
-  let bootIndex = -1
-  let lastProgress = Date.now()
-  let lastPull = 0
-  const beforeWorker = () => phase === 'image' || phase === 'boot'
-  const advanceBoot = (key: PodPhase | 'extract' | 'container') => {
-    const index = bootOrder.indexOf(key)
-    if (index <= bootIndex) return
-    if (index > bootOrder.indexOf('container') && evidence?.reason === 'runtime') evidence = undefined
-    lastProgress = Date.now()
-    bootIndex = index
-    phase = key === 'extract' ? 'image' : key === 'container' ? 'boot' : key
-    const [label, done] = preparing[key as keyof typeof preparing]
-    show({ step: 'prepare', label, done, total: 7, unit: 'steps' })
-  }
-  const boot = new AbortController()
-  let readingLogs = false
-  let nextLogRead = 0
-  function watchBoot() {
-    if (readingLogs || Date.now() < nextLogRead) return
-    readingLogs = true
-    // Refresh a half-open SSE connection. On EOF resume from a short tail on
-    // the next poll. A key without log access still works via the status API.
-    const watch = AbortSignal.any([signal, boot.signal, AbortSignal.timeout(35_000)])
-    void observeBoot(
-      url,
-      apiKey,
-      watch,
-      (issue, fatal) => {
-        if (watch.aborted) return
-        if (typeof issue === 'string') {
-          advanceBoot(issue)
-        } else {
-          // A replayed host error predating a live Python worker is stale.
-          if (issue.reason === 'runtime' && !beforeWorker()) return
-          evidence = issue
-          if (fatal) work.abort(new PodError(issue))
+  const start = Date.now()
+  let restartAllowed = false
+  let restarted = false
+  let instance: string | null = null
+  let retired: string | null = null
+  async function waitForWorker(status: (retries: number) => Promise<string>) {
+    let evidence: PodIssue | undefined
+    const bootOrder = Object.keys(preparing)
+    let bootIndex = -1
+    let lastProgress = Date.now()
+    let lastPull = 0
+    const beforeWorker = () => phase === 'image' || phase === 'boot'
+    const advanceBoot = (key: PodPhase | 'extract' | 'container') => {
+      const index = bootOrder.indexOf(key)
+      if (index <= bootIndex) return
+      if (index > bootOrder.indexOf('container') && evidence?.reason === 'runtime') evidence = undefined
+      lastProgress = Date.now()
+      bootIndex = index
+      phase = key === 'extract' ? 'image' : key === 'container' ? 'boot' : key
+      const [label, done] = preparing[key as keyof typeof preparing]
+      show({ step: 'prepare', label, done, total: 7, unit: 'steps' })
+    }
+    const boot = new AbortController()
+    let fatalIssue = false
+    let sleeping: AbortController | undefined
+    let readingLogs = false
+    let nextLogRead = 0
+    function watchBoot() {
+      if (readingLogs || Date.now() < nextLogRead) return
+      readingLogs = true
+      // Refresh a half-open SSE connection. On EOF resume from a short tail on
+      // the next poll. A key without log access still works via the status API.
+      const watch = AbortSignal.any([signal, boot.signal, AbortSignal.timeout(35_000)])
+      void observeBoot(
+        url,
+        apiKey,
+        watch,
+        (issue, fatal) => {
+          if (watch.aborted) return
+          if (typeof issue === 'string') {
+            advanceBoot(issue)
+          } else {
+            // A replayed host error predating a live Python worker is stale.
+            if (issue.reason === 'runtime' && !beforeWorker()) return
+            evidence = issue
+            if (fatal) {
+              fatalIssue = true
+              sleeping?.abort(new PodError(issue))
+            }
+          }
+        },
+        (timestamp) => {
+          // The same 40 lines may be replayed on each reconnect. Only a new
+          // layer update can extend the inactivity deadline.
+          if (phase !== 'image' || typeof timestamp !== 'string') return
+          const ts = Date.parse(timestamp)
+          if (ts > lastPull) {
+            lastPull = ts
+            lastProgress = Date.now()
+          }
+        },
+        restarted,
+      )
+        .catch(() => undefined)
+        .then((result) => {
+          nextLogRead = result === 'denied' ? Infinity : Date.now() + 3000
+          readingLogs = false
+        })
+    }
+    try {
+      advanceBoot('boot')
+      // RUNNING can precede the image's Python service and its HTTPS route.
+      while (true) {
+        signal.throwIfAborted()
+        if (Date.now() - start > 12 * minute) throw new PodError({ phase, reason: 'timeout' })
+        watchBoot()
+        // Once Python has started, use its authenticated response directly.
+        // A busy account API shouldn't interrupt a healthy installation.
+        const probeFirst = !beforeWorker()
+        let state = probeFirst ? await status(0).catch(() => '') : ''
+        if (!state) {
+          const pod = await inspectPod(url, apiKey, signal, phase)
+          if (isCudaVersion(pod.cudaVersion)) hostCuda = pod.cudaVersion
+          restartAllowed =
+            pod.status === 'RUNNING' && Array.isArray(pod.actions) && pod.actions.includes('restart')
+          if (!['PROVISIONING', 'STARTING', 'RUNNING'].includes(pod.status))
+            throw new PodError({ phase, reason: 'exited' })
+          if (pod.status === 'RUNNING') {
+            if (pod.runtime?.uptime > 0) advanceBoot('container')
+            if (!probeFirst) state = await status(0).catch(() => '')
+          }
         }
-      },
-      (timestamp) => {
-        // The same 40 lines may be replayed on each reconnect. Only a new
-        // layer update can extend the inactivity deadline.
-        if (phase !== 'image' || typeof timestamp !== 'string') return
-        const ts = Date.parse(timestamp)
-        if (ts > lastPull) {
-          lastPull = ts
-          lastProgress = Date.now()
+        signal.throwIfAborted()
+        if (state) {
+          if (state === 'setup') return
+          const issue = workerIssue(state)
+          if (issue) {
+            evidence = issue
+            throw new PodError(issue)
+          }
+          if (state.startsWith('error')) throw new PodError({ phase, reason: 'failed' })
+          const install = workerPhase(state)
+          if (install) advanceBoot(install)
         }
-      },
-    )
-      .catch(() => undefined)
-      .then((result) => {
-        nextLogRead = result === 'denied' ? Infinity : Date.now() + 3000
-        readingLogs = false
-      })
+        if (fatalIssue && evidence) throw new PodError(evidence)
+        if (beforeWorker()) {
+          const idle = Date.now() - lastProgress
+          // A RUNNING Pod can have zero uptime and no process. In particular,
+          // repeated start attempts are not evidence of a successful boot.
+          const starting = bootIndex === bootOrder.indexOf('container')
+          // A running container that never started the worker gets one
+          // early recovery. Active image pulls keep their longer allowance.
+          const stalled = starting || (phase === 'boot' && restartAllowed)
+          if (idle >= (stalled ? 90_000 : 4 * minute)) throw new PodError({ phase, reason: 'timeout' })
+          if (idle >= 30_000) prepare('서버 응답 확인')
+          else {
+            const [label, done] = preparing[bootOrder[bootIndex] as keyof typeof preparing]
+            show({ step: 'prepare', label, done, total: 7, unit: 'steps' })
+          }
+        }
+        sleeping = new AbortController()
+        await pause(beforeWorker() ? 4000 : 1500, AbortSignal.any([signal, sleeping.signal]))
+        sleeping = undefined
+      }
+    } catch (error) {
+      signal.throwIfAborted()
+      throw new PodError(evidence ?? issueFor(error, phase))
+    } finally {
+      boot.abort()
+    }
   }
   const onLeave = () => void cleanup().catch(() => {})
   globalThis.addEventListener?.('pagehide', onLeave, { once: true })
   try {
     signal.throwIfAborted()
-    advanceBoot('boot')
     const request = async (path: string, body?: Blob, retries = 12, target?: Uint8Array<ArrayBuffer>) => {
       const deadline = Date.now() + (body || target ? 90_000 : 45_000)
       // Replaying a chunk or the start command cannot enqueue another inference.
@@ -648,6 +603,14 @@ async function runOnPod(
             body,
           })
           if (response.ok) {
+            if (path === '/status') {
+              const current = response.headers.get('X-Stvorhy-Worker')
+              if (current && current === retired) {
+                await response.body?.cancel()
+                return new ArrayBuffer(0)
+              }
+              instance = current
+            }
             if (!target) return await response.arrayBuffer()
             const reader = response.body?.getReader()
             let offset = 0
@@ -691,57 +654,34 @@ async function runOnPod(
     }
     const status = async (retries?: number) =>
       new TextDecoder().decode(await request('/status', undefined, retries))
-    // RUNNING can precede the image's Python service and its HTTPS route.
-    const start = Date.now()
-    while (true) {
+    try {
+      await waitForWorker(status)
+    } catch (error) {
       signal.throwIfAborted()
-      if (Date.now() - start > 12 * minute) throw new PodError({ phase, reason: 'timeout' })
-      watchBoot()
-      // Once Python has started, use its authenticated response directly.
-      // A busy account API shouldn't interrupt a healthy installation.
-      const probeFirst = !beforeWorker()
-      let state = probeFirst ? await status(0).catch(() => '') : ''
-      if (!state) {
-        const pod = await inspectPod(url, apiKey, signal, phase)
-        if (isCudaVersion(pod.cudaVersion)) hostCuda = pod.cudaVersion
-        capacity ??= allocation(pod.gpu?.memory, pod.gpu?.vcpuCount)
-        if (!['PROVISIONING', 'STARTING', 'RUNNING'].includes(pod.status))
-          throw new PodError({ phase, reason: 'exited' })
-        if (pod.status === 'RUNNING') {
-          if (pod.runtime?.uptime > 0) advanceBoot('container')
-          if (!probeFirst) state = await status(0).catch(() => '')
-        }
-      }
-      signal.throwIfAborted()
-      if (state) {
-        if (state === 'setup') break
-        const issue = workerIssue(state)
-        if (issue) {
-          evidence = issue
-          throw new PodError(issue)
-        }
-        if (state.startsWith('error')) throw new PodError({ phase, reason: 'failed' })
-        const install = workerPhase(state)
-        if (install) advanceBoot(install)
-      }
-      if (beforeWorker()) {
-        const idle = Date.now() - lastProgress
-        // A RUNNING Pod can have zero uptime and no process. In particular,
-        // repeated start attempts are not evidence of a successful boot.
-        const starting = bootIndex === bootOrder.indexOf('container')
-        if (idle >= (starting ? 90_000 : 4 * minute)) throw new PodError({ phase, reason: 'timeout' })
-        if (idle >= 30_000) prepare('서버 응답 확인')
-        else {
-          const [label, done] = preparing[bootOrder[bootIndex] as keyof typeof preparing]
-          show({ step: 'prepare', label, done, total: 7, unit: 'steps' })
-        }
-      }
-      await pause(beforeWorker() ? 4000 : 1500, signal)
+      if (
+        !restartAllowed ||
+        !(error instanceof PodError) ||
+        !recoverable(error.issue) ||
+        Date.now() - start >= 12 * minute
+      )
+        throw error
+      prepare('같은 GPU에서 서버 재시작')
+      if (!(await restartContainer(url, apiKey, signal))) throw error
+      restarted = true
+      retired = instance
+      // Let the old proxy drain before probing the new worker. All timers
+      // (including the 12-minute boot cap) still belong to the original Pod.
+      await pause(2000, signal)
+      await waitForWorker(status)
     }
-    boot.abort()
-    preparingPod = false
-    evidence = undefined
-    advanceBoot('analysis')
+    phase = 'analysis'
+    show({
+      step: 'prepare',
+      label: preparing.analysis[0],
+      done: preparing.analysis[1],
+      total: 7,
+      unit: 'steps',
+    })
     await request('/analysis', new Blob([bundle]))
     phase = 'input'
     await transferChunks(
@@ -783,17 +723,10 @@ async function runOnPod(
     return output.buffer
   } catch (error) {
     cancel.throwIfAborted()
-    const issue = evidence ?? issueFor(error, phase)
-    const replaceable = preparingPod && hostFailure(issue)
+    const issue = issueFor(error, phase)
     failure = { ...issue, time: Date.now(), id, gpu, cloud, hostCuda, cleanup: 'pending' }
     savePodFailure(failure)
-    if (replaceable && capacity) {
-      for (const key of failedAllocations.keys()) {
-        if (!recentPodFailures().some((f) => f.id === key)) failedAllocations.delete(key)
-      }
-      failedAllocations.set(id, capacity)
-    }
-    throw new PodError(issue, replaceable)
+    throw new PodError(issue)
   } finally {
     work.abort()
     globalThis.removeEventListener?.('pagehide', onLeave)
@@ -808,5 +741,6 @@ async function runOnPod(
       throw error
     }
     if (failure) savePodFailure({ ...failure, cleanup: 'deleted' })
+    cancel.throwIfAborted()
   }
 }

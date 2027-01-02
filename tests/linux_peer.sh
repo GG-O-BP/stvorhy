@@ -30,9 +30,9 @@ shots=${STVORHY_SHOTS:-"$base/shots"}
 mkdir -p "$shots" "$base/runtime"
 chmod 700 "$base/runtime"
 export STVORHY_SHOTS="$(realpath "$shots")"
-# Self-contained trainer checks need neither the host network nor a MIDI port.
+# Self-contained checks need neither the host network nor a MIDI port.
 resources=(--dev-bind /dev/snd/seq /dev/snd/seq)
-if [[ "${2:-}" == trainer ]]; then
+if [[ "${2:-}" == trainer || "${2:-}" == pitch-video ]]; then
   resources=(--unshare-net)
 fi
 bwrap --die-with-parent --unshare-pid --ro-bind / / --proc /proc \

@@ -52,6 +52,7 @@ import { useCompactPitch } from './PitchTools.tsx'
 import { ViewTabs, spectrum, tract } from './views.tsx'
 import { Analysis } from './signals.tsx'
 import { PitchGraph, Zoom } from './graphs'
+import { PitchVideo } from './PitchVideo.tsx'
 import { Dialog, prepareDialogs } from './DialogShell.tsx'
 import '@fontsource-variable/pretendard/dynamic-subset.css'
 import '@fontsource-variable/manrope/index.css'
@@ -652,7 +653,7 @@ function Summary() {
   )
 }
 function PodProgress({ model, meter, elapsed }: { model: string; meter: PodMeter; elapsed: number }) {
-  const { label, step, done, total, unit } = meter
+  const { label, step, done, total, unit, wait } = meter
   const stages = { prepare: ui('GPU 준비'), upload: ui('전송'), analyze: ui('분석'), download: ui('수신') }
   const measured = done !== undefined && total !== undefined && total > 0
   const amount = measured
@@ -692,7 +693,13 @@ function PodProgress({ model, meter, elapsed }: { model: string; meter: PodMeter
         <i key={label} style={measured ? { transform: 'scaleX(' + done / total + ')' } : undefined} />
       </div>
       <div className="pod-timing">
-        <span>{amount}</span>
+        <span>
+          {wait
+            ? wait.gpu +
+              ' · ' +
+              format('{} 후 대기 종료', seconds(Math.ceil((wait.deadline - Date.now()) / 1000)))
+            : amount}
+        </span>
         <time>
           {seconds(elapsed)} {ui('경과')}
         </time>
@@ -1020,6 +1027,7 @@ function App() {
     ],
   )
   if (s.screenLocked) return <Screen s={s} />
+  const picture = s.visibleBackground
   return (
     <>
       <div
@@ -1030,6 +1038,7 @@ function App() {
           (s.coach.book.big ? ' large' : '')
         }
         data-view={s.layout}
+        data-picture={picture ? true : undefined}
         data-paper={paper}
         data-live={s.liveOn}
         data-empty={empty}
@@ -1037,6 +1046,10 @@ function App() {
         inert={!!s.stage || !!s.coach.run?.stage || !!s.coach.recital || !!s.coach.humming}
       >
         {header}
+        {/* One player owns the decoder and Blob URL across both chart trees. */}
+        {picture && (
+          <PitchVideo s={s} source={picture} opacity={(s.backgroundOpacity / 100) * (s.liveOn ? 0.72 : 1)} />
+        )}
         {!s.modal && !s.mode && !s.coach.run && !s.waiting && !s.focus && s.pendingRecovery && (
           <button className="recover-now" onClick={() => s.coach.browse('L03')}>
             ↩ {title('L03')}

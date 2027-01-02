@@ -5,7 +5,7 @@ import { saveFile } from './audio/io.ts'
 import { tr } from './coach/tools/catalog.ts'
 import { profileName, ui } from './i18n/index.ts'
 import { songTitle } from './i18n/display.ts'
-import type { SongInfo } from './library.ts'
+import { countBackgrounds, type SongInfo } from './library.ts'
 import type { SongFile } from './song-file.ts'
 import type { Studio } from './studio.ts'
 
@@ -23,6 +23,8 @@ export function SongFiles({
   const profile = s.prefs.profile
   const [loaded, inspect] = useState<SongFile>()
   const [lessons, include] = useState(true)
+  const [backgrounds, setBackgrounds] = useState(true)
+  const [pictures, setPictures] = useState(0)
   const [error, fail] = useState('')
   const [status, report] = useState('')
   const [count, setCount] = useState<number>()
@@ -47,8 +49,11 @@ export function SongFiles({
       } else {
         const { relatedTakes } = await import('./song-transfer.ts')
         const { list } = await import('./history.ts')
-        const takes = relatedTakes(choice.songs, await list())
-        if (active) setCount(takes.length)
+        const [records, total] = await Promise.all([list(), countBackgrounds(choice.songs)])
+        if (active) {
+          setPictures(total)
+          setCount(relatedTakes(choice.songs, records).length)
+        }
       }
     }
     void prepare().catch(() => {
@@ -85,7 +90,13 @@ export function SongFiles({
     try {
       const { exportSongs, importSongs } = await import('./song-transfer.ts')
       if (songs) {
-        const blob = await exportSongs(s.coach, songs, lessons, task.signal, progress)
+        const blob = await exportSongs(
+          s.coach,
+          songs,
+          { lessons, backgrounds: backgrounds && pictures > 0 },
+          task.signal,
+          progress,
+        )
         const name = songs.length === 1 ? Array.from(names[0]).slice(0, 48).join('') : 'Stvorhy-Library'
         report(ui('저장 중…') + ' · ' + (blob.size / 1048576).toFixed(1) + ' MiB')
         await saveFile(name + '.stvs', blob, blob.type, task.signal)
@@ -161,6 +172,18 @@ export function SongFiles({
                 onChange={(e) => include(e.target.checked)}
               />
               {tr('레슨 기록 포함', 'Include lesson history', 'レッスン履歴を含める')} · {count}
+            </label>
+          )}
+          {songs && pictures > 0 && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={backgrounds}
+                disabled={busy}
+                onChange={(e) => setBackgrounds(e.target.checked)}
+              />
+              {tr('배경 영상·이미지 포함', 'Include background videos and images', '背景動画・画像を含める')}{' '}
+              · {pictures}
             </label>
           )}
         </>

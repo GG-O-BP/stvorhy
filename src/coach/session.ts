@@ -431,8 +431,8 @@ export class Session {
     if (keepDemo || (!this.before && !s.demo)) {
       const {
         song,
-        sourceVideo,
-        showVideo,
+        pitchBackground,
+        showBackground,
         raw,
         library,
         time,
@@ -462,8 +462,8 @@ export class Session {
       this.before = () => {
         s.reset(song)
         Object.assign(s, {
-          sourceVideo,
-          showVideo,
+          pitchBackground,
+          showBackground,
           raw,
           library,
           time,

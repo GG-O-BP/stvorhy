@@ -68,6 +68,12 @@ SEED = DB + """
                 backing:new Blob([song.student.samples]),rate:.99,cents:-3}},'saved')
     songs.add({...original,id:'only',uid:'backing',name:'반주만',hasGuide:false})
     tracks.add({backing:new Blob([song.backing])},'only')
+    const photo = document.createElement('canvas')
+    photo.width = 60
+    photo.height = 40
+    photo.getContext('2d').fillRect(10, 8, 30, 22)
+    const png = Uint8Array.from(atob(photo.toDataURL().split(',')[1]), c => c.charCodeAt(0))
+    tracks.add({file:new Blob([png], {type:'image/png'}), start:0, image:true}, ['saved','video'])
     await new Promise((ok,fail)=>{t.oncomplete=ok;t.onabort=fail})
     history.close()
     library.close()
@@ -76,6 +82,7 @@ VERIFY = DB + """
     const infos = await get(library.transaction('songs').objectStore('songs').getAll())
     const info = infos.find(x => x.name === '새 곡명')
     const tracks = await get(library.transaction('tracks').objectStore('tracks').get(info.id))
+    const picture = await get(library.transaction('tracks').objectStore('tracks').get([info.id,'video']))
     const rows = await get(history.transaction('index').objectStore('index').getAll())
     const take = rows.find(x=>x.alias==='첫 녹음' && x.source===info.uid && x.profile===info.profile)
     const read = id => get(history.transaction('audio').objectStore('audio').get(id))
@@ -90,6 +97,7 @@ VERIFY = DB + """
     library.close()
     return {
         count:infos.length, takes:rows.length,
+        background:[picture.image,picture.start,picture.file.type,await hash(picture.file)],
         linked:info.uid !== 'practice' && info.id !== 'saved' && song.uid===info.uid &&
            rows.every(r=>r.source===info.uid && r.profile===info.profile && r.id!=='practice') &&
            b.tasks[0].id===take.taskId && b.tasks[0].submission===take.id && task.song.uid===info.uid &&
@@ -114,13 +122,17 @@ def save(a, action, path, lessons=True):
     expect(a.p.locator(".song-transfer")).to_contain_text("레슨 기록 포함 · 2")
     if not lessons:
         box.uncheck()
+    pictures = a.p.get_by_role("checkbox", name="배경 영상·이미지 포함")
+    expect(pictures).to_be_checked()
+    if not lessons:
+        pictures.uncheck()
     a.shot("save-" + path.stem)
     with a.p.expect_download(timeout=20000) as download:
         a.button("파일로 저장").click()
     assert download.value.suggested_filename.endswith(".stvs")
     download.value.save_as(path)
     raw = path.read_bytes()
-    assert raw[:5] == b"STVS\x01"
+    assert raw[:5] == b"STVS\x02"
     meta = json.loads(raw[41:41 + int.from_bytes(raw[5:9], "big")])
     assert meta["takes"] == (2 if lessons else 0)
     assert {b[3] for b in meta["blocks"]} == {"raw", "dpa", "zstd"}
@@ -204,6 +216,12 @@ def run(folder):
         a.button("곡 보관함").click()
         expect(p.locator("dialog .empty")).to_be_visible()
         assert not a.takes()
+        assert p.evaluate(DB + """
+            const keys=await get(library.transaction('tracks').objectStore('tracks').getAllKeys())
+            history.close()
+            library.close()
+            return keys.length
+        }""") == 0
         accept(a, all_songs, 2)
         p.reload()
         a.button("곡 보관함").click()
@@ -215,6 +233,7 @@ def run(folder):
         a.shot("mobile-songs")
         p.locator(".saved-song").filter(has_text="새 곡명").get_by_role("button", name="열기", exact=True).tap()
         expect(p.locator(".now strong")).to_have_text("새 곡명")
+        expect(p.locator(".pitch-video img")).to_be_visible()
         expect(p.locator(".speed small")).to_contain_text("+2/-1")
         a.button("레슨 기록").click()
         expect(p.locator("article.record")).to_have_count(2)
@@ -232,6 +251,12 @@ def run(folder):
         assert a.p.evaluate(VERIFY) == {**expected, "linked": True, "takes": 2}
         accept(a, clean, 3)
         assert len(a.takes()) == 2
+        assert a.p.evaluate(DB + """
+           const keys=await get(library.transaction('tracks').objectStore('tracks').getAllKeys())
+           history.close()
+           library.close()
+           return keys.filter(k=>Array.isArray(k)&&k[1]==='video').length
+        }""") == 1
         accept(a, single, 4)
         rows = a.takes()
         assert len(rows) == 4 and len({x["source"] for x in rows}) == 2

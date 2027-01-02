@@ -374,6 +374,7 @@ def verify_dual_import(page, bed):
     button("곡 불러오기").click()
     button("YouTube").click()
     page.get_by_label("곡 YouTube 주소").fill("https://youtu.be/a1234567890")
+    page.get_by_label("피치 그래프에 원곡 영상 표시").uncheck()
     page.locator("#import-method").select_option("fcpe")
     quality = page.locator("#import-separator")
     expect(quality).to_be_visible()

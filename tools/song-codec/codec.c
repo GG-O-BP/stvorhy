@@ -36,9 +36,12 @@ EXPOSE(decompress) unsigned unpack_zstd(unsigned length, unsigned size) {
 // A lossless variant of dynamic positional alignment (Heydari, 2026,
 // arXiv:2611.00732). Align significands to the frame's greatest exponent,
 // predict only the signed integral part and keep every remaining bit.
-// Unlike FLAC, use short fixed-width groups for cheap decoding on mobile.
+// Short partitions choose between the original fixed-width layout and
+// bounded Rice codes. Both share the same prediction history and float tail.
 #define FRAME 1024
-#define GROUP 32
+#define GROUP 64
+#define LEGACY_GROUP 32
+#define LPC_WARMUP 5
 #define MIN(a,b) ((a) < (b) ? (a) : (b))
 
 static inline uint32_t mask(unsigned n) { return ((uint64_t)1 << n) - 1; }
@@ -48,10 +51,10 @@ static inline unsigned exponent(uint32_t v) { return (v >> 23) & 255; }
 static inline unsigned tail(uint32_t mag) { return mag ? __builtin_clz(mag) - 8 : 32; }
 
 // The buffers include 8 padding bytes for the unaligned last word.
-// Each call consumes 0..32 bits, least significant bit first.
+// Write up to 56 bits at a time, least significant bit first.
 typedef struct { unsigned pos, used; uint64_t pending; } Writer;
-static inline void put(Writer *w, uint32_t x, unsigned n) {
-    w->pending |= (uint64_t)x << w->used;
+static inline void put(Writer *w, uint64_t x, unsigned n) {
+    w->pending |= x << w->used;
     w->used += n;
     memcpy(dst + w->pos, &w->pending, 8);
     w->pos += w->used / 8;
@@ -59,12 +62,69 @@ static inline void put(Writer *w, uint32_t x, unsigned n) {
     w->used &= 7;
 }
 
-static inline uint32_t get(unsigned *bit, unsigned n) {
+static inline uint64_t peek(unsigned bit) {
     uint64_t v;
-    memcpy(&v, src + (*bit >> 3), 8);
-    v >>= *bit & 7;
+    memcpy(&v, src + (bit >> 3), 8);
+    return v >> (bit & 7);
+}
+static inline uint32_t get(unsigned *bit, unsigned n) {
+    uint64_t v = peek(*bit);
     *bit += n;
     return v & mask(n);
+}
+
+// Fit a short linear predictor to first differences. Only the encoder
+// estimates coefficients. The stream carries signed Q8 integers so all
+// decoders reconstruct exactly, independent of floating-point arithmetic.
+typedef struct { int32_t c[4]; } Predictor;
+static int fit(Predictor *p, const uint32_t *high, unsigned n) {
+    if (n < 256) return 0;
+    int64_t r[5] = {0};
+    int32_t d1 = 0, d2 = 0, d3 = 0, d4 = 0;
+    for (unsigned i = 1; i < n; i++) {
+        int64_t d = (int32_t)(high[i] - high[i-1]);
+        r[0] += d*d;
+        r[1] += d*d1;
+        r[2] += d*d2;
+        r[3] += d*d3;
+        r[4] += d*d4;
+        d4 = d3; d3 = d2; d2 = d1; d1 = (int32_t)d;
+    }
+    if (!r[0]) return 0;
+    double error = r[0], a[4] = {0};
+    // Levinson-Durbin recursion on the autocorrelation sequence.
+    for (unsigned i = 0; i < 4; i++) {
+        double cross = r[i+1];
+        for (unsigned j = 0; j < i; j++) cross -= a[j]*r[i-j];
+        double gain = cross / error;
+        if (!(gain > -1 && gain < 1)) return 0;
+        double prev[4];
+        memcpy(prev, a, sizeof a);
+        for (unsigned j = 0; j < i; j++) a[j] -= gain*prev[i-1-j];
+        a[i] = gain;
+        error *= 1 - gain*gain;
+    }
+    if (error > 0.98 * r[0]) return 0;
+    for (unsigned j = 0; j < 4; j++) {
+        p->c[j] = (int32_t)(a[j]*256 + (a[j] < 0 ? -0.5 : 0.5));
+        if (zigzag(p->c[j]) >= 4096) return 0;
+    }
+    return 1;
+}
+static inline uint32_t predict(Predictor p, uint32_t d1, uint32_t d2, uint32_t d3, uint32_t d4) {
+    int64_t v = (int64_t)p.c[0]*(int32_t)d1 + (int64_t)p.c[1]*(int32_t)d2 +
+                (int64_t)p.c[2]*(int32_t)d3 + (int64_t)p.c[3]*(int32_t)d4;
+    v = (v + 128) >> 8;
+    // A difference of two signed 24-bit magnitudes fits in 25 bits.
+    return v > 0x1ffffff ? 0x1ffffff : v < -0x1ffffff ? -0x1ffffff : v;
+}
+
+// Peak 255 was reserved in STVS 1. In STVS 2 it introduces four 12-bit
+// coefficients, then a normal peak and flags. Give the first five samples
+// a short partition so predictor startup doesn't inflate the next 64.
+static inline unsigned partition(int lpc, unsigned g, unsigned n) {
+    if (lpc && !g) return LPC_WARMUP;
+    return MIN(n - g, lpc ? GROUP : LEGACY_GROUP);
 }
 
 EXPOSE(align) unsigned pack_float(unsigned length) {
@@ -91,41 +151,74 @@ EXPOSE(align) unsigned pack_float(unsigned length) {
         }
         // Shared trailing zeros are especially common for PCM16 and PCM24.
         unsigned trim = common ? __builtin_ctz(common) : 0;
-        if (w.pos + 3 >= length) return 0;
+        if (w.pos + 10 >= length) return 0;
+        Predictor p = {0};
+        int lpc = common && fit(&p, high, n);
+        if (lpc) {
+            put(&w, 255, 8);
+            for (unsigned j = 0; j < 4; j++) put(&w, zigzag(p.c[j]), 12);
+        }
         put(&w, peak, 8);
         // Silent regions can contain both positive and negative zeros.
         unsigned literals = (escapes & 0x7fffffff) ? 32 : (escapes >> 31);
         put(&w, trim | (extra ? 128 : 0) | (literals == 32 ? 64 : literals << 5), 8);
-        uint32_t prev = 0, delta = 0, accel = 0;
-        for (unsigned g = 0; g < n; g += GROUP) {
-            uint32_t first[GROUP], second[GROUP], third[GROUP], a = 0, b = 0, c = 0;
-            unsigned count = MIN(n - g, GROUP);
+        uint32_t prev = 0, delta = 0, d2 = 0, d3 = 0, d4 = 0;
+        for (unsigned g = 0; g < n;) {
+            uint32_t first[GROUP], second[GROUP], third[GROUP], linear[GROUP];
+            uint64_t a = 0, b = 0, c = 0, cost = lpc ? 0 : UINT64_MAX;
+            unsigned count = partition(lpc, g, n);
             for (unsigned j = 0; j < count; j++) {
                 uint32_t x = (int32_t)high[g+j] >> trim;
                 uint32_t d = x - prev;
-                a |= first[j] = zigzag(d);
-                b |= second[j] = zigzag(d - delta);
-                c |= third[j] = zigzag(d - delta - accel);
+                a += first[j] = zigzag(d);
+                b += second[j] = zigzag(d - delta);
+                c += third[j] = zigzag(d - 2*delta + d2);
+                if (lpc) cost += linear[j] = zigzag(d - predict(p, delta, d2, d3, d4));
                 prev = x;
-                accel = d - delta;
+                d4 = d3; d3 = d2; d2 = delta;
                 delta = d;
             }
-            // Pick the cheapest of first-, second- and third-order differences.
-            uint32_t best = MIN(MIN(a, b), c);
-            unsigned width = best ? 32 - __builtin_clz(best) : 0;
-            unsigned order = best == a ? 0 : best == b ? 1 : 2;
-            uint32_t *codes = order == 0 ? first : order == 1 ? second : third;
-            put(&w, width | (order << 6), 8);
+            // Minimise total folded residual, so one transient needn't
+            // dictate the predictor for all the other samples.
+            uint64_t best = MIN(MIN(a, b), MIN(c, cost));
+            unsigned order = best == a ? 0 : best == b ? 1 : best == c ? 2 : 3;
+            uint32_t *codes = order == 0 ? first : order == 1 ? second : order == 2 ? third : linear;
+            uint32_t bits = 0;
+            for (unsigned j = 0; j < count; j++) bits |= codes[j];
+            unsigned width = bits ? 32 - __builtin_clz(bits) : 0;
+            // Estimate k from the mean. Limit each quotient to 31 so
+            // decoding is a single trailing-zero count even on corrupt data.
+            unsigned mean = lpc ? best / GROUP : best / LEGACY_GROUP;
+            unsigned k = mean ? 31 - __builtin_clz(mean) : 0;
+            if (width > k + 5) k = width - 5;
+            unsigned rice = count >= 24 && k + 1 < width;
+            put(&w, (rice ? 32 + k : width) | (order << 6), 8);
             for (unsigned j = 0; j < count; j++) {
-                if (w.pos + 8 >= length) return 0;
-                put(&w, codes[j], width);
-                if (!high[g+j]) {
-                    put(&w, literals == 32 ? raw[g+j] : raw[g+j] >> 31, literals);
-                } else if (extra) {
-                    unsigned k = tail(magnitude(high[g+j]));
-                    put(&w, raw[g+j] & mask(k), k);
+                if (w.pos + 12 >= length) return 0;
+                uint64_t word = codes[j];
+                unsigned len = width;
+                if (rice) {
+                    unsigned q = codes[j] >> k;
+                    word = ((word & mask(k)) * 2 + 1) << q;
+                    len = q + 1 + k;
                 }
+                if (extra && high[g+j]) {
+                    unsigned low = peak - exponent(raw[g+j]);
+                    uint64_t remainder = raw[g+j] & mask(low);
+                    if (len + low <= 56) {
+                        word |= remainder << len;
+                        len += low;
+                    } else {
+                        put(&w, word, len);
+                        word = remainder;
+                        len = low;
+                    }
+                }
+                put(&w, word, len);
+                if (literals && !high[g+j])
+                    put(&w, literals == 32 ? raw[g+j] : raw[g+j] >> 31, literals);
             }
+            g += count;
         }
     }
     return w.pos + (w.used != 0);
@@ -137,20 +230,44 @@ EXPOSE(unalign) unsigned unpack_float(unsigned length, unsigned size) {
     for (unsigned start = 0; start < size; start += FRAME * 4) {
         unsigned n = MIN((size - start) / 4, FRAME);
         if (bit + 16 > length * 8) return 0;
-        unsigned peak = get(&bit, 8), flags = get(&bit, 8), trim = flags & 31;
+        unsigned peak = get(&bit, 8);
+        int lpc = peak == 255;
+        Predictor p = {0};
+        if (lpc) {
+            if (n < LPC_WARMUP || bit + 64 > length * 8) return 0;
+            for (unsigned j = 0; j < 4; j++) {
+                uint32_t z = get(&bit, 12);
+                p.c[j] = (int32_t)((z >> 1) ^ -(z & 1));
+            }
+            peak = get(&bit, 8);
+        }
+        unsigned flags = get(&bit, 8), trim = flags & 31;
         unsigned literals = flags & 64 ? 32 : (flags >> 5) & 1;
         if (trim > 23 || peak == 255 || (flags & 96) == 96) return 0;
-        uint32_t prev = 0, delta = 0, accel = 0, raw[FRAME];
-        for (unsigned g = 0; g < n; g += GROUP) {
+        uint32_t prev = 0, delta = 0, d2 = 0, d3 = 0, d4 = 0, raw[FRAME];
+        for (unsigned g = 0; g < n;) {
             if (bit + 8 > length * 8) return 0;
-            unsigned mode = get(&bit, 8), width = mode & 63, order = mode >> 6;
-            unsigned count = MIN(n - g, GROUP);
-            if (order > 2 || width > 28 || bit + count * width > length * 8) return 0;
+            unsigned mode = get(&bit, 8), width = mode & 31, order = mode >> 6;
+            unsigned rice = mode & 32;
+            unsigned count = partition(lpc, g, n);
+            if ((order == 3 && !lpc) || width > (rice ? 26 : 28) || bit + count * width > length * 8) return 0;
             for (unsigned j = 0; j < count; j++) {
                 if (bit > length * 8) return 0;
-                uint32_t z = get(&bit, width);
-                uint32_t d = ((z >> 1) ^ -(z & 1)) + (order ? delta : 0) + (order == 2 ? accel : 0);
-                accel = d - delta;
+                uint64_t word = peek(bit);
+                uint32_t z;
+                unsigned len = width;
+                if (rice) {
+                    if (!(uint32_t)word) return 0;
+                    unsigned q = __builtin_ctz((uint32_t)word);
+                    if (q + width + 1 > 56) return 0;
+                    z = (q << width) | ((word >> (q + 1)) & mask(width));
+                    len += q + 1;
+                } else z = word & mask(width);
+                bit += len;
+                uint32_t prediction = order == 3 ? predict(p, delta, d2, d3, d4) :
+                    order == 2 ? 2*delta - d2 : order == 1 ? delta : 0;
+                uint32_t d = ((z >> 1) ^ -(z & 1)) + prediction;
+                d4 = d3; d3 = d2; d2 = delta;
                 delta = d;
                 prev += d;
                 uint32_t mag = magnitude(prev);
@@ -159,7 +276,11 @@ EXPOSE(unalign) unsigned unpack_float(unsigned length, unsigned size) {
                 unsigned k = tail(mag);
                 if (bit > length * 8 || (mag && k >= peak)) return 0;
                 if (mag) {
-                    uint32_t low = flags & 128 ? get(&bit, k) : 0;
+                    uint32_t low = 0;
+                    if (flags & 128) {
+                        low = (len + k <= 56 ? word >> len : peek(bit)) & mask(k);
+                        bit += k;
+                    }
                     raw[g+j] = (prev & 0x80000000u) | ((peak-k) << 23) |
                                ((mag << k) & 0x7fffff) | low;
                 } else {
@@ -168,6 +289,7 @@ EXPOSE(unalign) unsigned unpack_float(unsigned length, unsigned size) {
                     raw[g+j] = literals == 32 ? u : u << 31;
                 }
             }
+            g += count;
         }
         memcpy(dst + start, raw, n * 4);
     }

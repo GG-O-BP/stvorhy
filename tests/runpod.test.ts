@@ -459,24 +459,9 @@ test('CUDA retries never upload or replace a billed Pod, and preserve the host v
     if (url === api) {
       const body = JSON.parse(String(options.body))
       assert.equal(body.cloud, 'COMMUNITY')
-      assert.deepEqual(body.gpu, {
-        id: gpu,
-        count: 1,
-        ...(creates++ ? { allowedCudaVersions: ['12.10'] } : { minCudaVersion: '12.8' }),
-      })
+      creates++
+      assert.deepEqual(body.gpu, { id: gpu, count: 1, minCudaVersion: '12.8' })
       return Response.json({ id: 'demo' })
-    }
-    if (url.startsWith('https://api.runpod.io/v2/catalog/gpus/')) {
-      assert.equal(creates, 1)
-      assert.equal(new URL(url).searchParams.get('cloud'), 'COMMUNITY')
-      return Response.json({
-        cudaVersions: [
-          { version: '13.0', available: true },
-          { version: '13.1', available: false },
-          { version: '12.7', available: true },
-          { version: '12.10', available: true },
-        ],
-      })
     }
     if (url === api + '/demo/logs?tail=40') return new Response(null, { status: 403 })
     if (url === api + '/demo') {
@@ -517,117 +502,74 @@ test('CUDA retries never upload or replace a billed Pod, and preserve the host v
   }
 })
 
-for (const [phase, reason] of [
-  ['boot', 'runtime'],
-  ['image', 'timeout'],
-  ['image', 'exited'],
-] as const) {
-  test('Manual retry avoids the failed host even after a stock race · ' + reason, async (t) => {
-    savePodFailure()
-    t.after(() => savePodFailure())
-    const gpu = 'NVIDIA GeForce RTX 4090'
+test('placement keeps all compatible hosts after two failures and stops when capacity stays empty', async (t) => {
+  savePodFailure()
+  t.after(() => savePodFailure())
+  const gpu = 'NVIDIA GeForce RTX 4090'
+  let now = Date.now()
+  const begin = now
+  for (const [id, reason, hostCuda] of [
+    ['a', 'timeout', '13.2'],
+    ['b', 'runtime', '13.4'],
+  ] as const) {
     savePodFailure({
-      phase,
-      reason,
+      time: now,
+      id,
       gpu,
       cloud: 'COMMUNITY',
-      id: 'previous',
-      time: Date.now(),
-      hostCuda: '13.4',
+      phase: 'boot',
+      reason,
+      hostCuda,
       cleanup: 'deleted',
     })
-    let creates = 0
-    let lookups = 0
-    t.mock.method(globalThis, 'setTimeout', (callback: () => void) => {
-      queueMicrotask(callback)
-      return 1
-    })
-    t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
-      if (url.startsWith('https://api.runpod.io/v2/catalog/')) {
-        lookups++
-        return Response.json({
-          cudaVersions: [
-            { version: '13.4', available: true },
-            { version: '13.2', available: lookups === 1 },
-          ],
-        })
-      }
-      assert.equal(url, api)
-      const body = JSON.parse(String(options.body))
-      assert.equal(body.cloud, 'COMMUNITY')
-      assert.deepEqual(body.gpu, { id: gpu, count: 1, allowedCudaVersions: ['13.2'] })
-      return ++creates === 1
-        ? new Response('NO_CAPACITY', { status: 409 })
-        : new Response(null, { status: 403 })
-    })
-    await assert.rejects(
-      runpodFission(
-        key,
-        'mock',
-        btoa('test'),
-        input,
-        pcmSize,
-        new AbortController().signal,
-        () => {},
-        gpu,
-        'COMMUNITY',
-      ),
-      /HTTP 403/,
-    )
-    assert.equal(creates, 2)
-    assert.equal(lookups, 2)
+  }
+  const requests = new Set<string>()
+  const waits: number[] = []
+  t.mock.method(Date, 'now', () => now)
+  t.mock.method(globalThis, 'setTimeout', (callback: () => void, ms: number) => {
+    now += ms
+    queueMicrotask(callback)
+    return 1
   })
-}
-
-for (const reason of ['legacy', 'other cloud', 'expired', 'catalog denied', 'no alternative', 'cancel']) {
-  test('CUDA placement fallback · ' + reason, async (t) => {
-    savePodFailure()
-    t.after(() => savePodFailure())
-    const gpu = 'NVIDIA GeForce RTX 4090'
-    const cancel = new AbortController()
-    savePodFailure({
-      time: Date.now() - (reason === 'expired' ? 31 * 60_000 : 0),
-      id: 'previous',
-      phase: 'cuda',
-      reason: 'cuda',
-      gpu,
-      cloud: reason === 'other cloud' ? 'SECURE' : 'COMMUNITY',
-      cleanup: 'deleted',
-      hostCuda: reason === 'legacy' ? undefined : '13.2',
-    })
-    let lookups = 0
-    let creates = 0
-    t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
-      if (url.startsWith('https://api.runpod.io/v2/catalog/')) {
-        lookups++
-        if (reason === 'cancel') cancel.abort()
-        if (reason === 'catalog denied') return new Response(null, { status: 403 })
-        return Response.json({ cudaVersions: [{ version: '13.2', available: true }] })
-      }
-      creates++
-      assert.equal(url, api)
-      const body = JSON.parse(String(options.body))
-      assert.equal(body.cloud, 'COMMUNITY')
-      assert.deepEqual(body.gpu, { id: gpu, count: 1, minCudaVersion: '12.8' })
-      return new Response(null, { status: 403 })
-    })
-    const job = runpodFission(
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(url, api)
+    const id = new Headers(options.headers).get('Idempotency-Key')!
+    assert.ok(!requests.has(id))
+    requests.add(id)
+    const body = JSON.parse(String(options.body))
+    assert.equal(body.cloud, 'COMMUNITY')
+    assert.deepEqual(body.gpu, { id: gpu, count: 1, minCudaVersion: '12.8' })
+    now += 200
+    return new Response('NO_CAPACITY', { status: 409 })
+  })
+  await assert.rejects(
+    runpodFission(
       key,
       'mock',
-      btoa('test'),
+      btoa('worker'),
       input,
       pcmSize,
-      cancel.signal,
-      () => {},
+      new AbortController().signal,
+      (_, meter) => {
+        if (meter.wait) {
+          assert.equal(meter.wait.gpu, 'RTX 4090')
+          waits.push(meter.wait.deadline)
+        }
+      },
       gpu,
       'COMMUNITY',
-    )
-    if (reason === 'cancel') await assert.rejects(job, { name: 'AbortError' })
-    else await assert.rejects(job, /HTTP 403/)
-    assert.equal(lookups, ['legacy', 'other cloud', 'expired'].includes(reason) ? 0 : 1)
-    assert.equal(creates, reason === 'cancel' ? 0 : 1)
-  })
-}
+      { model: 'v1-Large', unmixx: true },
+    ),
+    /2분/,
+  )
+  assert.equal(now - begin, 120000)
+  assert.deepEqual(waits, [begin + 120000])
+  assert.equal(requests.size, 24)
+  const last = recentPodFailures()[0]
+  assert.equal(last.reason, 'capacity')
+  assert.equal(last.cleanup, 'none')
+  assert.equal(last.id, '')
+})
 
 test('failure history keeps five distinct jobs and rejects arbitrary worker messages', () => {
   assert.equal(workerIssue('error:cuda:cuda:0:0')?.reason, 'cuda')
@@ -746,111 +688,93 @@ test('Runpod shows setup immediately and counts actual bytes and completed separ
 })
 
 for (const scenario of [
-  'recover',
-  'wait for different host',
-  'same driver new allocation',
-  'host limit',
+  'runtime',
+  'stalled',
+  'cuda',
+  'second failure',
+  'cancel restart',
+  'no restart permission',
   'delete failed',
   'cancel during delete',
   'bad key',
   'after upload',
   'CUDA after upload',
+  'host reset required',
 ]) {
-  test('Community duet replacement · ' + scenario, async (t) => {
+  test('Recover on the allocated Pod · ' + scenario, async (t) => {
     savePodFailure()
     t.after(() => savePodFailure())
     const controller = new AbortController()
     const gpu = 'NVIDIA GeForce RTX 4090'
-    const versions = ['13.4', '13.2', '13.0', '12.9', '12.8']
-    const tokens = new Set<string>()
-    const attempts = new Set<string>()
-    const uploads: string[] = []
+    const calls: string[] = []
     const labels: string[] = []
-    let active = ''
-    let lookups = 0
-    let deletes = 0
+    let now = Date.now()
+    const start = now
+    let restarted = false
+    let restartAt = 0
+    let staleReplies = 0
     let started = false
-    t.mock.method(globalThis, 'setTimeout', (callback: () => void) => {
-      queueMicrotask(callback)
+    let deletes = 0
+    t.mock.method(Date, 'now', () => now)
+    t.mock.method(globalThis, 'setTimeout', (cb: () => void, ms: number) => {
+      now += ms
+      queueMicrotask(cb)
       return 1
     })
     t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
-      if (url.startsWith('https://api.runpod.io/v2/catalog/')) {
-        assert.equal(active, '')
-        if (scenario === 'same driver new allocation') {
-          return Response.json({
-            minRam: ++lookups === 1 ? 94 : 125,
-            minVcpuCount: 18,
-            cudaVersions: [
-              { version: '13.4', available: true },
-              { version: '13.2', available: false },
-            ],
-          })
-        }
-        // After deletion the broken host is the only one available. A paid
-        // retry must wait for other stock, even across a failed catalog read.
-        if (scenario === 'wait for different host' && ++lookups <= 3) {
-          if (lookups === 2) return new Response(null, { status: 503 })
-          return Response.json({
-            cudaVersions: [
-              { version: '13.4', available: true },
-              { version: '13.2', available: false },
-              { version: '13.0', available: false },
-            ],
-          })
-        }
-        return Response.json({
-          cudaVersions: versions.map((version) => ({ version, available: true })),
-        })
-      }
+      const path = new URL(url).pathname
+      if (options.method === 'POST') calls.push(path)
       if (url === api) {
-        assert.equal(active, '')
         const body = JSON.parse(String(options.body))
         assert.equal(body.cloud, 'COMMUNITY')
-        assert.equal(body.gpu.id, gpu)
-        if (attempts.size)
-          assert.deepEqual(
-            body.gpu.allowedCudaVersions,
-            scenario === 'same driver new allocation' ? ['13.4'] : versions.slice(attempts.size),
-          )
-        assert.ok(!tokens.has(body.env.STVORHY_TOKEN))
-        tokens.add(body.env.STVORHY_TOKEN)
-        const id = new Headers(options.headers).get('Idempotency-Key')!
-        assert.ok(!attempts.has(id))
-        attempts.add(id)
-        active = 'demo' + attempts.size
-        return Response.json({
-          id: active,
-          cudaVersion: versions[attempts.size - 1],
-          gpu: { memory: 94, vcpuCount: 18 },
-        })
+        assert.deepEqual(body.gpu, { id: gpu, count: 1, minCudaVersion: '12.8' })
+        return Response.json({ id: 'demo', cudaVersion: '13.4' })
       }
-      if (url === api + '/' + active + '/logs?tail=40') return new Response(null, { status: 403 })
-      if (url === api + '/' + active) {
+      if (path.endsWith('/logs')) {
+        assert.equal(new URL(url).searchParams.get('tail'), restarted ? '0' : '40')
+        if (scenario === 'runtime' && !restarted) return new Response(starting + mountError)
+        return new Response(null, { status: 403 })
+      }
+      if (url === api + '/demo/action') {
+        assert.equal(options.method, 'POST')
+        assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer ' + key)
+        assert.deepEqual(JSON.parse(String(options.body)), { action: 'restart' })
+        assert.equal(restarted, false)
+        assert.equal(started, false)
+        assert.equal(deletes, 0)
+        if (scenario === 'no restart permission') return new Response(null, { status: 403 })
+        if (scenario === 'cancel restart') controller.abort()
+        restartAt = now
+        restarted = true
+        return new Response(null, { status: 204 })
+      }
+      if (url === api + '/demo') {
         if (options.method !== 'DELETE') {
           if (scenario === 'bad key') return new Response(null, { status: 403 })
-          return Response.json({ status: 'RUNNING' })
+          return Response.json({
+            status: 'RUNNING',
+            actions: ['restart', 'stop', 'terminate'],
+            runtime: { uptime: 0 },
+          })
         }
         deletes++
         if (scenario === 'delete failed') return new Response(null, { status: 503 })
         if (scenario === 'cancel during delete') controller.abort()
-        active = ''
         return new Response(null, { status: 204 })
       }
-      const path = new URL(url).pathname
-      assert.equal(new URL(url).hostname, active + '-8000.proxy.runpod.net')
+      assert.equal(new URL(url).hostname, 'demo-8000.proxy.runpod.net')
       if (path === '/status') {
-        if (!scenario.endsWith('after upload') && (attempts.size === 1 || scenario === 'host limit'))
-          return new Response(
-            scenario === 'same driver new allocation'
-              ? 'error:cuda:uvmreboot:0:0:0'
-              : 'error:cuda:uvm:0:0:999',
-          )
+        if (!restarted && ['runtime', 'stalled'].includes(scenario))
+          return new Response(null, { status: 502 })
+        if (scenario === 'host reset required') return new Response('error:cuda:uvmreset:0:0:0')
+        if (scenario === 'cuda' && (!restarted || staleReplies++ === 0))
+          return new Response('error:cuda:uvm:0:0:999', { headers: { 'X-Stvorhy-Worker': 'old' } })
+        if ((!restarted && !scenario.endsWith('after upload')) || scenario === 'second failure')
+          return new Response('error:cuda:uvm:0:0:999')
         if (!started) return new Response('setup')
         if (scenario === 'CUDA after upload') return new Response('error:cuda:cuda:0:0:999')
         return new Response(scenario === 'after upload' ? 'error:duet:vram:0:0' : 'done:12')
       }
-      if (path.startsWith('/input/') || path === '/analysis') uploads.push(active)
       if (path.startsWith('/run/')) started = true
       return new Response(path.startsWith('/output/') ? new Uint8Array(12) : null)
     })
@@ -866,24 +790,24 @@ for (const scenario of [
       'COMMUNITY',
       { model: 'v1-Large', bgv: true, dereverb: true, unmixx: true },
     )
-    const recovered = ['recover', 'wait for different host', 'same driver new allocation'].includes(scenario)
-    if (recovered) {
+    const successful = ['runtime', 'cuda', 'stalled'].includes(scenario)
+    const afterUpload = scenario.endsWith('after upload')
+    const restart = !afterUpload && !['bad key', 'host reset required'].includes(scenario)
+    if (successful) {
       assert.equal((await work).byteLength, 12)
-      assert.deepEqual(uploads, ['demo2', 'demo2'])
-      assert.ok(labels.includes('GPU 서버 다시 배정'))
-      if (scenario === 'same driver new allocation') assert.equal(lookups, 2)
-      if (scenario === 'wait for different host') {
-        assert.ok(labels.includes('GPU 배정 대기'))
-        assert.equal(lookups, 4)
-      }
-      assert.equal(recentPodFailures()[0].cleanup, 'deleted')
-    } else {
-      if (scenario === 'cancel during delete') await assert.rejects(work, { name: 'AbortError' })
-      else await assert.rejects(work, scenario === 'delete failed' ? /Pod 삭제/ : /Runpod/)
-      assert.deepEqual(uploads, scenario.endsWith('after upload') ? ['demo1', 'demo1'] : [])
-    }
-    assert.equal(attempts.size, recovered ? 2 : scenario === 'host limit' ? 5 : 1)
-    assert.equal(deletes, scenario === 'delete failed' ? 3 : attempts.size)
+      assert.deepEqual(recentPodFailures(), [])
+      if (scenario === 'stalled') assert.ok(restartAt - start >= 90_000 && restartAt - start < 100_000)
+    } else if (scenario.startsWith('cancel')) await assert.rejects(work, { name: 'AbortError' })
+    else await assert.rejects(work, scenario === 'delete failed' ? /Pod 삭제/ : /Runpod/)
+    assert.deepEqual(calls, [
+      '/v2/pods',
+      ...(restart ? ['/v2/pods/demo/action'] : []),
+      ...(afterUpload || successful || scenario === 'cancel during delete' || scenario === 'delete failed'
+        ? ['/analysis', '/input/0', '/run/3']
+        : []),
+    ])
+    assert.equal(labels.includes('같은 GPU에서 서버 재시작'), restart)
+    assert.equal(deletes, scenario === 'delete failed' ? 3 : 1)
   })
 }
 

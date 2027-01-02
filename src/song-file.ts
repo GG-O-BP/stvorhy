@@ -1,11 +1,24 @@
 import { blockSize, type Codec, type Encoding } from './song-codec.ts'
+import { analysisLanes } from './audio/capacity.ts'
 import { binaryParts, MiB, parseBody } from './coach/next/parts.ts'
 
-// STVS v1 = magic/version, big-endian index length, SHA-256 of the index,
+// STVS = magic/version, big-endian index length, SHA-256 of the index,
 // JSON index, then unique binary blocks in index order. Records contain
 // library songs, takes, assignment snapshots and finally the lesson index.
-const magic = new TextEncoder().encode('STVS\x01')
+// V2 allows Rice-coded partitions and optional library backgrounds.
+// V1 uses the same directory and only fixed-width DPA partitions.
+const magic = new TextEncoder().encode('STVS\x02')
 const header = magic.length + 4 + 32
+// Bound both the number of simultaneous worker requests and the amount of
+// decoded PCM in transit. Avoid a second WASM instance on small devices.
+const device = globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined
+// All buffers are transferable. These jobs don't require shared memory.
+const lanes = analysisLanes(
+  device?.hardwareConcurrency ?? 1,
+  device?.deviceMemory,
+  true,
+  /Android|Mobile/.test(device?.userAgent ?? ''),
+)
 const maxIndex = 8 * MiB
 const maxSize = 16 * 1024 * MiB
 type Block = [stored: number, expanded: number, sha256: string, encoding: Encoding]
@@ -32,6 +45,13 @@ export async function writeSongFile(
   const index: Index = { names, takes, records: [], blocks: [] }
   const data: Blob[] = []
   const ids = new Map<string, number>()
+  async function prepare(part: Float32Array | Blob, start: number, end: number) {
+    const bytes =
+      part instanceof Blob
+        ? new Uint8Array(await part.slice(start, end).arrayBuffer())
+        : new Uint8Array(part.buffer, part.byteOffset + start, end - start).slice()
+    return { bytes, hash: hex(await digest(bytes)) }
+  }
   let size = 0
   for await (const row of rows) {
     signal.throwIfAborted()
@@ -40,25 +60,31 @@ export async function writeSongFile(
       const pcm = part instanceof Float32Array
       const source = pcm || part instanceof Blob ? part : invalid()
       const length = source instanceof Blob ? source.size : source.byteLength
-      for (let offset = 0; offset < length; offset += blockSize) {
+      size += length
+      if (size > maxSize) invalid()
+      for (let offset = 0; offset < length; offset += lanes * blockSize) {
         signal.throwIfAborted()
-        const end = Math.min(length, offset + blockSize)
-        const chunk =
-          source instanceof Blob
-            ? new Uint8Array(await source.slice(offset, end).arrayBuffer())
-            : new Uint8Array(source.buffer, source.byteOffset + offset, end - offset).slice()
-        const hash = hex(await digest(chunk))
-        let id = ids.get(hash)
-        if (id == null) {
-          id = data.length
-          ids.set(hash, id)
-          const { bytes, encoding } = await codec({ pack: true, pcm, bytes: chunk })
-          index.blocks.push([bytes.length, end - offset, hash, encoding])
-          data.push(new Blob([bytes]))
+        const batch = []
+        for (let i = offset; i < length && i < offset + lanes * blockSize; i += blockSize) {
+          batch.push(prepare(source, i, Math.min(length, i + blockSize)))
         }
-        size += end - offset
-        if (size > maxSize) invalid()
-        record.push(id)
+        // Reserve IDs in record order, even if hashes or jobs finish out of
+        // order. An identical neighbour shares the pending job's result.
+        const ready = await Promise.all(batch)
+        signal.throwIfAborted()
+        await Promise.all(
+          ready.map(async ({ bytes: chunk, hash }) => {
+            const existing = ids.get(hash)
+            if (existing != null) return record.push(existing)
+            const id = ids.size
+            ids.set(hash, id)
+            record.push(id)
+            const length = chunk.length
+            const { bytes, encoding } = await codec({ pack: true, pcm, bytes: chunk })
+            index.blocks[id] = [bytes.length, length, hash, encoding]
+            data[id] = new Blob([bytes])
+          }),
+        )
       }
     }
     index.records.push(record)
@@ -80,7 +106,7 @@ export async function writeSongFile(
 export async function inspectSongFile(file: Blob) {
   if (file.size < header || file.size > maxSize + maxIndex + header) invalid()
   const head = new Uint8Array(await file.slice(0, header).arrayBuffer())
-  if (!magic.every((v, i) => head[i] === v)) invalid()
+  if (!magic.every((v, i) => head[i] === v || (i === 4 && head[i] === 1))) invalid()
   const length = new DataView(head.buffer).getUint32(magic.length)
   let offset = header + length
   if (!length || length > maxIndex || offset >= file.size) invalid()
@@ -140,32 +166,36 @@ export async function inspectSongFile(file: Blob) {
     count: records.length,
     reader(signal: AbortSignal, codec: Codec) {
       // Bound the decoded cache even when a library contains many songs.
-      const cache = new Map<number, Blob>()
+      const cache = new Map<number, Promise<Blob>>()
       const remaining = chunks.map((b) => b.references)
       let free = 24 * MiB
+      async function decode(id: number) {
+        const { chunk, hash, encoding, size } = chunks[id]
+        let bytes = new Uint8Array(await chunk.arrayBuffer())
+        signal.throwIfAborted()
+        if (encoding !== 'raw') bytes = (await codec({ pack: false, bytes, encoding, size })).bytes
+        if (bytes.length !== size || hex(await digest(bytes)) !== hash) invalid()
+        // Detach verified bytes from Android document-provider slices,
+        // which the WebView rejects as IndexedDB attachments.
+        return new Blob([bytes])
+      }
+      function block(id: number) {
+        const { size } = chunks[id]
+        const part = cache.get(id) ?? decode(id)
+        if (--remaining[id] === 0) {
+          if (cache.delete(id)) free += size
+        } else if (!cache.has(id) && size <= free) {
+          cache.set(id, part)
+          free -= size
+        }
+        return part
+      }
       return async (position: number) => {
         const parts: Blob[] = []
-        for (const id of records[position]) {
+        const record = records[position]
+        for (let i = 0; i < record.length; i += lanes) {
           signal.throwIfAborted()
-          const { chunk, hash, encoding, size } = chunks[id]
-          let part = cache.get(id)
-          if (!part) {
-            let bytes = new Uint8Array(await chunk.arrayBuffer())
-            if (encoding !== 'raw') {
-              bytes = (await codec({ pack: false, bytes, encoding, size })).bytes
-            }
-            if (bytes.length !== size || hex(await digest(bytes)) !== hash) invalid()
-            // Android document-provider slices can be read, but WebView
-            // rejects them as IndexedDB attachments (InvalidBlob). Detach
-            // raw blocks too, using the exact bytes already hash-checked.
-            part = new Blob([bytes])
-            if (remaining[id] > 1 && size <= free) {
-              cache.set(id, part)
-              free -= size
-            }
-          }
-          if (--remaining[id] === 0 && cache.delete(id)) free += size
-          parts.push(part)
+          parts.push(...(await Promise.all(record.slice(i, i + lanes).map(block))))
         }
         signal.throwIfAborted()
         return parseBody(new Blob(parts))

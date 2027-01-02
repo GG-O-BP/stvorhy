@@ -690,14 +690,6 @@ if os.environ.get("STVORHY_CUDA_WARM"):
     except (OSError, AttributeError):
         pass
 
-# A failed UVM open precedes cuInit and even importing torch. Do not poison
-# PyTorch's device cache or misreport a kernel I/O error as a CUDA return code.
-try:
-    os.close(os.open("/dev/nvidia-uvm", os.O_RDWR))
-except OSError as exc:
-    if exc.errno == errno.EIO:
-        sys.exit("uvm")
-
 try:
     import torch
 except ImportError:
@@ -709,6 +701,13 @@ try:
     if (sample @ sample)[0, 0].item() != 16:
         sys.exit("cuda")
 except RuntimeError as error:
+    # Let the bundled CUDA runtime initialize the device first. A manual
+    # device open is diagnostic only and must not veto successful GPU math.
+    try:
+        os.close(os.open("/dev/nvidia-uvm", os.O_RDWR))
+    except OSError as exc:
+        if exc.errno == errno.EIO:
+            sys.exit("uvm")
     code = re.search(r"Error (\d{1,3}):", str(error))
     if code and code[1] != "999":
         sys.exit(code[1])
@@ -985,6 +984,9 @@ def serve(token, infer, port=8000, analysis_hash=None, prepare=None):
     # Only the commit and the one-time start are serialized, never socket I/O.
     commit = Lock()
     slots = BoundedSemaphore(12)
+    # The proxy URL survives a container restart. Mark the instance so
+    # that the client can distinguish a draining worker from its successor.
+    instance = os.urandom(8).hex()
 
     class Server(ThreadingMixIn, HTTPServer):
         daemon_threads = True
@@ -1055,6 +1057,9 @@ def serve(token, infer, port=8000, analysis_hash=None, prepare=None):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Headers", "authorization, content-type")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            if self.path == "/status" and status == 200:
+                self.send_header("Access-Control-Expose-Headers", "X-Stvorhy-Worker")
+                self.send_header("X-Stvorhy-Worker", instance)
             self.send_header("Access-Control-Max-Age", "600")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Type", "application/octet-stream")

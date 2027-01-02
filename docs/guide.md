@@ -268,7 +268,7 @@ The first five save the separated voice and backing. **Use a separate backing tr
 
 **Local processing and Runpod**
 
-On desktop, install the [Stem Fission pack](../MODELS.md#stem-fission) or enable **Runpod**. Mobile Stem Fission requires Runpod. Enter your API key, save or import it, and use the trash icon to remove it. Choose a GPU. If unavailable, the app requests the same type every five seconds until you cancel or one becomes available. Both Runpod and the GPU selection persist for the next song. Turn Runpod off to return to local processing.
+On desktop, install the [Stem Fission pack](../MODELS.md#stem-fission) or enable **Runpod**. Mobile Stem Fission requires Runpod. Enter your API key, save or import it, and use the trash icon to remove it. Choose a GPU. If unavailable, the app retries the same GPU type every five seconds for up to two minutes. Your file selection and settings are preserved. Both Runpod and the GPU selection persist for the next song. Turn Runpod off to return to local processing.
 
 **Runpod sends the original mix and analysis settings to a paid GPU Pod in your account.** Only send audio you have permission to upload. The app requests Pod deletion when results arrive or you cancel. If the connection drops or the app closes unexpectedly, check the Pod in your account. Keep the Android app open during this work.
 
@@ -276,7 +276,7 @@ Follow **Setup → Upload → Analysis → Receive**. The progress bar counts co
 
 If a job fails, open **Import song → Runpod → Recent error** to see which step failed and whether the Pod was deleted. This device keeps the last five failures. **Clear error history** leaves your saved API key in place.
 
-Before uploading audio, Stvorhy verifies a calculation on the GPU. If initialization fails, it checks the driver and retries on the same server first. If you see **Host failed to start the container** or **Host driver error · CUDA 999**, the app requests Pod deletion. With **Split duet** enabled, the app can request up to four more paid Pods of the same GPU type after confirming deletion. Automatic replacement stops once audio upload begins. When the catalog lists compatible alternatives, Stvorhy prefers host CUDA versions that have not failed in the past 30 minutes. For duets, it can wait for one of these versions to become available. You can cancel while waiting.
+Before uploading audio, Stvorhy verifies a calculation on the GPU. If initialization fails, it checks the driver and retries on the same server. If startup fails or stalls, the app can restart the container once on the same Pod when supported. Previous failures do not exclude hosts from future requests. Stvorhy never automatically rents a replacement Pod.
 
 **Using an identical instrumental**
 
@@ -306,7 +306,7 @@ Each device, app and browser keeps its own library. Songs do not sync automatica
 Use version 0.1.26 or later on both devices. You can take an analyzed song to your phone and bring new takes back to your desktop.
 
 1. On the sending device, wait for **Saved** and open **Song library**. Use the document with a down arrow (**Save file**) under one title, or the stacked documents (**Save all**) at top right. Save all includes the current student’s entire library, even during a search.
-2. **Include lesson history** is on by default. Clear it to omit recordings and lesson materials. Select **Save file** at bottom right and transfer the `.stvs` file.
+2. **Include lesson history** is on by default. Clear it to omit recordings and lesson materials. For songs with a background, **Include background videos and images** is on by default. The original video may contain audio. Select **Save file** at bottom right and transfer the `.stvs` file. Update the receiving app for STVS 2 files. Older STVS 1 files still open.
 3. On the receiving device, select the student. In **Song library**, choose the folder with an incoming arrow (**Import song file**). Select the file, check the song and lesson counts, then tap the folder with a plus (**Add to library**).
 4. Open a song marked **Imported**. Find its recordings in **Lesson history**. Each repeated import creates another copy.
 
@@ -341,7 +341,7 @@ The installed app uses Bluetooth headphones for playback. If those are all you h
 
 **Pitch and volume** and **Combined** use the full range of the visible guide and take, including brief high and low notes. A note stays at the same height as you zoom horizontally or move between phrases.
 
-- Video files play behind the pitch graph by default. For a YouTube source, select **Show the original video behind the pitch graph** during import. Use **Background video** to toggle playback and **Pitch range → Video brightness** to adjust brightness. With reduced motion enabled, the background starts off. Exported videos and song files omit the background.
+- Video files and YouTube sources default to **Show the original video behind the pitch graph**. Stvorhy remembers your YouTube preference. For a saved song, use **Add background** on the graph, select a video, image, or YouTube link, then press **Apply**. The audio and pitch analysis stay intact. Use **Pitch range → Change background** to replace or remove it. Toggle visibility on the graph and adjust brightness under **Pitch range**. Reduced motion turns videos off initially. Song files can include the background. Exported recordings omit it.
 - Spread two fingers vertically to zoom in, pinch to zoom out and drag vertically with one finger to pan. In **↕ Pitch range**, select **1 oct.** or **2 oct.** or move one semitone with the arrows. **Full range** restores the whole song. These changes leave the loop, saved range lock and exported video scale intact.
 - Toggle **Pitch error** and **Volume plot** separately. Drag each graph’s right handle vertically or focus it and use the arrow keys. **Reset** restores the range, heights and visibility.
 - With both voices visible, read the melody above and the difference from the guide below at the same playhead. Above **0 ct** is sharp, below is flat. Beyond a semitone (100 ct), an edge marker shows direction. This scale stays fixed. The dashed purple line shows the earlier take’s error.

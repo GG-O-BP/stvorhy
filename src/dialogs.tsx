@@ -41,6 +41,7 @@ import { canInstall, offline, offlineSize, watchOffline } from './offline'
 import { useEffect, useState, useRef, useSyncExternalStore } from 'react'
 import {
   FileAudio,
+  Film,
   Upload,
   Split,
   Disc3,
@@ -83,6 +84,7 @@ import {
 } from './audio/core.ts'
 import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
+import { isPhoto } from './audio/background.ts'
 import { saveFile, videoFile } from './audio/io.ts'
 import {
   movieChoices,
@@ -109,7 +111,17 @@ import { podIssueText, recentPodFailures, savePodFailure, watchPodFailures } fro
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { comparison, corrected } from './coach/analysis.ts'
 const span = (n: number) => (n > 0 ? '+' + n : String(n))
-function FilePick({ file, select, title }: { file?: File; select: (f?: File) => void; title: string }) {
+function FilePick({
+  file,
+  select,
+  title,
+  background,
+}: {
+  file?: File
+  select: (f?: File) => void
+  title: string
+  background?: boolean
+}) {
   return (
     <label
       className="file"
@@ -119,7 +131,7 @@ function FilePick({ file, select, title }: { file?: File; select: (f?: File) => 
         select(e.dataTransfer.files[0])
       }}
     >
-      {file ? <FileAudio /> : <Upload />}
+      {file ? background ? <Film /> : <FileAudio /> : <Upload />}
       <strong>{file?.name ?? title}</strong>
       {file ? (
         <button
@@ -132,12 +144,16 @@ function FilePick({ file, select, title }: { file?: File; select: (f?: File) => 
           <X />
         </button>
       ) : (
-        <span>{ui('MP3, WAV, M4A, FLAC, MP4, MOV, WebM 등')}</span>
+        <span>{background ? 'MP4, WebM, JPG, PNG, WebP' : ui('MP3, WAV, M4A, FLAC, MP4, MOV, WebM 등')}</span>
       )}
       <input
         type="file"
         aria-label={title}
-        accept="audio/*,video/*,.m4a,.mov,.flac,.mp4,.mp3,.wav"
+        accept={
+          background
+            ? 'video/*,image/*,.mp4,.mov,.webm,.m4v'
+            : 'audio/*,video/*,.m4a,.mov,.flac,.mp4,.mp3,.wav'
+        }
         onChange={(e) => select(e.target.files?.[0])}
       />
     </label>
@@ -154,9 +170,11 @@ function useAudioInput(youtube: boolean, setYoutube: (value: boolean) => void) {
 function AudioPicker({
   input,
   backing = false,
+  background = false,
 }: {
   input: ReturnType<typeof useAudioInput>
   backing?: boolean
+  background?: boolean
 }) {
   const { youtube, setYoutube, url, setUrl, file, setFile, source } = input
   const invalid = youtube && !!url.trim() && !source
@@ -165,7 +183,7 @@ function AudioPicker({
       <div className="tabs">
         <button aria-pressed={!youtube} onClick={() => setYoutube(false)}>
           <FileMusic />
-          {ui('음악·영상 파일')}
+          {background ? ui('영상·이미지 파일') : ui('음악·영상 파일')}
         </button>
         <button aria-pressed={youtube} onClick={() => setYoutube(true)}>
           <Link />
@@ -187,6 +205,7 @@ function AudioPicker({
         </>
       ) : (
         <FilePick
+          background={background}
           key={file?.name}
           title={backing ? ui('반주 파일 선택') : ui('파일 선택 또는 여기에 놓기')}
           file={file}
@@ -339,10 +358,44 @@ function RunpodFailures() {
   )
 }
 
+function BackgroundPicker({ s }: { s: Studio }) {
+  const [youtube, setYoutube] = useState(() => readImportDefaults().youtube)
+  const input = useAudioInput(youtube, setYoutube)
+  const { source } = input
+  const [removing, setRemoving] = useState(false)
+  const invalid = source instanceof File && !videoFile(source) && !isPhoto(source)
+  return (
+    <>
+      <AudioPicker input={input} background />
+      {invalid && <p role="alert">{ui('영상이나 이미지 파일을 확인하세요.')}</p>}
+      <div className="row background-actions">
+        {s.pitchBackground && (
+          <button
+            type="button"
+            onClick={() => (removing ? s.setPitchBackground() : setRemoving(true))}
+            onBlur={() => setRemoving(false)}
+          >
+            <Trash2 aria-hidden="true" />
+            {removing ? ui('배경 삭제 확인') : ui('배경 삭제')}
+          </button>
+        )}
+        <button
+          className="primary"
+          disabled={!source || invalid}
+          onClick={() => source && s.setPitchBackground(source)}
+        >
+          <Film aria-hidden="true" />
+          {ui('적용하기')}
+        </button>
+      </div>
+    </>
+  )
+}
+
 function Import({ s }: { s: Studio }) {
   const [options, setOptions] = useState(readImportDefaults)
   const [includeVideo, setIncludeVideo] = useState(true)
-  const [youtubeVideo, setYoutubeVideo] = useState(false)
+  const { youtubeVideo } = options
   const { choice, previous, dual, sameBacking, lyrics, language, model, effort, runpod, gpu } = options
   function update(change: Partial<ImportDefaults>) {
     const next = { ...options, ...change }
@@ -472,7 +525,11 @@ function Import({ s }: { s: Studio }) {
                 <input
                   type="checkbox"
                   checked={song.youtube ? youtubeVideo : includeVideo}
-                  onChange={(e) => (song.youtube ? setYoutubeVideo : setIncludeVideo)(e.target.checked)}
+                  onChange={(e) =>
+                    song.youtube
+                      ? update({ youtubeVideo: e.target.checked })
+                      : setIncludeVideo(e.target.checked)
+                  }
                 />
                 {ui('피치 그래프에 원곡 영상 표시')}
               </label>
@@ -672,9 +729,6 @@ function Import({ s }: { s: Studio }) {
               />
             )}
           </>
-        )}
-        {remote && unmixx && (
-          <small>{ui('서버 또는 GPU를 복구할 수 없으면 유료 Pod를 최대 네 번 다시 배정합니다.')}</small>
         )}
         {(song.youtube || (withBed && bed.youtube)) && (
           <p>
@@ -2104,6 +2158,7 @@ import { ShapeLesson } from './ShapeLesson.tsx'
 export const views = {
   shape: ShapeLesson,
   import: Import,
+  background: BackgroundPicker,
   lyrics: Lyrics,
   training: Training,
   records: Records,

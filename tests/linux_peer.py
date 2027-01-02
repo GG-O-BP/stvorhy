@@ -625,6 +625,10 @@ def run():
             "return [location.protocol,typeof RTCPeerConnection,typeof navigator.requestMIDIAccess,typeof VideoEncoder]"
         ),
     )
+    if "pitch-video" in sys.argv:
+        from pitch_video import linux_background
+
+        return linux_background(js, wait, click)
     if "trainer" in sys.argv:
         return trainer_keyboard() if "keys" in sys.argv else trainer()
     if "class" not in sys.argv:

@@ -2,14 +2,41 @@
 .studio .plot > canvas {
   touch-action: none;
 }
+/* Share the stage between the header and transport. Only the charts change
+   layout on fullscreen / restore. Scrolling never moves the video surface. */
+.studio[data-picture] main,
 .pitch-video {
-  position: absolute;
-  top: 0;
+  grid-area: 2 / 1;
+}
+#root .studio[data-picture] main {
+  z-index: 0;
+  & :is(.heading, .desk, .pitch, .plot, .analysis-stack, .synchronized) {
+    background-color: transparent;
+  }
+  & :is(.monitor, .heading, .readings, .chart-head) {
+    text-shadow: 0 1px 3px #000;
+  }
+  & :is(.read-modes, .analysis-tools, .chart-head) button svg {
+    filter: drop-shadow(0 1px 2px #0009);
+  }
+}
+.pitch-video {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
   container-type: size;
   pointer-events: none;
   overflow: hidden;
 }
-.pitch-video video,
+/* The spectrum has its own opaque raster. Keep the subject above it. */
+.studio[data-view='combined'] .pitch-video {
+  align-self: start;
+  height: min(100%, 44% + 88px);
+}
+.studio.focused[data-view='combined'] .pitch-video {
+  height: min(100%, 44% + 32px);
+}
+.pitch-video :is(video, img),
 .pitch-video::after {
   position: absolute;
   inset: 0;
@@ -17,21 +44,20 @@
   display: block;
   width: 100%;
   height: 100%;
-  /* Bound the crop on panoramic plots and portrait phones. */
-  max-width: calc(135cqh * var(--aspect));
-  max-height: calc(135cqw / var(--aspect));
+  /* Fill the stage while keeping the central subject on extreme ratios. */
+  max-width: calc(195cqh * var(--aspect));
+  max-height: calc(205cqw / var(--aspect));
 }
-.pitch-video video {
+.pitch-video :is(video, img) {
   object-fit: cover;
   object-position: 50% 38%;
 }
-/* Keep scale labels and lower plots on solid ground, with a soft falloff
-   at the edge of the picture. No frame filtering or video readback. */
+/* Feather the edges into the controls, without filtering decoded frames. */
 .pitch-video::after {
   content: '';
   background:
-    linear-gradient(90deg, var(--stage), transparent 9%, transparent 91%, var(--stage)),
-    linear-gradient(var(--stage), transparent 19%, transparent 77%, var(--stage));
+    linear-gradient(90deg, #0e1011b0, transparent 16%, transparent 84%, #0e1011b0),
+    linear-gradient(var(--stage), #0e101183 16%, transparent 44%, transparent 70%, var(--stage));
 }
 .studio .pitch-tools:has(.video-toggle) {
   display: flex;
@@ -50,6 +76,19 @@
 #root .studio .video-toggle[aria-pressed='true'] {
   color: var(--fly);
   box-shadow: inset 0 -2px currentColor;
+}
+.studio .range-panel .background-change {
+  width: 100%;
+  gap: 6px;
+  min-height: 36px;
+  margin-bottom: 6px;
+}
+.background-actions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.background-actions .primary {
+  flex: 1;
 }
 .video-level {
   display: flex;

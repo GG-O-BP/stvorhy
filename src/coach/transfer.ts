@@ -1,5 +1,5 @@
 import { savedTools } from './next/backupScope.ts'
-import { saveSong, removeSong, type SongInfo, type Original } from '../library.ts'
+import { saveSong, removeSong, type SongInfo, type Original, type SongBackground } from '../library.ts'
 import { mergeSubmission, mergeReply } from './next/lessonFlow.ts'
 import { validSnippet } from './next/assignment.ts'
 import { validStage } from './next/stage.ts'
@@ -928,7 +928,12 @@ export function validLibrary(library: PortableSong[]) {
   }
   return true
 }
-export function insertSong({ info, song, original }: PortableSong, id: string, profile: string) {
+export function insertSong(
+  { info, song, original }: PortableSong,
+  id: string,
+  profile: string,
+  video?: SongBackground,
+) {
   const {
     catalog,
     uid,
@@ -973,7 +978,7 @@ export function insertSong({ info, song, original }: PortableSong, id: string, p
     },
     song,
     original,
-    true,
+    { video },
   )
 }
 export async function restore(c: Session, input: Archive, library: PortableSong[] = []) {

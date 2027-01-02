@@ -1,5 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Film, Minus, Plus, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronDown,
+  Film,
+  ImagePlus,
+  ImageIcon,
+  Minus,
+  Plus,
+  X,
+} from 'lucide-react'
 import { clamp, keyLabel, midi, type Segment } from './audio/core.ts'
 import { tr } from './coach/tools/catalog.ts'
 import { compactPitchQuery } from './charts/layout.ts'
@@ -125,19 +136,31 @@ export function PitchTools({ s }: { s: Studio }) {
         <span>{manual || locked ? label : null}</span>
         <ChevronDown />
       </button>
-      {s.sourceVideo && (
+      {!s.pitchBackground && s.library?.state === 'saved' && !s.conditions?.speech && (
         <button
           type="button"
           className="video-toggle"
-          aria-label={ui('배경 영상')}
-          title={ui('배경 영상')}
-          aria-pressed={s.showVideo}
+          aria-label={ui('배경 추가')}
+          title={ui('배경 추가')}
+          disabled={s.liveOn || !!s.waiting}
+          onClick={() => s.open('background')}
+        >
+          <ImagePlus aria-hidden="true" />
+        </button>
+      )}
+      {s.pitchBackground && (
+        <button
+          type="button"
+          className="video-toggle"
+          aria-label={s.pitchBackground.image ? ui('배경 이미지') : ui('배경 영상')}
+          title={s.pitchBackground.image ? ui('배경 이미지') : ui('배경 영상')}
+          aria-pressed={s.showBackground}
           onClick={() => {
-            s.showVideo = !s.showVideo
+            s.showBackground = !s.showBackground
             s.emit()
           }}
         >
-          <Film aria-hidden="true" />
+          {s.pitchBackground.image ? <ImageIcon aria-hidden="true" /> : <Film aria-hidden="true" />}
         </button>
       )}
       {open && (
@@ -229,22 +252,36 @@ export function PitchTools({ s }: { s: Studio }) {
             })}
           </div>
           <p>{ui('두 손가락으로 확대하고 위아래로 끌어 음역을 옮기세요.')}</p>
-          {s.sourceVideo && s.showVideo && (
+          {s.pitchBackground && s.library?.state === 'saved' && (
+            <button
+              className="background-change"
+              type="button"
+              disabled={s.liveOn || !!s.waiting}
+              onClick={() => {
+                close()
+                s.open('background')
+              }}
+            >
+              <ImagePlus aria-hidden="true" />
+              {ui('배경 변경')}
+            </button>
+          )}
+          {s.pitchBackground && s.showBackground && (
             <label className="video-level">
-              {ui('배경 영상 밝기')}
+              {s.pitchBackground.image ? ui('배경 이미지 밝기') : ui('배경 영상 밝기')}
               <input
                 type="range"
                 min={10}
                 max={44}
                 step={2}
-                value={s.videoOpacity}
-                aria-label={ui('배경 영상 밝기')}
+                value={s.backgroundOpacity}
+                aria-label={s.pitchBackground.image ? ui('배경 이미지 밝기') : ui('배경 영상 밝기')}
                 onChange={(e) => {
-                  s.videoOpacity = e.target.valueAsNumber
+                  s.backgroundOpacity = e.target.valueAsNumber
                   s.emit()
                 }}
               />
-              <span>{s.videoOpacity}%</span>
+              <span>{s.backgroundOpacity}%</span>
             </label>
           )}
           <div className="range-options">
@@ -274,7 +311,7 @@ export function PitchTools({ s }: { s: Studio }) {
                 s.pitchVolume = false
                 s.pitchInk = 'breath'
                 s.pitchDeviation = true
-                s.videoOpacity = 32
+                s.backgroundOpacity = 32
                 update()
               }}
             >

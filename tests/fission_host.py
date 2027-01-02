@@ -183,6 +183,26 @@ class Host(unittest.TestCase):
             opened.assert_called_once_with("/dev/nvidia-uvm", os.O_RDWR)
             self.assertEqual(exc.exception.code, detail)
 
+    def test_cuda_compute_does_not_depend_on_direct_uvm_access(self):
+        class Tensor:
+            def __matmul__(self, other):
+                return self
+
+            def __getitem__(self, index):
+                return self
+
+            def item(self):
+                return 16
+
+        def ones(shape, dtype, device):
+            self.assertEqual((shape, dtype, device), ((16, 16), "bf16", "cuda:0"))
+            return Tensor()
+
+        torch = SimpleNamespace(version=SimpleNamespace(cuda="12.8"), ones=ones, bfloat16="bf16")
+        with patch.dict(sys.modules, torch=torch), patch("os.open", side_effect=OSError(5, "EIO")) as opened:
+            exec(fission.CUDA_PROBE, {})
+        opened.assert_not_called()
+
     def test_private_error_codes(self):
         for error, expected in (
             (RuntimeError("CUDA"), "cuda:0:0"),
@@ -246,6 +266,9 @@ class Host(unittest.TestCase):
                         try:
                             conn.request("GET" if body is None else "POST", path, body, {"Authorization": "Bearer " + auth})
                             response = conn.getresponse()
+                            if path == "/status" and response.status == 200:
+                                self.assertRegex(response.getheader("X-Stvorhy-Worker"), r"^[a-f0-9]{16}$")
+                                self.assertEqual(response.getheader("Access-Control-Expose-Headers"), "X-Stvorhy-Worker")
                             return response.status, response.read()
                         finally:
                             conn.close()
