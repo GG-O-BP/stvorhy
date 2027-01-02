@@ -84,6 +84,7 @@ const server = {
   host: process.env.TAURI_DEV_HOST || '127.0.0.1',
 }
 export default defineConfig({
+  envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
   optimizeDeps: {
     // Keep the standalone WASM next to its ES module in development.
     exclude: ['signalsmith-stretch-js'],

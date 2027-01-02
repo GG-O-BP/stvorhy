@@ -17,6 +17,20 @@ export async function readVideo(file: File, signal?: AbortSignal, includeVideo =
     // PCM below starts at sample zero, even if the picture has a lead-in.
     // An audio-only WebM or MP4 must not produce a background player.
     const video = includeVideo && (await input.getPrimaryVideoTrack()) ? { file, start } : undefined
+    if (
+      import.meta.env.TAURI_ENV_PLATFORM === 'linux' &&
+      video &&
+      start > 0 &&
+      (file.type === 'video/webm' || /\.webm$/i.test(file.name))
+    ) {
+      try {
+        const { webkitPicture } = await import('./webkitPicture.ts')
+        video.file = await webkitPicture(input, file, start, signal)
+      } catch {
+        signal?.throwIfAborted()
+        // Retain native playback as a fallback. Audio analysis is independent.
+      }
+    }
     // A WebView without WebCodecs can still decode the audio natively.
     // Preserve the demuxer's track selection and time origin in that case.
     if (!(await track.canDecode())) return { buffer: undefined, video }

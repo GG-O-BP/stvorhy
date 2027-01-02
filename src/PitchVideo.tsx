@@ -82,6 +82,16 @@ export const PitchVideo = memo(function PitchVideo({
       sync()
     }
     video.defaultMuted = video.muted = true
+    // WebKitGTK can reset the mute flag while seeking or changing rate.
+    // Keep its own gain at zero even during the volumechange event.
+    const silence = () => {
+      if (video.volume !== 0) video.volume = 0
+      if (!video.muted) video.muted = true
+    }
+    if (import.meta.env.TAURI_ENV_PLATFORM === 'linux') {
+      silence()
+      video.addEventListener('volumechange', silence)
+    }
     video.preservesPitch = false
     video.addEventListener('loadedmetadata', metadata)
     video.addEventListener('seeked', sync)
@@ -96,6 +106,7 @@ export const PitchVideo = memo(function PitchVideo({
       video.removeEventListener('loadedmetadata', metadata)
       video.removeEventListener('seeked', sync)
       video.removeEventListener('error', fail)
+      if (import.meta.env.TAURI_ENV_PLATFORM === 'linux') video.removeEventListener('volumechange', silence)
       video.pause()
       video.removeAttribute('src')
       video.load()
