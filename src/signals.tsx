@@ -19,7 +19,7 @@ import { guideColor, priorColor, voiceColor } from './charts/pitch.ts'
 import { drawPlayhead } from './charts/cues.ts'
 import { drawSpectro, frequency, spectralHeight, spectrumSettings, type Config } from './charts/spectral.ts'
 import { drawWaveform, waveReader } from './charts/waveform.ts'
-import { canvas2d, left, right, PitchCanvas, pointer, useCanvas, Zoom } from './graphs.tsx'
+import { canvas2d, left, right, LeadToggles, PitchCanvas, pointer, useCanvas, Zoom } from './graphs.tsx'
 import { pitchReading } from './phrase.ts'
 import type { Studio } from './studio.ts'
 
@@ -252,7 +252,7 @@ function SignalPair({
 }
 
 export function SignalTracks({ s, cfg, detailed = false }: Props) {
-  const reference = s.comparison ?? s.song.guide
+  const reference = s.comparison ?? s.pitchTarget
   const voice = detailed || !reference || !!s.song.student
   const [probe, setProbe] = useState<Probe>()
   const head = s.liveOn && s.song.student ? s.song.student.start + s.bufferedHead / SR : s.time
@@ -309,7 +309,7 @@ export function SignalTracks({ s, cfg, detailed = false }: Props) {
 }
 
 function Readings({ s }: { s: Studio }) {
-  const { target, delta, nearest } = pitchReading(s.student, s.song.guide?.frames, s.time, s.prefs.a4)
+  const { target, delta, nearest } = pitchReading(s.student, s.pitchTarget?.frames, s.time, s.prefs.a4)
   const note = (hz?: number) => keyLabel(midi(hz ?? 0, s.prefs.a4), s.coach.naming)
   const f = s.frame
   const diff = s.song.guide ? delta : nearest
@@ -356,6 +356,7 @@ export function Analysis({ s }: { s: Studio }) {
       {(!s.focus || pitch) && (
         <div className="analysis-tools">
           {pitch && !s.conditions?.speech && <PitchTools s={s} />}
+          {pitch && s.song.duet && <LeadToggles s={s} />}
           <Readings s={s} />
           {s.focus &&
             (s.mode === 'listen' ? (

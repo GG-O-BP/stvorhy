@@ -173,6 +173,8 @@ Android cannot update an installation directly with an APK signed with a differe
 
 Show the guide and your vocal together. Above the playhead, **ct** shows how sharp or flat you are and **dB** shows how much louder or softer you are relative to the guide. Tap or zoom in after recording. **Line** mode shows pitch alone.
 
+In the default view the white outline shows the guide’s dynamics. Where the green fill falls short of the outline your voice is softer. Where it extends beyond the outline your voice is louder. The pitch trace lights up in lime green when both pitch and dynamics match.
+
 Compare the two numbers in these separate synthetic vocal examples.
 
 | 7.71 s · Sharp and soft | 12.81 s · Close match | 14.87 s · Flat and loud |
@@ -261,6 +263,7 @@ The first five save the separated voice and backing. **Use a separate backing tr
 
 - Choose Neri Ultra v5 (the non-commercial default in installed apps), Stem Fission v1-Small or Stem Fission v1-Large under **Vocal separation model**. Stem Fission offers Medium, High and Highest **Effort**. Small does the same amount of processing at Medium and High.
 - With **v1-Large**, enable **Separate backing vocals** and **Separate reverb** independently. With both on, Gabox Karaoke HY separates the backing vocals, then gilliaan DeEffect removes reverb from the lead. Pitch and pronunciation use the remaining vocal.
+- Enable **Split duet · UNMIXX** to see both leads on one pitch chart. Both lines are solid. A is cyan and B is orange. The glow widens as each voice gets louder. At unison, read A’s volume above the shared pitch and B’s below it. Tap **A** or **B** to hide or show that line. When both are visible, pitch and dynamics comparisons use A. When just one is visible, comparisons follow that singer. The track mixer controls playback volume and mute independently. The two voices can bleed into one another or switch places. For a duet, Runpod requests the GPU you select on Community Cloud.
 - **Track mixer** starts **Backing vocals** at 85% and **Reverb** at 0%. Match the reverb and guide levels to hear the original reverb balance. Both follow the speed and key of the guide.
 
 **Local processing and Runpod**
@@ -268,6 +271,12 @@ The first five save the separated voice and backing. **Use a separate backing tr
 On desktop, install the [Stem Fission pack](../MODELS.md#stem-fission) or enable **Runpod**. Mobile Stem Fission requires Runpod. Enter your API key, save or import it, and use the trash icon to remove it. Choose a GPU. If unavailable, the app requests the same type every five seconds until you cancel or one becomes available. Both Runpod and the GPU selection persist for the next song. Turn Runpod off to return to local processing.
 
 **Runpod sends the original mix and analysis settings to a paid GPU Pod in your account.** Only send audio you have permission to upload. The app requests Pod deletion when results arrive or you cancel. If the connection drops or the app closes unexpectedly, check the Pod in your account. Keep the Android app open during this work.
+
+Follow **Setup → Upload → Analysis → Receive**. The progress bar counts completed setup steps, then shows how many segments the vocal separator has processed during analysis. Each percentage applies to the current task. Elapsed time starts when you begin the import.
+
+If a job fails, open **Import song → Runpod → Recent error** to see which step failed and whether the Pod was deleted. This device keeps the last five failures. **Clear error history** leaves your saved API key in place.
+
+Before uploading audio, Stvorhy verifies a calculation on the GPU. If initialization fails, it checks the driver and retries on the same server first. If you see **Host failed to start the container** or **Host driver error · CUDA 999**, the app requests Pod deletion. With **Split duet** enabled, the app can request up to four more paid Pods of the same GPU type after confirming deletion. Automatic replacement stops once audio upload begins. When the catalog lists compatible alternatives, Stvorhy prefers host CUDA versions that have not failed in the past 30 minutes. For duets, it can wait for one of these versions to become available. You can cancel while waiting.
 
 **Using an identical instrumental**
 
@@ -332,6 +341,7 @@ The installed app uses Bluetooth headphones for playback. If those are all you h
 
 **Pitch and volume** and **Combined** use the full range of the visible guide and take, including brief high and low notes. A note stays at the same height as you zoom horizontally or move between phrases.
 
+- Video files play behind the pitch graph by default. For a YouTube source, select **Show the original video behind the pitch graph** during import. Use **Background video** to toggle playback and **Pitch range → Video brightness** to adjust brightness. With reduced motion enabled, the background starts off. Exported videos and song files omit the background.
 - Spread two fingers vertically to zoom in, pinch to zoom out and drag vertically with one finger to pan. In **↕ Pitch range**, select **1 oct.** or **2 oct.** or move one semitone with the arrows. **Full range** restores the whole song. These changes leave the loop, saved range lock and exported video scale intact.
 - Toggle **Pitch error** and **Volume plot** separately. Drag each graph’s right handle vertically or focus it and use the arrow keys. **Reset** restores the range, heights and visibility.
 - With both voices visible, read the melody above and the difference from the guide below at the same playhead. Above **0 ct** is sharp, below is flat. Beyond a semitone (100 ct), an edge marker shows direction. This scale stays fixed. The dashed purple line shows the earlier take’s error.

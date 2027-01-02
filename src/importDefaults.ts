@@ -17,6 +17,7 @@ export type ImportDefaults = {
   model: SeparationModel
   effort?: Effort
   dereverb: boolean
+  unmixx: boolean
   bgv: boolean
   runpod: boolean
   gpu: RunpodGPU
@@ -49,6 +50,7 @@ export function readImportDefaults(): ImportDefaults {
     model: typeof model === 'string' && Object.hasOwn(separatorNames, model) ? model : 'neri',
     effort: typeof effort === 'string' && Object.hasOwn(efforts, effort) ? effort : undefined,
     dereverb: saved.dereverb === true,
+    unmixx: saved.unmixx === true,
     bgv: saved.bgv === true,
     runpod: saved.runpod === true,
     gpu: typeof gpu === 'string' && Object.hasOwn(runpodGPUs, gpu) ? gpu : 'NVIDIA GeForce RTX 4090',

@@ -97,6 +97,27 @@ test('pressure is continuous, monotonic and still bounded for large level differ
   }
 })
 
+test('the light follows sustained pitch and relative volume together, and breaks on gaps', () => {
+  const guide = frames(480)
+  const voice = frames(480, -8)
+  const trace = () => dynamicsTrace(voice, guide, voice).aligned
+  const matched = trace()
+  assert.equal(matched[12], 0)
+  assert.ok(matched[95] > 40)
+  assert.equal(matched.at(-1), 255)
+  voice[100].hz *= 2 ** (38 / 1200)
+  for (const f of voice.slice(150, 162)) f.level -= 6
+  for (const f of voice.slice(200, 212)) f.level += 6
+  guide[255].hz = 0
+  voice[290].leak = true
+  voice[330].confidence = 0.1
+  const changed = trace()
+  assert.deepEqual(changed.slice(0, 100), matched.slice(0, 100))
+  assert.equal(changed[101], 1)
+  for (const i of [100, 160, 210, 255, 290, 330]) assert.equal(changed[i], 0, String(i))
+  assert.ok(changed[400] > 40)
+})
+
 test('pitch contrast follows absolute error, with a distinct ink for unmeasured frames', () => {
   assert.equal(pitchInk(0), pitchInk(15))
   assert.equal(pitchInk(-37.7), pitchInk(38))

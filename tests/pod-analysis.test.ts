@@ -10,7 +10,7 @@ const pod = gunzipSync(Buffer.from(program, 'base64')).toString()
 const require = createRequire(import.meta.url)
 
 // Run the shipped program with real model hashes and deterministic outputs.
-async function analyze() {
+async function analyze(faults: (number | 'disconnect' | 'corrupt')[] = []) {
   const audio = new Float32Array(44100 * 13)
   for (const start of [0, 12]) audio.fill(0.15, start * 44100, start * 44100 + 22050)
   const process = {
@@ -20,6 +20,8 @@ async function analyze() {
   }
   const providers = new Map<string, string[]>()
   const files = new WeakMap<ArrayBufferLike, string>()
+  const delays: number[] = []
+  const errors: string[] = []
   let output: Buffer | undefined
   const fs = {
     readFileSync(fd: number) {
@@ -56,9 +58,10 @@ async function analyze() {
     TextEncoder,
     TextDecoder,
     atob,
-    console,
+    console: { ...console, error: (error: unknown) => errors.push(String(error)) },
     require(name: string) {
       if (name === 'node:fs') return fs
+      if (name === 'node:timers/promises') return { setTimeout: async (ms: number) => delays.push(ms) }
       if (name === 'onnxruntime-node')
         return {
           InferenceSession: { create },
@@ -73,7 +76,11 @@ async function analyze() {
     },
     async fetch(url: string) {
       const name = new URL(url).pathname.split('/').at(-1)!
+      const fault = name === 'swift-f0.onnx' ? faults.shift() : undefined
+      if (fault === 'disconnect') throw new TypeError('Connection closed')
+      if (typeof fault === 'number') return new Response(null, { status: fault })
       const bytes = readFileSync('public/models/' + name)
+      if (fault === 'corrupt') bytes[0] ^= 1
       const data =
         bytes.buffer.byteLength === bytes.length
           ? bytes.buffer
@@ -82,9 +89,9 @@ async function analyze() {
       return { ok: true, arrayBuffer: () => data }
     },
   })
-  assert.equal(process.exitCode, 0)
+  assert.equal(process.exitCode, 0, errors.join('\n'))
   assert.ok(output)
-  return { providers, result: JSON.parse(gunzipSync(output).toString()) }
+  return { providers, delays, result: JSON.parse(gunzipSync(output).toString()) }
 }
 
 test('Pod handles pitch and frames without a pronunciation worker or model manifest', async () => {
@@ -96,4 +103,17 @@ test('Pod handles pitch and frames without a pronunciation worker or model manif
   assert.equal(result.lyrics, undefined)
   assert.equal(result.pitch.method, 'swift')
   assert.equal(result.frames.length, Math.floor(13 / 0.016))
+})
+
+test('Pod retries temporary model download failures before running inference', async () => {
+  const { providers, delays, result } = await analyze([503, 'disconnect'])
+  assert.deepEqual(delays, [500, 1000])
+  assert.ok(providers.has('swift-f0.onnx'))
+  assert.equal(result.pitch.method, 'swift')
+})
+
+test('Pod rejects a corrupt model, permanent errors and exhausted retries', async () => {
+  await assert.rejects(analyze(['corrupt']), /SwiftF0/)
+  await assert.rejects(analyze([403]), /SwiftF0/)
+  await assert.rejects(analyze([408, 429, 502]), /SwiftF0/)
 })

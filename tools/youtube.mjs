@@ -32,7 +32,9 @@ export function youtube(req, res) {
       '--max-filesize',
       '90M',
       '-f',
-      'bestaudio[ext=webm]/bestaudio/best',
+      req.headers['x-video-only'] === '1'
+        ? 'bestvideo[ext=mp4][vcodec^=avc1][height<=480]'
+        : 'bestaudio[ext=webm]/bestaudio/best',
       '-o',
       '-',
       'https://www.youtube.com/watch?v=' + id,

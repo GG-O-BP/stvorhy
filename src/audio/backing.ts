@@ -49,11 +49,16 @@ export async function previewMix(
   offset: number,
   rate: number,
   render?: (clip: Float32Array) => Promise<Float32Array>,
+  duet?: Float32Array,
 ) {
   const voice = new Float32Array(Math.ceil(length * SR))
   const first = Math.round((from - guide.start) * SR)
   if (first < guide.samples.length && first + voice.length > 0)
     voice.set(guide.samples.subarray(Math.max(0, first), first + voice.length), Math.max(0, -first))
+  if (duet) {
+    const end = Math.min(first + voice.length, duet.length)
+    for (let j = Math.max(0, first); j < end; j++) voice[j - first] += duet[j]
+  }
   if (!bed) return mix(voice, undefined, 0, 1, 0)
   const start = from - offset
   if (start + length <= 0 || start * rate * SR >= bed.length) return mix(voice, undefined, 0, 0.52, 0)

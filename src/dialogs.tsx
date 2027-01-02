@@ -19,6 +19,8 @@ import {
 } from './i18n/index.ts'
 import {
   LocateFixed,
+  CircleAlert,
+  ChevronDown,
   Save,
   CircleDollarSign,
   Repeat2,
@@ -81,7 +83,7 @@ import {
 } from './audio/core.ts'
 import { SongLibrary } from './song-library.tsx'
 import { Lyrics, LyricLanguagePicker } from './lyrics.tsx'
-import { saveFile } from './audio/io.ts'
+import { saveFile, videoFile } from './audio/io.ts'
 import {
   movieChoices,
   movieOptions,
@@ -103,6 +105,7 @@ import {
 } from './audio/separate.ts'
 import { readImportDefaults, saveImportDefaults, type ImportDefaults } from './importDefaults.ts'
 import { hasRunpodKey, saveRunpodKey } from './audio/runpodKey.ts'
+import { podIssueText, recentPodFailures, savePodFailure, watchPodFailures } from './audio/podFailures.ts'
 import { androidApp, inputDevices, type InputDevice } from './audio/android.ts'
 import { comparison, corrected } from './coach/analysis.ts'
 const span = (n: number) => (n > 0 ? '+' + n : String(n))
@@ -264,8 +267,82 @@ function SeparatorChoice({
   )
 }
 
+function RunpodFailures() {
+  const items = useSyncExternalStore(watchPodFailures, recentPodFailures)
+  const latest = items[0]
+  const section = useRef<HTMLDetailsElement>(null)
+  const previous = useRef(latest?.time)
+  useEffect(() => {
+    if (latest && previous.current !== latest.time) {
+      section.current?.scrollIntoView({ block: 'nearest' })
+    }
+    previous.current = latest?.time
+  }, [latest])
+  if (!latest) return null
+  const unconfirmed = items.find((item) => item.cleanup === 'unconfirmed')
+  const stamp = (time: number) =>
+    new Date(time).toLocaleString(locale, {
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+  return (
+    <details ref={section} className="pod-failures">
+      <summary>
+        <CircleAlert aria-hidden="true" />
+        <span>
+          {ui('최근 오류')} · {stamp(latest.time)}
+        </span>
+        <ChevronDown aria-hidden="true" />
+        <strong>{podIssueText(latest, false)}</strong>
+        {unconfirmed && (
+          <strong data-cleanup="unconfirmed">
+            {ui('Pod 삭제 확인 필요')} · {unconfirmed.id}
+          </strong>
+        )}
+      </summary>
+      <ol>
+        {items.map((item, index) => (
+          <li key={item.time + item.id}>
+            {index > 0 && (
+              <>
+                <time>{stamp(item.time)}</time>
+                <strong>{podIssueText(item, false)}</strong>
+              </>
+            )}
+            <span>
+              {runpodGPUs[item.gpu]} · {item.cloud === 'COMMUNITY' ? 'Community' : 'Secure'}
+              {!!item.exit && (item.exit < 0 ? ' · signal ' + -item.exit : ' · exit ' + item.exit)}
+            </span>
+            {item.id && (
+              <span data-cleanup={item.cleanup}>
+                {item.cleanup === 'deleted'
+                  ? ui('Pod 삭제됨')
+                  : item.cleanup === 'pending'
+                    ? ui('Pod 삭제 확인 중')
+                    : ui('Pod 삭제 확인 필요')}
+                {' · '}
+                <code>{item.id}</code>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <button type="button" onClick={() => savePodFailure()}>
+        <Trash2 aria-hidden="true" />
+        {ui('오류 기록 삭제')}
+      </button>
+    </details>
+  )
+}
+
 function Import({ s }: { s: Studio }) {
   const [options, setOptions] = useState(readImportDefaults)
+  const [includeVideo, setIncludeVideo] = useState(true)
+  const [youtubeVideo, setYoutubeVideo] = useState(false)
   const { choice, previous, dual, sameBacking, lyrics, language, model, effort, runpod, gpu } = options
   function update(change: Partial<ImportDefaults>) {
     const next = { ...options, ...change }
@@ -290,6 +367,7 @@ function Import({ s }: { s: Studio }) {
   const fission = showSeparation && model !== 'neri'
   const quality = effort ?? (model === 'v1-Large' ? 'highest' : 'medium')
   const large = fission && model === 'v1-Large'
+  const unmixx = large && options.unmixx
   const melodyFirst = !large && (mode === 'split' || mode === 'mftfa')
   const remote = fission && runpod
   useEffect(() => {
@@ -389,6 +467,16 @@ function Import({ s }: { s: Studio }) {
         )}
         {canAddBed && (
           <>
+            {(song.youtube || (song.file && videoFile(song.file))) && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={song.youtube ? youtubeVideo : includeVideo}
+                  onChange={(e) => (song.youtube ? setYoutubeVideo : setIncludeVideo)(e.target.checked)}
+                />
+                {ui('피치 그래프에 원곡 영상 표시')}
+              </label>
+            )}
             <div className="import-order" aria-live="polite">
               <div>
                 <span title={mode === 'solo' ? ui('무반주 원본') : ui('원곡')}>
@@ -454,6 +542,22 @@ function Import({ s }: { s: Studio }) {
                   <div className="vocal-options">
                     <label className="check">
                       <input
+                        id="import-unmixx"
+                        type="checkbox"
+                        checked={options.unmixx}
+                        onChange={(e) => update({ unmixx: e.target.checked })}
+                      />
+                      {ui('듀엣 분리')}
+                      <i className="lead-key lead-a" aria-hidden="true">
+                        A
+                      </i>
+                      <i className="lead-key lead-b" aria-hidden="true">
+                        B
+                      </i>
+                      <span>UNMIXX</span>
+                    </label>
+                    <label className="check">
+                      <input
                         id="import-bgv"
                         type="checkbox"
                         checked={options.bgv}
@@ -476,9 +580,13 @@ function Import({ s }: { s: Studio }) {
                 )}
                 {runpod && (
                   <>
-                    <label htmlFor="runpod-gpu">GPU</label>
+                    <div>
+                      <label htmlFor="runpod-gpu">GPU</label>
+                      <span id="runpod-cloud">{unmixx ? 'Community' : 'Secure'}</span>
+                    </div>
                     <select
                       id="runpod-gpu"
+                      aria-describedby="runpod-cloud"
                       value={gpu}
                       onChange={(e) => update({ gpu: e.target.value as RunpodGPU })}
                     >
@@ -520,6 +628,7 @@ function Import({ s }: { s: Studio }) {
                         </button>
                       )}
                     </div>
+                    <RunpodFailures />
                   </>
                 )}
               </div>
@@ -564,8 +673,8 @@ function Import({ s }: { s: Studio }) {
             )}
           </>
         )}
-        {mode !== 'student' && (
-          <small>{ui('가이드·반주·한글 발음은 이 기기의 곡 보관함에 자동 저장됩니다.')}</small>
+        {remote && unmixx && (
+          <small>{ui('서버 또는 GPU를 복구할 수 없으면 유료 Pod를 최대 네 번 다시 배정합니다.')}</small>
         )}
         {(song.youtube || (withBed && bed.youtube)) && (
           <p>
@@ -598,6 +707,7 @@ function Import({ s }: { s: Studio }) {
                 ? {
                     model,
                     effort: quality,
+                    unmixx,
                     bgv: large && options.bgv,
                     dereverb: large && options.dereverb,
                     runpod,
@@ -605,6 +715,7 @@ function Import({ s }: { s: Studio }) {
                   }
                 : 'neri',
               locked,
+              canAddBed && (song.youtube ? youtubeVideo : includeVideo),
             )
           }}
         >
@@ -1151,17 +1262,29 @@ function MixerControls({ s, availableOnly = false }: { s: Studio; availableOnly?
     <>
       {(
         [
-          ['guide', '가이드 보컬', s.song.guide],
+          ['guide', s.song.duet ? '보컬 A' : '가이드 보컬', s.song.guide],
+          ['duet', '보컬 B', s.song.duet],
           ['bgv', '백보컬', s.song.bgv],
           ['reverb', '리버브', s.song.wetGuide],
           ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
           ['backing', '반주', s.song.backing],
         ] as const
       )
-        .filter(([id, , data]) => (id !== 'reverb' && id !== 'bgv' && !availableOnly && !s.hasAudio) || data)
+        .filter(
+          ([id, , data]) =>
+            (id !== 'duet' && id !== 'reverb' && id !== 'bgv' && !availableOnly && !s.hasAudio) || data,
+        )
         .map(([id, name, data]) => (
           <div key={id} className="track-level" data-track={id} data-muted={!s.mix[id]}>
-            <span>{term(name)}</span>
+            <span
+              className={
+                s.song.duet && (id === 'guide' || id === 'duet')
+                  ? 'lead-label ' + (id === 'guide' ? 'lead-a' : 'lead-b')
+                  : undefined
+              }
+            >
+              {term(name)}
+            </span>
             <input
               disabled={!data}
               aria-label={term(name) + ' ' + ui('음량')}
@@ -1573,7 +1696,8 @@ function TakeExport({ s }: { s: Studio }) {
   const hasVideo = choices.some((id) => id !== 'audio')
   const tracks = [
     ['student', s.demo ? '예시 보컬' : '내 보컬'],
-    ['guide', '가이드'],
+    ['guide', s.song.duet ? '보컬 A' : '가이드'],
+    ['duet', '보컬 B'],
     ['bgv', '백보컬'],
     ['reverb', '리버브'],
     ['backing', '반주'],
@@ -1689,13 +1813,14 @@ function TakeExport({ s }: { s: Studio }) {
   )
 }
 function Export({ s }: { s: Studio }) {
-  const audio = (id: 'mix' | 'guide' | 'student' | 'backing') =>
+  const audio = (id: 'mix' | 'guide' | 'duet' | 'student' | 'backing') =>
     saveFile(
       songTitle(s.song) +
         '-' +
         {
           mix: ui('오디오 믹스'),
-          guide: ui('가이드'),
+          guide: ui(s.song.duet ? '보컬 A' : '가이드'),
+          duet: ui('보컬 B'),
           student: ui(s.demo ? '예시 보컬' : '내 보컬'),
           backing: ui('반주'),
         }[id] +
@@ -1786,16 +1911,19 @@ function Export({ s }: { s: Studio }) {
             [
               ['mix', s.demo ? '예시 보컬 + 반주' : '내 보컬 + 반주', s.song.student && s.song.backing],
               ['student', s.demo ? '예시 보컬' : '내 보컬', s.song.student],
-              ['guide', '가이드 보컬', s.song.guide],
+              ['guide', s.song.duet ? '보컬 A' : '가이드 보컬', s.song.guide],
+              ['duet', '보컬 B', s.song.duet],
               ['backing', '반주', s.song.backing],
             ] as const
-          ).map(([id, title, enabled]) => (
-            <button className="list-row" key={id} disabled={!enabled} onClick={() => audio(id)}>
-              <Download />
-              {term(title)}
-              <small>WAV</small>
-            </button>
-          ))}
+          )
+            .filter(([id, , enabled]) => id !== 'duet' || enabled)
+            .map(([id, title, enabled]) => (
+              <button className="list-row" key={id} disabled={!enabled} onClick={() => audio(id)}>
+                <Download />
+                {term(title)}
+                <small>WAV</small>
+              </button>
+            ))}
         </>
       )}
       <h3>{ui('레슨 자료')}</h3>

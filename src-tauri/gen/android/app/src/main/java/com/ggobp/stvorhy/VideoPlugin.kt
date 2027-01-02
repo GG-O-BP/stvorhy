@@ -21,6 +21,7 @@ class VideoArgs {
     lateinit var id: String
     lateinit var token: String
     var progress: Channel? = null
+    var videoOnly: Boolean = false
 }
 
 @TauriPlugin
@@ -75,7 +76,9 @@ class VideoPlugin(private val activity: Activity) : Plugin(activity) {
                 req.addOption("--retries", "2")
                 req.addOption("--extractor-retries", "1")
                 req.addOption("--max-filesize", "90M")
-                req.addOption("-f", "bestaudio[ext=webm]/bestaudio/best")
+                val format = if (args.videoOnly) "bestvideo[ext=mp4][vcodec^=avc1][height<=480]"
+                    else "bestaudio[ext=webm]/bestaudio/best"
+                req.addOption("-f", format)
                 req.addOption("-o", track.path)
                 // Keep the title with this download, separate from progress and the other track.
                 req.addCommands(listOf("--print-to-file", "%(title)s", File(folder, "title").path))

@@ -171,7 +171,14 @@ export const songFields = [
   '갈래',
 ] as const
 export type Catalog = Partial<Record<(typeof songFields)[number], string>>
-export type MixLevels = { guide: number; backing: number; student: number; reverb?: number; bgv?: number }
+export type MixLevels = {
+  guide: number
+  backing: number
+  student: number
+  duet?: number
+  reverb?: number
+  bgv?: number
+}
 export type Song = {
   catalog?: Catalog
   pulse?: import('../coach/meter.ts').Pulse
@@ -183,7 +190,9 @@ export type Song = {
   kind: string
   duration: number
   guide?: Track
-  // Before dereverberation, on the exact same sample grid as guide.samples.
+  // UNMIXX lead B shares the exact clock of lead A (guide).
+  duet?: Track
+  // Guide A plus shared reverb, on the exact sample grid of guide.samples.
   wetGuide?: Float32Array
   lyrics?: { language: LyricLanguage; cues: Cue[] }
   backing?: Float32Array
@@ -195,6 +204,13 @@ export type Song = {
   separated?: boolean
   reference?: import('./match.ts').Signature
   student?: Track
+}
+// Lyrics and backing alignment need the full lead, independent of mixer gain.
+export function leadSamples(guide: Float32Array, duet?: Float32Array) {
+  if (!duet) return guide
+  const vocals = guide.slice()
+  for (let i = 0; i < vocals.length; i++) vocals[i] += duet[i]
+  return vocals
 }
 export type Segment = [number, number]
 // First frame at or after t, or frames.length past the end.

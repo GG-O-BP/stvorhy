@@ -1,3 +1,4 @@
+import { useGuideMemo } from '../useGuideMemo.ts'
 import { ui, term } from '../i18n/index.ts'
 import { useMemo } from 'react'
 import { ChevronLeft, ChevronRight, LocateFixed, Mic, Repeat2, Undo2 } from 'lucide-react'
@@ -27,16 +28,16 @@ export function Lens({ s, paper }: LensProps) {
 }
 
 function VisibleLens({ s, paper }: LensProps) {
-  const g = s.song.guide?.frames,
+  const g = s.pitchTarget?.frames,
     v = s.conditions?.mixed ? undefined : s.song.student?.frames,
     prev = s.comparison?.frames
   const cues = s.showLyrics ? s.song.lyrics?.cues : undefined
   const hasBreath = useMemo(() => cues?.some((cue) => cue.breath || cue.alternate), [cues])
   const noteFrames = cues?.length ? undefined : g
-  const notes = useMemo(
-    () => (noteFrames ? guideNotes(noteFrames, s.prefs.a4) : []),
-    [noteFrames, s.prefs.a4],
-  )
+  const notes = useGuideMemo(s, () => (noteFrames ? guideNotes(noteFrames, s.prefs.a4) : []), [
+    !!cues?.length,
+    s.prefs.a4,
+  ])
   const items = cues?.length ? cues : notes
   const idx = Math.max(0, currentCue(items, s.time))
   const cue = items[idx]
@@ -231,10 +232,10 @@ function VisibleLens({ s, paper }: LensProps) {
 
 // The range control remains the keyboard and touch target. Only rebuild the envelope when PCM changes.
 export function Overview({ s }: Props) {
-  const src = s.song.guide ?? s.song.student,
+  const src = s.pitchTarget ?? s.song.student,
     pcm = src?.samples ?? s.song.backing
   const liveWave = s.liveOn && !!src && src === s.song.student
-  const envelope = useMemo(() => {
+  const envelope = useGuideMemo(s, () => {
     if (!pcm) return []
     const last = liveWave ? s.bufferedHead : pcm.length
     const stride = Math.max(1, Math.ceil(last / 1050))
@@ -246,7 +247,13 @@ export function Overview({ s }: Props) {
       peaks.push(Math.sqrt(p))
     }
     return peaks
-  }, [pcm, src?.start, liveWave ? Math.floor(s.time) : null])
+  }, [
+    s.song.guide?.samples,
+    s.song.duet?.samples,
+    s.song.guide ? null : pcm,
+    src?.start,
+    liveWave ? Math.floor(s.time) : null,
+  ])
   const ref = useCanvas((el) => {
     const { ctx, w, h } = canvas2d(el),
       head = (w * s.time) / s.duration

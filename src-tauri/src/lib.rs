@@ -22,6 +22,7 @@ use tauri::{
 async fn youtube_audio(
     webview: tauri::Webview,
     id: String,
+    video_only: Option<bool>,
     progress: Option<JavaScriptChannelId>,
     title: Channel<String>,
 ) -> Result<tauri::ipc::Response, String> {
@@ -34,12 +35,14 @@ async fn youtube_audio(
     }
     let app = webview.app_handle().clone();
     let progress = progress.map(|channel| channel.channel_on(webview));
+    let video_only = video_only.unwrap_or(false);
     #[cfg(desktop)]
-    let (audio, name) = youtube::download(app, id, progress).await?;
+    let (audio, name) = youtube::download(app, id, progress, video_only).await?;
     #[cfg(mobile)]
-    let (audio, name) = tauri::async_runtime::spawn_blocking(move || download(app, id, progress))
-        .await
-        .map_err(|e| e.to_string())??;
+    let (audio, name) =
+        tauri::async_runtime::spawn_blocking(move || download(app, id, progress, video_only))
+            .await
+            .map_err(|e| e.to_string())??;
     // Keep the large audio response binary. Send even a missing title so
     // the caller can use its fallback regardless of IPC delivery order.
     title.send(name).map_err(|e| e.to_string())?;
@@ -51,6 +54,7 @@ fn download(
     app: tauri::AppHandle,
     id: String,
     progress: Option<Channel>,
+    video_only: bool,
 ) -> Result<(Vec<u8>, String), String> {
     let token = progress
         .as_ref()
@@ -59,7 +63,7 @@ fn download(
     plugin
         .run_mobile_plugin::<serde_json::Value>(
             "audio",
-            serde_json::json!({"id": id, "token": token, "progress": progress}),
+            serde_json::json!({"id": id, "token": token, "progress": progress, "videoOnly": video_only}),
         )
         .map_err(|e| e.to_string())?;
     let path = app
@@ -77,6 +81,7 @@ fn download(
     _: tauri::AppHandle,
     _: String,
     _: Option<Channel>,
+    _: bool,
 ) -> Result<(Vec<u8>, String), String> {
     Err("YouTube는 웹 버전에서 열어 주세요.".into())
 }

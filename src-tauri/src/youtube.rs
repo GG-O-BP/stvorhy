@@ -69,6 +69,7 @@ pub async fn download(
     app: tauri::AppHandle,
     id: String,
     progress: Option<Channel<serde_json::Value>>,
+    video_only: bool,
 ) -> Result<(Vec<u8>, String), String> {
     let update = |stage: &str, percent: u8| {
         if let Some(channel) = &progress {
@@ -97,7 +98,11 @@ pub async fn download(
             "--js-runtimes",
             "node",
             "-f",
-            "bestaudio[ext=webm]/bestaudio/best",
+            if video_only {
+                "bestvideo[ext=mp4][vcodec^=avc1][height<=480]"
+            } else {
+                "bestaudio[ext=webm]/bestaudio/best"
+            },
             "-o",
             "-",
             &format!("https://www.youtube.com/watch?v={id}"),

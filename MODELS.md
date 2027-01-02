@@ -199,21 +199,22 @@ Neri 또는 Stem Fission으로 분리한 보컬에 SwiftF0와 파형·배음 보
 
 ### Stem Fission
 
-[공식 코드](https://github.com/facebookresearch/stem-fission/tree/68b464ecb92f6d6b60747e52a46279b77e401db5)와 [가중치](https://huggingface.co/facebook/stem-fission/tree/ae009a93ae9a4eeecc05568b55ce9f13056ca335)를 사용합니다. **Effort**는 Medium, High, Highest를 지원합니다. 기본값은 Small에서 Medium, Large에서 Highest입니다. 별도 반주가 있으면 `vocals`만 요청합니다. Small은 여러 악기를 한 번에 추정하는 모델입니다. Large는 이때 보컬 전용 분리기만 불러옵니다. 별도 반주가 없으면 `drums`, `bass`, `other`를 더해 원곡 길이의 반주를 만듭니다.
+[공식 코드](https://github.com/facebookresearch/stem-fission/tree/68b464ecb92f6d6b60747e52a46279b77e401db5)와 [가중치](https://huggingface.co/facebook/stem-fission/tree/ae009a93ae9a4eeecc05568b55ce9f13056ca335)를 사용합니다. **Effort**는 Medium, High, Highest를 지원합니다. 기본값은 Small에서 Medium, Large에서 Highest입니다. Small은 여러 악기를 한 번에 추정하고 별도 반주가 없으면 `drums`, `bass`, `other`를 합칩니다. Large의 `other`는 원곡에서 보컬·드럼·베이스를 뺀 나머지입니다. 그래서 Large에서는 항상 보컬 전용 분리기만 실행하고, 반주가 필요하면 백보컬·리버브·듀엣 처리 전의 보컬을 원곡에서 뺍니다. Runpod에서는 설치와 음원 전송 중에 인코더와 보컬 분리기 가중치를 병렬로 받습니다. 선택한 추가 분리 모델은 보컬을 분리하는 동안 최대 두 개씩 받습니다. 연결이 끊어지면 서버가 허용하는 경우 이어받고, 해시 검증이 끝난 파일만 사용합니다. GPU에서는 Stem Fission의 스펙트럼 어텐션 마스크에 크기 1인 배치 차원을 추가해 PyTorch가 메모리 효율이 높은 연산을 사용할 수 있게 합니다. 학습된 마스크 값과 Effort별 겹침·반복 횟수는 유지됩니다.
 
-**v1-Large**에서는 스테레오 보컬에 두 단계를 독립적으로 선택할 수 있습니다.
+**v1-Large**에서는 다음 세 단계를 각각 선택할 수 있습니다. 여러 단계를 선택하면 아래 순서대로 처리합니다.
 
 1. **백보컬 분리**는 [Gabox Karaoke HY](https://huggingface.co/GaboxR67/Mel_Band_Roformer_Karaoke_Inst_HY)로 백보컬을 분리하고 원래 보컬에서 빼서 메인보컬을 구합니다.
 2. **리버브 분리**는 [gilliaan DeEffect](https://huggingface.co/gilliaan/Stem-Separation-Models/tree/main/DeEffect/BandSplitRoformer)로 잔향을 제거합니다. 백보컬 분리를 켰으면 메인보컬만 처리합니다.
+3. **듀엣 분리**는 [UNMIXX](https://github.com/jihoojung0106/unmixx/tree/8e750521b5942f4717656cac86a23cf0bd90dea5)의 24 kHz 체크포인트로 보컬 A와 B를 분리합니다. 가중치는 앱에 포함하지 않으며 설치 시 또는 Pod에서 지정한 버전의 `best.ckpt`를 받아 SHA-256을 검사합니다. [추론 코드](tools/fission.py)는 6초씩 처리하고 겹치는 2초의 파형으로 순서를 맞춥니다. 원본과 두 출력의 차를 이용해 A와 B의 합이 원래 보컬과 일치하도록 44.1 kHz에서 복원합니다. 노래가 비는 부분이나 비슷한 음색, 유니슨에서 두 목소리가 섞이거나 순서가 바뀔 수 있습니다.
 
-마지막 보컬에서 피치와 음색을 검출합니다. 발음 검출을 켜면 같은 보컬을 기기에서 분석합니다. 보관함의 반주 다운로드는 반주와 백보컬을 원래 음량으로 더하고 리버브는 제외합니다.
+분리된 보컬마다 피치와 음색을 검출합니다. 두 보컬은 같은 시간축과 음역을 사용합니다. 발음 검출을 켜면 보컬을 합쳐 기기에서 분석합니다. 보관함의 반주 다운로드는 반주와 백보컬을 원래 음량으로 더하고 리버브는 제외합니다.
 
-데스크톱 앱이나 로컬 웹 서버를 실행할 환경에서 Python 3.11 이상과 uv를 준비합니다. 아래 명령에서 필요한 팩만 남겨도 됩니다. `gabox` 또는 `deeffect`를 설치하면 `fission-large`도 함께 설치합니다. 앱을 실행할 때도 같은 `STVORHY_ENGINES` 환경 변수를 설정하세요.
+데스크톱 앱이나 로컬 웹 서버를 실행할 환경에서 Python 3.11 이상과 uv를 준비합니다. 아래 명령에서 필요한 팩만 남겨도 됩니다. `gabox`, `deeffect`, `unmixx` 중 하나라도 설치하면 `fission-large`도 함께 설치합니다. 앱을 실행할 때도 같은 `STVORHY_ENGINES` 환경 변수를 설정하세요.
 
 ```bash
 export STVORHY_ENGINES="$HOME/.local/share/stvorhy/engines"
-python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large gabox deeffect
-python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large gabox deeffect --verify
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large gabox deeffect unmixx
+python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large gabox deeffect unmixx --verify
 ```
 
 설치 시 장치 드라이버에 맞춰 전용 Python 환경의 PyTorch 빌드를 고릅니다. 필요하면 `--fission-backend`에 `cu128`, `rocm7.2`, `xpu`, `cpu` 중 하나를 지정합니다. 실행 시 해당 빌드에서 보이는 GPU와 CPU의 연산 가능 여부와 처리 시간을 검사합니다. 로컬 실행은 설치된 파일만 읽습니다.
@@ -224,7 +225,15 @@ python3 tools/install-engines.py "$STVORHY_ENGINES" fission-small fission-large 
 
 발음 검출은 모든 언어에서 기기에서만 실행합니다. Runpod를 사용하면 분리 결과를 받은 뒤 Pod 삭제를 요청하고 로컬 분석을 시작합니다. 일본어는 ZIPA로 발음 시점을 잡고 RomajiASR로 모라를 판독합니다. Pod에는 발음 모델이나 언어 설정을 전달하지 않습니다.
 
-유료 GPU Pod는 Secure Cloud에서 사용자가 선택한 GPU 한 대를 요청합니다. 기본값은 RTX 4090입니다. 재고 부족 응답을 받으면 같은 GPU로 5초마다 다시 요청합니다. 취소하면 대기를 중단합니다. 성공, 실패와 취소 시 삭제를 요청하고 연결이 끊기면 유휴 종료와 프로세스 종료 시 자동 제거를 사용합니다. 재고 대기 시간은 작업 제한 시간에서 제외합니다. Pod를 생성한 뒤 60분이 지나면 작업을 중단하며, 생성할 때 65분 후 자동 정지도 설정합니다. 강제 종료나 연결 실패로 삭제를 확인하지 못하면 Runpod 콘솔에서 `stvorhy-`로 시작하는 Pod를 확인하세요.
+Runpod를 사용하면 선택한 GPU 한 대를 요청합니다. 기본값은 RTX 4090입니다. 듀엣 분리를 켜면 Community Cloud를, 끄면 Secure Cloud를 사용하며 선택한 GPU는 그대로 유지됩니다. 재고 부족 응답을 받으면 같은 GPU로 5초마다 다시 요청합니다. 취소하면 대기를 중단합니다. 성공, 실패와 취소 시 삭제를 요청하고 연결이 끊기면 유휴 종료와 프로세스 종료 시 자동 제거를 사용합니다. 재고 대기 시간은 작업 제한 시간에서 제외합니다. 각 Pod에서 생성 후 60분이 지나면 작업을 중단하며, 생성할 때 65분 후 자동 정지도 설정합니다. 강제 종료나 연결 실패로 삭제를 확인하지 못하면 Runpod 콘솔에서 `stvorhy-`로 시작하는 Pod를 확인하세요.
+
+Pod는 설치 전에 일회용 토큰으로 보호되는 상태 확인 서버를 엽니다. 음원을 보내기 전에 UVM 장치에 접근할 수 있는지, 실제 GPU에서 BF16 행렬곱의 결과가 맞는지 확인합니다. 초기화가 실패하면 같은 Pod에서 NVIDIA 관리 라이브러리를 초기화하고, 호스트 커널과 버전이 일치하는 드라이버가 있으면 그 라이브러리를 우선해서 새 프로세스에서 다시 검사합니다. 최대 40초 동안 첫 검사를 포함해 다섯 번 시도합니다. 장치 자체의 입출력 오류는 CUDA 호출 전에 감지하며 CUDA 오류 번호를 임의로 붙이지 않습니다. 드라이버를 초기화한 새 프로세스에서도 같은 UVM 입출력 오류가 나면 `nvidia-smi -q`의 [GPU Recovery Action](https://docs.nvidia.com/deploy/nvidia-smi/index.html)을 확인합니다. 호스트 재부팅 또는 GPU 재설정이 필요하다는 응답이 오면 같은 서버에서의 재시도를 끝냅니다. 공유 장치를 앱에서 재설정하지 않습니다. 권고가 없거나 조회가 실패하면 남은 시간 안에 재검사합니다. 음원과 결과는 4 MiB씩 나누어 최대 네 조각을 동시에 전송합니다. 전송 중 끊긴 조각만 다시 요청하며, 모든 음원 조각이 순서대로 조립되어야 분석을 시작합니다. 보컬 분리는 항상 GPU를 사용합니다. 추가 ONNX CUDA 모듈은 분리와 병행해 설치합니다. 듀엣 모드에서는 모듈 설치와 GPU 피치 검출 실패 시 한 번씩 재시도하며, CPU 전용 모드로 전환하지 않습니다. SwiftF0와 소형 음색 분석 모델은 기존대로 CPU에서 동작하며 SwiftF0에는 이 모듈을 설치하지 않습니다. 앱은 시작 중에 Runpod의 로그 스트림에서도 실패 단서를 확인합니다. 로그 읽기 권한이 없어도 분리를 계속할 수 있습니다. 컨테이너가 상태나 로그를 보내기 전에 종료되면 마지막으로 확인된 단계와 응답 코드만 남을 수 있습니다.
+
+Pod 상태가 `RUNNING`이어도 컨테이너 시작이 실패할 수 있습니다. Runpod 시스템 로그에 OCI 런타임의 컨테이너 생성 실패나 `MOUNT_ATTR_IDMAP` 오류가 확인되면 즉시 작업을 중단하고 Pod 삭제를 요청합니다. 로그가 끊기면 다시 연결하며, 같은 로그가 반복돼도 대기 시간을 연장하지 않습니다. 설치 전에는 새 진행 정보가 4분간 없거나 컨테이너 시작 시도 후 90초간 응답이 없으면 중단합니다. Pod 한 대의 준비 단계 상한은 12분입니다.
+
+듀엣 분리에서 음원 전송 전 컨테이너나 GPU 시작에 실패하면 기존 Pod 삭제가 확인된 뒤 같은 기종과 Community Cloud로 **최대 네 번 재배정**합니다. 새 Pod에도 요금이 발생합니다. 요청에서 특정 물리 서버를 제외할 수 없어 최근 30분 내 실패한 호스트의 CUDA 버전을 기록하고, 카탈로그에서 아직 실패하지 않은 호환 버전을 확인할 수 있으면 그 버전으로 요청합니다. 해당 버전의 재고가 없으면 새 Pod를 만들지 않고 5초 간격으로 재고를 확인합니다. 단일 버전만 가능하고 카탈로그의 메모리·vCPU 구성이 이번 세션에서 실패한 구성과 다르면 같은 CUDA 버전도 다시 허용합니다. 특정 물리 서버가 제외된다고 보장할 수는 없습니다. 카탈로그 조회 권한이 없거나 버전 정보가 없으면 일반 배정을 사용합니다. 키·권한 오류, 취소, 삭제 미확인, 음원 전송 또는 추론 중 오류에서는 자동으로 새 Pod를 만들지 않습니다.
+
+**곡 불러오기 → Runpod → 최근 오류**에서 이 기기에 저장된 최근 5건을 확인하거나 지울 수 있습니다. 실패 단계와 원인 코드, 시각, GPU, 클라우드, Pod ID, 삭제 확인 여부를 기록합니다. 오류 기록에는 API 키, 인증 토큰, 원본 로그, 곡명, 주소와 오디오를 저장하지 않습니다. **Pod 삭제 확인 필요**가 표시되면 해당 ID를 Runpod 콘솔에서 확인하세요. 기록을 지워도 Pod 상태는 바뀌지 않습니다.
 
 ### Neri 실행 경로
 

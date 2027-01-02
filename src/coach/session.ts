@@ -431,6 +431,8 @@ export class Session {
     if (keepDemo || (!this.before && !s.demo)) {
       const {
         song,
+        sourceVideo,
+        showVideo,
         raw,
         library,
         time,
@@ -460,6 +462,8 @@ export class Session {
       this.before = () => {
         s.reset(song)
         Object.assign(s, {
+          sourceVideo,
+          showVideo,
           raw,
           library,
           time,
@@ -765,6 +769,7 @@ export class Session {
         ...mix,
         guide: plan.silent ? 0 : follow.song.backing ? mix.guide : Math.max(0.45, mix.guide),
         reverb: plan.silent ? 0 : mix.reverb,
+        duet: plan.silent ? 0 : mix.duet,
         bgv: plan.silent ? 0 : mix.bgv,
         backing: !plan.silent && follow.song.backing ? Math.max(0.35, mix.backing) : 0,
       }
@@ -819,7 +824,7 @@ export class Session {
     if (task.id !== this.taskId) return
     if (this.exhausted)
       return s.notify('확인 녹음을 이미 마쳤습니다. 과제와 별도로 연습하려면 과제에서 나오세요.')
-    if (task.aid === '무반주') s.mix = { ...s.mix, guide: 0, reverb: 0, bgv: 0, backing: 0 }
+    if (task.aid === '무반주') s.mix = { ...s.mix, guide: 0, duet: 0, reverb: 0, bgv: 0, backing: 0 }
     const stage = task.aid === '시창' && s.song.sheet ? '시창' : task.aid === '가사만' ? '가사' : undefined
     const echo =
       !stage && task.aid !== '무반주' && (!!model || task.aid === '첫 음만' || task.aid === '시범 전체')

@@ -59,11 +59,22 @@ import { androidApp, AndroidInput, watchNativeAudio } from './audio/android.ts'
 import { Processing, waitUntilVisible } from './audio/processing.ts'
 import { watchAudioPorts } from './audio/routes.ts'
 import { copyStem, mix, wave } from './audio/mix.ts'
+import { PlaybackBuffers, playbackLead, retainSource } from './audio/playback.ts'
 import { compactPitchQuery, type View } from './charts/layout.ts'
 import { openRange } from './charts/pitchRange.ts'
 import type { PitchBands } from './charts/pitch.ts'
 import { cancelMovies, recordMovies } from './charts/recording.ts'
-import { readSong, removeSong, saveSong, songDuration, type Original, type SongInfo } from './library.ts'
+import {
+  readSong,
+  removeSong,
+  saveSong,
+  saveSongVideo,
+  songDuration,
+  videoStorageWarning,
+  type Original,
+  type SongInfo,
+  type SongVideo,
+} from './library.ts'
 import { list, read, putAsset, persist, annotate, remove, type Note, type Summary } from './history.ts'
 
 import { retainSubmissions } from './coach/submissions.ts'
@@ -163,6 +174,9 @@ export class Studio {
   modal: Modal = null
   parentMenu: Modal = null
   song = emptyPractice()
+  sourceVideo?: SongVideo
+  showVideo = false
+  videoOpacity = 32
   raw?: Original
   // Recalled PCM already contains these corrections. Keep them tied to that buffer.
   private recordedBacking = new WeakMap<
@@ -185,7 +199,8 @@ export class Studio {
   pitchDeviation = true
   bandFractions: PitchBands = {}
   showLyrics = true
-  pitchGuide = true
+  pitchA = true
+  pitchB = true
   pitchVoice = true
   layout: View = 'pitch'
   waveDecibels = true
@@ -261,7 +276,7 @@ export class Studio {
   private lastEffect = 0
   head = 0
   sources: AudioBufferSourceNode[] = []
-  private scheduled = new Map<Float32Array, { from: number; buffer: AudioBuffer }>()
+  private scheduled = new PlaybackBuffers()
   private clicks = new Set<OscillatorNode>()
   gains: Partial<Record<Mix, GainNode>> = {}
   wake?: WakeLockSentinel
@@ -298,6 +313,9 @@ export class Studio {
     document.addEventListener('visibilitychange', () => {
       // Android also hides the WebView while asking for microphone permission.
       if (document.hidden && this.liveOn && this.androidInput) this.stop()
+      // Hidden WebViews can freeze the refill timer while audio keeps playing.
+      else if (document.hidden && this.mode && this.ctx)
+        this.scheduled.ahead(this.ctx, this.anchor, this.anchor + this.end - this.start, this.sources, true)
       if (document.visibilityState === 'visible') {
         if (this.mode) void this.lock()
         if (androidApp && this.library?.id === preference<string>(pendingSong, ''))
@@ -477,8 +495,25 @@ export class Studio {
   get bufferedHead() {
     return this.head - (this.mode === 'listen' ? this.monitorBase : 0)
   }
+  get pitchGuide() {
+    return this.pitchA || (!!this.song.duet && this.pitchB)
+  }
+  // Selecting a contour changes the display reference only. Playback and
+  // saved takes still use the original tracks and independent mixer gains.
+  get pitchSolo(): 'A' | 'B' | undefined {
+    if (
+      !this.song.duet ||
+      this.pitchA === this.pitchB ||
+      (this.layout !== 'pitch' && this.layout !== 'combined')
+    )
+      return undefined
+    return this.pitchA ? 'A' : 'B'
+  }
+  get pitchTarget() {
+    return this.pitchSolo === 'B' ? this.song.duet : this.song.guide
+  }
   get guide() {
-    return at(this.song.guide?.frames, this.time)
+    return at(this.pitchTarget?.frames, this.time)
   }
   get student() {
     return this.liveOn ? this.song.student?.frames.at(-1) : at(this.song.student?.frames, this.time)
@@ -589,9 +624,11 @@ export class Studio {
     this.baseTempo = 1
     song.uid ??= crypto.randomUUID()
     this.song = song
+    this.sourceVideo = undefined
+    this.showVideo = !matchMedia('(prefers-reduced-motion: reduce)').matches
     this.library = undefined
     this.showLyrics = true
-    this.pitchGuide = this.pitchVoice = true
+    this.pitchA = this.pitchB = this.pitchVoice = true
     this.pitchViewport = undefined
     this.time = 0
     // Leave room for the two volume contours on a phone, even without lyrics.
@@ -603,6 +640,7 @@ export class Studio {
       guide: song.guide ? (song.student ? 0 : 0.65) : 0,
       backing: 0.85,
       student: 1,
+      duet: song.duet ? (song.student ? 0 : 0.65) : undefined,
       bgv: song.bgv ? 0.85 : undefined,
     }
     this.open(null)
@@ -684,12 +722,13 @@ export class Studio {
     language?: LyricLanguage,
     separator?: Separator,
     originalBacking = false,
+    includeVideo = source instanceof File,
   ) {
     const file = source instanceof File ? source : undefined
     await this.task(
       async (signal) => {
         const downloads: (Download & { name: string })[] = []
-        const fetchTrack = async (input: AudioSource, name: string) => {
+        const fetchTrack = async (input: AudioSource, name: string, videoOnly = false) => {
           if (input instanceof File) {
             const title = input.name.replace(/\.[^.]+$/, '').trim() || input.name.trim() || '내 파일'
             return { data: input, title }
@@ -703,16 +742,25 @@ export class Studio {
           }
           update(item)
           try {
-            const { data, title } = await readYoutube(input.videoId, signal, update)
+            const { data, title } = await readYoutube(input.videoId, signal, update, videoOnly)
             update({ stage: '완료', percent: 100 })
             return { data, title: title.trim().replace(/[\r\n]+/g, ' ') || 'YouTube · ' + input.videoId }
           } catch (e) {
             throw Error(name + ' · ' + (e instanceof Error ? e.message : String(e)))
           }
         }
-        const [{ data, title }, bedTrack] = await Promise.all([
+        // The optional picture never changes the quality or timing of the
+        // original audio. A missing video stream must not cancel the song.
+        const wantPicture = includeVideo && !file && mode !== 'bed' && mode !== 'student'
+        const [{ data, title }, bedTrack, picture] = await Promise.all([
           fetchTrack(source, mode === 'bed' ? '반주' : mode === 'student' ? '수강생' : '원곡'),
           bed && fetchTrack(bed, '반주'),
+          wantPicture
+            ? fetchTrack(source, '배경 영상', true).then(
+                ({ data }) => new Blob([data], { type: 'video/mp4' }),
+                () => undefined,
+              )
+            : undefined,
         ])
         signal.throwIfAborted()
         this.progress({ stage: '오디오 디코딩', progress: 0 })
@@ -742,6 +790,7 @@ export class Studio {
             this.raw = adjusted
               ? {
                   guide: this.raw?.guide ?? this.song.guide.samples,
+                  duet: this.raw?.duet ?? this.song.duet?.samples,
                   wetGuide: this.raw?.wetGuide ?? this.song.wetGuide,
                   bgv: this.raw?.bgv ?? this.song.bgv,
                   backing,
@@ -786,6 +835,7 @@ export class Studio {
           this.current = undefined
           this.time = 0
           this.mix.guide = 0
+          if (this.song.duet) this.mix.duet = 0
           if (this.song.wetGuide) this.mix.reverb = 0
           this.comparison = undefined
           this.viewStart = undefined
@@ -811,12 +861,14 @@ export class Studio {
           mode,
           separator,
           originalBacking,
+          includeVideo,
+          picture,
           language,
           gate: this.prefs.gate,
           profile: this.prefs.profile,
         }
         const transfer = [data, bedTrack?.data].filter((v): v is ArrayBuffer => v instanceof ArrayBuffer)
-        const { song, library, warning, offset } = await (serviceJob<ImportedSong>(
+        const { song, library, warning, offset, video } = await (serviceJob<ImportedSong>(
           signal,
           'import',
           request,
@@ -825,12 +877,14 @@ export class Studio {
         ) ?? importSong(request, signal, this.progress))
         signal.throwIfAborted()
         this.reset(song)
+        this.sourceVideo = video
         this.offset = offset
-        if (song.backing) {
+        if (song.backing && !song.duet) {
           this.mix.guide = 0
           if (!song.bgv && !warning) this.notify('반주만 재생합니다. 믹서에서 가이드를 켤 수 있어요.')
         }
         if (warning) this.notify(warning)
+        else if (wantPicture && !picture) this.notify('배경 영상을 가져오지 못했습니다.')
         if (library) {
           this.library = library
           if (!document.hidden && preference(pendingSong, '') === library.id)
@@ -1027,6 +1081,7 @@ export class Studio {
       async (signal) => {
         const raw: Original = this.raw ?? {
           guide: guide?.samples,
+          duet: this.song.duet?.samples,
           wetGuide: this.song.wetGuide,
           bgv: this.song.bgv,
           backing: this.song.backing,
@@ -1046,6 +1101,7 @@ export class Studio {
           key !== this.key &&
           (!options.correction || sameRender(options.correction, this.backingSettings))
         let track = guide,
+          duet = this.song.duet,
           wetGuide = this.song.wetGuide,
           bgv = this.song.bgv,
           backing = this.song.backing
@@ -1079,6 +1135,23 @@ export class Studio {
             engine: guide?.engine ?? detector(result.engine),
             selected: guide?.selected,
             fallback: guide?.fallback,
+          }
+          if (duet && raw.duet) {
+            const second = await analyze(
+              raw.duet.slice(),
+              undefined,
+              {
+                tempo,
+                key,
+                backingKey: pitchShift,
+                pitch: duet.pitch ?? pitchFromFrames(duet.frames, this.tempo, this.key),
+              },
+              this.prefs.gate,
+              signal,
+              this.progress,
+              this.notify,
+            )
+            duet = { ...duet, samples: second.guide, frames: second.frames, pitch: second.pitch, start: 0 }
           }
           if (!guideOnly) backing = result.backing
         } else if ((!guide || backingOnly) && raw.backing) {
@@ -1123,6 +1196,7 @@ export class Studio {
             })),
           },
           guide: track,
+          duet,
           wetGuide,
           bgv,
           backing,
@@ -1519,7 +1593,7 @@ export class Studio {
             : undefined,
           support: c.run?.echo
             ? '시범 뒤'
-            : this.mix.guide || c.layer
+            : this.mix.guide || this.mix.duet || c.layer
               ? '가이드'
               : this.mix.backing && this.song.backing
                 ? '반주만'
@@ -1610,8 +1684,15 @@ export class Studio {
       )
       if (band) this.attachBand(band)
       // The same animated videos can be rendered from the take on export.
-      // Keep both VP8 encoders out of mobile and live accompaniment sessions.
-      if (mode === 'record' && !this.coach.run?.check && !androidApp && !band && !constrainedCapture())
+      // Avoid two concurrent VP8 encoders during video playback and live accompaniment.
+      if (
+        mode === 'record' &&
+        !this.coach.run?.check &&
+        !androidApp &&
+        !band &&
+        !this.sourceVideo &&
+        !constrainedCapture()
+      )
         recordMovies(this)
       void this.lock()
       this.tick()
@@ -1683,12 +1764,9 @@ export class Studio {
         }
       }
     }
-    this.nextClick = ctx.currentTime + 0.035
     const concert = this.coach.recital
     if (concert && this.mode === 'play' && this.loop) {
       const count = this.start <= this.loop[0] + 0.01 ? concert.plan.count : 0
-      this.anchor = this.nextClick + (count * 60) / concert.plan.bpm
-      this.nextClick = this.anchor
       this.stageAudio = new StageTransport(
         ctx,
         this.song,
@@ -1699,9 +1777,9 @@ export class Studio {
         this.gains,
         this.coach.privateCues,
         this.start,
-        this.anchor,
         count,
       )
+      this.nextClick = this.anchor = this.stageAudio.anchor
       return
     }
     const loopBed = this.mode === 'record' ? this.coach.run?.layerLoop : undefined
@@ -1715,6 +1793,7 @@ export class Studio {
       loop.buffer = buffer
       loop.loop = true
       loop.connect(ctx.destination)
+      this.nextClick = ctx.currentTime + playbackLead
       this.anchor = this.nextClick + (skipLead ? 0 : n / SR)
       this.end = this.start + n / SR
       loop.start(this.nextClick)
@@ -1733,7 +1812,21 @@ export class Studio {
         ? this.coach.run?.wordCue
         : undefined
     const early = word ? clamp(word.before, 0, 15) : 0
-    this.anchor = this.nextClick + Math.max(lead, early, (count * 60) / this.prefs.bpm)
+    // Starting each source as it is copied can put later stems in the past
+    // on long songs. Prepare the whole group before choosing its audio epoch.
+    const prepared: { source: AudioBufferSourceNode; delay: number }[] = []
+    const launch = () => {
+      const beats = (count * 60) / this.prefs.bpm
+      this.anchor = ctx.currentTime + playbackLead + Math.max(lead, early, beats)
+      this.nextClick = this.anchor - beats
+      const stop = this.anchor + (this.end - this.start)
+      for (const { source, delay } of prepared) {
+        source.start(this.anchor + delay)
+        retainSource(this.sources, source)
+        if (Number.isFinite(stop)) source.stop(stop)
+      }
+      if (this.liveOn) this.live!.start(this.song.student!, this.anchor)
+    }
     // The cue has its own monitor-only output. Its last sample is before
     // the live capture epoch. It cannot enter the saved tracks or mix.
     if (word?.samples.length && early > 0.005) {
@@ -1747,12 +1840,9 @@ export class Studio {
       hint.buffer = cue
       gain.gain.value = 0.68
       hint.connect(gain).connect(ctx.destination)
-      hint.start(this.anchor - early)
-      this.sources.push(hint)
+      prepared.push({ source: hint, delay: -early })
     }
-    if (lead || early) this.nextClick = this.anchor - (count * 60) / this.prefs.bpm
-    if (this.liveOn) this.live!.start(this.song.student!, this.anchor)
-    if (this.tractMonitor) return
+    if (this.tractMonitor) return launch()
     if (this.conducting) {
       this.end = Math.min(this.conducting.end, this.end)
       const { rate, replay } = this.conducting
@@ -1767,46 +1857,34 @@ export class Studio {
         gain.connect(ctx.destination)
         this.gains[key] = gain
       }
-      return
+      return launch()
     }
     const add = (data: Float32Array | undefined, name: Mix, start = 0, volume = this.mix[name] ?? 0) => {
       if (!data) return
       const prefix =
-        name === 'backing' || name === 'bgv' || (name === 'student' && this.coach.run?.punch) ? lead : 0
-      const pos = this.start - prefix - start
-      if (pos >= data.length / SR || start >= this.end) return
+        name === 'backing' || name === 'bgv' || (name === 'student' && this.coach.run?.punch)
+          ? Math.round(lead * SR)
+          : 0
+      const pos = Math.round((this.start - start) * SR) - prefix
+      const from = Math.max(0, pos)
+      const to = Math.min(data.length, Math.round((this.end - start) * SR))
+      if (to <= from) return
       const gain = ctx.createGain()
       gain.gain.value = volume
       gain.connect(ctx.destination)
       if (!this.audition) this.gains[name] = gain
-      const s = ctx.createBufferSource()
-      const from = Math.max(0, Math.floor(pos * SR))
-      const to = Math.min(data.length, Math.ceil((this.end - start) * SR))
-      if (to <= from) return
-      // Sources are single-use. The same immutable sample range can play
-      // through a fresh source on the next loop or when skipping a count-in.
-      const old = previous.get(data)
-      if (old && old.from === from && old.buffer.length === to - from) s.buffer = old.buffer
-      else {
-        s.buffer = ctx.createBuffer(1, to - from, SR)
-        copyStem(
-          s.buffer.getChannelData(0),
-          data,
-          from,
-          name === 'reverb' ? this.song.guide?.samples : undefined,
-        )
-      }
-      this.scheduled.set(data, { from, buffer: s.buffer })
-      s.connect(gain)
-      const when = this.anchor - prefix + Math.max(0, -pos)
-      s.start(when)
-      if (Number.isFinite(this.end)) s.stop(this.anchor + this.end - this.start)
-      this.sources.push(s)
+      const dry = name === 'reverb' ? this.song.guide?.samples : undefined
+      const delay = (from - pos - prefix) / SR
+      prepared.push(
+        this.scheduled.prepare(ctx, { data, from, to, dry, gain, delay }, previous, document.hidden),
+      )
     }
     const addGuide = (track: Track | undefined, volume?: number, reverb?: number) => {
       add(track?.samples, 'guide', track?.start, volume)
-      if (track && track === this.song.guide && (this.audition || !this.coach.run?.silentGuide))
+      if (track && track === this.song.guide && (this.audition || !this.coach.run?.silentGuide)) {
+        add(this.song.duet?.samples, 'duet', track.start, volume)
         add(this.song.wetGuide, 'reverb', track.start, reverb)
+      }
     }
     const punch = this.coach.run?.punch
     if (punch && lead && this.mode === 'record') {
@@ -1820,7 +1898,7 @@ export class Studio {
     if (this.audition) {
       if (this.filtered) {
         add(this.filtered.samples, 'student', this.filtered.range[0], 1)
-        return
+        return launch()
       }
       const track = this.comparison ?? this.song.guide
       if (this.audition === 'model') {
@@ -1847,7 +1925,7 @@ export class Studio {
         add(this.song.bgv, 'bgv', this.song.guide?.start)
         add(this.song.backing, 'backing', this.offset, 1)
       }
-      return
+      return launch()
     }
     addGuide(this.song.guide)
     add(this.song.bgv, 'bgv', this.song.guide?.start)
@@ -1855,11 +1933,13 @@ export class Studio {
     if (this.coach.layer && !this.coach.run?.stage)
       add(this.coach.layer.samples, 'student', this.coach.layer.start, this.coach.layerGain)
     if (!this.liveOn) add(this.song.student?.samples, 'student', this.song.student?.start)
+    launch()
   }
   tick = () => {
     if (!this.mode) return
     const ctx = this.stageAudio?.clock ?? this.ctx!,
       now = ctx.currentTime
+    this.scheduled.ahead(ctx, this.anchor, this.anchor + this.end - this.start, this.sources)
     const move = this.stageAudio?.tick(now, this.outputDelay)
     if (move) {
       if (move.wait) {
@@ -1894,26 +1974,26 @@ export class Studio {
       const to = this.conducting ? stream.head : Math.min(stream.head, Math.round(this.duration * SR))
       if (this.conducting) this.time = this.conducting.at(now - this.anchor - this.outputDelay)
       else this.end = this.duration
-      for (const { key, output } of stream.channels) {
-        if (to <= from) continue
-        const src = ctx.createBufferSource()
-        src.buffer = ctx.createBuffer(1, to - from, SR)
-        const dry = key === 'reverb' ? stream.channels.find((c) => c.key === 'guide')?.output : undefined
-        copyStem(src.buffer.getChannelData(0), output, this.conducting ? 0 : from, dry)
-        src.connect(this.gains[key]!)
-        const when = this.anchor + from / SR,
-          skipped = Math.max(0, ctx.currentTime - when)
-        if (skipped >= src.buffer.duration) {
-          src.disconnect()
-          continue
+      if (to > from) {
+        const group = stream.channels.map(({ key, output }) => {
+          const src = ctx.createBufferSource()
+          src.buffer = ctx.createBuffer(1, to - from, SR)
+          const dry = key === 'reverb' ? stream.channels.find((c) => c.key === 'guide')?.output : undefined
+          copyStem(src.buffer.getChannelData(0), output, this.conducting ? 0 : from, dry)
+          src.connect(this.gains[key]!)
+          return src
+        })
+        // A late block must skip the same samples on every channel.
+        const when = this.anchor + from / SR
+        const missed = Math.max(0, Math.ceil((ctx.currentTime + 0.005 - when) * SR))
+        for (const src of group) {
+          if (missed >= to - from) {
+            src.disconnect()
+            continue
+          }
+          src.start(when + missed / SR, missed / SR)
+          retainSource(this.sources, src)
         }
-        src.onended = () => {
-          src.disconnect()
-          const i = this.sources.indexOf(src)
-          if (i >= 0) this.sources.splice(i, 1)
-        }
-        src.start(when + skipped, skipped)
-        this.sources.push(src)
       }
     }
     // Output and input have different clocks. At a natural punch-out the
@@ -2019,7 +2099,7 @@ export class Studio {
   stopSources() {
     this.stageAudio?.close()
     this.stageAudio = undefined
-    this.scheduled = new Map()
+    this.scheduled = new PlaybackBuffers()
     for (const osc of this.clicks) {
       osc.stop()
       osc.disconnect()
@@ -2169,6 +2249,7 @@ export class Studio {
     else this.emit()
     try {
       const song = this.song
+      const video = previous?.state !== 'saved' ? this.sourceVideo : undefined
       await saveSong(
         {
           id: entry.id,
@@ -2181,6 +2262,7 @@ export class Studio {
           duration: songDuration(song),
           hasGuide: !!song.guide,
           hasReverb: !!song.wetGuide,
+          hasDuet: !!song.duet,
           hasBgv: !!song.bgv,
           hasBacking: !!song.backing,
           bedName: song.bedName,
@@ -2193,6 +2275,7 @@ export class Studio {
           mix: {
             guide: this.mix.guide,
             backing: this.mix.backing,
+            duet: song.duet ? (this.mix.duet ?? 0) : undefined,
             bgv: song.bgv ? (this.mix.bgv ?? 0) : undefined,
             reverb: song.wetGuide ? (this.mix.reverb ?? 0) : undefined,
           },
@@ -2204,8 +2287,10 @@ export class Studio {
         audio || previous?.state !== 'saved' ? song : undefined,
         this.raw,
       )
+      const videoFailed = video && !(await saveSongVideo(entry.id, video))
       if (this.library === entry) {
         this.library = { id: entry.id, state: 'saved' }
+        if (videoFailed) this.notify(videoStorageWarning)
         this.emit()
       }
     } catch {
@@ -2218,9 +2303,10 @@ export class Studio {
   async loadSong(id: string) {
     await this.task(
       async (signal) => {
-        const { info, song, original } = await readSong(id)
+        const { info, song, original, video } = await readSong(id, true)
         if (signal.aborted || info.profile !== this.prefs.profile) return
         this.reset(song)
+        this.sourceVideo = video
         this.library = { id, state: 'saved' }
         this.raw = original
         Object.assign(this.mix, info.mix)
@@ -2475,7 +2561,7 @@ export class Studio {
     }
     await this.sync()
   }
-  audioFile(type: 'mix' | 'student' | 'guide' | 'backing') {
+  audioFile(type: 'mix' | 'student' | 'guide' | 'duet' | 'backing') {
     const student = this.song.student
     const data =
       type === 'backing'
@@ -2488,7 +2574,7 @@ export class Studio {
               this.mix.student,
               this.mix.backing,
             )
-          : this.song[type === 'guide' ? 'guide' : 'student']?.samples
+          : this.song[type === 'mix' ? 'student' : type]?.samples
     if (!data) throw Error('내보낼 오디오가 없습니다.')
     return wave(data)
   }

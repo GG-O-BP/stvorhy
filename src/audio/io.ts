@@ -1,5 +1,6 @@
 import { separatorNames, type Separator } from './separate.ts'
 import { separateFission } from './fission.ts'
+import type { PodMeter } from './runpod.ts'
 import { deviceLanes } from './capacity.ts'
 import { desktopJob, desktopModels, desktopSeparation } from './desktop.ts'
 import { dictionSequence } from './articulation.ts'
@@ -20,6 +21,7 @@ export async function readYoutube(
   id: string,
   signal: AbortSignal,
   update: (state: Download) => void,
+  videoOnly = false,
 ): Promise<{ data: ArrayBuffer; title: string }> {
   if (isTauri()) {
     signal.throwIfAborted()
@@ -42,7 +44,7 @@ export async function readYoutube(
         update(state)
       }
       signal.addEventListener('abort', cancel, { once: true })
-      Promise.all([invoke<ArrayBuffer>('youtube_audio', { id, progress, title }), metadata])
+      Promise.all([invoke<ArrayBuffer>('youtube_audio', { id, progress, title, videoOnly }), metadata])
         .then(([data, title]) => resolve({ data, title }), reject)
         .finally(() => {
           // Late native progress must not put the UI back in the download stage.
@@ -51,7 +53,9 @@ export async function readYoutube(
         })
     })
   }
-  const response = await fetch('/api/youtube', { method: 'POST', headers: { 'x-video-id': id }, signal })
+  const headers = new Headers({ 'x-video-id': id })
+  if (videoOnly) headers.set('x-video-only', '1')
+  const response = await fetch('/api/youtube', { method: 'POST', headers, signal })
   if (!response.ok) throw Error((await response.text()).slice(0, 150) || 'YouTube 연결을 확인하세요.')
   if (response.headers.get('content-type')?.includes('text/html'))
     throw Error('앱 또는 로컬 서버에서 연결하세요.')
@@ -63,17 +67,21 @@ export async function readYoutube(
   }
   return { data: await response.arrayBuffer(), title }
 }
-export async function decode(data: ArrayBuffer | File, signal?: AbortSignal) {
+export function videoFile(file: File) {
+  return file.type.startsWith('video/') || /\.(mp4|m4v|mov|mkv|webm|avi|ogv|3gp)$/i.test(file.name)
+}
+export async function decode(data: ArrayBuffer | File, signal?: AbortSignal, includeVideo = false) {
   let buffer: AudioBuffer | undefined
-  if (
-    data instanceof File &&
-    (data.type.startsWith('video/') || /\.(mp4|m4v|mov|mkv|webm|avi)$/i.test(data.name))
-  ) {
+  let video: { file: File; start: number } | undefined
+  if (data instanceof File && videoFile(data)) {
     try {
-      buffer = await (await import('./video.ts')).readVideo(data, signal)
+      const decoded = await (await import('./video.ts')).readVideo(data, signal, includeVideo)
+      buffer = decoded.buffer
+      video = decoded.video
     } catch (e) {
       signal?.throwIfAborted()
       console.info('기본 미디어 디코더로 재시도합니다.', e)
+      if (includeVideo) video = { file: data, start: 0 }
     }
   }
   if (!buffer) {
@@ -87,22 +95,26 @@ export async function decode(data: ArrayBuffer | File, signal?: AbortSignal) {
   signal?.throwIfAborted()
   const left = buffer.getChannelData(0)
   const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : undefined
-  return { left, right }
+  return { left, right, video }
 }
 export async function mono(data: ArrayBuffer | File, signal: AbortSignal) {
-  const { left, right } = await decode(data, signal)
+  return downmix(await decode(data, signal))
+}
+export function downmix({ left, right }: { left: Float32Array; right?: Float32Array }) {
   if (right) for (let i = 0; i < left.length; i++) left[i] = 0.5 * (left[i] + right[i])
   return left
 }
 export type Status = {
   stage: string
   progress: number
+  pod?: PodMeter
   serviceReported?: boolean
   downloads?: (Download & { name: string })[]
 }
 type Stems = {
   backingVocals?: Float32Array
   guide: Float32Array
+  duet?: Float32Array
   wetGuide?: Float32Array
   bgv?: Float32Array
   backing: Float32Array
@@ -115,7 +127,7 @@ export async function analyze(
   right: Float32Array | undefined,
   mode:
     | GuideMethod
-    | { mode: 'swift'; separated: true; refined: true }
+    | { mode: Exclude<GuideMethod, 'solo'>; separated: true; refined?: boolean }
     | 'student'
     | {
         tempo: number
@@ -212,6 +224,7 @@ export async function analyze(
   const options = typeof mode === 'string' ? { mode, separated: !!stems, pitch: stems?.pitch } : mode
   const result = await runWorker<{
     guide: Float32Array
+    duet?: Float32Array
     wetGuide?: Float32Array
     bgv?: Float32Array
     backing?: Float32Array
@@ -228,6 +241,7 @@ export async function analyze(
   )
   if (stems) {
     result.backing = stems.backing
+    result.duet = stems.duet
     result.wetGuide = stems.wetGuide
     result.bgv = stems.bgv
     result.backingVocals = stems.backingVocals

@@ -37,7 +37,7 @@ FIXTURE = """async options => {
     const id='practice', name='가나 발음 · 합성 검사'
     const notes=[60,62,64,67,67,65,64,62,60,60]
     const cues=Array.from('아이우에오카키쿠케코',(text,i)=>({t:.35+i*.56,text}))
-    function signal(voice) {
+    function signal(voice, frequency=tone) {
       const start=voice?.32:0, samples=new Float32Array(Math.round((duration-start)*44100)),frames=[]
       let phase=0
       for(let j=0;j<Math.round(duration/.016);j++){
@@ -45,7 +45,7 @@ FIXTURE = """async options => {
         if(t<start)continue
         const delta=voice?-.18+.18*Math.sin(34*t)-(i===3?.52:0)+.33*u:0
         const [cents,db]=(voice && j*16%1000>=800 && options.steps?.[Math.floor(t)]) || [0,0]
-        const hz=tone ? tone * 2**(cents/1200) : (i>=0 && i<notes.length && u<.95 ? 440*2**((notes[i]+delta-69)/12) : 0)
+        const hz=tone ? frequency * 2**(cents/1200) : (i>=0 && i<notes.length && u<.95 ? 440*2**((notes[i]+delta-69)/12) : 0)
         const gain=tone ? .2 * 10**(db/20) : hz?(.24+.14*Math.sin(7*t))*(Math.sin(Math.PI*u)**.55)*(1+.15*Math.sin(78*t)):0
         const level=gain?20*Math.log10(gain/Math.SQRT2):-110
         frames.push({t,hz:voice&&t>=1.58&&t<1.75?0:hz,confidence:1,clarity:1,level,peak:level+3,air:0,ring:0,center:hz*2})
@@ -58,6 +58,7 @@ FIXTURE = """async options => {
       return {samples,frames,start}
     }
     const song={id,name,uid:id,kind:'내 파일',duration,student:signal(true),guide:signal(false),lyrics:tone?undefined:{language:'ko',cues}}
+    if(options.duet) song.duet=signal(false, options.duet)
     const summary={id,profile:'내 연습',role:'수강생',title:name,source:id,goal:'',created:Date.now(),seconds:duration-.32,match:null,notes:[]}
     tx.objectStore('index').put(summary,id)
     tx.objectStore('audio').put(song,id)

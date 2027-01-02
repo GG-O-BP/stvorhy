@@ -8,7 +8,7 @@ export const separatorNames = {
 export type SeparationModel = keyof typeof separatorNames
 export const efforts = { medium: 'Medium', high: 'High', highest: 'Highest' } as const
 export type Effort = keyof typeof efforts
-// Exact Secure Cloud catalog IDs. Keep a selected GPU available even at zero stock.
+// Runpod catalog IDs. Keep a selected GPU available even at zero stock.
 export const runpodGPUs = {
   'NVIDIA GeForce RTX 4090': 'RTX 4090',
   'NVIDIA GeForce RTX 5090': 'RTX 5090',
@@ -33,6 +33,7 @@ export type Fission = {
   effort: Effort
   bgv?: boolean
   dereverb?: boolean
+  unmixx?: boolean
   runpod: boolean
   gpu: RunpodGPU
 }

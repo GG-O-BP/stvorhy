@@ -1,12 +1,23 @@
 import { separateFission } from './fission.ts'
 import { detector } from './provenance.ts'
-import { SR, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
-import { analyze, alignOriginal, captureReference, decode, mono, recognizeLyrics, type Status } from './io.ts'
+import { SR, leadSamples, type GuideMethod, type LyricLanguage, type Song } from './core.ts'
+import {
+  analyze,
+  alignOriginal,
+  captureReference,
+  decode,
+  downmix,
+  mono,
+  recognizeLyrics,
+  type Status,
+} from './io.ts'
 import { efforts, separatorNames, type Separator } from './separate.ts'
-import { saveSong } from '../library.ts'
+import { saveSong, saveSongVideo, videoStorageWarning, type SongVideo } from '../library.ts'
 
 export const pendingSong = 'stvorhy-pending-song'
 export type SongRequest = {
+  includeVideo?: boolean
+  picture?: Blob
   originalBacking?: boolean
   separator?: Separator
   data: ArrayBuffer | File
@@ -21,22 +32,40 @@ export type SongRequest = {
 // Keep all passes together. In Android's service this also commits the library
 // entry, even when Chromium has frozen the Activity's JavaScript event loop.
 export async function importSong(
-  { data, title, bed, mode, language, gate, profile, originalBacking, separator = 'neri' }: SongRequest,
+  {
+    data,
+    title,
+    bed,
+    mode,
+    language,
+    gate,
+    profile,
+    originalBacking,
+    includeVideo,
+    picture,
+    separator = 'neri',
+  }: SongRequest,
   signal: AbortSignal,
   progress: (status: Status) => void,
   commit = false,
   serial = false,
 ) {
-  let audio: { left: Float32Array; right?: Float32Array }
+  if (originalBacking && (mode !== 'swift' || !bed)) throw Error('원곡과 동일한 반주 파일을 선택하세요.')
+  let audio: { left: Float32Array; right?: Float32Array; video?: SongVideo } = await decode(
+    data,
+    signal,
+    includeVideo,
+  )
+  const video = picture ? { file: picture, start: 0 } : audio.video
   let warning = ''
+  let firstWarning = ''
   let reference: Song['reference']
   let prepared: Float32Array | undefined
   let offset = 0
   // The original backing is the separator in this mode. Finish cancellation
   // before starting any analysis worker. An alignment error ends the import.
-  if (originalBacking) {
-    if (mode !== 'swift' || !bed) throw Error('원곡과 동일한 반주 파일을 선택하세요.')
-    const mix = await mono(data, signal)
+  if (originalBacking && bed) {
+    const mix = downmix(audio)
     progress({ stage: '반주 타이밍 자동 보정', progress: 0 })
     // decodeAudioData detaches its input. Keep compressed bytes for a second
     // decode after speech instead of retaining the full PCM throughout.
@@ -47,21 +76,22 @@ export async function importSong(
     offset = aligned.timing.offset
     if (!language || aligned.timing.rate !== 1) prepared = aligned.supplied
     audio = { left: aligned.guide }
-  } else audio = await decode(data, signal)
+  }
   let result: Awaited<ReturnType<typeof analyze>>
+  let duet: Song['duet']
   let lyrics: Song['lyrics']
   const threshold = mode === 'solo' || mode === 'swift' ? -55 : gate
   const remote = separator !== 'neri' && separator.runpod && mode !== 'solo' && !originalBacking
   if (remote) {
     const stage = separatorNames[separator.model]
-    progress({ stage, progress: 0 })
+    progress({ stage, progress: 0, pod: { step: 'prepare', label: '음원 준비' } })
     const tracks = await separateFission(
       audio.left,
       audio.right,
       separator,
       !bed,
       signal,
-      (n) => progress({ stage, progress: n }),
+      (fraction, pod) => progress({ stage, progress: fraction, pod }),
       { mode, gate: threshold },
     )
     const analysis = tracks.result
@@ -75,7 +105,12 @@ export async function importSong(
       pitch: analysis.pitch,
       engine: mode,
     }
-    warning = analysis.warning ?? ''
+    if (tracks.duet && tracks.duetResult) {
+      const { frames, pitch, warning } = tracks.duetResult
+      duet = { samples: tracks.duet, frames, pitch, start: 0, fallback: warning }
+    }
+    firstWarning = analysis.warning ?? ''
+    warning = firstWarning || tracks.duetResult?.warning || ''
   } else {
     result = await analyze(
       audio.left,
@@ -85,14 +120,33 @@ export async function importSong(
       signal,
       progress,
       (text) => {
-        warning = text
+        firstWarning = warning = text
       },
       false,
       serial,
       separator,
       !bed,
     )
+    if (result.duet && mode !== 'solo') {
+      let fallback: string | undefined
+      const second = await analyze(
+        result.duet,
+        undefined,
+        { mode, separated: true },
+        threshold,
+        signal,
+        (status) => progress({ ...status, stage: status.stage + ' · B' }),
+        (text) => {
+          fallback = text
+        },
+        false,
+        serial,
+      )
+      duet = { samples: second.guide, frames: second.frames, pitch: second.pitch, start: 0, fallback }
+      warning ||= fallback ?? ''
+    }
   }
+  if (duet?.pitch) duet.pitch.afterSeparation = true
   if (
     !originalBacking &&
     mode !== 'solo' &&
@@ -101,7 +155,6 @@ export async function importSong(
     result.pitch
   )
     result.pitch.afterSeparation = true
-  const fallback = warning
   const track = { samples: result.guide, frames: result.frames, pitch: result.pitch, start: 0 }
   // Only the alignment signature survives replacement. Give the scratch
   // track to the matching worker, unlike a backing still used by Studio.
@@ -109,7 +162,8 @@ export async function importSong(
   // Pronunciation always runs on this device, using the final guide.
   if (language) {
     try {
-      lyrics = await recognizeLyrics(track.samples, language, signal, progress)
+      const vocals = leadSamples(track.samples, duet?.samples)
+      lyrics = await recognizeLyrics(vocals, language, signal, progress)
     } catch (e) {
       warning = e instanceof Error ? e.message : String(e)
     }
@@ -137,9 +191,10 @@ export async function importSong(
                 ' · ' +
                 efforts[separator.effort] +
                 (separator.bgv ? ' · Gabox Karaoke HY' : '') +
-                (separator.dereverb ? ' · gilliaan DeEffect' : '')),
+                (separator.dereverb ? ' · gilliaan DeEffect' : '') +
+                (duet ? ' · UNMIXX' : '')),
       selected: mode,
-      fallback: fallback || undefined,
+      fallback: firstWarning || undefined,
     },
     wetGuide: result.wetGuide,
     bgv: result.bgv,
@@ -151,6 +206,7 @@ export async function importSong(
     bedName:
       bed?.data instanceof File ? bed.data.name : (bed?.title ?? (backing ? '분리한 반주' : undefined)),
   }
+  if (duet) song.duet = { ...duet, engine: song.guide?.engine, selected: mode }
   let library: { id: string; state: 'saved' | 'failed' } | undefined
   if (commit) {
     const id = crypto.randomUUID()
@@ -170,9 +226,15 @@ export async function importSong(
           bedName: song.bedName,
           hasGuide: true,
           hasReverb: !!song.wetGuide,
+          hasDuet: !!duet,
           hasBgv: !!song.bgv,
           hasBacking: !!backing,
-          mix: { guide: backing ? 0 : 0.65, backing: 0.85, bgv: song.bgv ? 0.85 : undefined },
+          mix: {
+            guide: backing && !duet ? 0 : 0.65,
+            duet: duet ? 0.65 : undefined,
+            backing: 0.85,
+            bgv: song.bgv ? 0.85 : undefined,
+          },
           offset,
           tempo: 1,
           key: 0,
@@ -181,6 +243,7 @@ export async function importSong(
         song,
       )
       library = { id, state: 'saved' }
+      if (video && !(await saveSongVideo(id, video))) warning ||= videoStorageWarning
       try {
         localStorage.setItem(pendingSong, JSON.stringify(id))
       } catch {
@@ -191,6 +254,6 @@ export async function importSong(
       warning = '곡을 저장하지 못했습니다. 저장 공간과 권한을 확인한 뒤 곡 보관함에서 다시 저장하세요.'
     }
   }
-  return { song, library, warning, offset }
+  return { song, library, warning, offset, video }
 }
 export type ImportedSong = Awaited<ReturnType<typeof importSong>>

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Minus, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Film, Minus, Plus, X } from 'lucide-react'
 import { clamp, keyLabel, midi, type Segment } from './audio/core.ts'
 import { tr } from './coach/tools/catalog.ts'
 import { compactPitchQuery } from './charts/layout.ts'
@@ -108,7 +108,7 @@ export function PitchTools({ s }: { s: Studio }) {
   }
   const span = manual && manual[1] - manual[0]
   const pitch = s.layout === 'pitch'
-  const compare = showsDeviation(s, !pitch || s.pitchGuide, !pitch || s.pitchVoice)
+  const compare = showsDeviation(s, (!pitch && !s.song.duet) || s.pitchGuide, !pitch || s.pitchVoice)
   return (
     <div className="pitch-tools" ref={root}>
       <button
@@ -125,6 +125,21 @@ export function PitchTools({ s }: { s: Studio }) {
         <span>{manual || locked ? label : null}</span>
         <ChevronDown />
       </button>
+      {s.sourceVideo && (
+        <button
+          type="button"
+          className="video-toggle"
+          aria-label={ui('배경 영상')}
+          title={ui('배경 영상')}
+          aria-pressed={s.showVideo}
+          onClick={() => {
+            s.showVideo = !s.showVideo
+            s.emit()
+          }}
+        >
+          <Film aria-hidden="true" />
+        </button>
+      )}
       {open && (
         <div ref={panel} className="range-panel" role="group" aria-label={ui('세로 음역')}>
           <div className="range-title">
@@ -214,6 +229,24 @@ export function PitchTools({ s }: { s: Studio }) {
             })}
           </div>
           <p>{ui('두 손가락으로 확대하고 위아래로 끌어 음역을 옮기세요.')}</p>
+          {s.sourceVideo && s.showVideo && (
+            <label className="video-level">
+              {ui('배경 영상 밝기')}
+              <input
+                type="range"
+                min={10}
+                max={44}
+                step={2}
+                value={s.videoOpacity}
+                aria-label={ui('배경 영상 밝기')}
+                onChange={(e) => {
+                  s.videoOpacity = e.target.valueAsNumber
+                  s.emit()
+                }}
+              />
+              <span>{s.videoOpacity}%</span>
+            </label>
+          )}
           <div className="range-options">
             {compare && (
               <button
@@ -241,6 +274,7 @@ export function PitchTools({ s }: { s: Studio }) {
                 s.pitchVolume = false
                 s.pitchInk = 'breath'
                 s.pitchDeviation = true
+                s.videoOpacity = 32
                 update()
               }}
             >

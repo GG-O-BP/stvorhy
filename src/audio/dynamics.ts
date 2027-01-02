@@ -17,7 +17,10 @@ function voiced(f: Frame | undefined): f is Frame {
   )
 }
 
-export type Dynamics = { delta: Float32Array; target: Float32Array }
+// Use the same tolerance for the contour, cursor and sustained feedback.
+export const pitchTolerance = 15
+export const levelTolerance = 1.5
+export type Dynamics = { delta: Float32Array; target: Float32Array; aligned: Uint8Array }
 
 // Signed differences and concurrent guide levels in dB. Each point
 // uses only its own past. Include the lead-in even when zooming or seeking.
@@ -26,6 +29,7 @@ export function dynamicsTrace(voice: Frame[], guide: Frame[], visible: Frame[]) 
   const levels: Dynamics = {
     delta: new Float32Array(visible.length).fill(NaN),
     target: new Float32Array(visible.length).fill(NaN),
+    aligned: new Uint8Array(visible.length),
   }
   if (!visible.length || !guide.length) return levels
   const first = frameIndex(voice, visible[0].t)
@@ -72,6 +76,13 @@ export function dynamicsTrace(voice: Frame[], guide: Frame[], visible: Frame[]) 
       const k = i + base - first
       levels.delta[k] = (sums[i + 1] - sums[now]) / span - (sums[split] - sums[left + 1]) / history
       levels.target[k] = (reference[i + 1] - reference[now]) / span
+      // Saturating frame count. Gaps and withheld readings stay at zero.
+      if (
+        Math.abs(levels.delta[k]) <= levelTolerance &&
+        Math.abs(Math.round(1200 * Math.log2(v.hz / g.hz))) <= pitchTolerance
+      ) {
+        levels.aligned[k] = Math.min(255, (k ? levels.aligned[k - 1] : 0) + 1)
+      }
     }
   }
   return levels

@@ -44,6 +44,8 @@ export function mix(
     gain: number
     wetGuide?: Float32Array
     reverb?: number
+    duet?: Float32Array
+    duetGain?: number
     bgv?: Float32Array
     bgvGain?: number
   },
@@ -56,7 +58,10 @@ export function mix(
   const bedEnd = bed && bedGain ? bed.length - offset : 0
   const guideFrom = Math.max(0, -guideOffset)
   const guideEnd =
-    guide?.gain || (guide?.wetGuide && guide.reverb) || (guide?.bgv && guide.bgvGain)
+    guide?.gain ||
+    (guide?.duet && guide.duetGain) ||
+    (guide?.wetGuide && guide.reverb) ||
+    (guide?.bgv && guide.bgvGain)
       ? guide.samples.length - guideOffset
       : 0
   for (let i = 0; i < input.length; i++) {
@@ -67,6 +72,7 @@ export function mix(
       const j = i + guideOffset
       const dry = guide.samples[j]
       sample = Math.fround(sample) + dry * guide.gain
+      if (guide.duet && guide.duetGain) sample += guide.duet[j] * guide.duetGain
       if (guide.bgv && guide.bgvGain) sample += guide.bgv[j] * guide.bgvGain
       if (guide.wetGuide && guide.reverb) sample += (guide.wetGuide[j] - dry) * guide.reverb
     }
@@ -82,10 +88,11 @@ export function takeMix(
   {
     student,
     guide,
+    duet,
     wetGuide,
     bgv,
     backing,
-  }: Pick<Song, 'student' | 'guide' | 'wetGuide' | 'bgv' | 'backing'>,
+  }: Pick<Song, 'student' | 'guide' | 'duet' | 'wetGuide' | 'bgv' | 'backing'>,
   levels: MixLevels,
   offset: number,
 ) {
@@ -100,6 +107,8 @@ export function takeMix(
       samples: guide.samples,
       start: student.start - guide.start,
       gain: levels.guide,
+      duet: duet?.samples,
+      duetGain: levels.duet,
       wetGuide,
       bgv,
       bgvGain: levels.bgv,

@@ -42,9 +42,9 @@ export function drawLyrics(
   alternate = false,
   cache?: CueCache,
   paper = false,
+  frames = s.song.guide?.frames,
 ) {
-  const cues = s.song.lyrics?.cues,
-    frames = s.song.guide?.frames
+  const cues = s.song.lyrics?.cues
   if (!cues || !s.showLyrics || !frames) return
   const [start, end] = s.bounds
   const active = currentCue(cues, s.time)

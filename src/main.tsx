@@ -1,3 +1,5 @@
+import { useGuideMemo } from './useGuideMemo.ts'
+import type { PodMeter } from './audio/runpod.ts'
 import { useIconHints } from './useIconHints.ts'
 import berry from './berry.svg'
 import { guideSearch } from './coach/next/guideLink.ts'
@@ -508,13 +510,13 @@ function Summary() {
   const rhythm = s.conditions?.criteria?.mode === 'rhythm' || s.conditions?.intent === '리듬만'
   const [expanded, setExpanded] = useState(false)
   const f = s.song.student?.frames
-  const summary = useMemo(() => {
+  const summary = useGuideMemo(s, () => {
     const e = s.current?.edits ?? [],
       a = s.current?.conditions?.a4 ?? s.prefs.a4
     if (s.conditions?.mixed || (s.liveOn && s.coach.book.mixed)) return comparison([])
     return comparison(
       corrected(f ?? [], e, false, a),
-      corrected(s.song.guide?.frames ?? [], e, true, a),
+      s.pitchSolo === 'B' ? (s.pitchTarget?.frames ?? []) : corrected(s.song.guide?.frames ?? [], e, true, a),
       a,
       s.current?.conditions?.range ??
         (s.demo && s.song.student
@@ -523,7 +525,14 @@ function Summary() {
             ? [s.song.student.start, s.time]
             : undefined),
     )
-  }, [f, s.current, s.song.guide, s.prefs.a4, s.liveOn ? Math.floor(s.time * 3) : 0])
+  }, [
+    f,
+    s.current,
+    s.prefs.a4,
+    s.conditions?.mixed,
+    s.coach.book.mixed,
+    s.liveOn ? Math.floor(s.time * 3) : null,
+  ])
   return (
     <>
       {s.comparison && s.layout === 'pitch' && (
@@ -642,6 +651,56 @@ function Summary() {
     </>
   )
 }
+function PodProgress({ model, meter, elapsed }: { model: string; meter: PodMeter; elapsed: number }) {
+  const { label, step, done, total, unit } = meter
+  const stages = { prepare: ui('GPU 준비'), upload: ui('전송'), analyze: ui('분석'), download: ui('수신') }
+  const measured = done !== undefined && total !== undefined && total > 0
+  const amount = measured
+    ? unit === 'steps'
+      ? format('{} / {} 단계 완료', done, total)
+      : unit === 'windows'
+        ? format('{} / {} 구간', done, total)
+        : (done / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MiB'
+    : undefined
+  return (
+    <div className="pod-progress">
+      <div className="pod-model">
+        <AudioLines aria-hidden="true" />
+        <b>{model}</b>
+      </div>
+      <ol className="pod-steps">
+        {Object.entries(stages).map(([id, name]) => (
+          <li key={id} aria-current={step === id ? 'step' : undefined}>
+            {name}
+          </li>
+        ))}
+      </ol>
+      <div className="pod-reading">
+        <h2 role="status">{term(label)}</h2>
+        {measured && unit !== 'steps' && <b>{Math.floor((100 * done) / total)}%</b>}
+      </div>
+      <div
+        className="pod-bar"
+        data-unit={unit}
+        role="progressbar"
+        aria-label={term(label)}
+        aria-valuenow={measured ? done : undefined}
+        aria-valuemin={0}
+        aria-valuemax={measured ? total : undefined}
+        aria-valuetext={amount}
+      >
+        <i key={label} style={measured ? { transform: 'scaleX(' + done / total + ')' } : undefined} />
+      </div>
+      <div className="pod-timing">
+        <span>{amount}</span>
+        <time>
+          {seconds(elapsed)} {ui('경과')}
+        </time>
+      </div>
+    </div>
+  )
+}
+
 function Loading() {
   const [start] = useState(Date.now)
   const [elapsed, setElapsed] = useState(0)
@@ -649,32 +708,39 @@ function Loading() {
     const timer = window.setInterval(() => setElapsed((Date.now() - start) / 1000), 1000)
     return () => clearInterval(timer)
   }, [start])
-  const { stage, progress, downloads } = s.stage!
+  const { stage, progress, downloads, pod } = s.stage!
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label={ui('처리 중')}>
       <div className="loading panel">
-        <AudioLines />
-        <h2 role="status">{term(stage)}</h2>
-        {downloads ? (
-          downloads.map(({ name, stage, percent }) => (
-            <div className="transfer" key={name}>
-              <div className="row spread">
-                <b>{term(name)}</b>
-                <span>
-                  {term(stage)}
-                  {percent > 0 && percent < 100 ? ' ' + percent + '%' : ''}
-                </span>
-              </div>
-              <progress aria-label={term(name)} max={100} value={percent || undefined} />
-            </div>
-          ))
+        {pod ? (
+          <PodProgress model={stage} meter={pod} elapsed={elapsed} />
         ) : (
-          <progress aria-label={term(stage)} max={1} value={progress || undefined} />
+          <>
+            <AudioLines />
+            <h2 role="status">{term(stage)}</h2>
+            {downloads ? (
+              downloads.map(({ name, stage, percent }) => (
+                <div className="transfer" key={name}>
+                  <div className="row spread">
+                    <b>{term(name)}</b>
+                    <span>
+                      {term(stage)}
+                      {percent > 0 && percent < 100 ? ' ' + percent + '%' : ''}
+                    </span>
+                  </div>
+                  <progress aria-label={term(name)} max={100} value={percent || undefined} />
+                </div>
+              ))
+            ) : (
+              <progress aria-label={term(stage)} max={1} value={progress || undefined} />
+            )}
+            <small>
+              {progress > 0 &&
+                `${s.modal === 'export' ? '' : ui('분석') + ' '}${Math.floor(progress * 100)}% · `}
+              {seconds(elapsed)} {ui('경과')}
+            </small>
+          </>
         )}
-        <small>
-          {progress > 0 && `${s.modal === 'export' ? '' : ui('분석') + ' '}${Math.floor(progress * 100)}% · `}
-          {seconds(elapsed)} {ui('경과')}
-        </small>
         {s.processing && s.processing.state !== 'finished' && (
           <small className="background-status" role="status">
             {s.processing.state === 'active'

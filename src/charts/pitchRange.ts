@@ -10,12 +10,13 @@ export function songRange(
   voice?: Frame[],
   previous?: Frame[],
   guideSection?: Segment,
+  duet?: Frame[],
 ): Segment | undefined {
   let min = Infinity,
     max = 0
-  for (const frames of [guide, voice, previous]) {
+  for (const frames of [guide, duet, voice, previous]) {
     if (!frames) continue
-    const section = frames === guide ? guideSection : undefined
+    const section = frames === guide || frames === duet ? guideSection : undefined
     const first = section ? frameIndex(frames, section[0]) : 0
     const end = section ? frameIndex(frames, section[1]) : frames.length
     for (let i = first; i < end; i++) {
@@ -60,12 +61,14 @@ export function practiceRange(s: Studio, tune: number, showGuide: boolean, showV
   // clock. Its original score already contains every note of the exercise.
   const follow = s.coach.run?.follow
   const reference = follow?.song === s.song ? follow : undefined
+  const source = reference?.source ?? s.song
   return songRange(
     tune,
-    showGuide ? (reference?.source ?? s.song).guide?.frames : undefined,
+    showGuide ? (s.pitchSolo === 'B' ? source.duet : source.guide)?.frames : undefined,
     showVoice && !s.liveOn ? s.song.student?.frames : undefined,
     s.comparison?.frames,
     reference ? [reference.path[0], reference.end] : undefined,
+    showGuide && !s.pitchSolo ? source.duet?.frames : undefined,
   )
 }
 

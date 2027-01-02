@@ -2,6 +2,73 @@
 .studio .plot > canvas {
   touch-action: none;
 }
+.pitch-video {
+  position: absolute;
+  top: 0;
+  container-type: size;
+  pointer-events: none;
+  overflow: hidden;
+}
+.pitch-video video,
+.pitch-video::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Bound the crop on panoramic plots and portrait phones. */
+  max-width: calc(135cqh * var(--aspect));
+  max-height: calc(135cqw / var(--aspect));
+}
+.pitch-video video {
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+/* Keep scale labels and lower plots on solid ground, with a soft falloff
+   at the edge of the picture. No frame filtering or video readback. */
+.pitch-video::after {
+  content: '';
+  background:
+    linear-gradient(90deg, var(--stage), transparent 9%, transparent 91%, var(--stage)),
+    linear-gradient(var(--stage), transparent 19%, transparent 77%, var(--stage));
+}
+.studio .pitch-tools:has(.video-toggle) {
+  display: flex;
+  align-items: center;
+}
+.studio .pitch-tools .video-toggle {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px;
+  border: 0;
+}
+.studio .pitch-tools .video-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+#root .studio .video-toggle[aria-pressed='true'] {
+  color: var(--fly);
+  box-shadow: inset 0 -2px currentColor;
+}
+.video-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  min-height: 40px;
+  margin-bottom: 6px;
+}
+.video-level input {
+  flex: 1;
+  width: 0;
+  min-width: 60px;
+  accent-color: var(--fly);
+}
+.video-level span {
+  font-variant-numeric: tabular-nums;
+  color: var(--fly);
+}
 .studio .pitch-tools {
   margin-right: auto;
   min-width: 0;

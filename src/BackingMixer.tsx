@@ -1,7 +1,7 @@
 import { Command } from './Command.tsx'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowLeftRight, Minus, Pin as PinIcon, Play, Plus, Square, WandSparkles } from 'lucide-react'
-import { clamp, seconds, SR } from './audio/core.ts'
+import { clamp, leadSamples, seconds, SR } from './audio/core.ts'
 import { matchBacking, adjustBacking } from './audio/io.ts'
 import {
   dragBacking,
@@ -116,11 +116,13 @@ function Adjust({
 
 function Ribbon({
   samples,
+  duet,
   from,
   rate,
   bed,
 }: {
   samples: Float32Array
+  duet?: Float32Array
   from: number
   rate: number
   bed?: boolean
@@ -141,7 +143,7 @@ function Ribbon({
         const start = Math.round(from * SR + i * interval)
         const end = Math.min(samples.length, start + interval)
         let power = 0
-        for (let j = Math.max(0, start); j < end; j += 4) power += samples[j] ** 2
+        for (let j = Math.max(0, start); j < end; j += 4) power += (samples[j] + (duet?.[j] ?? 0)) ** 2
         const height = Math.sqrt((power * 4) / interval)
         bars[i] = height
         peak = Math.max(peak, height)
@@ -156,7 +158,7 @@ function Ribbon({
     observer.observe(canvas)
     paint()
     return () => observer.disconnect()
-  }, [samples, from, rate, bed])
+  }, [samples, duet, from, rate, bed])
   return <canvas ref={ref} aria-hidden="true" />
 }
 
@@ -220,7 +222,7 @@ export function BackingMixer({ s }: { s: Studio }) {
     setNotice('')
     try {
       const result = await matchBacking(
-        s.raw?.guide ?? guide.samples,
+        leadSamples(s.raw?.guide ?? guide.samples, s.raw?.duet ?? s.song.duet?.samples),
         source,
         s.song.reference,
         60 * s.tempo,
@@ -284,6 +286,7 @@ export function BackingMixer({ s }: { s: Studio }) {
           ? async (clip) =>
               (await adjustBacking(clip, rate, settings.key + settings.cents / 100, signal, () => {})).backing
           : undefined,
+        s.song.duet?.samples,
       )
       signal.throwIfAborted()
       const node = ctx.createBufferSource()
@@ -374,7 +377,12 @@ export function BackingMixer({ s }: { s: Studio }) {
               </span>
             </div>
             <div className="bed-ruler">
-              <Ribbon samples={guide.samples} from={from - guide.start} rate={1} />
+              <Ribbon
+                samples={guide.samples}
+                duet={s.song.duet?.samples}
+                from={from - guide.start}
+                rate={1}
+              />
               <div
                 className="bed-drag"
                 onPointerDown={(e) => {

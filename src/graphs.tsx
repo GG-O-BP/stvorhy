@@ -2,6 +2,7 @@ import { listenHere, signal } from './lessonAudio.ts'
 import { Instrument } from './PracticeField.tsx'
 import { tr as trainerText } from './coach/tools/catalog.ts'
 import { PitchTools, BandHandle, visibleBands, useCompactPitch } from './PitchTools.tsx'
+import { PitchVideo } from './PitchVideo.tsx'
 import { ui, term, format, locale } from './i18n/index.ts'
 import { contour, inside } from './coach/acoustics.ts'
 import { PulseBar } from './coach/Pulse.tsx'
@@ -351,7 +352,7 @@ function CueTargets({ s, ref }: { s: Studio; ref: Ref<(boxes: CueBox[]) => void>
           }
           style={{ left: x - half, top: y - 12, width: half * 2 }}
           onClick={() => {
-            if (!listenHere(s, cue.t, s.song.guide)) s.seek(cue.t)
+            if (!listenHere(s, cue.t, s.pitchTarget)) s.seek(cue.t)
           }}
         >
           {cue.text}
@@ -381,8 +382,9 @@ export function PitchCanvas({
   ruler?: boolean
   paper?: boolean
 }) {
-  const showGuide = s.layout !== 'pitch' || s.pitchGuide
+  const showGuide = (s.layout !== 'pitch' && !s.song.duet) || s.pitchGuide
   const showVoice = s.layout !== 'pitch' || s.pitchVoice
+  const video = s.showVideo && s.song.guide && !s.conditions?.speech && s.sourceVideo
   const labels = useRef<((boxes: CueBox[]) => void) | null>(null)
   const withWords = !!(showGuide && s.showLyrics && s.song.lyrics?.cues.length)
   // The layout effect supplies the new boxes. Do not render the old set
@@ -414,7 +416,9 @@ export function PitchCanvas({
     full,
     s.song,
     s.liveOn,
-    s.song.guide?.frames,
+    s.pitchTarget?.frames,
+    s.song.duet?.frames,
+    s.pitchSolo,
     s.liveOn ? s.song.student : s.song.student?.frames,
     s.comparison?.frames,
     s.coach.run?.follow,
@@ -442,12 +446,15 @@ export function PitchCanvas({
       showVoice,
       ruler,
       paper,
+      !!video,
       locale,
       s.demo,
       s.mode,
       s.prefs.a4,
       s.song,
-      s.song.guide?.frames,
+      s.pitchTarget?.frames,
+      s.song.duet?.frames,
+      s.pitchSolo,
       s.song.student?.frames,
       s.comparison?.frames,
       s.song.lyrics,
@@ -465,7 +472,7 @@ export function PitchCanvas({
   // Lyric rows stay fixed as the time window scrolls past them.
   const cueCache = useMemo<CueCache>(
     () => ({}),
-    [s.song.lyrics?.cues, s.song.guide?.frames, s.prefs.a4, locale],
+    [s.song.lyrics?.cues, s.pitchTarget?.frames, s.prefs.a4, locale],
   )
   const ref = useCanvas(
     (el, refresh) => {
@@ -483,7 +490,9 @@ export function PitchCanvas({
       const plot = drawPitch(c, s, w, h, left, right, range, showGuide, showVoice, ruler, {
         alternate: s.coach.planB,
         paper,
+        video: !!video,
         texture: s.pitchInk,
+        motion: !!s.mode && !reduceMotion.matches,
         cueCache,
         cache,
         bands: visibleBands(s, h, small),
@@ -508,8 +517,28 @@ export function PitchCanvas({
   )
   return (
     <>
+      {video && metrics && (
+        <PitchVideo
+          s={s}
+          source={video}
+          left={left}
+          right={right}
+          height={metrics.cut}
+          opacity={(s.videoOpacity / 100) * (s.liveOn ? 0.72 : 1)}
+        />
+      )}
       <canvas
-        aria-label={ui('음정과 볼륨 시간 그래프')}
+        aria-label={
+          ui('음정과 볼륨 시간 그래프') +
+          (s.song.duet && showGuide
+            ? ' · ' +
+              (s.pitchSolo === 'A'
+                ? ui('보컬 A')
+                : s.pitchSolo === 'B'
+                  ? ui('보컬 B')
+                  : ui('보컬 A') + ' + ' + ui('보컬 B'))
+            : '')
+        }
         aria-description={
           [
             pairedLevels(s, showGuide, showVoice, s.pitchInk) && levelHint(),
@@ -674,22 +703,48 @@ export function PitchGraph({
   )
 }
 
+export function LeadToggles({ s }: { s: Studio }) {
+  return (['A', 'B'] as const).map((id) => {
+    const key = id === 'A' ? 'pitchA' : 'pitchB'
+    const label = ui(id === 'A' ? '보컬 A 피치' : '보컬 B 피치')
+    return (
+      <button
+        key={id}
+        className={'lead-key ' + (id === 'A' ? 'lead-a' : 'lead-b')}
+        title={label}
+        aria-label={label}
+        aria-pressed={s[key]}
+        onClick={() => {
+          s[key] = !s[key]
+          s.emit()
+        }}
+      >
+        {id}
+      </button>
+    )
+  })
+}
+
 function PitchControls({ s, zoom }: { s: Studio; zoom: boolean }) {
   const { pitchGuide: showGuide, pitchVoice: showVoice } = s
   return (
     <div className="chart-head row">
       <div className="legend row">
-        <button
-          aria-pressed={showGuide}
-          disabled={!s.song.guide}
-          onClick={() => {
-            s.pitchGuide = !showGuide
-            s.emit()
-          }}
-        >
-          <i className="guide-key" />
-          {ui('가이드')}
-        </button>
+        {s.song.duet ? (
+          <LeadToggles s={s} />
+        ) : (
+          <button
+            aria-pressed={showGuide}
+            disabled={!s.song.guide}
+            onClick={() => {
+              s.pitchA = !showGuide
+              s.emit()
+            }}
+          >
+            <i className="guide-key" />
+            {ui('가이드')}
+          </button>
+        )}
         <button
           aria-pressed={showVoice}
           onClick={() => {
@@ -778,10 +833,44 @@ function InkKey({ s }: { s: Studio }) {
   )
 }
 
+function DuetNotes({ s }: { s: Studio }) {
+  return (
+    <div className="duet-notes">
+      {(
+        [
+          ['A', s.song.guide!],
+          ['B', s.song.duet!],
+        ] as const
+      ).map(([id, track]) => {
+        if (s.pitchSolo && s.pitchSolo !== id) return null
+        const hz = at(track.frames, s.time)?.hz
+        const note = keyLabel(midi(hz ?? 0, s.prefs.a4), s.coach.naming)
+        const label = ui(id === 'A' ? '보컬 A' : '보컬 B')
+        return (
+          <button
+            key={id}
+            className={id === 'A' ? 'lead-a' : 'lead-b'}
+            title={label + ' · ' + ui('기준음 듣기')}
+            aria-label={label + ' ' + note + ' · ' + ui('기준음 듣기')}
+            disabled={!hz}
+            onClick={() => hz && void playReference(s, Math.round(midi(hz, s.prefs.a4))).catch(s.error)}
+          >
+            <span className="lead-key">
+              {id} <Volume2 />
+            </span>
+            <b>{note}</b>
+            <small>{hz ? hz.toFixed(1) + ' Hz' : '— Hz'}</small>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolean }) {
   const f = s.frame,
     vocal = s.student
-  const { target, nearest, delta } = pitchReading(vocal, s.song.guide?.frames, s.time, s.prefs.a4)
+  const { target, nearest, delta } = pitchReading(vocal, s.pitchTarget?.frames, s.time, s.prefs.a4)
   const reference = !!s.song.guide
   const difference = reference ? delta : nearest
   const entry = s.coach.run?.follow?.gate
@@ -793,8 +882,8 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
   // the live readout empty, but make the first guide note audible.
   const upcoming = useMemo(() => {
     if (s.time !== 0 || !showGuide || entry || swara || target?.hz) return
-    return firstGuideNote(s.song.guide?.frames, s.prefs.a4)
-  }, [s.song.guide?.frames, s.prefs.a4, s.time === 0, showGuide, !!entry, swara, !!target?.hz])
+    return firstGuideNote(s.pitchTarget?.frames, s.prefs.a4)
+  }, [s.pitchTarget?.frames, s.prefs.a4, s.time === 0, showGuide, !!entry, swara, !!target?.hz])
   const pitch = upcoming ?? midi(entry?.point.hz ?? (reference ? target : f)?.hz ?? 0, s.prefs.a4)
   const referenceNote = swara ? pitch : Math.round(pitch)
   const n = keyLabel(midi(f?.hz ?? 0, s.prefs.a4), s.coach.naming)
@@ -833,7 +922,7 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
   const tone = fullLabel(f, s.shown, term)
   const hearingGuide = !vocal && !s.liveOn && reference
   const previous = at(s.comparison?.frames, s.time)
-  const past = pitchReading(previous, s.song.guide?.frames, s.time, s.prefs.a4)
+  const past = pitchReading(previous, s.pitchTarget?.frames, s.time, s.prefs.a4)
   const status = hearingGuide
     ? '가이드'
     : s.demo
@@ -860,80 +949,91 @@ export function Monitor({ s, showGuide = true }: { s: Studio; showGuide?: boolea
     s.layout === 'pitch' && !s.conditions?.speech && !swara && !entry && s.coach.book.liveView !== '건반'
   return (
     <div className="monitor" data-stage={stage}>
-      <div className={'reading row' + (hearingGuide ? ' reference' : '')}>
-        <div className="current-pitch">
-          <small>
-            {term(status)}
-            {vocal?.hz && !s.demo ? (pending ? ' ' + ui('· 추정') : ' ' + ui('· 보정')) : ''}
-          </small>
-          <div className="pitch-core">
-            <div className="note">{n}</div>
+      {s.song.duet && hearingGuide && showGuide && stage ? (
+        <div className="reading reference">
+          <DuetNotes s={s} />
+        </div>
+      ) : (
+        <div className={'reading row' + (hearingGuide ? ' reference' : '')}>
+          <div className="current-pitch">
+            <small>
+              {term(status)}
+              {vocal?.hz && !s.demo ? (pending ? ' ' + ui('· 추정') : ' ' + ui('· 보정')) : ''}
+            </small>
+            <div className="pitch-core">
+              <div className="note">{n}</div>
+            </div>
+          </div>
+          <div className="pitch-info">
+            <button
+              className="reference-tone"
+              title={ui('기준음 듣기')}
+              disabled={!Number.isFinite(referenceNote)}
+              onClick={() => void playReference(s, referenceNote).catch(s.error)}
+            >
+              {s.song.duet && (
+                <span className={'lead-key ' + (s.pitchSolo === 'B' ? 'lead-b' : 'lead-a')}>
+                  {s.pitchSolo ?? 'A'}
+                </span>
+              )}
+              {current
+                ? current.text
+                : upcoming != null
+                  ? trainerText('첫 음', 'First', '最初') + ' ' + keyLabel(referenceNote, s.coach.naming)
+                  : format(
+                      entry ? '진입음 {}' : reference ? '목표 {}' : '가까운 음 {}',
+                      keyLabel(referenceNote, s.coach.naming),
+                    )}{' '}
+              <Volume2 />
+            </button>
+            <strong className="cent">
+              {swara ? (
+                current?.allowed === 'slide' ? (
+                  trainerText('미끄러지기', 'Glide', '滑らせる')
+                ) : current?.allowed === 'oscillate' ? (
+                  trainerText('흔들기', 'Oscillate', '揺らす')
+                ) : current?.allowed === 'steady' ? (
+                  trainerText('유지', 'Hold', '伸ばす')
+                ) : (
+                  trainerText('자유롭게', 'Free', '自由')
+                )
+              ) : entry ? (
+                entry.ready ? (
+                  ui('음 기다림')
+                ) : (
+                  ui('다시 시작')
+                )
+              ) : !f?.hz ? (
+                term(waiting)
+              ) : hearingGuide ? (
+                ui('보컬 대기')
+              ) : difference == null ? (
+                reference && !target?.hz ? (
+                  ui('목표 없음')
+                ) : (
+                  ui('판단 보류')
+                )
+              ) : (
+                <>
+                  {difference !== 0 && (difference > 0 ? <ArrowUp /> : <ArrowDown />)}
+                  {Math.abs(difference)} ct{' '}
+                  <span className="cent-direction" data-signed={difference !== 0}>
+                    {difference === 0 ? ui('일치') : difference > 0 ? ui('높음') : ui('낮음')}
+                  </span>
+                </>
+              )}
+            </strong>
+            <span className="hz">
+              {f?.hz ? (f.harmonic ? '≈' : '') + f.hz.toFixed(1) + ' Hz' : '— Hz'}
+              {s.comparison && !swara && (
+                <span className="past-delta">
+                  {ui('이전')} {past.delta == null ? '—' : signed(past.delta)}
+                </span>
+              )}
+            </span>
           </div>
         </div>
-        <div className="pitch-info">
-          <button
-            className="reference-tone"
-            title={ui('기준음 듣기')}
-            disabled={!Number.isFinite(referenceNote)}
-            onClick={() => void playReference(s, referenceNote).catch(s.error)}
-          >
-            {current
-              ? current.text
-              : upcoming != null
-                ? trainerText('첫 음', 'First', '最初') + ' ' + keyLabel(referenceNote, s.coach.naming)
-                : format(
-                    entry ? '진입음 {}' : reference ? '목표 {}' : '가까운 음 {}',
-                    keyLabel(referenceNote, s.coach.naming),
-                  )}{' '}
-            <Volume2 />
-          </button>
-          <strong className="cent">
-            {swara ? (
-              current?.allowed === 'slide' ? (
-                trainerText('미끄러지기', 'Glide', '滑らせる')
-              ) : current?.allowed === 'oscillate' ? (
-                trainerText('흔들기', 'Oscillate', '揺らす')
-              ) : current?.allowed === 'steady' ? (
-                trainerText('유지', 'Hold', '伸ばす')
-              ) : (
-                trainerText('자유롭게', 'Free', '自由')
-              )
-            ) : entry ? (
-              entry.ready ? (
-                ui('음 기다림')
-              ) : (
-                ui('다시 시작')
-              )
-            ) : !f?.hz ? (
-              term(waiting)
-            ) : hearingGuide ? (
-              ui('보컬 대기')
-            ) : difference == null ? (
-              reference && !target?.hz ? (
-                ui('목표 없음')
-              ) : (
-                ui('판단 보류')
-              )
-            ) : (
-              <>
-                {difference !== 0 && (difference > 0 ? <ArrowUp /> : <ArrowDown />)}
-                {Math.abs(difference)} ct{' '}
-                <span className="cent-direction" data-signed={difference !== 0}>
-                  {difference === 0 ? ui('일치') : difference > 0 ? ui('높음') : ui('낮음')}
-                </span>
-              </>
-            )}
-          </strong>
-          <span className="hz">
-            {f?.hz ? (f.harmonic ? '≈' : '') + f.hz.toFixed(1) + ' Hz' : '— Hz'}
-            {s.comparison && !swara && (
-              <span className="past-delta">
-                {ui('이전')} {past.delta == null ? '—' : signed(past.delta)}
-              </span>
-            )}
-          </span>
-        </div>
-      </div>
+      )}
       {swara && !reference ? null : reference && s.layout === 'spectrum' ? null : reference ? (
         showGuide ? (
           <LyricBar s={s} reading={n} />

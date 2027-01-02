@@ -531,11 +531,11 @@ export async function downloadTake(
   aspect: MovieAspect = 'standard',
 ) {
   signal.throwIfAborted()
-  const { student, guide, lyrics } = s.song
+  const { student, guide, duet, lyrics } = s.song
   if (!student?.samples.length || !choices.length) throw Error('저장할 녹음과 형식을 선택하세요.')
   const request: TakeRequest = {
     choices,
-    sources: { student, guide, lyrics },
+    sources: { student, guide, duet, lyrics },
     settings: movieSettings(s, aspect),
     gate: s.prefs.gate,
     language: locale,
@@ -550,14 +550,19 @@ export async function downloadTake(
   await withExport(s.processing?.token ?? crypto.randomUUID(), async (send) => {
     const transfer: Transferable[] = [request.pcm.buffer]
     if (taskPorts.has(signal) && choices.some((c) => c !== 'audio')) {
-      // The transport retains its originals. Transfer only the two graph inputs,
+      // The transport retains its originals. Transfer only the graph inputs,
       // never the backing, unedited tracks, history or other Studio state.
       const copy = (track: typeof student) => {
         const samples = track.samples.slice()
         transfer.push(samples.buffer)
         return { samples, start: track.start, frames: track.frames }
       }
-      request.sources = { student: copy(student), guide: guide && copy(guide), lyrics }
+      request.sources = {
+        student: copy(student),
+        guide: guide && copy(guide),
+        duet: duet && { frames: duet.frames, start: duet.start, samples: new Float32Array() },
+        lyrics,
+      }
     }
     const { name, mime } = await (choices.some((c) => c !== 'audio') && taskPorts.has(signal)
       ? serviceJob<{ name: string; mime: string }>(signal, 'export', request, s.progress, transfer)!

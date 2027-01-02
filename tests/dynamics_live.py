@@ -72,6 +72,45 @@ def comparison():
         print("Pitch-only view, measured offsets and widths", positions, widths)
 
 
+def duet():
+    # The take follows A. Selecting B must change the target while the
+    # transport stays put, including in the expanded pitch display.
+    with demo(390, 844, hz=330, has_touch=True, is_mobile=True) as app:
+        p = app.p
+        p.add_init_script(TRACE)
+        p.evaluate(FIXTURE, {"duration": 8, "tone": 330, "duet": 220})
+        p.reload()
+        app.button("레슨 기록").click()
+        app.button("열기").click()
+        timeline = p.locator(".timeline input")
+        timeline.fill("2.91")
+        a = app.button("보컬 A 피치")
+        expect(p.locator(".reference-tone")).to_contain_text("목표 E4")
+        assert p.evaluate("differences") == ["0 ct", "0.0 dB"]
+        a.tap()
+        expect(p.locator(".reference-tone")).to_contain_text("목표 A3")
+        assert p.evaluate("differences") == ["+702 ct", "0.0 dB"]
+        expect(timeline).to_have_value("2.91")
+        p.get_by_title("꽉 찬 화면", exact=True).click()
+        expect(a).to_have_attribute("aria-pressed", "false")
+        a.tap()
+        assert p.evaluate("differences") == ["0 ct", "0.0 dB"]
+        p.get_by_title("꽉 찬 화면 닫기", exact=True).click()
+        timeline.fill("0")
+        p.get_by_title("녹음 시작", exact=True).click()
+        stop = p.get_by_title("녹음 중지", exact=True)
+        expect(stop).to_be_visible()
+        p.wait_for_function("() => +document.querySelector('.timeline input').value >= .7", timeout=10000)
+        before = float(timeline.input_value())
+        a.tap()
+        expect(p.locator(".reference-tone")).to_contain_text("목표 A3")
+        p.wait_for_function("t => +document.querySelector('.timeline input').value > t + .35", arg=before)
+        app.shot("duet-live-B")
+        stop.click()
+        expect(p.locator(".toast")).to_contain_text("저장했습니다")
+        print("Duet pitch switching, reference, live recording and save OK")
+
+
 def run():
     with demo(390, 844, hz=330, has_touch=True, is_mobile=True, mic_source=steps) as app:
         page = app.p
@@ -144,4 +183,5 @@ def run():
 
 if __name__ == "__main__":
     comparison()
+    duet()
     run()

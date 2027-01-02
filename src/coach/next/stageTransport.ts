@@ -1,5 +1,6 @@
 import { SR, type Song, type Segment } from '../../audio/core.ts'
 import { copyStem } from '../../audio/mix.ts'
+import { playbackLead } from '../../audio/playback.ts'
 import type { PrivateCues } from '../../audio/stageSound.ts'
 import { barJump, type Launched, type StageAction } from './stage.ts'
 type Mix = keyof Launched['mix']
@@ -16,7 +17,7 @@ export class StageTransport {
   private next?: Scheduled
   private click: number
   private lastClick: number
-  private anchor: number
+  anchor: number
   private epoch: number
   private beat: number
   private song: Song
@@ -30,7 +31,6 @@ export class StageTransport {
     gains: Partial<Record<Mix, GainNode>>,
     cues: PrivateCues,
     start: number,
-    anchor: number,
     count: number,
   ) {
     this.ctx = ctx
@@ -38,10 +38,8 @@ export class StageTransport {
     this.cues = cues
     this.end = range[1]
     this.song = song
-    this.anchor = anchor
     this.epoch = start
     this.beat = 60 / stage.plan.bpm
-    this.click = anchor - this.beat * count
     this.lastClick = -count
     const stem = (key: Mix, data?: Float32Array, off = 0) => {
       if (!data || (stage.safe && key !== 'backing')) return
@@ -57,11 +55,14 @@ export class StageTransport {
     }
     stem('backing', song.backing, offset)
     stem('guide', song.guide?.samples, song.guide?.start)
+    stem('duet', song.duet?.samples, song.duet?.start)
     stem('reverb', song.wetGuide, song.guide?.start)
     stem('bgv', song.bgv, song.guide?.start)
     stem('student', song.student?.samples, song.student?.start)
-    this.live = this.launch(start, anchor)
-    this.prompt(start, anchor)
+    this.click = ctx.currentTime + playbackLead
+    this.anchor = this.click + this.beat * count
+    this.live = this.launch(start, this.anchor)
+    this.prompt(start, this.anchor)
   }
   private prompt(start: number, anchor: number) {
     if (!this.cues.active) return

@@ -17,7 +17,7 @@ export function movieSettings(s: Studio, aspect: MovieAspect = 'standard') {
   const pitchWindow = fixedRange(s, a4)
   // A worker only receives a sliding slice of the score. Send the ruler
   // once, before that slice loses the highest and lowest guide notes.
-  const guideRange = !pitchWindow && songRange(a4, s.song.guide?.frames)
+  const guideRange = !pitchWindow && songRange(a4, s.song.guide?.frames, s.song.duet?.frames)
   return {
     aspect,
     start: s.song.student!.start,
@@ -35,7 +35,7 @@ export function movieSettings(s: Studio, aspect: MovieAspect = 'standard') {
   }
 }
 type Settings = ReturnType<typeof movieSettings>
-export type Sources = Pick<Song, 'guide' | 'lyrics'> & { student: Track; table?: MovieTable }
+export type Sources = Pick<Song, 'guide' | 'duet' | 'lyrics'> & { student: Track; table?: MovieTable }
 export type Block = {
   settings: Settings
   sources: ReturnType<typeof windowSources>
@@ -59,7 +59,7 @@ export function movieCursor(layouts: Layout[], live: boolean) {
 }
 
 export function windowSources(
-  { student, guide, lyrics, table }: Sources,
+  { student, guide, duet, lyrics, table }: Sources,
   settings: Settings,
   first: number,
   end: number,
@@ -93,6 +93,12 @@ export function windowSources(
   return {
     student: portion(student, to, head, sent.student),
     guide: guide && portion(guide, to + settings.span, guide.samples.length, sent.guide),
+    // B is used only in the pitch overlay. The mixed audio already includes its gain.
+    duet: duet && {
+      start: duet.start,
+      frames: dataIn(duet, frameStart, to + settings.span),
+      samples: new Float32Array(),
+    },
     table: table && tableWindow(table, first / fps, end / fps),
     lyrics: lyrics
       ? {
@@ -166,7 +172,7 @@ export function moviePainter(
     right = aspect === 'portrait' ? 12 : aspect === 'standard' ? 14 : 10
   let live: LivePitchRange | undefined
 
-  function paint({ student, guide, lyrics, table }: Sources, settings: Settings, elapsed: number) {
+  function paint({ student, guide, duet, lyrics, table }: Sources, settings: Settings, elapsed: number) {
     const {
       w: fullWidth,
       chartWidth: w,
@@ -193,7 +199,7 @@ export function moviePainter(
     const voice = { ...student, frames: dataIn(student, from, time, false) }
     const point = at(voice.frames, time)
     const s: PitchView & Pick<Studio, 'shown'> = {
-      song: { student: voice, guide, lyrics, kind: '', name: '', duration: a + settings.span },
+      song: { student: voice, guide, duet, lyrics, kind: '', name: '', duration: a + settings.span },
       time,
       bounds: [a, a + settings.span],
       frame: point ?? at(guide?.frames, time),

@@ -2,7 +2,7 @@ import { ALL_FORMATS, HLS_FORMATS, AudioSampleSink, BlobSource, Input } from 'me
 import { SR } from './core.ts'
 
 // A BlobSource reads only the requested ranges. Video frames are never decoded.
-export async function readVideo(file: File, signal?: AbortSignal) {
+export async function readVideo(file: File, signal?: AbortSignal, includeVideo = false) {
   const input = new Input({
     formats: ALL_FORMATS.filter((f) => !HLS_FORMATS.includes(f)),
     source: new BlobSource(file),
@@ -12,9 +12,15 @@ export async function readVideo(file: File, signal?: AbortSignal) {
   try {
     signal?.throwIfAborted()
     const track = await input.getPrimaryAudioTrack()
-    if (!track || !(await track.canDecode())) throw Error('오디오 트랙을 읽을 수 없습니다.')
-    const duration = await track.computeDuration()
+    if (!track) throw Error('오디오 트랙을 읽을 수 없습니다.')
     const start = await track.getFirstTimestamp()
+    // PCM below starts at sample zero, even if the picture has a lead-in.
+    // An audio-only WebM or MP4 must not produce a background player.
+    const video = includeVideo && (await input.getPrimaryVideoTrack()) ? { file, start } : undefined
+    // A WebView without WebCodecs can still decode the audio natively.
+    // Preserve the demuxer's track selection and time origin in that case.
+    if (!(await track.canDecode())) return { buffer: undefined, video }
+    const duration = await track.computeDuration()
     const rate = await track.getSampleRate()
     const size = Math.ceil((duration - start) * rate)
     if (!Number.isSafeInteger(size) || size <= 0 || size > 0x3fffffff)
@@ -44,13 +50,13 @@ export async function readVideo(file: File, signal?: AbortSignal) {
       }
     }
     if (!filled) throw Error('빈 오디오 트랙')
-    if (rate === SR) return pcm
+    if (rate === SR) return { buffer: pcm, video }
     const ctx = new OfflineAudioContext(channels, Math.round((size * SR) / rate), SR)
     const audio = ctx.createBufferSource()
     audio.buffer = pcm
     audio.connect(ctx.destination)
     audio.start()
-    return await ctx.startRendering()
+    return { buffer: await ctx.startRendering(), video }
   } finally {
     signal?.removeEventListener('abort', cancel)
     input.dispose()

@@ -1,3 +1,4 @@
+import { useGuideMemo } from './useGuideMemo.ts'
 import { excerpt } from './coach/listening.ts'
 import { cueTrace } from './field.ts'
 import { ui, term, format } from './i18n/index.ts'
@@ -210,7 +211,7 @@ export function Lyrics({ s }: { s: Studio }) {
 }
 
 function CuePrint({ s, start, end, words }: { s: Studio; start: number; end: number; words: boolean }) {
-  const frames = s.song.guide!.frames
+  const frames = s.pitchTarget!.frames
   const voice = s.pitchVoice && !s.conditions?.mixed ? s.song.student?.frames : undefined
   const past = s.comparison?.frames
   const show = (words || s.lensOpen) && s.pitchDeviation && !s.conditions?.speech && s.song.kind !== '탄푸라'
@@ -268,13 +269,14 @@ function CuePrint({ s, start, end, words }: { s: Studio; start: number; end: num
 export function LyricBar({ s, reading }: { s: Studio; reading: string }) {
   const cues = s.song.lyrics?.cues
   const words = cues && s.showLyrics
-  const frames = words ? undefined : s.song.guide?.frames
-  const notes = useMemo(
+  const frames = words ? undefined : s.pitchTarget?.frames
+  const notes = useGuideMemo(
+    s,
     () =>
       frames
         ? guideNotes(frames, s.prefs.a4).map((n) => ({ ...n, text: keyLabel(n.note, s.coach.naming) }))
         : [],
-    [frames, s.prefs.a4, s.coach.naming],
+    [!!words, s.prefs.a4, s.coach.naming],
   )
   const mora = useMemo(
     () => (words && s.song.lyrics?.language === 'ja' && cues ? liveMora(cues, s.song.duration) : undefined),
@@ -332,7 +334,7 @@ export function LyricBar({ s, reading }: { s: Studio; reading: string }) {
   const listen = () => {
     if (!current || busy || s.coach.run) return
     const range: Segment = [current.t, until(center)]
-    const clip = excerpt(take && student ? student : s.song.guide!, range)
+    const clip = excerpt(take && student ? student : s.pitchTarget!, range)
     if (clip) s.playFiltered(clip, range, { rewind: true })
   }
   return (

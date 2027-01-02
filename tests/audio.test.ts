@@ -264,6 +264,22 @@ test('reverb is independently audible, shares the guide offset and sums back to 
   assert.deepEqual([...takeMix(song, { ...levels, guide: 1, reverb: 0 }, 0)], [0, ...guide.samples, 0])
 })
 
+test('duet gains stay independent of each other, the reverb return and bed offset', () => {
+  const guide = { start: 1 / SR, samples: Float32Array.of(0.25, -0.25), frames: [] }
+  const duet = { ...guide, samples: Float32Array.of(0.5, 0.25) }
+  const song = {
+    guide,
+    duet,
+    wetGuide: Float32Array.of(0.375, 0),
+    student: { start: 0, samples: new Float32Array(4), frames: [] },
+  }
+  const off = { student: 0, backing: 0, guide: 0, duet: 0 }
+  assert.deepEqual([...takeMix(song, { ...off, duet: 0.5 }, -2)], [0, 0.25, 0.125, 0])
+  assert.deepEqual([...takeMix(song, { ...off, guide: 1 }, 1)], [0, 0.25, -0.25, 0])
+  assert.deepEqual([...takeMix(song, { ...off, reverb: 1 }, 0)], [0, 0.125, 0.25, 0])
+  assert.deepEqual([...takeMix(song, { ...off, guide: 1, duet: 1, reverb: 1 }, 0)], [0, 0.875, 0.25, 0])
+})
+
 test('independent backing vocals stay on the lead clock when the bed is moved or muted', () => {
   const guide = { samples: Float32Array.of(0.125, 0.25), frames: [], start: 1 / SR }
   const song = {

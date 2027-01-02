@@ -154,6 +154,16 @@ test('one ruler covers short extremes in the complete guide and both recordings'
   assert.deepEqual(songRange(440, [point(0, 60), point(1, 77)], undefined, undefined, [0, 1]), [54, 66])
 })
 
+test('the duet ruler fits both or just the selected lead', () => {
+  const song = { guide: { frames: run(0, 51) }, duet: { frames: run(3, 80) } }
+  const s = { song, liveOn: false, coach: {} } as unknown as Studio
+  assert.deepEqual(practiceRange(s, 440, true, false), [49, 82])
+  const solo = (pitchSolo: 'A' | 'B') => practiceRange(Object.assign(s, { pitchSolo }), 440, true, false)
+  assert.deepEqual(solo('A'), [45, 57])
+  assert.deepEqual(solo('B'), [74, 86])
+  assert.equal(practiceRange(s, 440, false, false), undefined)
+})
+
 test('backing-only, hidden tracks, comparison, projected guides and fixed pitch windows stay independent', () => {
   const guide = { frames: run(0, 60) }
   const song = { guide, student: { frames: run(0, 46) } }

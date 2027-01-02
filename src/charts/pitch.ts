@@ -5,6 +5,7 @@ import {
   frameReader,
   midi,
   seconds,
+  step,
   keyLabel,
   type Frame,
   type Track,
@@ -15,11 +16,12 @@ import { dynamicsTrace, type Dynamics } from '../audio/dynamics.ts'
 import { pitchDelta } from '../phrase.ts'
 import { drawLyrics, type CueBox, type CueCache, type Pen, type Cursor } from './cues.ts'
 import { drawInk, type VoiceInk } from './voiceInk.ts'
-import { drawDynamics, drawPitchGap, drawDifferences } from './dynamicsInk.ts'
+import { drawDynamics, drawPitchGap, drawDifferences, drawMatchLight } from './dynamicsInk.ts'
 import { deviationScale, drawDeviations } from './deviation.ts'
 
 export type PitchView = Cursor &
   Pick<Studio, 'student' | 'frame' | 'conditions' | 'comparison' | 'demo' | 'notes' | 'loop' | 'liveOn'> & {
+    pitchSolo?: Studio['pitchSolo']
     prefs: Pick<Studio['prefs'], 'a4'>
     coach: Pick<Studio['coach'], 'naming' | 'tempo'> & {
       book: Pick<Studio['coach']['book'], 'pitchWindow' | 'holds' | 'sections'>
@@ -144,7 +146,7 @@ export function drawTimeScale(
   c.setLineDash([])
 }
 
-type PitchDynamics = { frames: Frame[]; levels: Dynamics }
+type PitchDynamics = { frames: Frame[]; levels: Dynamics; matched?: Path2D }
 
 // Several strokes reuse the same pitch path. Keep every measured point
 // within 0.18 CSS pixels of its segment, even when zoomed far out. Each
@@ -205,6 +207,81 @@ export function pitchPath(
   if (prev) c.lineTo(prevX, prevY)
 }
 
+// At unison give each lead one side of the shared pitch, including its own
+// level envelope. Outside those runs both envelopes remain symmetric.
+function duetUnison(
+  a: Frame[],
+  b: Frame[],
+  x: (t: number) => number,
+  y: (note: number) => number,
+  tune: number,
+  top: number,
+  bottom: number,
+  width: number,
+) {
+  const read = frameReader(b)
+  const upper = { clip: new Path2D(), line: new Path2D() }
+  const lower = { clip: new Path2D(), line: new Path2D() }
+  // Cut holes in the full plot with the even-odd fill rule.
+  for (const part of [upper, lower]) part.clip.rect(0, top, width, bottom - top)
+  let start = NaN,
+    end = NaN,
+    last = NaN,
+    lastA = NaN,
+    lastB = NaN
+  let shared = false
+  function finish() {
+    if (!Number.isFinite(start)) return
+    for (const part of [upper, lower]) {
+      const edge = part === upper ? bottom : top
+      part.clip.lineTo(end, edge)
+      part.clip.lineTo(start, edge)
+      part.clip.closePath()
+    }
+    if (end > start) shared = true
+    start = NaN
+  }
+  for (const f of a) {
+    const other = read(f.t)
+    if (!f.hz || !other?.hz || Math.abs(f.t - other.t) > step / 2) {
+      finish()
+      continue
+    }
+    const ay = y(midi(f.hz, tune)),
+      by = y(midi(other.hz, tune))
+    if (Math.abs(ay - by) > 2.4) {
+      finish()
+      continue
+    }
+    if (
+      f.t - last > step * 1.6 ||
+      Math.abs(Math.log2(f.hz / lastA)) > 5 / 12 ||
+      Math.abs(Math.log2(other.hz / lastB)) > 5 / 12
+    )
+      finish()
+    const xx = x(f.t),
+      mid = (ay + by) / 2
+    if (Number.isFinite(start)) {
+      upper.clip.lineTo(xx, mid)
+      lower.clip.lineTo(xx, mid)
+      upper.line.lineTo(xx, ay)
+      lower.line.lineTo(xx, by)
+    } else {
+      start = xx
+      upper.clip.moveTo(xx, mid)
+      lower.clip.moveTo(xx, mid)
+      upper.line.moveTo(xx, ay)
+      lower.line.moveTo(xx, by)
+    }
+    end = xx
+    last = f.t
+    lastA = f.hz
+    lastB = other.hz
+  }
+  finish()
+  return shared ? { upper, lower } : undefined
+}
+
 // The backing image ends before the playhead and lyrics. Its highlight
 // remains valid only inside the same guide note (or the same gap).
 export type PitchCache = {
@@ -236,14 +313,18 @@ export function drawPitch(
     cueCache,
     bands,
     paper = false,
+    video = false,
     texture,
+    motion = false,
   }: {
+    motion?: boolean
     texture?: VoiceInk
     alternate?: boolean
     cache?: PitchCache
     cueCache?: CueCache
     bands?: PitchBands
     paper?: boolean
+    video?: boolean
   } = {},
 ): (ReturnType<typeof plotSize> & { range: Segment; boxes: CueBox[] }) | undefined {
   if (w <= left + right || h < 38) return
@@ -255,7 +336,13 @@ export function drawPitch(
   const tune = s.prefs.a4
   const demo = s.demo
   const focus = Math.round(midi(s.frame?.hz || 0, tune))
-  const { voice: voiceColor, guide: guideColor, prior: priorColor } = paper ? scoreInk : nightInk
+  const { voice: voiceColor, guide: singleColor, prior: priorColor } = paper ? scoreInk : nightInk
+  const duet = showGuide && !!s.song.duet
+  const solo = s.pitchSolo
+  const targetTrack = solo === 'B' ? s.song.duet : s.song.guide
+  const duetColor = paper ? '#ae4306' : '#ffab61'
+  const guideColor = !duet ? singleColor : solo === 'B' ? duetColor : paper ? '#006285' : '#59dcff'
+  const halo = paper ? '#fffdf5' : '#0e1011'
   const ink = s.student ? voiceColor : guideColor
   const words = showGuide && s.showLyrics && s.song.lyrics?.cues.length
   // Reserve the band before the first microphone packet and keep it through
@@ -289,18 +376,28 @@ export function drawPitch(
     c.restore()
     return overlay(saved.dynamics)
   }
-  const guide = showGuide ? dataIn(s.song.guide, start, end) : [],
+  const guide = showGuide ? dataIn(targetTrack, start, end) : [],
+    second = duet && !solo ? dataIn(s.song.duet, start, end) : [],
     voice = showVoice ? dataIn(s.song.student, start, end) : [],
     past = dataIn(s.comparison, start, end)
-  const dynamics =
-    paired && s.song.student && s.song.guide && voice.length
-      ? { frames: voice, levels: dynamicsTrace(s.song.student.frames, s.song.guide.frames, voice) }
+  const dynamics: PitchDynamics | undefined =
+    paired && s.song.student && targetTrack && voice.length
+      ? { frames: voice, levels: dynamicsTrace(s.song.student.frames, targetTrack.frames, voice) }
       : undefined
   let before = -Infinity,
     after = Infinity
   const speech = s.conditions?.speech
   const levelY = (n: number) =>
     bottom - clamp((n + 60) / 60, 0, 1) * (bottom - levelTop - Math.min(10, h * 0.05))
+  function label(text: string, x: number, y: number, width?: number) {
+    if (video) {
+      c.lineJoin = 'round'
+      c.lineWidth = 3
+      c.strokeStyle = halo
+      c.strokeText(text, x, y, width)
+    }
+    c.fillText(text, x, y, width)
+  }
   c.font = '600 11px "Manrope Variable", sans-serif'
   c.textBaseline = 'middle'
   c.textAlign = 'center'
@@ -345,7 +442,14 @@ export function drawPitch(
     if (name.startsWith('C') && !name.includes('♯'))
       line(c, left, y0, w - right, y0, paper ? '#23316036' : '#c5dae43a')
     else if (!texture || !name.includes('♯') || i === focus)
-      line(c, left, y0, w - right, y0, i === focus ? ink + '40' : paper ? '#25346816' : '#ffffff0b')
+      line(
+        c,
+        left,
+        y0,
+        w - right,
+        y0,
+        i === focus ? ink + '40' : paper ? '#25346816' : video ? '#ffffff23' : '#ffffff0b',
+      )
     c.fillStyle = name.includes('♯') ? (paper ? '#65718c' : '#637279') : paper ? '#53596f' : '#a8b1b3'
     c.fillRect(left - (name.includes('♯') ? 5 : 9), y0 - 0.5, name.includes('♯') ? 5 : 9, 1)
   }
@@ -414,7 +518,7 @@ export function drawPitch(
     if (xx >= occupied) {
       c.fillStyle = paper ? '#9f3e0a' : '#f7c18c'
       c.textAlign = 'left'
-      c.fillText(section.label, xx + 5, top + 9, 110)
+      label(section.label, xx + 5, top + 9, 110)
       c.textAlign = 'center'
       occupied = xx + Math.min(c.measureText(section.label).width, 110) + 14
     }
@@ -472,15 +576,30 @@ export function drawPitch(
     grad.addColorStop(1, color + '10')
     c.fillStyle = grad
     c.fill(area)
-    stroke(color, 1.55, outline)
+    stroke(color, second.length && color === guideColor ? 3.8 : 1.55, outline)
   }
 
+  const unison = second.length ? duetUnison(guide, second, x, y, tune, pitchTop, cut, w) : undefined
   function trace(frames: Frame[], color: string, width: number, begin = 0, end = frames.length) {
     if (begin >= end) return
     c.beginPath()
     pitchPath(c, frames, x, y, tune, begin, end)
-    if (paired && color === guideColor) stroke('#071013ed', width + 2.2)
-    if (texture && texture !== 'line' && color === voiceColor)
+    if (duet && (color === guideColor || color === duetColor)) {
+      const part = color === guideColor ? unison?.upper : unison?.lower
+      c.save()
+      if (part) c.clip(part.clip, 'evenodd')
+      stroke(halo, width + (video ? 3 : 1.4))
+      stroke(color, width)
+      if (part) stroke(color, 5.8, part.line)
+      c.restore()
+      return
+    }
+    if (video) {
+      if (color === priorColor) c.setLineDash([3, 5])
+      stroke('#080e12ed', width + 3)
+      c.setLineDash([])
+    } else if (paired && color === guideColor) stroke('#071013ed', width + 2.2)
+    else if (texture && texture !== 'line' && color === voiceColor)
       stroke('#0d1111df', width + (paired ? 1.5 : 2.4))
     stroke(color === voiceColor && pitchPaint ? pitchPaint : color, width)
   }
@@ -489,6 +608,7 @@ export function drawPitch(
   if (!reuseLower) {
     if (hasLevel) {
       volume(guide, guideColor)
+      if (duet) volume(second, duetColor)
       volume(past, priorColor)
       volume(voice, voiceColor)
     }
@@ -502,15 +622,29 @@ export function drawPitch(
   c.rect(left, pitchTop, gw, cut - pitchTop)
   c.clip()
   if (texture && texture !== 'line' && !speech) {
-    if (paired) {
-      drawDynamics(c, guide, x, y, tune, cut - pitchTop, texture, true)
-      drawDynamics(c, voice, x, y, tune, cut - pitchTop, texture, false, dynamics?.levels)
-    } else {
-      drawInk(c, guide, x, y, tune, left, left + gw, cut - pitchTop, texture, true)
-      drawInk(c, voice, x, y, tune, left, left + gw, cut - pitchTop, texture, false)
+    const height = cut - pitchTop
+    const paint = (frames: Frame[], isGuide: boolean, tint?: string) => {
+      const part = tint === guideColor ? unison?.upper : tint === duetColor ? unison?.lower : undefined
+      if (part) {
+        c.save()
+        c.clip(part.clip, 'evenodd')
+      }
+      if (paired || tint) {
+        const matched = drawDynamics(c, frames, x, y, tune, height, texture, {
+          guide: isGuide,
+          levels: isGuide ? undefined : dynamics?.levels,
+          tint,
+          absolute: !paired,
+        })
+        if (!isGuide && dynamics) dynamics.matched = matched
+      } else drawInk(c, frames, x, y, tune, left, left + gw, height, texture, isGuide)
+      if (part) c.restore()
     }
+    paint(guide, true, duet ? guideColor : undefined)
+    if (second.length) paint(second, true, duetColor)
+    paint(voice, false)
   }
-  if (guide.length) {
+  if (guide.length && !duet) {
     let first = 0
     let note = Math.round(midi(guide[0].hz, tune))
     for (let j = 1; j <= guide.length; j++) {
@@ -542,7 +676,7 @@ export function drawPitch(
               c.font = '600 11px "Manrope Variable", sans-serif'
               c.textAlign = 'center'
               c.fillStyle = paper ? '#474c68' : '#ccd3cd'
-              c.fillText(keyLabel(note, s.coach.naming), placed, mid - half - 8)
+              label(keyLabel(note, s.coach.naming), placed, mid - half - 8)
             }
           }
         }
@@ -571,7 +705,8 @@ export function drawPitch(
       lastX = xx
     }
   }
-  trace(guide, guideColor, paired ? 2.35 : texture ? 2 : 1.55)
+  trace(guide, guideColor, duet ? 3.2 : paired ? 2.35 : texture ? 2 : 1.55)
+  trace(second, duetColor, 3.2)
   trace(past, priorColor, 2.3)
   // Join both ends of each provisional run to the neighboring confirmed points.
   // Corrections can arrive out of order while a slow model catches up.
@@ -582,6 +717,82 @@ export function drawPitch(
     if (confirmed) trace(voice, voiceColor, 3, first, next)
     else trace(voice, voiceColor, 2, Math.max(0, first - 1), Math.min(voice.length, next + 1))
     first = next
+  }
+  if (duet && !(solo && paired) && gw >= 72 && cut - pitchTop >= 38) {
+    // Label an actual voiced point on each contour. Stagger the anchors
+    // horizontally so crossing or identical pitches still get distinct tags.
+    // Reserve space for the ink in small screen-space cells. This also keeps
+    // labels clear of a singer's live trace without doing a pairwise search.
+    const columns = Math.ceil(gw / 6) + 6
+    const ink = new Uint8Array(columns * (Math.ceil((cut - pitchTop) / 6) + 6))
+    const cell = (xx: number, yy: number) =>
+      (Math.floor((yy - pitchTop) / 6) + 3) * columns + Math.floor((xx - left) / 6) + 3
+    for (const points of [guide, second, voice, past]) {
+      for (const f of points) {
+        if (!f.hz) continue
+        const xx = x(f.t),
+          yy = y(midi(f.hz, tune))
+        if (xx < left || xx > left + gw || yy < pitchTop || yy > cut) continue
+        const center = cell(xx, yy)
+        for (let i = -2; i <= 2; i++) ink.fill(1, center + i * columns - 2, center + i * columns + 3)
+      }
+    }
+    const tag = (frames: Frame[], label: 'A' | 'B', color: string, avoid?: number) => {
+      let best = Infinity,
+        cx = 0,
+        cy = 0,
+        ty = 0
+      const otherAt = second.length ? frameReader(label === 'A' ? second : guide) : undefined
+      const dir = label === 'A' ? -1 : 1
+      const target = left + gw * (label === 'A' ? 0.15 : 0.78)
+      for (let i = 0; i < frames.length; i++) {
+        const f = frames[i]
+        if (!f.hz) continue
+        const xx = x(f.t),
+          yy = y(midi(f.hz, tune))
+        if (xx < left + 12 || xx > left + gw - 12 || yy < pitchTop || yy > cut) continue
+        if (avoid != null && Math.abs(xx - avoid) < 27) continue
+        const other = otherAt?.(f.t)
+        const close = other?.hz && Math.abs(y(midi(other.hz, tune)) - yy) < 9
+        const sustained = frames[i - 3]?.hz && frames[i + 3]?.hz
+        for (const side of [dir, -dir]) {
+          const top = yy + side * 19
+          if (top < pitchTop + 11 || top > cut - 11) continue
+          const cost =
+            Math.abs(xx - target) +
+            (f.harmonic ? gw : 0) +
+            (close ? gw * 0.65 : 0) +
+            (sustained ? 0 : gw / 3) +
+            (side === dir ? 0 : 20) +
+            (ink[cell(xx, top)] ? gw : 0)
+          if (cost < best) {
+            best = cost
+            cx = xx
+            cy = yy
+            ty = top
+          }
+        }
+      }
+      if (!Number.isFinite(best)) return
+      c.save()
+      // Keep the tag off the other half of a unison.
+      const anchor = cy + Math.sign(ty - cy)
+      line(c, cx, anchor, cx, ty, color, 1.6)
+      c.fillStyle = color
+      c.beginPath()
+      c.roundRect(cx - 9, ty - 9, 18, 18, label === 'A' ? 9 : 4)
+      c.fill()
+      stroke(halo, 1.5)
+      c.fillStyle = halo
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.font = '800 12px system-ui'
+      c.fillText(label, cx, ty + 0.5)
+      c.restore()
+      return cx
+    }
+    const anchor = tag(guide, solo ?? 'A', guideColor)
+    if (second.length) tag(second, 'B', duetColor, anchor)
   }
   c.restore()
   c.restore()
@@ -619,24 +830,53 @@ export function drawPitch(
     c.clip()
     c.lineCap = 'round'
     if (px >= left && px <= w - right) {
-      // Keep one continuous time reference. Nothing wider covers the
-      // pitch or its dynamics where the playhead crosses the melody.
-      line(c, px, top, px, bottom, paper ? '#1a1b2b' : '#f6fcff', 1.4)
-      c.fillStyle = paper ? '#181b32' : '#f6fcff'
-      c.beginPath()
-      c.moveTo(px - 6, top)
-      c.lineTo(px + 6, top)
-      c.lineTo(px, top + 8)
-      c.fill()
+      if (video) {
+        // Shade the moving reading position behind the ink. The cached
+        // chart stays transparent and the media never enters the canvas.
+        c.save()
+        c.globalCompositeOperation = 'destination-over'
+        const radius = clamp(gw * 0.12, 44, 116)
+        const shade = c.createLinearGradient(px - radius, 0, px + radius, 0)
+        shade.addColorStop(0, '#080e1200')
+        shade.addColorStop(0.5, '#080e1299')
+        shade.addColorStop(1, '#080e1200')
+        c.fillStyle = shade
+        c.fillRect(px - radius, top, radius * 2, cut - top)
+        c.restore()
+      }
       const current = s.student ? (showVoice ? s.student : undefined) : showGuide ? s.frame : undefined
       if (current?.hz) {
         const yy = y(midi(current.hz, tune))
-        const target = showGuide && s.student ? at(s.song.guide?.frames, current.t) : undefined
+        const target = showGuide && s.student ? at(targetTrack?.frames, current.t) : undefined
         const delta = current.leak || target?.leak ? undefined : pitchDelta(current, target)
         if (dynamics && delta != null && cut - pitchTop >= 40 && Math.abs(current.t - s.time) < 0.5) {
           const index = frameIndex(dynamics.frames, current.t)
-          if (dynamics.frames[index]?.t === current.t)
+          if (dynamics.frames[index]?.t === current.t) {
             reading = { cents: delta, level: dynamics.levels.delta[index] }
+            if (
+              motion &&
+              dynamics.matched &&
+              dynamics.levels.aligned[index] >= 4 &&
+              Math.abs(current.t - s.time) < 0.15
+            ) {
+              c.save()
+              c.beginPath()
+              c.rect(left, pitchTop, gw, cut - pitchTop)
+              c.clip()
+              drawMatchLight(
+                c,
+                dynamics.matched,
+                dynamics.frames,
+                index,
+                dynamics.levels.aligned[index],
+                x,
+                y,
+                tune,
+                s.time,
+              )
+              c.restore()
+            }
+          }
         }
         const xx = s.liveOn ? x(current.t) : px
         if (Number.isFinite(yy) && (yy < pitchTop || yy >= cut)) {
@@ -676,9 +916,29 @@ export function drawPitch(
           c.fill()
         }
       }
+      // Keep the time reference visible through the entire comparison.
+      line(c, px, top, px, bottom, paper ? '#1a1b2b' : '#f6fcff', 1.4)
+      c.fillStyle = paper ? '#181b32' : '#f6fcff'
+      c.beginPath()
+      c.moveTo(px - 6, top)
+      c.lineTo(px + 6, top)
+      c.lineTo(px, top + 8)
+      c.fill()
     }
     const boxes =
-      words && drawLyrics(c, s, x, (hz) => y(midi(hz, tune)), top, cut, alternate, cueCache, paper)
+      words &&
+      drawLyrics(
+        c,
+        s,
+        x,
+        (hz) => y(midi(hz, tune)),
+        top,
+        cut,
+        alternate,
+        cueCache,
+        paper,
+        targetTrack?.frames,
+      )
     c.restore()
     if (reading) drawDifferences(c, px, left, left + gw, top, reading.cents, reading.level, paper)
     return { ...size, range, boxes: boxes || [] }

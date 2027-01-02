@@ -162,7 +162,7 @@ type Channel = {
   input: Float32Array
   output: Float32Array
   offset: number
-  key: 'guide' | 'backing' | 'reverb' | 'bgv'
+  key: 'guide' | 'backing' | 'reverb' | 'bgv' | 'duet'
 }
 function bestStart(channels: Pick<Channel, 'input' | 'offset'>[], expected: number, preceding: number) {
   if (expected === preceding) return expected
@@ -312,6 +312,15 @@ export class Accompanist {
       output: samples,
       key: 'guide',
     })
+    if (source.duet) {
+      this.song.duet = { frames: [], start: 0, samples: new Float32Array(size) }
+      this.channels.push({
+        input: source.duet.samples,
+        offset: Math.round(source.duet.start * SR),
+        output: this.song.duet.samples,
+        key: 'duet',
+      })
+    }
     if (source.bgv) {
       this.song.bgv = new Float32Array(size)
       this.channels.push({
@@ -373,12 +382,14 @@ export class Accompanist {
     // Only rewrite the projected portion. Frames the singer already heard
     // never move, including on a late arrival of a refined neural estimate.
     to.length = this.frozen
+    if (this.song.duet) this.song.duet.frames.length = this.frozen
     let i = this.visualIndex
     for (; i < frames.length && frames[i].t < this.end; i++) {
       const f = frames[i],
         t = this.timeAt(f.t)
       if (t > this.head / SR + 15) break
       to.push({ ...f, t })
+      if (this.song.duet) this.song.duet.frames.push({ ...this.source.duet!.frames[i], t })
       if (f.t < this.position) {
         this.visualIndex = i + 1
         this.frozen = to.length
@@ -449,20 +460,24 @@ export class Accompanist {
     song.duration = Math.min(seconds, song.duration, this.head / SR)
     const count = Math.round(song.duration * SR)
     song.duration = count / SR
+    if (song.duet) song.duet.samples = song.duet.samples.slice(0, count)
     song.guide!.samples = song.guide!.samples.slice(0, count)
     song.wetGuide = song.wetGuide?.slice(0, count)
     song.bgv = song.bgv?.slice(0, count)
     // Downstream pitch editing assumes a constant frame period. Sample
     // the projected guide on the recording clock. A held cursor is silence,
     // never a sustained target or a string of interpolated notes.
-    const projected = song.guide!.frames
-    song.guide!.frames = Array.from({ length: Math.ceil(song.duration / step) }, (_, i) => {
-      const t = i * step
-      const reference = at(projected, t)
-      if (this.states[Math.floor((t * SR) / hop)] !== 3 && reference && Math.abs(t - reference.t) < step)
-        return { ...reference, t }
-      return { t, hz: 0, confidence: 0, clarity: 0, level: -120, peak: -120, center: 0, air: 0, ring: 0 }
-    })
+    for (const vocal of [song.guide, song.duet]) {
+      if (!vocal) continue
+      const projected = vocal.frames
+      vocal.frames = Array.from({ length: Math.ceil(song.duration / step) }, (_, i) => {
+        const t = i * step
+        const reference = at(projected, t)
+        if (this.states[Math.floor((t * SR) / hop)] !== 3 && reference && Math.abs(t - reference.t) < step)
+          return { ...reference, t }
+        return { t, hz: 0, confidence: 0, clarity: 0, level: -120, peak: -120, center: 0, air: 0, ring: 0 }
+      })
+    }
     song.backing = song.backing?.slice(0, count)
     if (song.lyrics) song.lyrics.cues = song.lyrics.cues.filter((c) => c.t < song.duration)
     const waits = [...this.waits]
@@ -508,7 +523,7 @@ export class Conductor {
   }
   path: number[]
   channels: {
-    key: 'guide' | 'backing' | 'student' | 'reverb' | 'bgv'
+    key: 'guide' | 'backing' | 'student' | 'reverb' | 'bgv' | 'duet'
     input: Float32Array
     offset: number
     output: Float32Array
@@ -522,7 +537,7 @@ export class Conductor {
     this.end = range[1]
     this.passage = range[0]
     this.path = [range[0]]
-    for (const key of ['guide', 'reverb', 'bgv', 'backing', 'student'] as const) {
+    for (const key of ['guide', 'duet', 'reverb', 'bgv', 'backing', 'student'] as const) {
       const content =
         key === 'backing'
           ? { samples: song.backing, start: offset }
